@@ -1,94 +1,178 @@
-import { randomInt, type Rng } from '../slots/rng';
+import type { Rng } from '../slots/rng';
 
 /**
- * Sic Bo (Phase 4c) : trois dés, paris classiques.
- *  - Petit (4–10) / Grand (11–17) : 1:1, perdu sur brelan.
- *  - Somme précise : cotes classiques (4/17 60:1, 5/16 30:1, 6/15 17:1, 7/14 12:1, 8/13 8:1, 9–12 6:1).
- *  - Brelan (tous) : 30:1 ; brelan spécifique : 180:1.
- *  - Paire spécifique : 10:1 (au moins deux dés du numéro choisi).
- *  - Simple numéro : 1:1 pour un dé, 2:1 pour deux, 3:1 pour trois.
+ * Sic Bo (Phase 4c) : trois dés, mises classiques.
+ * Petit / Grand 1:1 (hors brelan), Somme précise, Brelan (tous 30:1, spécifique 180:1),
+ * Paire spécifique 10:1, Simple numéro 1:1 / 2:1 / 3:1.
  */
-export type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
-export type SicBoBetKey = 'small' | 'big' | 'sum' | 'tripleAny' | 'triple' | 'pair' | 'single';
+export type SicboDice = [number, number, number];
 
-export interface SicBoBets {
+export type SicboSpot =
+  | { type: 'small' }
+  | { type: 'big' }
+  | { type: 'anyTriple' }
+  | { type: 'sum'; value: number }
+  | { type: 'triple'; value: number }
+  | { type: 'pair'; value: number }
+  | { type: 'single'; value: number };
+
+export interface SicboBets {
   small: number;
   big: number;
-  /** Somme précise visée (4 à 17) et montant. */
-  sum: number;
-  sumAmount: number;
-  tripleAny: number;
-  /** Brelan spécifique (1 à 6) et montant. */
-  triple: number;
-  tripleAmount: number;
-  /** Paire spécifique (1 à 6) et montant. */
-  pair: number;
-  pairAmount: number;
-  /** Simple numéro (1 à 6) et montant. */
-  single: number;
-  singleAmount: number;
+  anyTriple: number;
+  sums: Record<number, number>;
+  triples: Record<number, number>;
+  pairs: Record<number, number>;
+  singles: Record<number, number>;
 }
 
-export const SICBO_CHIPS = [10, 20, 50, 100] as const;
-
+/** Cotes « pour 1 » des sommes (4 à 17). */
 export const SICBO_SUM_ODDS: Readonly<Record<number, number>> = {
-  4: 60, 5: 30, 6: 17, 7: 12, 8: 8, 9: 6, 10: 6, 11: 6, 12: 6, 13: 8, 14: 12, 15: 17, 16: 30, 17: 60,
+  4: 60,
+  5: 30,
+  6: 17,
+  7: 12,
+  8: 8,
+  9: 6,
+  10: 6,
+  11: 6,
+  12: 6,
+  13: 8,
+  14: 12,
+  15: 17,
+  16: 30,
+  17: 60,
 };
-export const SICBO_TRIPLE_ANY_ODDS = 30;
-export const SICBO_TRIPLE_ODDS = 180;
-export const SICBO_PAIR_ODDS = 10;
-export const SICBO_SINGLE_ODDS = [1, 1, 2, 3] as const; // index = nombre de dés montrant le numéro
 
-export function emptySicBoBets(): SicBoBets {
+export const SICBO_SMALL = 1;
+export const SICBO_BIG = 1;
+export const SICBO_ANY_TRIPLE = 30;
+export const SICBO_SPECIFIC_TRIPLE = 180;
+export const SICBO_PAIR = 10;
+export const SICBO_SINGLE_ODDS = [0, 1, 2, 3] as const;
+
+export function emptySicboBets(): SicboBets {
+  return { small: 0, big: 0, anyTriple: 0, sums: {}, triples: {}, pairs: {}, singles: {} };
+}
+
+export function cloneSicboBets(bets: SicboBets): SicboBets {
   return {
-    small: 0, big: 0, sum: 9, sumAmount: 0, tripleAny: 0, triple: 1, tripleAmount: 0, pair: 1, pairAmount: 0, single: 1, singleAmount: 0,
+    small: bets.small,
+    big: bets.big,
+    anyTriple: bets.anyTriple,
+    sums: { ...bets.sums },
+    triples: { ...bets.triples },
+    pairs: { ...bets.pairs },
+    singles: { ...bets.singles },
   };
 }
 
-export function cloneSicBoBets(bets: SicBoBets): SicBoBets {
-  return { ...bets };
+function recordSum(record: Record<number, number>): number {
+  return Object.values(record).reduce((s, v) => s + Math.max(0, v), 0);
 }
 
-export function sicBoAtRisk(bets: SicBoBets): number {
-  return bets.small + bets.big + bets.sumAmount + bets.tripleAny + bets.tripleAmount + bets.pairAmount + bets.singleAmount;
+export function sicboAtRisk(bets: SicboBets): number {
+  return bets.small + bets.big + bets.anyTriple + recordSum(bets.sums) + recordSum(bets.triples) + recordSum(bets.pairs) + recordSum(bets.singles);
 }
 
-export function addSicBoBet(bets: SicBoBets, key: SicBoBetKey, amount: number): SicBoBets {
-  const next = cloneSicBoBets(bets);
+export function spotKey(spot: SicboSpot): string {
+  return 'value' in spot ? `${spot.type}:${spot.value}` : spot.type;
+}
+
+export function spotAmount(bets: SicboBets, spot: SicboSpot): number {
+  if (spot.type === 'small') return bets.small;
+  if (spot.type === 'big') return bets.big;
+  if (spot.type === 'anyTriple') return bets.anyTriple;
+  const bucket = spot.type === 'sum' ? bets.sums : spot.type === 'triple' ? bets.triples : spot.type === 'pair' ? bets.pairs : bets.singles;
+  return bucket[spot.value] ?? 0;
+}
+
+export function addSicboBet(bets: SicboBets, spot: SicboSpot, amount: number): SicboBets {
   const add = Math.max(0, Math.round(amount));
-  switch (key) {
-    case 'small': next.small += add; break;
-    case 'big': next.big += add; break;
-    case 'sum': next.sumAmount += add; break;
-    case 'tripleAny': next.tripleAny += add; break;
-    case 'triple': next.tripleAmount += add; break;
-    case 'pair': next.pairAmount += add; break;
-    case 'single': next.singleAmount += add; break;
+  if (add <= 0) return cloneSicboBets(bets);
+  const next = cloneSicboBets(bets);
+  if (spot.type === 'small') next.small += add;
+  else if (spot.type === 'big') next.big += add;
+  else if (spot.type === 'anyTriple') next.anyTriple += add;
+  else {
+    const bucket = spot.type === 'sum' ? next.sums : spot.type === 'triple' ? next.triples : spot.type === 'pair' ? next.pairs : next.singles;
+    bucket[spot.value] = (bucket[spot.value] ?? 0) + add;
   }
   return next;
 }
 
-export function removeSicBoBet(bets: SicBoBets, key: SicBoBetKey, amount: number): SicBoBets {
-  const next = cloneSicBoBets(bets);
-  const take = Math.max(0, Math.round(amount));
-  switch (key) {
-    case 'small': next.small = Math.max(0, next.small - take); break;
-    case 'big': next.big = Math.max(0, next.big - take); break;
-    case 'sum': next.sumAmount = Math.max(0, next.sumAmount - take); break;
-    case 'tripleAny': next.tripleAny = Math.max(0, next.tripleAny - take); break;
-    case 'triple': next.tripleAmount = Math.max(0, next.tripleAmount - take); break;
-    case 'pair': next.pairAmount = Math.max(0, next.pairAmount - take); break;
-    case 'single': next.singleAmount = Math.max(0, next.singleAmount - take); break;
+export function clearSicboSpot(bets: SicboBets, spot: SicboSpot): SicboBets {
+  const next = cloneSicboBets(bets);
+  if (spot.type === 'small') next.small = 0;
+  else if (spot.type === 'big') next.big = 0;
+  else if (spot.type === 'anyTriple') next.anyTriple = 0;
+  else {
+    const bucket = spot.type === 'sum' ? next.sums : spot.type === 'triple' ? next.triples : spot.type === 'pair' ? next.pairs : next.singles;
+    delete bucket[spot.value];
   }
   return next;
 }
 
-export function rollSicBo(rng: Rng): [DieFace, DieFace, DieFace] {
-  const d = (): DieFace => (1 + randomInt(rng, 6)) as DieFace;
-  return [d(), d(), d()];
+export function rollSicboDice(rng: Rng): SicboDice {
+  return [1 + Math.floor(rng() * 6), 1 + Math.floor(rng() * 6), 1 + Math.floor(rng() * 6)];
 }
 
-export interface SicBoLine {
+export function sicboTotal(dice: SicboDice): number {
+  return dice[0] + dice[1] + dice[2];
+}
+
+export function isTriple(dice: SicboDice): boolean {
+  return dice[0] === dice[1] && dice[1] === dice[2];
+}
+
+export function sicboSpotLabel(spot: SicboSpot): string {
+  switch (spot.type) {
+    case 'small':
+      return 'Petit (4-10)';
+    case 'big':
+      return 'Grand (11-17)';
+    case 'anyTriple':
+      return 'Brelan (tous)';
+    case 'sum':
+      return `Somme ${spot.value}`;
+    case 'triple':
+      return `Brelan de ${spot.value}`;
+    case 'pair':
+      return `Paire de ${spot.value}`;
+    case 'single':
+      return `Simple ${spot.value}`;
+  }
+}
+
+/** Cote « pour 1 » d'une case pour un lancer donné (0 = perd). */
+export function sicboOdds(spot: SicboSpot, dice: SicboDice): number {
+  const total = sicboTotal(dice);
+  const triple = isTriple(dice);
+  switch (spot.type) {
+    case 'small':
+      return !triple && total >= 4 && total <= 10 ? 1 : 0;
+    case 'big':
+      return !triple && total >= 11 && total <= 17 ? 1 : 0;
+    case 'anyTriple':
+      return triple ? SICBO_ANY_TRIPLE : 0;
+    case 'sum':
+      return total === spot.value ? (SICBO_SUM_ODDS[spot.value] ?? 0) : 0;
+    case 'triple':
+      return dice[0] === spot.value && dice[1] === spot.value && dice[2] === spot.value ? SICBO_SPECIFIC_TRIPLE : 0;
+    case 'pair': {
+      if (spot.value < 1 || spot.value > 6) return 0;
+      const count = dice.filter((d) => d === spot.value).length;
+      return count >= 2 ? SICBO_PAIR : 0;
+    }
+    case 'single': {
+      if (spot.value < 1 || spot.value > 6) return 0;
+      const count = dice.filter((d) => d === spot.value).length;
+      return SICBO_SINGLE_ODDS[count] ?? 0;
+    }
+  }
+}
+
+export interface SicboLine {
   key: string;
   label: string;
   bet: number;
@@ -96,44 +180,44 @@ export interface SicBoLine {
   result: 'win' | 'lose';
 }
 
-export interface SicBoOutcome {
-  dice: [DieFace, DieFace, DieFace];
+export interface SicboOutcome {
+  dice: SicboDice;
   total: number;
-  isTriple: boolean;
-  lines: SicBoLine[];
+  triple: boolean;
+  lines: SicboLine[];
   staked: number;
   returned: number;
   net: number;
 }
 
-/** Évalue tous les paris pour un résultat de trois dés. Retour = mise × (1 + cote) si gagnant. */
-export function evaluateSicBo(bets: SicBoBets, dice: readonly [DieFace, DieFace, DieFace]): SicBoOutcome {
-  const [a, b, c] = dice;
-  const total = a + b + c;
-  const isTriple = a === b && b === c;
-  const lines: SicBoLine[] = [];
-  const push = (key: string, label: string, bet: number, win: boolean, oddsTo1: number) => {
-    if (bet <= 0) return;
-    lines.push({ key, label, bet, returned: win ? bet * (1 + oddsTo1) : 0, result: win ? 'win' : 'lose' });
-  };
-  push('small', 'Petit (4–10)', bets.small, !isTriple && total >= 4 && total <= 10, 1);
-  push('big', 'Grand (11–17)', bets.big, !isTriple && total >= 11 && total <= 17, 1);
-  const sumOdds = SICBO_SUM_ODDS[bets.sum] ?? 0;
-  push('sum', `Somme ${bets.sum}`, bets.sumAmount, sumOdds > 0 && total === bets.sum, sumOdds);
-  push('tripleAny', 'Brelan (tous)', bets.tripleAny, isTriple, SICBO_TRIPLE_ANY_ODDS);
-  push('triple', `Brelan de ${bets.triple}`, bets.tripleAmount, isTriple && a === bets.triple, SICBO_TRIPLE_ODDS);
-  const count = (n: number) => (a === n ? 1 : 0) + (b === n ? 1 : 0) + (c === n ? 1 : 0);
-  const pairHits = bets.pair >= 1 && bets.pair <= 6 ? count(bets.pair) : 0;
-  push('pair', `Paire de ${bets.pair}`, bets.pairAmount, pairHits >= 2, SICBO_PAIR_ODDS);
-  const singleHits = bets.single >= 1 && bets.single <= 6 ? count(bets.single) : 0;
-  push('single', `Simple ${bets.single}`, bets.singleAmount, singleHits >= 1, SICBO_SINGLE_ODDS[Math.min(3, singleHits)] ?? 0);
+export function resolveSicbo(bets: SicboBets, dice: SicboDice): SicboOutcome {
+  const allSpots: SicboSpot[] = [{ type: 'small' }, { type: 'big' }, { type: 'anyTriple' }];
+  for (let v = 4; v <= 17; v++) allSpots.push({ type: 'sum', value: v });
+  for (let v = 1; v <= 6; v++) {
+    allSpots.push({ type: 'triple', value: v });
+    allSpots.push({ type: 'pair', value: v });
+    allSpots.push({ type: 'single', value: v });
+  }
+  const lines: SicboLine[] = [];
+  for (const spot of allSpots) {
+    const bet = spotAmount(bets, spot);
+    if (bet <= 0) continue;
+    const odds = sicboOdds(spot, dice);
+    lines.push({
+      key: spotKey(spot),
+      label: sicboSpotLabel(spot),
+      bet,
+      returned: odds > 0 ? bet * (1 + odds) : 0,
+      result: odds > 0 ? 'win' : 'lose',
+    });
+  }
   const staked = lines.reduce((s, l) => s + l.bet, 0);
   const returned = lines.reduce((s, l) => s + l.returned, 0);
-  return { dice: [a, b, c], total, isTriple, lines, staked, returned, net: returned - staked };
+  return { dice, total: sicboTotal(dice), triple: isTriple(dice), lines, staked, returned, net: returned - staked };
 }
 
 export const SICBO_RULES =
-  'Trois dés sont lancés. Petit (somme 4–10) et Grand (somme 11–17) paient 1:1 mais perdent sur un brelan. ' +
-  'Somme précise : 4 ou 17 → 60:1, 5 ou 16 → 30:1, 6 ou 15 → 17:1, 7 ou 14 → 12:1, 8 ou 13 → 8:1, 9 à 12 → 6:1. ' +
-  'Brelan (tous) 30:1, brelan précis 180:1, paire précise 10:1, simple numéro 1:1 (un dé), 2:1 (deux dés), 3:1 (trois dés). ' +
-  'Chaque pari gagnant rend la mise plus le gain.';
+  'Trois dés à six faces. Petit (somme 4 à 10) et Grand (somme 11 à 17) paient 1:1, mais perdent sur un brelan. ' +
+  'Somme exacte : 4 ou 17 → 60:1, 5 ou 16 → 30:1, 6 ou 15 → 17:1, 7 ou 14 → 12:1, 8 ou 13 → 8:1, 9 à 12 → 6:1. ' +
+  'Brelan (n’importe lequel) 30:1, brelan précis 180:1. Paire précise (au moins deux dés identiques) 10:1. ' +
+  'Simple numéro : 1:1 si le numéro sort une fois, 2:1 deux fois, 3:1 trois fois. Chaque gain rend la mise plus le gain.';
