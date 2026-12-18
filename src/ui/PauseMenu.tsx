@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { audio } from '../audio';
-import { QUALITY_ORDER, QUALITY_PRESETS } from '../config/settings';
+import { QUALITY_MODE_ORDER, QUALITY_PRESETS, type QualityMode } from '../config/settings';
 import { useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
@@ -8,6 +8,8 @@ import ChallengesPanel from './arcade/ChallengesPanel';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
+  const qualityMode = useGameStore((s) => s.qualityMode);
+  const perfVisible = useGameStore((s) => s.perfVisible);
   const isTouch = useGameStore((s) => s.isTouch);
   const muted = useWallet((s) => s.muted);
   const [showChallenges, setShowChallenges] = useState(false);
@@ -39,23 +41,35 @@ export default function PauseMenu() {
         <section className="pause-section">
           <h3>Qualité graphique</h3>
           <div className="quality-grid" role="radiogroup" aria-label="Qualité graphique">
-            {QUALITY_ORDER.map((level) => (
-              <button
-                key={level}
-                type="button"
-                role="radio"
-                aria-checked={quality === level}
-                className={`quality-btn${quality === level ? ' is-active' : ''}`}
-                onClick={() => useGameStore.getState().setQuality(level)}
-              >
-                {QUALITY_PRESETS[level].label}
-              </button>
-            ))}
+            {QUALITY_MODE_ORDER.map((mode) => {
+              const label = mode === 'auto' ? 'Auto' : QUALITY_PRESETS[mode as Exclude<QualityMode, 'auto'>].label;
+              const active = qualityMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  className={`quality-btn${active ? ' is-active' : ''}`}
+                  onClick={() => useGameStore.getState().setQualityMode(mode)}
+                >
+                  {mode === 'auto' ? `Auto (${QUALITY_PRESETS[quality].label})` : label}
+                </button>
+              );
+            })}
           </div>
           <p className="pause-hint">
-            La qualité s’applique immédiatement : reflets au sol, ombres et bloom s’adaptent à la puissance de
-            l’appareil.
+            Auto baisse le palier si les images ralentissent. Le changement est immédiat : ombres, reflets, bloom et
+            résolution s’adaptent sans recharger la scène.
           </p>
+          <button
+            type="button"
+            className={`btn btn--ghost quality-btn${perfVisible ? ' is-active' : ''}`}
+            aria-pressed={perfVisible}
+            onClick={() => useGameStore.getState().setPerfVisible(!perfVisible)}
+          >
+            Diagnostic perf : {perfVisible ? 'affiché' : 'masqué'}
+          </button>
         </section>
 
         <section className="pause-section">

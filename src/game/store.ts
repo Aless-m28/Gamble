@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { detectDefaultQuality, isTouchDevice, type QualityLevel } from '../config/settings';
+import { detectDefaultQuality, isTouchDevice, loadQualityMode, saveQualityMode, type QualityLevel, type QualityMode } from '../config/settings';
 import type { RoomZone } from '../data/rooms';
 import type { TableInfo } from '../three/scenes/rooms/types';
 
@@ -20,6 +20,10 @@ export interface GameUiState {
   panel: PanelId;
   prompt: InteractionPrompt | null;
   quality: QualityLevel;
+  /** Mode choisi : « auto » (adaptatif) ou un palier fixe. */
+  qualityMode: QualityMode;
+  /** Panneau de diagnostic des performances visible (aussi via ?perf=1). */
+  perfVisible: boolean;
   isTouch: boolean;
   pointerLocked: boolean;
   error: string | null;
@@ -38,6 +42,10 @@ export interface GameUiState {
   closePanel: () => void;
   setPrompt: (prompt: InteractionPrompt | null) => void;
   setQuality: (quality: QualityLevel) => void;
+  /** Baisse/remonte automatique : change le palier sans quitter le mode Auto. */
+  setAutoQuality: (quality: QualityLevel) => void;
+  setQualityMode: (mode: QualityMode) => void;
+  setPerfVisible: (visible: boolean) => void;
   setPointerLocked: (locked: boolean) => void;
   setError: (error: string | null) => void;
   startGameLoading: () => void;
@@ -46,6 +54,10 @@ export interface GameUiState {
   closePhase4: () => void;
 }
 
+const initialQualityMode: QualityMode = loadQualityMode('auto');
+const initialPerfVisible =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('perf');
+
 export const useGameStore = create<GameUiState>((set, get) => ({
   screen: 'menu',
   loadingProgress: 0,
@@ -53,7 +65,9 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   paused: false,
   panel: null,
   prompt: null,
-  quality: detectDefaultQuality(),
+  quality: initialQualityMode === 'auto' ? detectDefaultQuality() : initialQualityMode,
+  qualityMode: initialQualityMode,
+  perfVisible: initialPerfVisible,
   isTouch: isTouchDevice(),
   pointerLocked: false,
   error: null,
@@ -77,7 +91,17 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     if (current?.id === prompt?.id && current?.label === prompt?.label) return;
     set({ prompt });
   },
-  setQuality: (quality) => set({ quality }),
+  setQuality: (quality) => {
+    saveQualityMode(quality);
+    set({ quality, qualityMode: quality });
+  },
+  setAutoQuality: (quality) => set({ quality }),
+  setQualityMode: (mode) => {
+    saveQualityMode(mode);
+    if (mode === 'auto') set({ qualityMode: 'auto' });
+    else set({ qualityMode: mode, quality: mode });
+  },
+  setPerfVisible: (perfVisible) => set({ perfVisible }),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),
   setError: (error) => set({ error }),
   startGameLoading: () => set({ loadingProgress: 0, loadingLabel: 'Préparation du casino…' }),

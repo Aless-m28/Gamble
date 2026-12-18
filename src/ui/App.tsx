@@ -15,6 +15,7 @@ import Hud from './Hud';
 import MainMenu from './MainMenu';
 import MapModal from './MapModal';
 import PauseMenu from './PauseMenu';
+import PerfOverlay from './PerfOverlay';
 import Phase4Modal from './Phase4Modal';
 import SlotGame from './slot/SlotGame';
 import TableGame from './table/TableGame';
@@ -29,6 +30,7 @@ export default function App() {
   const phase4 = useGameStore((s) => s.phase4);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
+  const perfVisible = useGameStore((s) => s.perfVisible);
   const error = useGameStore((s) => s.error);
   const inMachine = useSlotStore((s) => s.machineId !== null);
   const inTable = useTableStore((s) => s.tableId !== null);
@@ -66,6 +68,7 @@ export default function App() {
             table: () => useTableStore.getState(),
             enterTable: (id: string) => useTableStore.getState().enterTable(id),
             leaveTable: () => useTableStore.getState().leaveTable(),
+            slotDebug: () => instance.getSlotDebug(),
           };
         }
         setGameReady(true);
@@ -162,6 +165,7 @@ export default function App() {
             />
           )}
           {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
+          {perfVisible && <PerfOverlay />}
         </>
       )}
     </div>

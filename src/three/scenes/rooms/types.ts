@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { AABB } from '../../../game/systems/CollisionSystem';
+import type { QualityRuntime } from '../../../config/settings';
 import type { PlayableGameKind } from '../../../data/tables';
 import type { RouletteSpin } from './props';
 import type { SlotMachine } from '../../models/SlotMachine';
@@ -34,6 +35,12 @@ export interface HallBuild {
   machines: SlotMachine[];
   tableGames: TableGames3D;
   roulettes: Array<RouletteSpin & { tableId?: string }>;
+  /** Projecteur qui porte la shadow map unique du casino (hall). */
+  shadowLight: THREE.SpotLight | null;
+  /** Nombre de maillages par zone après fusion statique (diagnostic). */
+  meshCounts: Record<string, number>;
+  /** Applique les options de qualité sans reconstruire la scène. */
+  setQuality: (runtime: QualityRuntime) => void;
   update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;
   dispose: () => void;
 }

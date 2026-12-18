@@ -1,6 +1,14 @@
 /** Paramètres globaux du jeu : qualité graphique, joueur, contrôles. */
 
 export type QualityLevel = 'low' | 'medium' | 'high' | 'ultra';
+/** Mode de qualité : un palier fixe, ou « auto » qui s'adapte au temps de frame. */
+export type QualityMode = 'auto' | QualityLevel;
+
+/** Réglages de qualité appliqués à la volée à la scène déjà construite. */
+export interface QualityRuntime {
+  floorReflection: boolean;
+  reflectionInterval: number;
+}
 
 export interface QualityPreset {
   label: string;
@@ -10,8 +18,12 @@ export interface QualityPreset {
   shadowMapSize: number;
   bloom: boolean;
   bloomStrength: number;
+  /** Échelle de résolution du bloom par rapport à l'écran (0.5 = demi-résolution). */
+  bloomScale: number;
   floorReflection: boolean;
   reflectionSize: number;
+  /** Une frame sur N maximum est rendue dans le miroir du sol (1 = chaque frame). */
+  reflectionInterval: number;
   envIntensity: number;
   maxTouchLookSpeed: number;
 }
@@ -19,40 +31,46 @@ export interface QualityPreset {
 export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
   low: {
     label: 'Faible',
-    pixelRatio: 1,
+    pixelRatio: 0.8,
     antialias: false,
     shadows: false,
     shadowMapSize: 512,
     bloom: false,
     bloomStrength: 0.16,
+    bloomScale: 0.4,
     floorReflection: false,
     reflectionSize: 256,
+    reflectionInterval: 8,
     envIntensity: 0.62,
     maxTouchLookSpeed: 1,
   },
   medium: {
     label: 'Moyenne',
-    pixelRatio: 1.25,
+    pixelRatio: 1,
     antialias: true,
     shadows: false,
     shadowMapSize: 1024,
     bloom: true,
     bloomStrength: 0.19,
+    bloomScale: 0.45,
     floorReflection: false,
     reflectionSize: 256,
+    reflectionInterval: 4,
     envIntensity: 0.7,
     maxTouchLookSpeed: 1,
   },
   high: {
     label: 'Élevée',
-    pixelRatio: 1.6,
+    pixelRatio: 1.5,
     antialias: true,
     shadows: true,
     shadowMapSize: 1024,
     bloom: true,
     bloomStrength: 0.23,
+    bloomScale: 0.5,
     floorReflection: true,
     reflectionSize: 512,
+    reflectionInterval: 2,
     envIntensity: 0.78,
     maxTouchLookSpeed: 1,
   },
@@ -64,14 +82,52 @@ export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
     shadowMapSize: 2048,
     bloom: true,
     bloomStrength: 0.27,
+    bloomScale: 0.5,
     floorReflection: true,
-    reflectionSize: 1024,
+    reflectionSize: 512,
+    reflectionInterval: 1,
     envIntensity: 0.86,
     maxTouchLookSpeed: 1,
   },
 };
 
 export const QUALITY_ORDER: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
+export const QUALITY_MODE_ORDER: QualityMode[] = ['auto', 'low', 'medium', 'high', 'ultra'];
+
+/** Qualité « maximale » utilisée pour construire la scène une seule fois (tout est créé, puis activé/désactivé à la volée). */
+export const BUILD_PRESET: QualityPreset = {
+  ...QUALITY_PRESETS.high,
+  shadows: true,
+  floorReflection: true,
+  reflectionSize: 512,
+  pixelRatio: 1.5,
+};
+
+/** Réglages persistés (qualité choisie). */
+const SETTINGS_STORAGE_KEY = 'royale-casino:v2:settings';
+
+export function loadQualityMode(fallback: QualityMode = 'auto'): QualityMode {
+  if (typeof localStorage === 'undefined') return fallback;
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as { qualityMode?: string };
+    const mode = parsed.qualityMode;
+    if (mode === 'auto' || mode === 'low' || mode === 'medium' || mode === 'high' || mode === 'ultra') return mode;
+  } catch {
+    // stockage indisponible : on garde la valeur par défaut
+  }
+  return fallback;
+}
+
+export function saveQualityMode(mode: QualityMode): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ qualityMode: mode }));
+  } catch {
+    // stockage indisponible ou plein : sans conséquence
+  }
+}
 
 /** Contrôles du joueur (unités : mètres, secondes). */
 export const PLAYER = {
