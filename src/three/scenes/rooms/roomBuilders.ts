@@ -126,25 +126,8 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   addChandelierAt(kit, 0, 14, 1.7, 3);
   addChandelierAt(kit, 0, 20, 1.1, 2);
 
-  // Éclairage : projecteur principal (ombres en qualité Élevée/Ultra) + comptoir + lustres.
-  const hemiSpot = new THREE.SpotLight(0xfff3e2, 62, 28, 0.95, 0.85, 1.9);
-  hemiSpot.position.set(0, H - 1.0, 9);
-  hemiSpot.target.position.set(0, 0, 10);
-  kit.add(hemiSpot);
-  kit.add(hemiSpot.target);
-  if (kit.preset.shadows) {
-    hemiSpot.castShadow = true;
-    hemiSpot.shadow.mapSize.set(kit.preset.shadowMapSize, kit.preset.shadowMapSize);
-    hemiSpot.shadow.camera.near = 1;
-    hemiSpot.shadow.camera.far = 18;
-    hemiSpot.shadow.bias = -0.0012;
-    hemiSpot.shadow.radius = 3;
-  }
-  const deskSpot = new THREE.SpotLight(0xffe8cc, 34, 14, 0.8, 0.9, 2);
-  deskSpot.position.set(0, H - 1.2, 20.2);
-  deskSpot.target.position.set(0, 0, 20.6);
-  kit.add(deskSpot);
-  kit.add(deskSpot.target);
+  // Éclairage : le projecteur à ombres et le comptoir sont fournis par l'enveloppe
+  // (un seul projecteur dans tout le casino) ; ici, deux lumières ponctuelles.
   kit.pointLight(0xfff0dc, 6.2, 22, 0, H - 2.9, 8);
   kit.pointLight(0xfff0dc, 6.6, 24, 0, H - 2.9, 14);
   kit.pointLight(0xfff0dc, 4.4, 16, 0, H - 2.9, 20, { onlyHigh: true });
@@ -203,10 +186,11 @@ function buildSlotsRoom(kit: SceneKit, room: RoomDef): void {
       {
         position: placement.position,
         rotationY: placement.rotationY,
-        light: kit.preset.shadows,
+        light: false,
       },
       mats,
     );
+    machine.group.userData.dynamic = true;
     kit.add(machine.group);
     kit.machines.push(machine);
     kit.obstacleAt(placement.position[0], placement.position[1], 0.72, 0.72);
@@ -224,7 +208,7 @@ function buildSlotsRoom(kit: SceneKit, room: RoomDef): void {
 
   // Ambiance lumineuse néon.
   kit.pointLight(0xff6f9c, 7.5, 28, -30, 5.2, -13.5);
-  kit.pointLight(0xffd9e6, 5, 20, -30, 5.2, -23, { onlyHigh: true });
+  kit.pointLight(0xffd9e6, 5, 20, -30, 5.2, -23);
   kit.pointLight(0x9fd0ff, 4.5, 18, -30, 4.6, -6.5, { onlyHigh: true });
 }
 
@@ -247,7 +231,7 @@ function buildBlackjackRoom(kit: SceneKit, room: RoomDef): void {
   addBench(kit, -19.2, -8.6, Math.PI / 2, 2.4);
   kit.obstacleAt(-19.2, -8.6, 0.36, 1.28);
   kit.pointLight(0xd8ffe8, 5.6, 20, -15.5, 5.4, -14);
-  kit.pointLight(0xd8ffe8, 4.2, 16, -15.5, 5.4, -21, { onlyHigh: true });
+  kit.pointLight(0xd8ffe8, 4.2, 16, -15.5, 5.4, -21);
 }
 
 // ============================================================ POKER
@@ -267,7 +251,7 @@ function buildPokerRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, -10.2, -26.0, 9);
   addPlanter(kit, -2.8, -26.0, 10);
   kit.pointLight(0xcfe2ff, 5.6, 20, -6.5, 5.4, -14);
-  kit.pointLight(0xcfe2ff, 4.2, 16, -6.5, 5.4, -21, { onlyHigh: true });
+  kit.pointLight(0xcfe2ff, 4.2, 16, -6.5, 5.4, -21);
 }
 
 // ============================================================ ROULETTE
@@ -287,7 +271,7 @@ function buildRouletteRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, -1.2, -26.0, 11);
   addPlanter(kit, 7.2, -26.0, 12);
   kit.pointLight(0xffe0c8, 6.2, 22, 3, 5.0, -12);
-  kit.pointLight(0xffd2b8, 4.6, 18, 3, 5.2, -21, { onlyHigh: true });
+  kit.pointLight(0xffd2b8, 4.6, 18, 3, 5.2, -21);
 }
 
 // ============================================================ CRAPS
@@ -312,7 +296,7 @@ function buildCrapsRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, 8.95, -26.0, 13);
   addPlanter(kit, 16.1, -5.2, 14);
   kit.pointLight(0xd8fbff, 5.6, 20, 12.5, 5.4, -14);
-  kit.pointLight(0xd8fbff, 4.2, 16, 12.5, 5.4, -22, { onlyHigh: true });
+  kit.pointLight(0xd8fbff, 4.2, 16, 12.5, 5.4, -22);
 }
 
 // ============================================================ TOURNOIS
@@ -368,7 +352,7 @@ function buildTournamentsRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, 17.9, -25.8, 15);
   addPlanter(kit, 29.1, -25.8, 16);
   kit.pointLight(0xe4d4ff, 6.2, 26, 23.5, 5.4, -14.5);
-  kit.pointLight(0xd9b8ff, 5, 18, 23.5, 5.3, -22, { onlyHigh: true });
+  kit.pointLight(0xd9b8ff, 5, 18, 23.5, 5.3, -22);
 }
 
 // ============================================================ SALON VIP
@@ -427,7 +411,7 @@ function buildVipRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, 30.8, -8.6, 17);
   addPlanter(kit, 39.2, -8.6, 18);
   kit.pointLight(0xffe6c8, 6.6, 22, 35, 4.9, -13);
-  kit.pointLight(0xffd9b0, 4.8, 16, 35, 5.2, -21, { onlyHigh: true });
+  kit.pointLight(0xffd9b0, 4.8, 16, 35, 5.2, -21);
 }
 
 // ============================================================ BAR LE ROYALE
@@ -548,7 +532,7 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, 16.9, 4.2, 19);
   addPlanter(kit, 39.1, 20.8, 20);
   kit.pointLight(0xffc98a, 6.4, 24, 32.5, 4.4, 12);
-  kit.pointLight(0xffd4a8, 4.2, 18, 21, 4.4, 12, { onlyHigh: true });
+  kit.pointLight(0xffd4a8, 4.2, 18, 21, 4.4, 12);
 }
 
 // ============================================================ ESPACE SOCIAL
@@ -596,7 +580,7 @@ function buildSocialRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, -39.1, 20.7, 24);
 
   kit.pointLight(0xffd9b0, 6.4, 28, -28, 5.0, 12);
-  kit.pointLight(0xffd9b0, 3.8, 16, -34.3, 4.4, 9.0, { onlyHigh: true });
+  kit.pointLight(0xffd9b0, 3.8, 16, -34.3, 4.4, 9.0);
   kit.pointLight(0xffd9b0, 3.8, 16, -21.7, 4.4, 17.5, { onlyHigh: true });
 }
 
