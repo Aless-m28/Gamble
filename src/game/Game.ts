@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { QUALITY_PRESETS, type QualityLevel, type QualityPreset } from '../config/settings';
 import { useWallet } from '../economy/walletStore';
+import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
 import { createRenderer } from '../three/core/Renderer';
 import { MaterialLibrary } from '../three/materials/MaterialLibrary';
 import type { SlotMachine } from '../three/models/SlotMachine';
-import { buildHall, type HallBuild } from '../three/scenes/HallScene';
+import { buildHall, type HallBuild, type Interactable } from '../three/scenes/HallScene';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
 import { useGameStore } from './store';
@@ -61,6 +62,7 @@ export class Game {
   private resizeQueued = false;
 
   private slotMachineId: string | null = null;
+  private lastZone: RoomZone | null = null;
   private camBlend = 0;
   private lastFov = HALL_FOV;
   private readonly hallPos = new THREE.Vector3();
@@ -168,7 +170,8 @@ export class Game {
     // PlayerController remet toujours la caméra sur la tête du joueur ; le mélange
     // vers la caméra de la machine est appliqué ensuite.
     this.player.update(dt, this.inputManager, this.collision, controlsActive);
-    this.hall.update(dt, this.elapsed);
+    this.hall.update(dt, this.elapsed, this.player.position.x, this.player.position.y);
+    this.updateRoomIndicator();
 
     if (controlsActive) {
       const target = findInteractable(this.camera, this.hall.interactables);
@@ -183,9 +186,27 @@ export class Game {
     this.postfx.render();
   };
 
-  private interact(target: (typeof this.hall.interactables)[number] | null): void {
-    if (!target?.machineId) return;
-    useSlotStore.getState().enterMachine(target.machineId);
+  private interact(target: Interactable | null): void {
+    if (!target) return;
+    if (target.machineId) {
+      useSlotStore.getState().enterMachine(target.machineId);
+      return;
+    }
+    if (target.table) {
+      useGameStore.getState().openPhase4(target.table);
+      this.inputManager.exitPointerLock();
+    }
+  }
+
+  /** Met à jour le nom de la salle affiché dans le HUD et l'aiguille de la boussole. */
+  private updateRoomIndicator(): void {
+    const zone = getZoneAt(this.player.position.x, this.player.position.y);
+    if (zone !== this.lastZone) {
+      this.lastZone = zone;
+      useGameStore.getState().setRoom(zone);
+    }
+    const deg = THREE.MathUtils.radToDeg(this.player.yaw);
+    document.documentElement.style.setProperty('--compass-rot', `${deg.toFixed(1)}deg`);
   }
 
   // ============================================================ MACHINES À SOUS
@@ -298,7 +319,8 @@ export class Game {
   // ============================================================ ENTRÉES / PANNEAUX
   private syncInputEnabled(): void {
     const s = useGameStore.getState();
-    const enabled = s.screen === 'playing' && !s.paused && s.panel === null && this.slotMachineId === null;
+    const enabled =
+      s.screen === 'playing' && !s.paused && s.panel === null && s.phase4 === null && this.slotMachineId === null;
     if (enabled === this.active) return;
     this.active = enabled;
     this.inputManager.setEnabled(enabled);
@@ -310,6 +332,10 @@ export class Game {
 
   private handleEscape(): void {
     const store = useGameStore.getState();
+    if (store.phase4) {
+      this.closePhase4();
+      return;
+    }
     if (store.panel === 'pause') {
       this.resume();
       return;
@@ -330,6 +356,12 @@ export class Game {
     } else {
       this.closePanelAndResume();
     }
+  }
+
+  /** Ferme la fiche « Phase 4 » et rend la main au joueur. */
+  closePhase4(): void {
+    useGameStore.getState().closePhase4();
+    if (!isCoarsePointer()) this.inputManager.requestPointerLock();
   }
 
   /** Ferme le panneau courant et rend la main au joueur (verrouille la souris sur PC). */
@@ -359,6 +391,8 @@ export class Game {
   resetPlayer(): void {
     useSlotStore.getState().leaveMachine();
     this.player.reset();
+    this.lastZone = null;
+    this.updateRoomIndicator();
   }
 
   /** État du joueur (position, orientation) — utilisé par les outils de développement. */
@@ -366,12 +400,31 @@ export class Game {
     return { x: this.player.position.x, z: this.player.position.y, yaw: this.player.yaw, pitch: this.player.pitch };
   }
 
+  /** Téléporte le joueur dans une salle (plan du casino), à son point d'arrivée. */
+  teleportToRoom(roomId: RoomId): void {
+    const slot = useSlotStore.getState();
+    if (slot.machineId) slot.leaveMachine();
+    const spawn = getRoom(roomId).spawn;
+    this.player.setPose(spawn.x, spawn.z, spawn.yaw, 0);
+    this.lastZone = null;
+    this.updateRoomIndicator();
+  }
+
+  /** Salle (ou couloir) où se trouve le joueur. */
+  getRoomId(): RoomZone | null {
+    return getZoneAt(this.player.position.x, this.player.position.y);
+  }
+
+  /** Liste des identifiants de salles (outils de développement). */
+  getRoomIds(): RoomId[] {
+    return ROOM_LIST.map((r) => r.id);
+  }
+
   /** Place le joueur à une position et une orientation données (outils de développement). */
   teleport(x: number, z: number, yaw: number, pitch = 0): void {
-    this.player.position.set(x, z);
-    this.player.yaw = yaw;
-    this.player.pitch = pitch;
-    this.player.update(0.016, this.inputManager, this.collision, false);
+    this.player.setPose(x, z, yaw, pitch);
+    this.lastZone = null;
+    this.updateRoomIndicator();
   }
 
   /** Donne accès au gestionnaire d'entrées pour les contrôles tactiles. */
