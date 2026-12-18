@@ -98,27 +98,45 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   const ceilingMat = kit.mat({ color: 0x0d0b12, roughness: 0.92, metalness: 0.08 });
 
   // ---------------------------------------------------------------- SOLS
-  // Reflets temps réel (qualité Élevée / Ultra) dans le couloir et le hall.
+  // Reflets temps réel dans le couloir et le hall : toujours construits, puis
+  // activés/désactivés à la volée selon la qualité (aucune reconstruction).
   const reflectors: Reflector[] = [];
-  if (kit.preset.floorReflection) {
-    const addReflector = (w: number, d: number, x: number, z: number, zones: string[]) => {
-      const geo = kit.geo(new THREE.PlaneGeometry(w, d));
-      const r = new Reflector(geo, {
-        clipBias: 0.003,
-        textureWidth: kit.preset.reflectionSize,
-        textureHeight: kit.preset.reflectionSize,
-        color: 0x3a3e46,
-        multisample: kit.preset.antialias ? 4 : 0,
-      });
-      r.rotation.x = -Math.PI / 2;
-      r.position.set(x, 0.002, z);
-      kit.add(r);
-      reflectors.push(r);
-      kit.reflectorsByZone.push({ zones, object: r });
-    };
-    addReflector(CORRIDOR.maxX - CORRIDOR.minX, CORRIDOR.maxZ - CORRIDOR.minZ, 0, 0, ['corridor']);
-    addReflector(32, 19, 0, 12.5, ['hall']);
-  }
+  const addReflector = (w: number, d: number, x: number, z: number, zones: string[]) => {
+    const geo = kit.geo(new THREE.PlaneGeometry(w, d));
+    const r = new Reflector(geo, {
+      clipBias: 0.003,
+      textureWidth: kit.preset.reflectionSize,
+      textureHeight: kit.preset.reflectionSize,
+      color: 0x3a3e46,
+      multisample: 0,
+    });
+    r.rotation.x = -Math.PI / 2;
+    r.position.set(x, 0.002, z);
+    r.userData.dynamic = true;
+    r.visible = false;
+    kit.add(r);
+    reflectors.push(r);
+    kit.reflectorsByZone.push({ zones, object: r });
+  };
+  addReflector(CORRIDOR.maxX - CORRIDOR.minX, CORRIDOR.maxZ - CORRIDOR.minZ, 0, 0, ['corridor']);
+  addReflector(32, 19, 0, 12.5, ['hall']);
+
+  // Éclairage d'ensemble du hall : un projecteur qui projette les ombres.
+  // Une seule shadow map dans tout le casino, mise à jour uniquement quand
+  // la qualité change (ombres statiques).
+  const hallSpot = new THREE.SpotLight(0xfff3e2, 62, 28, 0.95, 0.85, 1.9);
+  hallSpot.name = 'HallShadowSpot';
+  hallSpot.position.set(0, H - 1.0, 9);
+  hallSpot.target.position.set(0, 0, 10);
+  hallSpot.castShadow = true;
+  hallSpot.shadow.mapSize.set(kit.preset.shadowMapSize, kit.preset.shadowMapSize);
+  hallSpot.shadow.camera.near = 1;
+  hallSpot.shadow.camera.far = 18;
+  hallSpot.shadow.bias = -0.0012;
+  hallSpot.shadow.radius = 3;
+  kit.add(hallSpot);
+  kit.add(hallSpot.target);
+  kit.extras.push({ dispose: () => hallSpot.dispose() });
 
   const floorGeos: THREE.PlaneGeometry[] = [];
   for (const room of ROOM_LIST) {
@@ -145,10 +163,8 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
       corridorFloorMat.map = map;
       kit.track(map);
     }
-    if (kit.preset.floorReflection) {
-      corridorFloorMat.transparent = true;
-      corridorFloorMat.opacity = 0.94;
-    }
+    corridorFloorMat.transparent = true;
+    corridorFloorMat.opacity = 0.94;
     const geo = kit.geo(new THREE.PlaneGeometry(CORRIDOR.maxX - CORRIDOR.minX, CORRIDOR.maxZ - CORRIDOR.minZ));
     const corridorFloor = new THREE.Mesh(geo, corridorFloorMat);
     corridorFloor.rotation.x = -Math.PI / 2;
@@ -322,8 +338,6 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   addBench(kit, 29.4, -2.45, 0, 2.4);
   kit.obstacle(28.2, 30.6, -2.78, -2.1);
 
-  // Lumière hémisphérique globale (toutes les salles).
-  kit.add(new THREE.HemisphereLight(0xe6ecff, 0x211a24, 0.36));
   void renderer;
 
   // Les lumières du couloir sont rangées dans les extras pour l'animation (voir HallScene).
@@ -333,4 +347,6 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     },
   });
   kit.corridorLights = corridorLights;
+  const hemi = new THREE.HemisphereLight(0xe6ecff, 0x211a24, 0.36);
+  kit.add(hemi);
 }
