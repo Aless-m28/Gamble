@@ -32,6 +32,9 @@ jobs:
       - name: Vérifier les types
         run: npm run typecheck
 
+      - name: Lancer les tests unitaires
+        run: npm test
+
       - name: Construire le site
         run: npx vite build
 

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { detectDefaultQuality, isTouchDevice, type QualityLevel } from '../config/settings';
 
 export type Screen = 'menu' | 'playing';
-export type PanelId = 'credits' | 'slot' | 'pause' | null;
+export type PanelId = 'credits' | 'pause' | null;
 
 export interface InteractionPrompt {
   id: string;
@@ -16,7 +16,6 @@ export interface GameUiState {
   loadingLabel: string;
   paused: boolean;
   panel: PanelId;
-  selectedMachineId: string | null;
   prompt: InteractionPrompt | null;
   quality: QualityLevel;
   isTouch: boolean;
@@ -44,7 +43,6 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   loadingLabel: 'Préparation du hall…',
   paused: false,
   panel: null,
-  selectedMachineId: null,
   prompt: null,
   quality: detectDefaultQuality(),
   isTouch: isTouchDevice(),
@@ -59,7 +57,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     set((s) => ({
       paused,
       // La pause n'ouvre le menu que si aucun panneau n'est déjà ouvert.
-      panel: paused ? (s.panel === 'slot' || s.panel === 'credits' ? s.panel : 'pause') : null,
+      panel: paused ? (s.panel === 'credits' ? s.panel : 'pause') : null,
     })),
   openPanel: (panel) => set({ panel, paused: panel !== null }),
   closePanel: () => set({ panel: null, paused: false }),
