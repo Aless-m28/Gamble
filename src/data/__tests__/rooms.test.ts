@@ -233,15 +233,15 @@ describe('données des tables et objets interactifs', () => {
   });
 
   it('les tables encore fermées annoncent le nom, la règle et la Phase 4', () => {
-    const table = tablesInRoom('poker')[0]!;
+    const table = tablesInRoom('tournaments')[0]!;
     const label = tablePromptLabel(table);
     expect(label).toContain(table.name);
     expect(label).toContain(table.rules);
     expect(label).toContain('Phase 4');
   });
 
-  it('les tables jouables (roulette, blackjack, baccarat) ouvrent le jeu', () => {
-    for (const room of ['roulette', 'blackjack', 'vip'] as const) {
+  it('les tables jouables (roulette, blackjack, baccarat, poker, craps) ouvrent le jeu', () => {
+    for (const room of ['roulette', 'blackjack', 'vip', 'poker', 'craps'] as const) {
       for (const table of tablesInRoom(room)) {
         expect(isPlayableTable(table), table.id).toBe(true);
         expect(playableKind(table), table.id).not.toBeNull();
@@ -250,8 +250,10 @@ describe('données des tables et objets interactifs', () => {
         expect(label, table.id).not.toContain('Phase 4');
       }
     }
-    for (const table of [...tablesInRoom('poker'), ...tablesInRoom('craps')]) {
-      expect(isPlayableTable(table), table.id).toBe(false);
+    for (const room of ['tournaments', 'bar', 'social'] as const) {
+      for (const table of tablesInRoom(room)) {
+        expect(isPlayableTable(table), table.id).toBe(false);
+      }
     }
   });
 });
