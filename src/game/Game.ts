@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { QUALITY_PRESETS, type QualityLevel, type QualityPreset } from '../config/settings';
+import { useWallet } from '../economy/walletStore';
+import { useSlotStore } from '../slots/slotStore';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
 import { createRenderer } from '../three/core/Renderer';
 import { MaterialLibrary } from '../three/materials/MaterialLibrary';
+import type { SlotMachine } from '../three/models/SlotMachine';
 import { buildHall, type HallBuild } from '../three/scenes/HallScene';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
@@ -11,6 +14,9 @@ import { useGameStore } from './store';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
 import { PlayerController } from './systems/PlayerController';
+
+const HALL_FOV = 68;
+const MACHINE_FOV = 63;
 
 // Laisse le navigateur peindre l'écran de chargement. Le délai de secours évite
 // qu'un onglet en arrière-plan (où requestAnimationFrame est suspendu) bloque le démarrage.
@@ -26,10 +32,13 @@ const nextFrame = (): Promise<void> =>
     window.setTimeout(finish, 60);
   });
 
+const tempMatrix = new THREE.Matrix4();
+const tempUp = new THREE.Vector3(0, 1, 0);
+
 /**
  * Moteur du jeu : assemble le renderer, la scène du hall, le joueur, les entrées,
- * le post-processing et la boucle de rendu. L'interface React pilote le moteur
- * via le store Zustand et `engineBridge`.
+ * le post-processing et la boucle de rendu. Il gère aussi la caméra de jeu des
+ * machines à sous (transition hall ↔ machine et animation des rouleaux).
  */
 export class Game {
   private readonly renderer: THREE.WebGLRenderer;
@@ -49,8 +58,19 @@ export class Game {
   private elapsed = 0;
   private active = false;
   private disposed = false;
-  private readonly unsubscribe: () => void;
   private resizeQueued = false;
+
+  private slotMachineId: string | null = null;
+  private camBlend = 0;
+  private lastFov = HALL_FOV;
+  private readonly hallPos = new THREE.Vector3();
+  private readonly hallQuat = new THREE.Quaternion();
+  private readonly machinePos = new THREE.Vector3();
+  private readonly machineQuat = new THREE.Quaternion();
+
+  private readonly unsubscribe: () => void;
+  private readonly unsubscribeSlot: () => void;
+  private readonly unsubscribeWallet: () => void;
 
   private constructor(canvas: HTMLCanvasElement, preset: QualityPreset) {
     this.preset = preset;
@@ -60,7 +80,7 @@ export class Game {
     this.scene.background = new THREE.Color(0x050508);
     this.scene.fog = new THREE.FogExp2(0x07060a, 0.011);
 
-    this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.08, 100);
+    this.camera = new THREE.PerspectiveCamera(HALL_FOV, window.innerWidth / window.innerHeight, 0.08, 100);
 
     // Environnement PBR (HDRI procédural) pour reflets et lumière indirecte.
     this.environment = createCasinoEnvironment(this.renderer);
@@ -82,14 +102,25 @@ export class Game {
 
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
-      const active = state.screen === 'playing' && !state.paused && state.panel === null;
-      if (active !== this.active) {
-        this.active = active;
-        this.inputManager.setEnabled(active);
-        if (!active) {
-          this.inputManager.exitPointerLock();
-          useGameStore.getState().setPrompt(null);
-        }
+      this.syncInputEnabled();
+    });
+
+    this.unsubscribeSlot = useSlotStore.subscribe((state, prev) => {
+      if (state.machineId !== prev.machineId) this.handleMachineChange(state.machineId);
+      if (state.spinToken !== prev.spinToken) this.beginSpinAnimation();
+      if (state.phase !== prev.phase) this.refreshLcd();
+    });
+
+    this.unsubscribeWallet = useWallet.subscribe((state, prev) => {
+      if (state.activeLines !== prev.activeLines && this.slotMachineId) {
+        this.currentMachine()?.setPaylines(state.activeLines);
+      }
+      if (
+        state.balance !== prev.balance ||
+        state.betPerLine !== prev.betPerLine ||
+        state.activeLines !== prev.activeLines
+      ) {
+        this.refreshLcd();
       }
     });
 
@@ -122,6 +153,7 @@ export class Game {
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  // ============================================================ BOUCLE
   private loop = (time: number): void => {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.loop);
@@ -129,37 +161,172 @@ export class Game {
     this.lastTime = time;
     this.elapsed += dt;
 
-    this.player.update(dt, this.inputManager, this.collision, this.active);
+    const store = useGameStore.getState();
+    const inMachine = this.slotMachineId !== null;
+    const controlsActive = this.active && !inMachine;
+
+    // PlayerController remet toujours la caméra sur la tête du joueur ; le mélange
+    // vers la caméra de la machine est appliqué ensuite.
+    this.player.update(dt, this.inputManager, this.collision, controlsActive);
     this.hall.update(dt, this.elapsed);
 
-    if (this.active) {
+    if (controlsActive) {
       const target = findInteractable(this.camera, this.hall.interactables);
-      const store = useGameStore.getState();
       store.setPrompt(target ? { id: target.id, label: target.label, machineId: target.machineId } : null);
       if (this.inputManager.consumeInteract()) this.interact(target);
     } else {
       this.inputManager.consumeInteract();
+      if (inMachine) store.setPrompt(null);
     }
 
+    this.updateCameraBlend(dt);
     this.postfx.render();
   };
 
   private interact(target: (typeof this.hall.interactables)[number] | null): void {
     if (!target?.machineId) return;
-    const machine = this.hall.machines.find((m) => m.id === target.machineId);
+    useSlotStore.getState().enterMachine(target.machineId);
+  }
+
+  // ============================================================ MACHINES À SOUS
+  private currentMachine(): SlotMachine | null {
+    if (!this.slotMachineId) return null;
+    return this.hall.machines.find((m) => m.id === this.slotMachineId) ?? null;
+  }
+
+  /** Calcule la pose de caméra face à une machine (position + orientation). */
+  private computeMachinePose(machine: SlotMachine): void {
+    const ry = machine.group.rotation.y;
+    const gx = machine.group.position.x;
+    const gz = machine.group.position.z;
+    const toWorld = (lx: number, ly: number, lz: number) =>
+      new THREE.Vector3(gx + lx * Math.cos(ry) + lz * Math.sin(ry), ly, gz - lx * Math.sin(ry) + lz * Math.cos(ry));
+    const eye = toWorld(0, 1.48, 2.55);
+    const look = toWorld(0, 1.66, 0.32);
+    this.machinePos.copy(eye);
+    tempMatrix.lookAt(eye, look, tempUp);
+    this.machineQuat.setFromRotationMatrix(tempMatrix);
+  }
+
+  private handleMachineChange(id: string | null): void {
+    const wasInMachine = this.slotMachineId !== null;
+    this.slotMachineId = id;
+    if (id) {
+      const machine = this.currentMachine();
+      if (machine) {
+        this.computeMachinePose(machine);
+        machine.setPaylines(useWallet.getState().activeLines);
+      }
+      this.refreshLcd();
+    } else if (wasInMachine) {
+      this.refreshLcd();
+    }
+    this.syncInputEnabled();
+    if (wasInMachine && id === null) {
+      const store = useGameStore.getState();
+      if (store.screen === 'playing' && this.active && !isCoarsePointer()) {
+        // Retour dans le hall : on rend la souris au joueur (geste clavier ou clic).
+        this.inputManager.requestPointerLock();
+      }
+    }
+  }
+
+  private beginSpinAnimation(): void {
+    const state = useSlotStore.getState();
+    const machine = this.currentMachine();
+    const outcome = state.outcome;
+    if (!machine || !outcome) return;
+    this.refreshLcd();
+    machine.spinTo(
+      outcome.stops,
+      (reel) => {
+        useSlotStore.getState().notifyReelStopped(reel);
+      },
+      () => {
+        const finished = useSlotStore.getState().outcome;
+        if (finished) machine.flashWin(finished.lineWins.map((win) => win.lineId), finished.jackpotHit);
+        this.refreshLcd();
+      },
+    );
+  }
+
+  private refreshLcd(): void {
+    const machine = this.currentMachine();
     if (!machine) return;
-    machine.spin();
-    useGameStore.setState({ selectedMachineId: machine.id });
-    useGameStore.getState().openPanel('slot');
+    const wallet = useWallet.getState();
+    const slot = useSlotStore.getState();
+    const win = slot.phase === 'result' && slot.outcome?.machineId === machine.id ? slot.outcome.totalWin : 0;
+    machine.setDisplay({ balance: wallet.balance, bet: wallet.betPerLine * wallet.activeLines, win });
+  }
+
+  /** Mélange la caméra entre la tête du joueur (hall) et la vue de la machine. */
+  private updateCameraBlend(dt: number): void {
+    const machine = this.currentMachine();
+    const target = machine ? 1 : 0;
+    if (this.camBlend === 0 && target === 0) {
+      return;
+    }
+    // La pose « hall » vient d'être appliquée par PlayerController.
+    this.hallPos.copy(this.camera.position);
+    this.hallQuat.copy(this.camera.quaternion);
+
+    const k = 1 - Math.exp(-7 * dt);
+    this.camBlend += (target - this.camBlend) * k;
+    if (target === 0 && this.camBlend < 0.01) this.camBlend = 0;
+    if (target === 1 && this.camBlend > 0.999) this.camBlend = 1;
+
+    const s = this.camBlend * this.camBlend * (3 - 2 * this.camBlend);
+    if (s > 0) {
+      // Légère respiration de la caméra face à la machine.
+      const swayX = Math.sin(this.elapsed * 0.6) * 0.018;
+      const swayY = Math.sin(this.elapsed * 0.9) * 0.012;
+      this.camera.position.set(
+        THREE.MathUtils.lerp(this.hallPos.x, this.machinePos.x + swayX, s),
+        THREE.MathUtils.lerp(this.hallPos.y, this.machinePos.y + swayY, s),
+        THREE.MathUtils.lerp(this.hallPos.z, this.machinePos.z, s),
+      );
+      this.camera.quaternion.slerpQuaternions(this.hallQuat, this.machineQuat, s);
+    }
+    const fov = HALL_FOV + (MACHINE_FOV - HALL_FOV) * s;
+    if (Math.abs(fov - this.lastFov) > 0.01) {
+      this.lastFov = fov;
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  // ============================================================ ENTRÉES / PANNEAUX
+  private syncInputEnabled(): void {
+    const s = useGameStore.getState();
+    const enabled = s.screen === 'playing' && !s.paused && s.panel === null && this.slotMachineId === null;
+    if (enabled === this.active) return;
+    this.active = enabled;
+    this.inputManager.setEnabled(enabled);
+    if (!enabled) {
+      this.inputManager.exitPointerLock();
+      useGameStore.getState().setPrompt(null);
+    }
   }
 
   private handleEscape(): void {
     const store = useGameStore.getState();
+    if (store.panel === 'pause') {
+      this.resume();
+      return;
+    }
+    const slot = useSlotStore.getState();
+    if (slot.machineId) {
+      if (slot.overlay) {
+        slot.closeOverlay();
+        return;
+      }
+      // Pendant la rotation, on ne quitte pas la machine : le tour se termine.
+      slot.leaveMachine();
+      return;
+    }
     if (store.screen !== 'playing') return;
     if (store.panel === null) {
       store.setPaused(true);
-    } else if (store.panel === 'pause') {
-      this.resume();
     } else {
       this.closePanelAndResume();
     }
@@ -190,6 +357,7 @@ export class Game {
 
   /** Remet le joueur au point d'apparition (retour au menu puis nouvelle partie). */
   resetPlayer(): void {
+    useSlotStore.getState().leaveMachine();
     this.player.reset();
   }
 
@@ -211,16 +379,12 @@ export class Game {
     return this.inputManager;
   }
 
-  /** Relance l'aperçu mécanique d'une machine à sous (sans mise ni gain). */
-  previewMachine(id: string): void {
-    this.hall.machines.find((m) => m.id === id)?.spin();
-  }
-
   /** Renvoie le groupe 3D d'une machine (pour l'export GLB). */
   getMachineObject(id: string): THREE.Object3D | null {
     return this.hall.machines.find((m) => m.id === id)?.group ?? null;
   }
 
+  // ============================================================ QUALITÉ / RENDU
   private applyQuality(level: QualityLevel): void {
     const preset = QUALITY_PRESETS[level];
     this.preset = preset;
@@ -236,6 +400,14 @@ export class Game {
     this.hall = buildHall(this.materials, this.renderer, preset);
     this.scene.add(this.hall.root);
     this.collision = new CollisionSystem(this.hall.obstacles);
+
+    // Réattache l'état de la machine active après reconstruction.
+    const machine = this.currentMachine();
+    if (machine) {
+      machine.setPaylines(useWallet.getState().activeLines);
+      this.computeMachinePose(machine);
+      this.refreshLcd();
+    }
 
     // Les matériaux doivent être recompilés quand on active/désactive les ombres.
     this.scene.traverse((obj) => {
@@ -277,6 +449,8 @@ export class Game {
     window.removeEventListener('resize', this.handleResize);
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.unsubscribe();
+    this.unsubscribeSlot();
+    this.unsubscribeWallet();
     this.inputManager.exitPointerLock();
     this.inputManager.dispose();
     this.scene.remove(this.hall.root);
