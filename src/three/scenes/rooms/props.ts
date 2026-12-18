@@ -95,6 +95,53 @@ export function addStool(kit: SceneKit, parent: THREE.Object3D, x: number, z: nu
   kit.torus(0.16, 0.016, kit.mats.gold, x, 0.32, z, { parent, rotX: Math.PI / 2, seg: 16 });
 }
 
+/** PNJ assis à une table de poker (silhouette stylisée : torse, tête, bras posés, accessoire). */
+function addSeatedNpc(
+  kit: SceneKit,
+  parent: THREE.Object3D,
+  x: number,
+  z: number,
+  rotY: number,
+  palette: { vest: string; skin: string; hair: string; hat?: 'cap' | 'fedora' | 'none' },
+): void {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  parent.add(g);
+  const vest = kit.mat({ color: palette.vest, roughness: 0.55, metalness: 0.05 });
+  const skin = kit.mat({ color: palette.skin, roughness: 0.7, metalness: 0 });
+  const hair = kit.mat({ color: palette.hair, roughness: 0.8, metalness: 0 });
+  // Torse et épaules.
+  kit.cylinder(0.15, 0.19, 0.5, vest, 0, 0.86, 0, { seg: 14, parent: g });
+  kit.cylinder(0.2, 0.17, 0.12, vest, 0, 1.08, 0, { seg: 14, parent: g });
+  // Bras posés vers le tapis.
+  for (const sx of [-1, 1]) {
+    const arm = kit.cylinder(0.045, 0.05, 0.42, vest, sx * 0.21, 0.92, 0.17, { seg: 10, parent: g });
+    arm.rotation.x = 1.05;
+    arm.rotation.z = sx * -0.22;
+    kit.sphere(0.05, skin, sx * 0.24, 0.84, 0.36, { seg: 10, parent: g });
+  }
+  // Tête, cou et cheveux.
+  kit.cylinder(0.05, 0.055, 0.09, skin, 0, 1.17, 0, { seg: 10, parent: g });
+  kit.sphere(0.14, skin, 0, 1.32, 0, { seg: 16, parent: g });
+  if (palette.hat === 'fedora') {
+    kit.cylinder(0.2, 0.2, 0.025, hair, 0, 1.42, 0, { seg: 16, parent: g });
+    kit.cylinder(0.11, 0.13, 0.12, hair, 0, 1.48, 0, { seg: 14, parent: g });
+  } else if (palette.hat === 'cap') {
+    kit.cylinder(0.145, 0.15, 0.08, hair, 0, 1.43, 0, { seg: 16, parent: g });
+    kit.box(0.18, 0.025, 0.13, hair, 0, 1.4, 0.13, { parent: g, cast: false });
+  } else {
+    kit.sphere(0.145, hair, 0, 1.36, -0.02, { seg: 14, parent: g });
+  }
+}
+
+const POKER_NPC_PALETTES: Array<{ vest: string; skin: string; hair: string; hat?: 'cap' | 'fedora' | 'none' }> = [
+  { vest: '#6d1020', skin: '#e6b98f', hair: '#2b1a12', hat: 'fedora' },
+  { vest: '#123f7a', skin: '#c98e62', hair: '#111114', hat: 'none' },
+  { vest: '#1f3d2b', skin: '#f0c9a4', hair: '#7a4a1c', hat: 'cap' },
+  { vest: '#3a2350', skin: '#d9a077', hair: '#1a1a1f', hat: 'none' },
+];
+
 /** Table de blackjack, de poker ou de baccarat : pied, feutre, bordure, cartes, jetons et chaises. */
 export function addFeltsTable(
   kit: SceneKit,
@@ -149,6 +196,15 @@ export function addFeltsTable(
     addChipStack(kit, g, 0.7, topY, 0.3, 2, 5);
     addChipStack(kit, g, -0.75, topY, -0.25, 1, 4);
     addChipStack(kit, g, 0.62, topY, -0.45, 0, 3);
+    // Quatre PNJ assis autour de la table (les adversaires du joueur).
+    const npcChairs = [0, 1, 2, 3];
+    npcChairs.forEach((ci, k) => {
+      const a = -Math.PI * 0.72 + (ci / 6) * Math.PI * 1.44;
+      const cx = Math.cos(a) * (radius + 0.62);
+      const cz = Math.sin(a) * (radius + 0.62) + 0.1;
+      const pal = POKER_NPC_PALETTES[k % POKER_NPC_PALETTES.length]!;
+      addSeatedNpc(kit, g, cx, cz, Math.atan2(-cx, -cz), pal);
+    });
   } else {
     // Blackjack : arc de mise, cartes du croupier et des joueurs, sabot.
     const arc = new THREE.Mesh(kit.geo(new THREE.RingGeometry(0.72, 0.78, 30, 1, Math.PI * 0.12, Math.PI * 0.76)), kit.glow('#f5d47a', 0.35));
@@ -245,8 +301,9 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
 }
 
 /** Table de craps : longue table en feutre, dés géants et rail en bois. */
-export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number): void {
+export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number, tableId?: string): void {
   const g = kit.group(x, 0, z, rotY);
+  if (tableId) g.userData.tableId = tableId;
   const w = 4.4;
   const d = 2.0;
   kit.box(w * 0.82, 0.72, d * 0.6, kit.mats.wood, 0, 0.36, 0, { parent: g });
@@ -279,11 +336,13 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number)
   });
   const dieGeo = kit.geo(new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.04));
   const die1 = new THREE.Mesh(dieGeo, diceFaces);
+  die1.name = 'static-die';
   die1.position.set(0.55, 1.06, 0.18);
   die1.rotation.set(0.3, 0.6, 0.15);
   die1.castShadow = true;
   g.add(die1);
   const die2 = new THREE.Mesh(dieGeo, diceFaces);
+  die2.name = 'static-die';
   die2.position.set(0.95, 1.06, -0.2);
   die2.rotation.set(-0.2, 1.1, 0.35);
   die2.castShadow = true;
@@ -475,7 +534,7 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       anchorY = 1.05;
       break;
     case 'craps':
-      addCrapsTable(kit, x, z, table.rotationY);
+      addCrapsTable(kit, x, z, table.rotationY, table.id);
       anchorY = 1.05;
       break;
     case 'bar':
@@ -487,7 +546,7 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       anchorY = 1.7;
       break;
     case 'vitrine':
-      addVitrine(kit, x, z, table.rotationY);
+      addVitrine(kit, x, z, rotY);
       anchorY = 1.4;
       break;
     case 'lounge':
