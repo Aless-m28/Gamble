@@ -510,6 +510,128 @@ export function addStage(
   kit.obstacle(minX, maxX, minZ, maxZ + 0.95);
 }
 
+
+/** Stands et bornes des jeux Phase 4c (primitives légères, matériaux existants). */
+function addArcadeKiosk(kit: SceneKit, x: number, z: number, rotY: number, kind: string): void {
+  const g = kit.group(x, 0, z, rotY);
+  const gold = kit.mats.gold;
+  const dark = kit.mats.darkMetal;
+  const wood = kit.mats.wood;
+  const screen = (color: string, w: number, h: number, y: number, zz = -0.22) => {
+    kit.box(w + 0.12, h + 0.12, 0.1, gold, 0, y, zz, { parent: g, cast: false });
+    kit.box(w, h, 0.12, kit.glow(color, 0.85), 0, y, zz + 0.02, { parent: g, cast: false });
+  };
+  switch (kind) {
+    case 'wheel': {
+      kit.box(2.0, 0.24, 0.8, wood, 0, 0.12, 0, { parent: g });
+      kit.box(0.3, 1.0, 0.3, dark, 0, 0.72, 0, { parent: g });
+      const rim = new THREE.Mesh(kit.geo(new THREE.TorusGeometry(0.92, 0.1, 10, 32)), gold);
+      rim.position.set(0, 2.0, 0);
+      g.add(rim);
+      const col = ['#d42a2a', '#1c1c22', '#e0b23a', '#2f7fe0'];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const wedge = kit.box(0.3, 0.72, 0.06, kit.mat({ color: col[i % 4] }), Math.sin(a) * 0.44, 2.0 + Math.cos(a) * 0.44, 0.02, { parent: g, cast: false });
+        wedge.rotation.z = -a;
+      }
+      kit.sphere(0.16, gold, 0, 2.0, 0.12, { parent: g, seg: 12 });
+      const needle = kit.box(0.08, 0.3, 0.08, gold, 0, 3.02, 0.1, { parent: g, cast: false });
+      needle.rotation.z = Math.PI;
+      kit.obstacleAt(x, z, 1.0, 0.45);
+      break;
+    }
+    case 'highcard': {
+      kit.cylinder(0.95, 0.95, 0.1, kit.mat({ color: 0x123f7a, roughness: 0.9 }), 0, 0.86, 0, { parent: g, seg: 28 });
+      kit.cylinder(0.3, 0.36, 0.82, wood, 0, 0.41, 0, { parent: g, seg: 14 });
+      kit.torus(0.97, 0.06, gold, 0, 0.9, 0, { parent: g, rotX: Math.PI / 2, seg: 28 });
+      for (const sx of [-0.34, 0.34]) {
+        const c = kit.box(0.52, 0.03, 0.74, kit.mat({ color: 0xf4f1e8, roughness: 0.5 }), sx, 0.93, 0.12, { parent: g, cast: false });
+        c.rotation.y = sx * 0.5;
+      }
+      kit.box(0.2, 1.65, 0.14, dark, 0, 0.82, -0.92, { parent: g });
+      kit.box(0.9, 0.5, 0.1, kit.glow('#3d8bff', 0.7), 0, 1.9, -0.88, { parent: g, cast: false });
+      kit.obstacleAt(x, z, 1.15, 1.0);
+      break;
+    }
+    case 'sicbo': {
+      kit.box(2.4, 0.72, 1.2, wood, 0, 0.36, 0, { parent: g });
+      kit.box(2.5, 0.1, 1.3, gold, 0, 0.76, 0, { parent: g, cast: false });
+      kit.box(2.2, 0.06, 1.05, kit.mat({ color: 0x0e4d3a, roughness: 0.95 }), 0, 0.82, 0, { parent: g, cast: false });
+      for (let i = 0; i < 3; i++) {
+        const d = kit.box(0.34, 0.34, 0.34, kit.mat({ color: 0xf2ead6, roughness: 0.3 }), -0.42 + i * 0.42, 0.99, 0.12, { parent: g });
+        d.rotation.set(0.3 * i, 0.5 + i, 0.2);
+      }
+      kit.obstacleAt(x, z, 1.3, 0.7);
+      break;
+    }
+    case 'keno': {
+      kit.box(1.3, 1.0, 0.5, wood, 0, 0.5, 0, { parent: g });
+      kit.box(1.5, 1.7, 0.16, dark, 0, 1.75, -0.05, { parent: g });
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 5; c++) {
+          kit.box(0.2, 0.2, 0.05, kit.glow((r * 5 + c) % 3 === 0 ? '#ffd166' : '#3ddc97', 0.85), -0.48 + c * 0.24, 1.25 + r * 0.32, 0.05, { parent: g, cast: false });
+        }
+      }
+      kit.box(1.7, 0.2, 0.3, gold, 0, 2.7, -0.05, { parent: g, cast: false });
+      kit.obstacleAt(x, z, 0.85, 0.42);
+      break;
+    }
+    case 'lottery': {
+      kit.box(1.5, 1.3, 0.6, wood, 0, 0.65, 0, { parent: g });
+      kit.box(1.7, 2.2, 0.18, dark, 0, 2.1, -0.1, { parent: g });
+      screen('#ffb703', 1.1, 0.5, 2.65, -0.02);
+      for (let i = 0; i < 5; i++) {
+        const b = kit.sphere(0.17, kit.glow(i % 2 ? '#ff6b6b' : '#ffd166', 0.6), -0.48 + i * 0.24, 1.75 + (i % 2 ? 0.1 : -0.05), 0.12, { parent: g, seg: 10 });
+        b.castShadow = false;
+      }
+      kit.obstacleAt(x, z, 1.0, 0.5);
+      break;
+    }
+    case 'challenge': {
+      kit.box(1.1, 0.3, 0.7, wood, 0, 0.15, 0, { parent: g });
+      kit.box(0.22, 2.0, 0.22, dark, 0, 1.2, 0, { parent: g });
+      kit.box(1.5, 0.95, 0.14, dark, 0, 2.25, 0, { parent: g });
+      screen('#ffd166', 1.3, 0.75, 2.25, 0.08);
+      kit.box(1.7, 0.14, 0.25, gold, 0, 2.84, 0.02, { parent: g, cast: false });
+      kit.obstacleAt(x, z, 0.7, 0.5);
+      break;
+    }
+    case 'barstop': {
+      kit.box(1.15, 1.9, 0.65, dark, 0, 0.95, 0, { parent: g });
+      kit.box(1.25, 0.22, 0.7, kit.glow('#ff6b9d', 0.8), 0, 1.98, 0, { parent: g, cast: false });
+      screen('#ff3d6e', 1.0, 0.55, 1.45, -0.36);
+      kit.box(0.8, 0.1, 0.1, kit.glow('#ffd166', 1.1), 0, 1.62, 0.32, { parent: g, cast: false });
+      const marker = kit.sphere(0.1, kit.glow('#ffffff', 1.4), 0, 1.72, 0.34, { parent: g, seg: 8 });
+      marker.castShadow = false;
+      kit.obstacleAt(x, z, 0.72, 0.5);
+      break;
+    }
+    case 'target': {
+      kit.box(1.4, 0.35, 0.8, wood, 0, 0.18, 0, { parent: g });
+      kit.box(0.2, 1.6, 0.2, dark, 0, 1.15, 0, { parent: g });
+      const t1 = new THREE.Mesh(kit.geo(new THREE.CylinderGeometry(0.66, 0.66, 0.08, 28)), kit.mat({ color: 0xf4f1e8, roughness: 0.6 }));
+      t1.rotation.x = Math.PI / 2;
+      t1.position.set(0, 2.0, -0.1);
+      g.add(t1);
+      const t2 = new THREE.Mesh(kit.geo(new THREE.CylinderGeometry(0.44, 0.44, 0.1, 28)), kit.glow('#ff3d6e', 0.5));
+      t2.rotation.x = Math.PI / 2;
+      t2.position.set(0, 2.0, -0.06);
+      t2.castShadow = false;
+      g.add(t2);
+      const t3 = new THREE.Mesh(kit.geo(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 24)), kit.glow('#ffd166', 0.9));
+      t3.rotation.x = Math.PI / 2;
+      t3.position.set(0, 2.0, -0.02);
+      t3.castShadow = false;
+      g.add(t3);
+      const dart = kit.cylinder(0.025, 0.025, 0.5, gold, 0.2, 2.0, 0.28, { parent: g, seg: 8 });
+      dart.rotation.x = Math.PI / 2;
+      dart.rotation.z = 0.2;
+      kit.obstacleAt(x, z, 0.85, 0.5);
+      break;
+    }
+  }
+}
+
 /** Ajoute une table/objet défini dans les données (`src/data/tables.ts`), avec son invite. */
 export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void {
   const [x, z] = table.position;
@@ -548,6 +670,17 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
     case 'vitrine':
       addVitrine(kit, x, z, table.rotationY);
       anchorY = 1.4;
+      break;
+    case 'wheel':
+    case 'highcard':
+    case 'sicbo':
+    case 'keno':
+    case 'lottery':
+    case 'challenge':
+    case 'barstop':
+    case 'target':
+      addArcadeKiosk(kit, x, z, table.rotationY, table.kind);
+      anchorY = 1.25;
       break;
     case 'lounge':
       // Le coin salon est construit par la salle sociale.
