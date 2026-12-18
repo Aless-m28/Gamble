@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import type { QualityPreset } from '../../config/settings';
-import { HALL_SIZE, SLOT_MACHINES } from '../../data/hall';
+import { HALL_MACHINES, HALL_SIZE } from '../../data/hall';
+import { getSlotConfig } from '../../data/machines';
 import type { AABB } from '../../game/systems/CollisionSystem';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { createSignTexture } from '../materials/proceduralTextures';
@@ -424,23 +425,25 @@ export function buildHall(mats: MaterialLibrary, _renderer: THREE.WebGLRenderer,
   }
 
   // ============================================================ MACHINES À SOUS
-  for (const def of SLOT_MACHINES) {
-    const machine = new SlotMachine(def, mats);
+  for (const placement of HALL_MACHINES) {
+    const config = getSlotConfig(placement.id);
+    if (!config) continue;
+    const machine = new SlotMachine(config, { position: placement.position, rotationY: placement.rotationY }, mats);
     root.add(machine.group);
     machines.push(machine);
     obstacles.push({
-      minX: def.position[0] - 0.7,
-      maxX: def.position[0] + 0.7,
-      minZ: def.position[1] - 0.7,
-      maxZ: def.position[1] + 0.7,
+      minX: placement.position[0] - 0.7,
+      maxX: placement.position[0] + 0.7,
+      minZ: placement.position[1] - 0.7,
+      maxZ: placement.position[1] + 0.7,
     });
     const anchor = new THREE.Object3D();
     anchor.position.set(0, 1.6, 0);
     machine.group.add(anchor);
     interactables.push({
-      id: `machine-${def.id}`,
-      label: `Examiner « ${def.name} »`,
-      machineId: def.id,
+      id: `machine-${placement.id}`,
+      label: `Jouer à « ${config.name} »`,
+      machineId: placement.id,
       anchor,
       anchorOffset: new THREE.Vector3(),
     });
