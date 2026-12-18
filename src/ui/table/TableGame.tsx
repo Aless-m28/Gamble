@@ -3,18 +3,24 @@ import { audio } from '../../audio';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { BLACKJACK_RULES } from '../../games/blackjack';
 import { BACCARAT_RULES } from '../../games/baccarat';
+import { CRAPS_RULES } from '../../games/craps';
+import { POKER_RULES } from '../../games/poker';
 import { ROULETTE_RULES } from '../../games/roulette';
-import { useTableStore } from '../../games/tableStore';
+import { useTableStore, type TableGameKind } from '../../games/tableStore';
 import BaccaratGame from './BaccaratGame';
 import BlackjackGame from './BlackjackGame';
+import CrapsGame from './CrapsGame';
+import PokerGame from './PokerGame';
 import RouletteGame from './RouletteGame';
 import TableHistory from './TableHistory';
 
 /** Règles complètes affichées dans la modale « Règles ». */
-function rulesText(kind: 'roulette' | 'blackjack' | 'baccarat'): string {
+function rulesText(kind: TableGameKind): string {
   if (kind === 'roulette') return ROULETTE_RULES;
   if (kind === 'blackjack') return BLACKJACK_RULES;
-  return BACCARAT_RULES;
+  if (kind === 'baccarat') return BACCARAT_RULES;
+  if (kind === 'poker') return POKER_RULES;
+  return CRAPS_RULES;
 }
 
 /**
@@ -62,6 +68,28 @@ export default function TableGame() {
     return () => window.clearTimeout(id);
   }, [kind, baDealToken]);
 
+  // Poker : les adversaires jouent chacun leur tour avec un court temps de réflexion.
+  const pokerHand = useTableStore((s) => s.pokerHand);
+  const pokerToAct = pokerHand && pokerHand.phase === 'betting' ? pokerHand.toAct : -1;
+  const pokerHandNumber = pokerHand?.handNumber ?? 0;
+  useEffect(() => {
+    if (kind !== 'poker' || pokerToAct <= 0) return;
+    const id = window.setTimeout(() => {
+      useTableStore.getState().pokerBotAct();
+    }, 950);
+    return () => window.clearTimeout(id);
+  }, [kind, pokerToAct, pokerHandNumber, pokerHand]);
+
+  // Craps : filet de sécurité si le rendu 3D ne rappelle pas la fin du lancer.
+  const crapsRollToken = useTableStore((s) => s.crapsRollToken);
+  useEffect(() => {
+    if (kind !== 'craps' || crapsRollToken === 0) return;
+    const id = window.setTimeout(() => {
+      useTableStore.getState().finishCrapsRoll();
+    }, 2100);
+    return () => window.clearTimeout(id);
+  }, [kind, crapsRollToken]);
+
   if (!kind) return null;
 
   const toggleMute = () => {
@@ -74,7 +102,13 @@ export default function TableGame() {
     audio.unlock();
     const ok = useTableStore.getState().leaveTable();
     if (!ok) {
-      useTableStore.setState({ notice: 'La partie est en cours : attendez la fin du tour pour quitter.' });
+      const message =
+        kind === 'poker'
+          ? 'Impossible de quitter pendant une main : attendez la fin du coup.'
+          : kind === 'craps'
+            ? 'Impossible de quitter : un lancer ou des mises sont en cours.'
+            : 'La partie est en cours : attendez la fin du tour pour quitter.';
+      useTableStore.setState({ notice: message });
       audio.error();
     }
   };
@@ -122,10 +156,12 @@ export default function TableGame() {
           aria-live="polite"
         >
           <strong className="table__banner-title">{banner.title}</strong>
-          <span className="table__banner-net">
-            {banner.net >= 0 ? '+' : '−'}
-            {formatChips(Math.abs(banner.net))} RC
-          </span>
+          {!banner.hideNet && (
+            <span className="table__banner-net">
+              {banner.net >= 0 ? '+' : '−'}
+              {formatChips(Math.abs(banner.net))} RC
+            </span>
+          )}
           <span className="table__banner-detail">{banner.detail}</span>
         </div>
       )}
@@ -133,6 +169,8 @@ export default function TableGame() {
       {kind === 'roulette' && <RouletteGame />}
       {kind === 'blackjack' && <BlackjackGame />}
       {kind === 'baccarat' && <BaccaratGame />}
+      {kind === 'poker' && <PokerGame />}
+      {kind === 'craps' && <CrapsGame />}
 
       {overlay === 'rules' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="table-rules-title">
