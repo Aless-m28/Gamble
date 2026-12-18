@@ -1,43 +1,80 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { SlotMachineDef } from '../../data/hall';
+import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
-import { createReelTexture, createSignTexture } from '../materials/proceduralTextures';
+import { createCurvedTileGeometry, createSymbolTileTexture } from '../materials/symbolTextures';
+import { createSignTexture } from '../materials/proceduralTextures';
+import { SlotPaylineOverlay } from './SlotPaylines';
+
+export interface SlotPlacement {
+  position: [number, number];
+  rotationY: number;
+}
 
 interface ReelState {
-  mesh: THREE.Mesh;
-  startRot: number;
-  targetRot: number;
+  spinner: THREE.Group;
+  phi: number;
+  startPhi: number;
+  targetPhi: number;
   duration: number;
   elapsed: number;
   spinning: boolean;
-  spin: () => void;
+  stopIndex: number;
 }
 
+const REEL_RADIUS = 0.3;
+const REEL_WIDTH = 0.235;
+const REEL_Z = 0.02;
+const REEL_BANK_Y = 1.6;
+const REEL_CENTERS = [-0.285, 0, 0.285] as const;
+const OPENING_W = 0.86;
+const OPENING_H = 0.54;
+const FRAME_Z = 0.36;
+const FRAME_DEPTH = 0.12;
+const REEL_DURATIONS = [1.55, 1.95, 2.38] as const;
+
 /**
- * Machine à sous « Classic Slots » : modèle 3D entièrement construit en meshes
- * (armoire, rouleaux cylindriques texturés, bandeau LED, boutons, levier, pièces dorées).
+ * Machine à sous 3D : armoire laquée aux couleurs de sa configuration, trois rouleaux
+ * cylindriques portant des tuiles de symboles détaillées, cinq lignes lumineuses,
+ * bandeau LED, écran de crédits dynamique, boutons et levier.
  * Le groupe est exportable en GLB via `exportObjectToGLB` (voir utils/glbExport.ts).
  */
 export class SlotMachine {
   readonly group = new THREE.Group();
   readonly id: string;
   readonly displayName: string;
+  readonly config: SlotMachineConfig;
 
   private readonly reels: ReelState[] = [];
+  private readonly segAngle: number;
   private readonly accentMat: THREE.MeshStandardMaterial;
   private readonly headerMat: THREE.MeshStandardMaterial;
   private readonly sideGlowMat: THREE.MeshStandardMaterial;
   private readonly light: THREE.PointLight;
+  private readonly paylines: SlotPaylineOverlay;
+  private readonly lcdCanvas: HTMLCanvasElement;
+  private readonly lcdCtx: CanvasRenderingContext2D;
+  private readonly lcdTexture: THREE.CanvasTexture;
   private readonly disposables: Array<{ dispose(): void }> = [];
 
-  constructor(def: SlotMachineDef, mats: MaterialLibrary) {
-    this.id = def.id;
-    this.displayName = def.name;
-    this.group.name = `SlotMachine_${def.id}`;
+  private activeLines = 1;
+  private animating = false;
+  private winFlash = 0;
+  private jackpotFlash = false;
 
+  private onReelStopped: ((reel: number) => void) | null = null;
+  private onAllStopped: (() => void) | null = null;
+
+  constructor(config: SlotMachineConfig, placement: SlotPlacement, mats: MaterialLibrary) {
+    this.config = config;
+    this.id = config.id;
+    this.displayName = config.name;
+    this.group.name = `SlotMachine_${config.id}`;
+
+    const accent = new THREE.Color(config.theme.accent);
+    const accentEmissive = new THREE.Color(config.theme.accentEmissive);
     const bodyMat = new THREE.MeshPhysicalMaterial({
-      color: def.bodyColor,
+      color: new THREE.Color(config.theme.body),
       metalness: 0.35,
       roughness: 0.18,
       clearcoat: 1,
@@ -45,10 +82,10 @@ export class SlotMachine {
       envMapIntensity: 1.2,
     });
     this.accentMat = new THREE.MeshStandardMaterial({
-      color: def.accent,
+      color: accent,
       metalness: 0.5,
       roughness: 0.3,
-      emissive: def.accentEmissive,
+      emissive: accentEmissive,
       emissiveIntensity: 0.55,
     });
     const gold = mats.gold.clone();
@@ -56,8 +93,8 @@ export class SlotMachine {
     const chrome = mats.chrome;
     const dark = mats.darkMetal;
     const glass = mats.glass.clone();
-    glass.opacity = 0.16;
-    glass.transmission = 0.6;
+    glass.opacity = 0.1;
+    glass.transmission = 0.5;
     this.disposables.push(bodyMat, this.accentMat, gold, glass);
 
     const add = (mesh: THREE.Mesh, parent: THREE.Object3D = this.group): THREE.Mesh => {
@@ -67,130 +104,168 @@ export class SlotMachine {
       return mesh;
     };
 
-    // --- Socle et pièce de base dorée ---
+    // ============================================================ SOCLE ET ARMOIRE
     add(new THREE.Mesh(new RoundedBoxGeometry(1.04, 0.12, 0.86, 3, 0.03), gold)).position.set(0, 0.06, 0.02);
-
-    // --- Armoire inférieure ---
     const cabinet = add(new THREE.Mesh(new RoundedBoxGeometry(0.98, 1.0, 0.78, 4, 0.06), bodyMat));
     cabinet.position.set(0, 0.62, 0);
-
-    // Panneau avant incurvé (façade) avec liserés dorés
     const door = add(new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.62, 0.05, 3, 0.02), bodyMat));
     door.position.set(0, 0.56, 0.385);
     for (const sx of [-1, 1]) {
       const strip = add(new THREE.Mesh(new THREE.BoxGeometry(0.022, 1.02, 0.86), this.accentMat));
       strip.position.set(sx * 0.496, 0.62, 0);
     }
-    // Grille de pièces (plaque dorée)
     const tray = add(new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.1, 0.06, 2, 0.02), gold));
     tray.position.set(0, 0.94, 0.4);
 
-    // --- Étage des rouleaux ---
-    const reelBankY = 1.6;
-    const openingW = 0.86;
-    const openingH = 0.54;
-    const frameZ = 0.36;
-    const frameDepth = 0.12;
-    // Montants et traverses du cadre (l'ouverture laisse voir les rouleaux)
-    const frameMat = bodyMat;
-    const topBar = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.14, frameDepth, 2, 0.02), frameMat));
-    topBar.position.set(0, reelBankY + openingH / 2 + 0.07, frameZ);
-    const bottomBar = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.14, frameDepth, 2, 0.02), frameMat));
-    bottomBar.position.set(0, reelBankY - openingH / 2 - 0.07, frameZ);
+    // ============================================================ CADRE DES ROULEAUX
+    const topBar = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.14, FRAME_DEPTH, 2, 0.02), bodyMat));
+    topBar.position.set(0, REEL_BANK_Y + OPENING_H / 2 + 0.07, FRAME_Z);
+    const bottomBar = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.14, FRAME_DEPTH, 2, 0.02), bodyMat));
+    bottomBar.position.set(0, REEL_BANK_Y - OPENING_H / 2 - 0.07, FRAME_Z);
     for (const sx of [-1, 1]) {
-      const post = add(new THREE.Mesh(new RoundedBoxGeometry((1.02 - openingW) / 2, openingH, frameDepth, 2, 0.02), frameMat));
-      post.position.set(sx * (openingW / 2 + (1.02 - openingW) / 4), reelBankY, frameZ);
+      const post = add(
+        new THREE.Mesh(new RoundedBoxGeometry((1.02 - OPENING_W) / 2, OPENING_H, FRAME_DEPTH, 2, 0.02), bodyMat),
+      );
+      post.position.set(sx * (OPENING_W / 2 + (1.02 - OPENING_W) / 4), REEL_BANK_Y, FRAME_Z);
     }
-    // Habillage doré du cadre
     const trim = [
-      [1.05, 0.03, 0.03, 0, reelBankY + openingH / 2 + 0.005, frameZ + frameDepth / 2],
-      [1.05, 0.03, 0.03, 0, reelBankY - openingH / 2 - 0.005, frameZ + frameDepth / 2],
-      [0.03, openingH + 0.03, 0.03, -openingW / 2 + 0.005, reelBankY, frameZ + frameDepth / 2],
-      [0.03, openingH + 0.03, 0.03, openingW / 2 - 0.005, reelBankY, frameZ + frameDepth / 2],
+      [1.05, 0.03, 0.03, 0, REEL_BANK_Y + OPENING_H / 2 + 0.005, FRAME_Z + FRAME_DEPTH / 2],
+      [1.05, 0.03, 0.03, 0, REEL_BANK_Y - OPENING_H / 2 - 0.005, FRAME_Z + FRAME_DEPTH / 2],
+      [0.03, OPENING_H + 0.03, 0.03, -OPENING_W / 2 + 0.005, REEL_BANK_Y, FRAME_Z + FRAME_DEPTH / 2],
+      [0.03, OPENING_H + 0.03, 0.03, OPENING_W / 2 - 0.005, REEL_BANK_Y, FRAME_Z + FRAME_DEPTH / 2],
     ] as const;
     for (const [w, h, d, x, y, z] of trim) {
       const bar = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), gold));
       bar.position.set(x, y, z);
     }
-
-    // Coffre sombre derrière les rouleaux
-    const recess = add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.58, 0.06), dark));
-    recess.position.set(0, reelBankY, -0.22);
-
-    // Toit de l'armoire (relie le cadre au bandeau)
-    const roof = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.16, 0.76, 3, 0.04), bodyMat));
-    roof.position.set(0, reelBankY + openingH / 2 + 0.2, 0.02);
-    // Flancs de l'étage rouleaux
+    // Coffre sombre derrière les rouleaux.
+    const recess = add(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.6, 0.06), dark));
+    recess.position.set(0, REEL_BANK_Y, -0.24);
+    // Masques sombres autour de l'ouverture : seuls les rouleaux dans la fenêtre sont visibles.
+    const maskMat = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.9, metalness: 0.1 });
+    this.disposables.push(maskMat);
+    const maskZ = 0.338;
+    const masks: Array<[number, number, number, number]> = [
+      [1.0, 0.2, 0, REEL_BANK_Y + OPENING_H / 2 + 0.1],
+      [1.0, 0.2, 0, REEL_BANK_Y - OPENING_H / 2 - 0.1],
+      [0.14, OPENING_H, -(OPENING_W / 2 + 0.07), REEL_BANK_Y],
+      [0.14, OPENING_H, OPENING_W / 2 + 0.07, REEL_BANK_Y],
+    ];
+    for (const [w, h, x, y] of masks) {
+      const mask = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), maskMat));
+      mask.position.set(x, y, maskZ);
+      mask.castShadow = false;
+      mask.receiveShadow = false;
+    }
+    // Toit et flancs de la niche.
+    const roof = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.16, 0.56, 3, 0.04), bodyMat));
+    roof.position.set(0, REEL_BANK_Y + OPENING_H / 2 + 0.2, 0.06);
     for (const sx of [-1, 1]) {
-      const side = add(new THREE.Mesh(new THREE.BoxGeometry(0.06, openingH + 0.16, 0.46), bodyMat));
-      side.position.set(sx * 0.5, reelBankY + 0.02, 0.14);
+      const side = add(new THREE.Mesh(new THREE.BoxGeometry(0.06, OPENING_H + 0.16, 0.46), bodyMat));
+      side.position.set(sx * 0.5, REEL_BANK_Y + 0.02, 0.14);
     }
 
-    // --- Rouleaux cylindriques (3) ---
-    const reelRadius = 0.185;
-    const symbolCount = def.symbols.length;
-    const segAngle = (Math.PI * 2) / symbolCount;
-    const reelTex = createReelTexture(def.symbols, '#' + def.accent.toString(16).padStart(6, '0'));
-    this.disposables.push(reelTex);
-    const reelMat = new THREE.MeshStandardMaterial({
-      map: reelTex,
-      roughness: 0.35,
-      metalness: 0.1,
-      envMapIntensity: 0.8,
-    });
-    this.disposables.push(reelMat);
-    const drumMat = dark;
-    const reelGeo = new THREE.CylinderGeometry(reelRadius, reelRadius, 0.24, 24, 1, true);
-    const sideGeo = new THREE.CircleGeometry(reelRadius * 0.98, 24);
-    this.disposables.push(reelGeo, sideGeo);
+    // ============================================================ ROULEAUX 3D
+    const stripLength = config.strips[0]?.length ?? 12;
+    this.segAngle = (Math.PI * 2) / stripLength;
+    const pitch = 2 * REEL_RADIUS * Math.sin(this.segAngle / 2);
 
-    for (let i = 0; i < 3; i++) {
-      const reelGroup = new THREE.Group();
-      reelGroup.position.set((i - 1) * 0.285, reelBankY, 0.13);
-      const drum = new THREE.Mesh(reelGeo, reelMat);
-      drum.rotation.z = Math.PI / 2;
-      drum.castShadow = true;
-      reelGroup.add(drum);
-      for (const sx of [-1, 1]) {
-        const cap = new THREE.Mesh(sideGeo, drumMat);
-        cap.rotation.y = (sx * Math.PI) / 2;
-        cap.position.x = sx * 0.121;
-        reelGroup.add(cap);
+    // Une texture + un matériau par symbole (partagés par les trois rouleaux).
+    const symbolMats = new Map<string, THREE.MeshStandardMaterial>();
+    for (const sym of config.symbols) {
+      const tex = createSymbolTileTexture(sym.art, sym.color, sym.glow, config.theme.accent);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        emissiveMap: tex,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.22,
+        roughness: 0.34,
+        metalness: 0.2,
+        envMapIntensity: 0.9,
+      });
+      this.disposables.push(tex, mat);
+      symbolMats.set(sym.id, mat);
+    }
+    const tileArc = this.segAngle * 0.95;
+    const tileGeo = createCurvedTileGeometry(REEL_RADIUS + 0.004, REEL_WIDTH * 0.97, tileArc, 6);
+    const drumGeo = new THREE.CylinderGeometry(REEL_RADIUS - 0.012, REEL_RADIUS - 0.012, REEL_WIDTH, 28, 1, true);
+    const capGeo = new THREE.CircleGeometry(REEL_RADIUS * 0.99, 28);
+    const ringGeo = new THREE.TorusGeometry(REEL_RADIUS * 0.99, 0.012, 10, 32);
+    this.disposables.push(tileGeo, drumGeo, capGeo, ringGeo);
+
+    for (let r = 0; r < 3; r++) {
+      const strip = config.strips[r] ?? [];
+      const reelRoot = new THREE.Group();
+      reelRoot.position.set(REEL_CENTERS[r] ?? 0, REEL_BANK_Y, REEL_Z);
+      this.group.add(reelRoot);
+
+      // axeZ : l'axe local Y du cylindre devient l'axe X du monde (axe du rouleau).
+      const axisGroup = new THREE.Group();
+      axisGroup.rotation.z = Math.PI / 2;
+      reelRoot.add(axisGroup);
+      const spinner = new THREE.Group();
+      axisGroup.add(spinner);
+
+      const drum = new THREE.Mesh(drumGeo, dark);
+      spinner.add(drum);
+      for (const sy of [-1, 1]) {
+        const cap = new THREE.Mesh(capGeo, dark);
+        cap.rotation.x = sy === 1 ? -Math.PI / 2 : Math.PI / 2;
+        cap.position.y = sy * (REEL_WIDTH / 2 - 0.002);
+        spinner.add(cap);
+        const ring = new THREE.Mesh(ringGeo, gold);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = sy * (REEL_WIDTH / 2 - 0.004);
+        spinner.add(ring);
       }
-      // Ajourage doré devant chaque rouleau
-      this.group.add(reelGroup);
-      const state: ReelState = {
-        mesh: drum,
-        startRot: 0,
-        targetRot: 0,
+      for (let j = 0; j < strip.length; j++) {
+        const symbolId = strip[j] as string;
+        const mat = symbolMats.get(symbolId);
+        if (!mat) continue;
+        const tile = new THREE.Mesh(tileGeo, mat);
+        tile.rotation.y = j * this.segAngle;
+        tile.castShadow = false;
+        tile.receiveShadow = true;
+        spinner.add(tile);
+      }
+      this.reels.push({
+        spinner,
+        phi: 0,
+        startPhi: 0,
+        targetPhi: 0,
         duration: 0,
         elapsed: 0,
         spinning: false,
-        spin: () => {
-          state.startRot = drum.rotation.x;
-          state.targetRot = drum.rotation.x - (Math.PI * 2 * (5 + i * 2 + Math.random() * 2));
-          state.targetRot = Math.round(state.targetRot / segAngle) * segAngle;
-          state.duration = 1.5 + i * 0.38 + Math.random() * 0.25;
-          state.elapsed = 0;
-          state.spinning = true;
-        },
-      };
-      this.reels.push(state);
+        stopIndex: 0,
+      });
     }
-    // Vitre protectrice
-    const glassPane = add(new THREE.Mesh(new THREE.PlaneGeometry(openingW, openingH), glass));
-    glassPane.position.set(0, reelBankY, frameZ + frameDepth / 2 - 0.01);
-    glassPane.castShadow = false;
 
-    // --- Bandeau supérieur lumineux ---
+    // Vitre protectrice devant les rouleaux.
+    const glassPane = add(new THREE.Mesh(new THREE.PlaneGeometry(OPENING_W, OPENING_H), glass));
+    glassPane.position.set(0, REEL_BANK_Y, FRAME_Z + FRAME_DEPTH / 2 - 0.005);
+    glassPane.castShadow = false;
+    glassPane.renderOrder = 1;
+
+    // Lignes de paiement lumineuses devant la vitre.
+    this.paylines = new SlotPaylineOverlay(config, {
+      reelCenters: REEL_CENTERS,
+      rowPitch: pitch,
+      z: FRAME_Z + FRAME_DEPTH / 2 + 0.012,
+      halfWidth: 0.4,
+    });
+    this.paylines.group.position.y = REEL_BANK_Y;
+    this.group.add(this.paylines.group);
+    this.disposables.push(this.paylines);
+
+    // ============================================================ BANDEAU SUPÉRIEUR
     const topperY = 2.26;
-    const topper = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.5, 0.52, 4, 0.05), bodyMat));
-    topper.position.set(0, topperY, 0.02);
+    const topper = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.5, 0.5, 4, 0.05), bodyMat));
+    topper.position.set(0, topperY, 0.1);
     const headerTex = createSignTexture({
-      lines: [def.headerText],
+      lines: [config.theme.headerText],
       width: 1024,
       height: 256,
-      background: '#0a0508',
+      background: config.theme.panel,
       color: '#ffe08a',
       border: true,
     });
@@ -205,19 +280,19 @@ export class SlotMachine {
     });
     this.disposables.push(this.headerMat);
     const headerPlane = add(new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.36), this.headerMat));
-    headerPlane.position.set(0, topperY, 0.285);
+    headerPlane.position.set(0, topperY, 0.356);
     headerPlane.castShadow = false;
-    const crown = add(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.07, 0.56, 2, 0.02), gold));
-    crown.position.set(0, topperY + 0.26, 0.02);
+    const crown = add(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.07, 0.54, 2, 0.02), gold));
+    crown.position.set(0, topperY + 0.26, 0.1);
     for (const sx of [-1, 1]) {
       const finial = add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), gold));
-      finial.position.set(sx * 0.52, topperY + 0.33, 0.02);
+      finial.position.set(sx * 0.52, topperY + 0.33, 0.1);
     }
 
-    // --- Bandeaux lumineux latéraux ---
+    // ============================================================ NÉONS LATÉRAUX
     this.sideGlowMat = new THREE.MeshStandardMaterial({
-      color: def.accentEmissive,
-      emissive: def.accentEmissive,
+      color: accentEmissive,
+      emissive: accentEmissive,
       emissiveIntensity: 2.1,
       roughness: 0.3,
     });
@@ -231,50 +306,49 @@ export class SlotMachine {
       glow2.castShadow = false;
     }
 
-    // --- Pupitre de commandes ---
+    // ============================================================ PUPITRE DE COMMANDES
     const shelf = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.09, 0.3, 3, 0.03), bodyMat));
     shelf.position.set(0, 1.2, 0.46);
-    shelf.castShadow = true;
     const shelfTrim = add(new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.022, 0.03), gold));
     shelfTrim.position.set(0, 1.245, 0.605);
 
-    // Gros bouton rouge « spin » (fictif pour l'instant : il déclenche juste l'aperçu mécanique)
     const spinBtn = add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 24), this.accentMat));
     spinBtn.position.set(0.34, 1.27, 0.47);
-    const spinBtnTop = add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), this.accentMat));
+    const spinBtnTop = add(
+      new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), this.accentMat),
+    );
     spinBtnTop.position.set(0.34, 1.29, 0.47);
     spinBtnTop.scale.y = 0.5;
-    // Trois petits boutons dorés
     for (let i = 0; i < 3; i++) {
       const b = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.035, 16), gold));
       b.position.set(-0.34 + i * 0.1, 1.26, 0.47);
     }
-    // Écran de crédits (LCD)
-    const lcdTex = createSignTexture({
-      lines: ['ROYAL CHIPS'],
-      width: 512,
-      height: 160,
-      background: '#06210f',
-      color: '#7dffb0',
-      sub: '10 000',
-      subColor: '#d8ffe6',
-      font: "'Courier New', monospace",
-    });
-    this.disposables.push(lcdTex);
+
+    // ============================================================ ÉCRAN DE CRÉDITS DYNAMIQUE
+    this.lcdCanvas = document.createElement('canvas');
+    this.lcdCanvas.width = 512;
+    this.lcdCanvas.height = 160;
+    const lcdCtx = this.lcdCanvas.getContext('2d');
+    if (!lcdCtx) throw new Error('Canvas 2D indisponible');
+    this.lcdCtx = lcdCtx;
+    this.lcdTexture = new THREE.CanvasTexture(this.lcdCanvas);
+    this.lcdTexture.colorSpace = THREE.SRGBColorSpace;
+    this.disposables.push(this.lcdTexture);
     const lcdMat = new THREE.MeshStandardMaterial({
-      map: lcdTex,
-      emissiveMap: lcdTex,
+      map: this.lcdTexture,
+      emissiveMap: this.lcdTexture,
       emissive: 0xffffff,
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.9,
       roughness: 0.3,
     });
     this.disposables.push(lcdMat);
-    const lcd = add(new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.1), lcdMat));
-    lcd.position.set(-0.18, 1.36, 0.41);
-    lcd.rotation.x = -0.32;
+    const lcd = add(new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.118), lcdMat));
+    lcd.position.set(-0.16, 1.33, 0.415);
+    lcd.rotation.x = -0.42;
     lcd.castShadow = false;
+    this.drawLcd(0, 0, 0);
 
-    // --- Levier latéral droit ---
+    // ============================================================ LEVIER
     const leverBase = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.09, 20), gold));
     leverBase.rotation.z = Math.PI / 2;
     leverBase.position.set(0.55, 1.42, 0.1);
@@ -284,38 +358,160 @@ export class SlotMachine {
     const leverKnob = add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), this.accentMat));
     leverKnob.position.set(0.7, 1.96, 0.1);
 
-    // --- Lumière d'appoint colorée (sans ombre, peu coûteuse) ---
-    this.light = new THREE.PointLight(def.accentEmissive, 1.3, 5.5, 1.9);
+    // ============================================================ LUMIÈRE D'APPOINT
+    this.light = new THREE.PointLight(accentEmissive, 1.3, 5.5, 1.9);
     this.light.position.set(0, 2.15, 1.15);
     this.group.add(this.light);
 
-    // Positionnement dans le hall
-    this.group.position.set(def.position[0], 0, def.position[1]);
-    this.group.rotation.y = def.rotationY;
+    // Positionnement dans le hall.
+    this.group.position.set(placement.position[0], 0, placement.position[1]);
+    this.group.rotation.y = placement.rotationY;
   }
 
-  /** Lance un aperçu mécanique des rouleaux (aucune mise, aucun gain). */
-  spin(): void {
-    for (const reel of this.reels) reel.spin();
+  // ============================================================ API DE JEU
+  /** Affiche les lignes actives sur la vitre (1 à 5). */
+  setPaylines(activeCount: number): void {
+    this.activeLines = Math.max(0, Math.min(this.config.paylines.length, activeCount));
+    if (this.winFlash <= 0) this.paylines.setActive(this.activeLines);
+  }
+
+  /**
+   * Lance les rouleaux vers les positions d'arrêt fournies par la logique de jeu.
+   * Chaque rouleau s'arrête l'un après l'autre (`onReelStopped`), puis `onAllStopped`.
+   */
+  spinTo(stops: number[], onReelStopped: (reel: number) => void, onAllStopped?: () => void): void {
+    const twoPi = Math.PI * 2;
+    this.onReelStopped = onReelStopped;
+    this.onAllStopped = onAllStopped ?? null;
+    this.animating = true;
+    this.winFlash = 0;
+    this.jackpotFlash = false;
+    this.paylines.setActive(0);
+    for (let i = 0; i < this.reels.length; i++) {
+      const reel = this.reels[i] as ReelState;
+      const stop = stops[i] ?? 0;
+      // Angle courant ramené dans ]-2π, 0] pour éviter une dérive numérique.
+      let base = reel.phi % twoPi;
+      if (base > 0) base -= twoPi;
+      reel.phi = base;
+      const targetBase = -stop * this.segAngle;
+      // Au moins ~3,4 tours complets avant l'arrêt.
+      const turns = Math.max(3, Math.ceil((base - targetBase + twoPi * 3.4) / twoPi));
+      reel.startPhi = base;
+      reel.targetPhi = targetBase - twoPi * turns;
+      reel.stopIndex = stop;
+      reel.duration = REEL_DURATIONS[i] ?? 1.6;
+      reel.elapsed = 0;
+      reel.spinning = true;
+      reel.spinner.rotation.y = base;
+    }
+  }
+
+  /** Fait clignoter les lignes gagnantes et embrase la machine (jackpot). */
+  flashWin(lineIds: number[], jackpot: boolean): void {
+    this.winFlash = 2.6;
+    this.jackpotFlash = jackpot;
+    this.paylines.flash(lineIds, jackpot, 2.6);
+  }
+
+  /** Met à jour l'écran de crédits de la machine. */
+  setDisplay(values: { balance: number; bet: number; win: number }): void {
+    this.drawLcd(values.balance, values.bet, values.win);
+  }
+
+  get isSpinning(): boolean {
+    return this.animating;
+  }
+
+  private drawLcd(balance: number, bet: number, win: number): void {
+    const ctx = this.lcdCtx;
+    const w = this.lcdCanvas.width;
+    const h = this.lcdCanvas.height;
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#05230f');
+    bg.addColorStop(1, '#03150a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(125, 255, 176, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+
+    const fmt = (v: number) => new Intl.NumberFormat('fr-FR').format(Math.round(v));
+    ctx.textBaseline = 'middle';
+    ctx.font = "700 34px 'Courier New', monospace";
+    ctx.fillStyle = '#7dffb0';
+    ctx.textAlign = 'left';
+    ctx.fillText('SOLDE', 22, 40);
+    ctx.fillText('MISE', 22, 88);
+    ctx.fillText('GAIN', 22, 134);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#d8ffe6';
+    ctx.fillText(fmt(balance), w - 22, 40);
+    ctx.fillText(fmt(bet), w - 22, 88);
+    ctx.fillStyle = win > 0 ? '#ffe08a' : '#7dffb0';
+    ctx.fillText(win > 0 ? `+${fmt(win)}` : '—', w - 22, 134);
+    this.lcdTexture.needsUpdate = true;
   }
 
   update(dt: number, elapsed: number): void {
-    for (const reel of this.reels) {
+    // Rouleaux : décélération douce (ease-out cubique), arrêt un par un.
+    const finished: number[] = [];
+    for (let i = 0; i < this.reels.length; i++) {
+      const reel = this.reels[i] as ReelState;
       if (!reel.spinning) continue;
       reel.elapsed += dt;
       const t = Math.min(1, reel.elapsed / reel.duration);
-      const eased = 1 - Math.pow(1 - t, 4);
-      reel.mesh.rotation.x = reel.startRot + (reel.targetRot - reel.startRot) * eased;
-      if (t >= 1) reel.spinning = false;
+      const eased = 1 - Math.pow(1 - t, 3);
+      reel.phi = reel.startPhi + (reel.targetPhi - reel.startPhi) * eased;
+      reel.spinner.rotation.y = reel.phi;
+      if (t >= 1) {
+        reel.phi = reel.targetPhi;
+        reel.spinner.rotation.y = reel.phi;
+        reel.spinning = false;
+        finished.push(i);
+      }
     }
-    // Respiration lumineuse du bandeau et des flancs.
-    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 2.2 + this.group.position.x);
-    this.headerMat.emissiveIntensity = 0.95 + pulse * 0.45;
-    this.sideGlowMat.emissiveIntensity = 0.95 + pulse * 0.6;
-    this.light.intensity = 1.05 + pulse * 0.45;
+    for (const i of finished) this.onReelStopped?.(i);
+
+    if (this.animating && this.reels.every((r) => !r.spinning)) {
+      this.animating = false;
+      const cb = this.onAllStopped;
+      this.onAllStopped = null;
+      this.onReelStopped = null;
+      cb?.();
+    }
+
+    // Lignes de paiement : clignotement de victoire puis retour aux lignes actives.
+    if (this.winFlash > 0) {
+      this.winFlash -= dt;
+      this.paylines.update(dt);
+      if (this.winFlash <= 0) {
+        this.jackpotFlash = false;
+        this.paylines.setActive(this.activeLines);
+      }
+    }
+
+    // Animations lumineuses : respiration calme, accélérée pendant la rotation ou un gain.
+    const speed = this.animating ? 7 : this.winFlash > 0 ? 9 : 2.2;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * speed + this.group.position.x);
+    const boost = this.winFlash > 0 ? (this.jackpotFlash ? 2.4 : 1.3) : 0;
+    this.headerMat.emissiveIntensity = 0.95 + pulse * 0.45 + boost * 0.5;
+    this.sideGlowMat.emissiveIntensity = 0.95 + pulse * 0.6 + boost;
+    this.light.intensity = 1.05 + pulse * 0.45 + boost * 0.8;
+    if (this.jackpotFlash && this.winFlash > 0) {
+      this.headerMat.emissiveIntensity = 2.2 + pulse * 1.8;
+    }
   }
 
   dispose(): void {
     for (const item of this.disposables) item.dispose();
+    for (const reels of [this.reels]) {
+      for (const reel of reels) {
+        for (const child of [...reel.spinner.children]) {
+          // Les géométries/matériaux partagés sont déjà libérés via `disposables`.
+          reel.spinner.remove(child);
+        }
+      }
+    }
   }
 }
