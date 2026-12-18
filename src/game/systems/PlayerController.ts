@@ -78,6 +78,15 @@ export class PlayerController {
     this.applyCamera();
   }
 
+  /** Replace le joueur à une position et une orientation données (téléportation). */
+  setPose(x: number, z: number, yaw: number, pitch = 0): void {
+    this.position.set(x, z);
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.velocity.set(0, 0);
+    this.applyCamera();
+  }
+
   private applyCamera(): void {
     this.camera.position.set(this.position.x, PLAYER.eyeHeight + this.bobOffset, this.position.y);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');

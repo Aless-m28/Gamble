@@ -1,25 +1,42 @@
 import { GAME_INFO } from '../config/settings';
+import { zoneName } from '../data/rooms';
 import { formatChips, useWallet } from '../economy/walletStore';
 import { useGameStore } from '../game/store';
 
 export default function Hud() {
   const prompt = useGameStore((s) => s.prompt);
   const isTouch = useGameStore((s) => s.isTouch);
+  const room = useGameStore((s) => s.room);
   const balance = useWallet((s) => s.balance);
 
   return (
     <div className="hud">
       <div className="hud__top">
-        <div className="brand brand--small">
-          <span className="brand__mark" aria-hidden="true">
-            ♛
-          </span>
-          <span className="brand__name">{GAME_INFO.title}</span>
+        <div className="hud__topleft">
+          <div className="brand brand--small">
+            <span className="brand__mark" aria-hidden="true">
+              ♛
+            </span>
+            <span className="brand__name">{GAME_INFO.title}</span>
+          </div>
+          {room && (
+            <div className="hud__room" role="status" aria-live="polite">
+              <span className="hud__room-pin" aria-hidden="true" />
+              {zoneName(room)}
+            </div>
+          )}
         </div>
-        <div className="wallet-pill wallet-pill--hud" title="Solde virtuel">
-          <span className="wallet-pill__chip" aria-hidden="true" />
-          <span className="wallet-pill__value">{formatChips(balance)}</span>
-          <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
+        <div className="hud__topright">
+          <div className="wallet-pill wallet-pill--hud" title="Solde virtuel">
+            <span className="wallet-pill__chip" aria-hidden="true" />
+            <span className="wallet-pill__value">{formatChips(balance)}</span>
+            <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
+          </div>
+          <div className="hud__compass" title="Boussole : la flèche indique le nord du casino" aria-label="Boussole">
+            <span className="hud__compass-needle" aria-hidden="true">
+              <i className="hud__compass-north">N</i>
+            </span>
+          </div>
         </div>
       </div>
 

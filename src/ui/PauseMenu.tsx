@@ -59,7 +59,7 @@ export default function PauseMenu() {
           <div className="pause-sound">
             <button
               type="button"
-              className={`quality-btn${!muted ? ' is-active' : ''}`}
+              className={`pause-sound-btn${!muted ? ' is-active' : ''}`}
               aria-pressed={!muted}
               onClick={() => {
                 if (!muted) toggleSound();
@@ -69,7 +69,7 @@ export default function PauseMenu() {
             </button>
             <button
               type="button"
-              className={`quality-btn${muted ? ' is-active' : ''}`}
+              className={`pause-sound-btn${muted ? ' is-active' : ''}`}
               aria-pressed={muted}
               onClick={() => {
                 if (muted) toggleSound();
@@ -79,6 +79,18 @@ export default function PauseMenu() {
             </button>
           </div>
           <p className="pause-hint">Rouleaux, gains, jackpot et musique d’ambiance sont synthétisés dans le navigateur.</p>
+        </section>
+
+        <section className="pause-section">
+          <h3>Explorer</h3>
+          <button
+            type="button"
+            className="btn btn--ghost pause-map-btn"
+            onClick={() => useGameStore.getState().openPanel('map')}
+          >
+            Plan du casino · voyage rapide
+          </button>
+          <p className="pause-hint">Le plan permet de se rendre directement dans n’importe laquelle des 10 salles.</p>
         </section>
 
         <section className="pause-section">
@@ -93,7 +105,7 @@ export default function PauseMenu() {
                   <kbd>Glisser à droite</kbd> regarder autour
                 </li>
                 <li>
-                  <kbd>Interagir</kbd> jouer à une machine
+                  <kbd>Interagir</kbd> machine, table ou objet
                 </li>
               </>
             ) : (
@@ -105,7 +117,7 @@ export default function PauseMenu() {
                   <kbd>Souris</kbd> regarder autour
                 </li>
                 <li>
-                  <kbd>E</kbd> jouer à une machine
+                  <kbd>E</kbd> interagir (machine, table, objet)
                 </li>
                 <li>
                   <kbd>Échap</kbd> pause

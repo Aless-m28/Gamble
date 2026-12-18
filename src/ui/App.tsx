@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
+import type { RoomId } from '../data/rooms';
 import { useWallet } from '../economy/walletStore';
 import { Game } from '../game/Game';
+import { getCurrentGame } from '../game/engineBridge';
+import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
 import { useSlotStore } from '../slots/slotStore';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
+import MapModal from './MapModal';
 import PauseMenu from './PauseMenu';
+import Phase4Modal from './Phase4Modal';
 import SlotGame from './slot/SlotGame';
 import TouchControls from './TouchControls';
 
@@ -17,6 +22,8 @@ export default function App() {
 
   const screen = useGameStore((s) => s.screen);
   const panel = useGameStore((s) => s.panel);
+  const phase4 = useGameStore((s) => s.phase4);
+  const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
   const error = useGameStore((s) => s.error);
   const inMachine = useSlotStore((s) => s.machineId !== null);
@@ -43,6 +50,9 @@ export default function App() {
           (window as unknown as Record<string, unknown>).__royale = {
             teleport: (x: number, z: number, yaw: number, pitch?: number) => instance.teleport(x, z, yaw, pitch),
             state: () => instance.getPlayerState(),
+            room: () => instance.getRoomId(),
+            rooms: () => instance.getRoomIds(),
+            roomTo: (id: RoomId) => instance.teleportToRoom(id),
             slot: () => useSlotStore.getState(),
             wallet: () => useWallet.getState(),
             enterMachine: (id: string) => useSlotStore.getState().enterMachine(id),
@@ -78,6 +88,21 @@ export default function App() {
     };
   }, []);
 
+  const pickRoomFromMenu = (roomId: RoomId) => {
+    const store = useGameStore.getState();
+    const game = getCurrentGame();
+    store.closePanel();
+    store.enterGame();
+    game?.teleportToRoom(roomId);
+    if (!isCoarsePointer()) game?.requestPointerLock();
+  };
+
+  const pickRoomFromPause = (roomId: RoomId) => {
+    const game = getCurrentGame();
+    game?.teleportToRoom(roomId);
+    game?.closePanelAndResume();
+  };
+
   return (
     <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}`}>
       <canvas ref={canvasRef} className="viewport" aria-label="Vue 3D du casino" />
@@ -98,6 +123,13 @@ export default function App() {
         <>
           <MainMenu ready={gameReady} />
           {panel === 'credits' && <CreditsModal />}
+          {panel === 'map' && (
+            <MapModal
+              currentRoom={null}
+              onPick={pickRoomFromMenu}
+              onClose={() => useGameStore.getState().closePanel()}
+            />
+          )}
         </>
       )}
 
@@ -108,10 +140,18 @@ export default function App() {
           ) : (
             <>
               <Hud />
-              {isTouch && panel === null && <TouchControls />}
+              {isTouch && panel === null && !phase4 && <TouchControls />}
             </>
           )}
           {panel === 'pause' && <PauseMenu />}
+          {panel === 'map' && (
+            <MapModal
+              currentRoom={room}
+              onPick={pickRoomFromPause}
+              onClose={() => useGameStore.getState().openPanel('pause')}
+            />
+          )}
+          {phase4 && <Phase4Modal />}
         </>
       )}
     </div>

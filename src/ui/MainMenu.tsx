@@ -37,7 +37,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
       </header>
 
       <main className="menu__center">
-        <p className="menu__eyebrow">Las Vegas · Hall principal</p>
+        <p className="menu__eyebrow">Las Vegas · 10 salles à explorer</p>
         <h1 className="menu__title">
           <span>Royale</span>
           <span className="menu__title-gold">Casino</span>
@@ -52,6 +52,14 @@ export default function MainMenu({ ready }: MainMenuProps) {
         <div className="menu__actions">
           <button type="button" className="btn btn--gold btn--large" onClick={play} disabled={!ready}>
             {ready ? 'Jouer' : 'Chargement…'}
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => useGameStore.getState().openPanel('map')}
+            disabled={!ready}
+          >
+            Plan du casino
           </button>
           <button
             type="button"
