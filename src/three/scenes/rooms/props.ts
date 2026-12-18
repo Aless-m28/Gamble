@@ -270,7 +270,7 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number)
   }
   for (const sx of [-1, 1]) {
     kit.box(0.18, 0.16, d, kit.mats.wood, sx * (w / 2 - 0.02), 0.96, 0, { parent: g });
-    kit.box(0.05, 0.03, d, kit.mats.gold, sx * (w / 2 - 0.02), 1.045, 0, { parent: g, cast: false });
+    kit.box(0.05, 0.03, d, kit.mats.darkMetal, sx * (w / 2 - 0.02), 1.045, 0, { parent: g, cast: false });
   }
   // Deux gros dés ivoire à points.
   const diceFaces = [3, 4, 1, 6, 2, 5].map((pips) => {
@@ -385,7 +385,7 @@ export function addVitrine(kit: SceneKit, x: number, z: number, rotY = 0): void 
   // Trophée : coupe, tige, socle et anses.
   kit.cylinder(0.09, 0.26, 0.4, kit.mats.goldBright, 0, 1.6, 0, { seg: 18, parent: g });
   kit.cylinder(0.035, 0.05, 0.22, kit.mats.gold, 0, 1.32, 0, { seg: 10, parent: g });
-  kit.box(0.34, 0.08, 0.34, kit.mats.blackMarble, 0, 1.17, 0, { seg: 18, parent: g });
+  kit.box(0.34, 0.08, 0.34, kit.mats.blackMarble, 0, 1.17, 0, { parent: g });
   for (const sx of [-1, 1]) {
     kit.torus(0.1, 0.022, kit.mats.gold, sx * 0.27, 1.64, 0, { parent: g, seg: 16 });
   }
