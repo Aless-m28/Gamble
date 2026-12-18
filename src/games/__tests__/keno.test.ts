@@ -43,7 +43,8 @@ describe('Keno', () => {
 
   it('probabilités hypergéométriques et RTP raisonnable pour chaque nombre de cochés', () => {
     expect(kenoProbability(1, 1)).toBeCloseTo(20 / 80, 10);
-    expect(kenoProbability(10, 10)).toBeCloseTo(1 / 254251200, 12);
+    expect(kenoProbability(10, 10)).toBeCloseTo(1.122118951341556e-7, 12);
+    expect(kenoProbability(10, 10)).toBeLessThan(kenoProbability(10, 9));
     let total = 0;
     for (let h = 0; h <= 10; h++) total += kenoProbability(10, h);
     expect(total).toBeCloseTo(1, 8);
