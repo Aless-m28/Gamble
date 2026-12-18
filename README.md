@@ -4,23 +4,53 @@ Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie vi
 
 Le frontend est un site statique (React + TypeScript + Vite + Three.js + Zustand) déployé sur GitHub Pages. Le futur serveur multijoueur (Node.js + Socket.IO, autoritaire) vivra dans un dossier séparé `server/` du même dépôt et sera hébergé ailleurs que sur Pages.
 
-## État actuel — Phase 2 : Classic Slots jouable
+## État actuel — Phase 3 : tout le casino explorable
 
-- **Hall principal** (Phase 1 conservée) : scène 3D explorable à la première personne, marbre noir et blanc en damier, dorures, tapis de velours, lustres à cristaux, comptoir d’accueil, enseignes et écrans LED, mobilier.
-- **Trois machines jouables dans le hall** : Classic Slots, Golden Fortune et Lucky Seven, chacune avec son thème, ses symboles, ses bandes de rouleaux, sa table de paiement et sa propre cagnotte de jackpot.
-- **Machine à sous de bout en bout** :
-  - on s’approche d’une machine, on appuie sur `E` (ou « Interagir » sur mobile) : la caméra glisse face à la machine et l’interface de jeu s’affiche ;
-  - `Échap` ou « Quitter » referme le jeu, la caméra revient dans le hall **au même endroit** ;
-  - trois rouleaux 3D cylindriques portent des tuiles de symboles dessinées (cadre doré, dégradé, reflet) ; ils tournent puis s’arrêtent l’un après l’autre avec une décélération naturelle (`ease-out` cubique) ;
-  - cinq lignes de paiement visibles sur la vitre (traits dorés), les lignes gagnantes clignotent en or ; les lignes actives sont aussi schématisées dans l’interface ;
-  - mise par ligne (5 / 10 / 25 / 50 / 100 / 250) et nombre de lignes actives (1 à 5) ; la mise totale est débitée du solde, le gain est recalculé selon la table de paiement et crédité au solde ;
-  - **jackpot progressif** : 5 % de chaque mise totale (minimum 1 Royal Chip) alimentent la cagnotte de la machine ; trois symboles de jackpot alignés sur la ligne centrale remportent toute la cagnotte, qui repart de sa valeur de départ ;
-  - écran de crédits dynamique sur la machine (solde, mise, gain), bandeau de résultat animé, grille 3×3 du dernier tour ;
-  - **sons synthétisés Web Audio** : ronronnement et arrêt des rouleaux, petits et grands gains, fanfare de jackpot, tour perdu, clics, musique d’ambiance par machine ; réglage Son / Muet dans le jeu et dans la pause ;
-  - **table de paiement** consultable (gains par symbole, schéma des 5 lignes, règle du jackpot) et **historique** des tours de la machine (mise, gain, net, solde, totaux).
-- **Économie Royal Chips** : solde de départ 10 000, sauvegardé dans le navigateur (`localStorage`), avec l’historique des 60 derniers tours, les cagnottes de jackpot, la mise, les lignes et le réglage du son. Impossible de miser plus que son solde (bouton désactivé et contrôle dans la logique).
-- **Export GLB conservé** : bouton « GLB » dans l’écran de jeu, pour télécharger le modèle 3D de la machine.
-- **Menu principal, HUD, pause, qualité graphique** (Faible / Moyenne / Élevée / Ultra) et contrôles PC / mobile conservés.
+### Les 10 salles
+
+Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l’**Avenue Royale** (tapis de velours, lustres, piliers, enseignes lumineuses au-dessus de chaque porte, écrans d’information, bancs, PNJ qui déambulent). Chaque salle a son sol, ses murs, son éclairage, son enseigne et son ambiance propres :
+
+| Salle | Contenu |
+| --- | --- |
+| **Hall Principal** | Accueil, marbre en damier, lustres monumentaux, comptoir d’accueil, banquettes, bornes d’information |
+| **Salle des Machines à Sous** | Les **10 machines jouables**, chacune avec son modèle 3D distinct (couleurs, enseigne, symboles, ornement de bandeau, médaillons latéraux, néons) |
+| **Salle de Blackjack** | 3 tables de blackjack (cartes, sabot, jetons, chaises), croupier et joueurs décoratifs |
+| **Salle de Poker** | 3 tables de poker sous suspensions, cartes communes et jetons |
+| **Salle de Roulette** | 3 tables de roulette européenne avec roue 3D animée (rotor numéroté, bille en orbite) et tapis de mise |
+| **Salle des Dés (Craps)** | 2 tables de craps, dés géants, sculpture de dés |
+| **Salle des Tournois** | Scène surélevée, grand écran de classement, pupitre, rangées de sièges, faisceaux lumineux |
+| **Salon VIP** | Baccarat, velours rouge, lustres, coin salon, champagne, statue dorée, cordons |
+| **Bar Le Royale** | Comptoir, 5 tabourets, contre-bar avec 66 bouteilles instanciées, tireuses, tables hautes, juke-box, néon |
+| **Espace Social** | Fontaine des vœux animée, quatre coins salon, vitrine des trophées, écrans muraux |
+
+- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 10 salles sur une carte et permet de **s’y téléporter instantanément**.
+- **HUD de salle** : nom de la salle en cours et **mini-boussole** (la flèche indique le nord du casino) en jeu.
+- **Tables et objets interactifs** : chaque table, comptoir, fontaine, vitrine, scène et l’accueil est approchable avec une invite cohérente (`E` sur PC, bouton Interagir sur mobile) affichant le nom et la règle en une ligne. `E` ouvre une fiche qui annonce clairement **« Disponible à la Phase 4 »** : aucun bouton factice, aucune simulation de résultat, aucun Royal Chip engagé.
+- **PNJ décoratifs** : marcheurs dans le couloir, le hall et la salle des machines ; joueurs assis aux tables de blackjack, poker, roulette, craps, baccarat et au bar ; croupiers, barman, intervenant sur scène et invités debout. Animations simples (marche, rebond, oscillation). Ils ne bloquent pas le joueur.
+- **Décor** : fontaine animée, statues, jardinières, écrans LED, vitrines, néons, lustres et suspensions.
+- **Collisions** : murs, cloisons, portes (ouvertures de 3,6 à 5 m), tables, comptoirs, mobilier et bornes bloquent le joueur ; les 10 salles et le couloir sont entièrement parcourables à pied.
+- **Qualité Faible / Moyenne / Élevée / Ultra** respectée partout : reflets au sol (uniquement dans le hall et le couloir, et seulement en Élevée / Ultra), ombres, bloom, lumières d’appoint. Seule la salle du joueur (et les salles proches de sa porte dans le couloir) est rendue à chaque image ; les bouteilles du bar et les cristaux des lustres sont instanciés.
+- **Contrôles conservés** : ZQSD / WASD, souris, `E`, `Échap` ; mobile : joystick, regard tactile, bouton Interagir. `Échap` ouvre la pause, ferme les modales et la fiche Phase 4 sans casser l’état.
+- **Machines à sous (Phase 2 conservée)** : on s’approche d’une machine, `E` glisse la caméra face à elle, `Échap` ou « Quitter » rend la caméra au joueur au même endroit. Rouleaux 3D qui tournent et s’arrêtent un par un, 5 lignes visibles, mise par ligne × lignes, gains, jackpot progressif (5 % de chaque mise, 3 symboles sur la ligne centrale), table de paiement, historique, sons synthétisés, export GLB.
+
+### Les 10 machines de la spécification
+
+Toutes exposées dans la salle des machines et **réellement jouables** avec le moteur générique de la Phase 2 et leur configuration propre (thème, symboles, bandes, table de paiement, mises, cagnotte de jackpot, musique) :
+
+| Machine | Couleur d’accent | Jackpot de départ |
+| --- | --- | --- |
+| Classic Slots | rouge | 5 000 |
+| Golden Fortune | or | 7 500 |
+| Lucky Seven | vert | 6 000 |
+| Dragon Treasure | émeraude | 8 000 |
+| Royal Diamonds | bleu roi | 10 000 |
+| Neon Nights | rose néon | 9 000 |
+| Ancient Egypt | sable | 11 000 |
+| Cosmic Jackpot | violet | 12 000 |
+| Pirate Gold | ambre | 7 000 |
+| Mythic Legends | pourpre | 15 000 |
+
+Les configurations sont séparées dans `src/data/machines/` (1 fichier par machine) ; les emplacements dans `src/data/machines/placements.ts`.
 
 ## Logique de jeu testable et prête pour un serveur autoritaire
 
@@ -35,7 +65,15 @@ La logique des machines à sous est dans `src/slots/`, en **fonctions pures sans
 | `src/slots/resolveSpin.ts` | **point d’entrée unique d’un tour** : entrée `{ config, balance, jackpotPool, betPerLine, activeLines, rng }` → résultat complet ou erreur (`insufficient-funds`, `invalid-bet`, `invalid-lines`…) |
 | `src/slots/stripBuilder.ts` | construction déterministe des bandes de rouleaux à partir de poids |
 
-Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel : il fournira la graine du tour et l’état stocké côté serveur (solde, cagnotte), puis diffusera le résultat. Côté client, `src/slots/slotStore.ts` orchestre uniquement l’affichage, le portefeuille et l’audio.
+Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté client, `src/slots/slotStore.ts` orchestre uniquement l’affichage, le portefeuille et l’audio.
+
+### Données pures des salles et des tables
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/data/rooms.ts` | plan du casino : 10 salles, bornes, portes, points d’arrivée, carte du menu, `getZoneAt()` |
+| `src/data/tables.ts` | tables et objets interactifs : salle, type, nom, règle en une ligne, position |
+| `src/data/machines/placements.ts` | emplacements des 10 machines dans la salle des machines |
 
 ### Tests unitaires (Vitest)
 
@@ -43,11 +81,11 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel : il fournira
 npm test
 ```
 
-42 tests couvrent : validation des configurations, validation des mises (mise invalide, lignes invalides, solde insuffisant), convention des rouleaux, calcul des lignes (3 identiques, 2 identiques, lignes V / Λ, lignes inactives), jackpot (contribution, montée, gain et remise à zéro), déterminisme d’un tour, cohérence du portefeuille sur une suite de tours, les 10 configurations de machines, et une simulation de retour joueur de 60 000 tours sur Classic Slots (RTP compris entre 80 % et 105 %, jackpot inclus).
+60 tests couvrent : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines (salle, espacement, porte dégagée, orientation) et les tables interactives (dans leur salle, espacées, invites avec règle et mention Phase 4).
 
-## Les 10 machines de la spécification
+## Économie Royal Chips
 
-Les configurations sont séparées dans `src/data/machines/` : `classicSlots`, `goldenFortune`, `luckySeven`, `dragonTreasure`, `royalDiamonds`, `neonNights`, `ancientEgypt`, `cosmicJackpot`, `pirateGold`, `mythicLegends`. Chacune définit thème (couleurs, bandeau), symboles, bandes, table de paiement, mises, jackpot, musique. Le moteur étant générique, les 10 machines sont jouables logiquement ; le hall en expose trois pour l’instant. Les dessins de symboles disponibles sont listés par `SymbolArt` dans `src/slots/types.ts`.
+Solde de départ 10 000, sauvegardé dans le navigateur (`localStorage`), avec l’historique des 60 derniers tours, les cagnottes de jackpot par machine, la mise, les lignes et le réglage du son. Impossible de miser plus que son solde (bouton désactivé et contrôle dans la logique).
 
 ## Commandes
 
@@ -71,35 +109,42 @@ src/
   audio/           synthétiseur Web Audio (rouleaux, gains, jackpot, musique)
   config/          paramètres (qualité graphique, joueur, textes du jeu)
   data/
-    hall.ts        dimensions du hall, apparition, emplacements des machines
-    machines/      les 10 configurations de machines à sous (1 fichier par machine)
+    rooms.ts       plan du casino : 10 salles, portes, apparitions, carte
+    tables.ts      tables et objets interactifs (nom, règle, Phase 4)
+    hall.ts        point d’apparition historique du hall
+    machines/      les 10 configurations + emplacements dans la salle
+    __tests__/     tests des données de salles, machines et tables
   economy/         portefeuille virtuel persistant (localStorage) et formatage des Royal Chips
   game/            moteur : Game.ts, store UI, entrées, systèmes (joueur, collisions, interaction)
   slots/           logique pure des machines à sous + tests unitaires + slotStore
   three/
     core/          renderer, post-processing, environnement HDRI procédural
-    materials/     matériaux PBR, textures procédurales, tuiles de symboles
-    models/        modèles 3D : SlotMachine, SlotPaylines, Chandelier, mobilier
-    scenes/        scènes 3D : HallScene
+    materials/     matériaux PBR, textures procédurales, tuiles de symboles, textures des salles
+    models/        SlotMachine, MachineCrest, SlotPaylines, Chandelier, Npc, mobilier
+    scenes/
+      HallScene.ts assemblage général (structure, salles, PNJ, animations)
+      rooms/       kit de construction, structure, murs, props, 10 salles, PNJ
     utils/         export GLB (GLTFExporter)
   ui/
+    MapModal.tsx   plan du casino avec téléportation rapide
+    Phase4Modal.tsx fiche « Disponible à la Phase 4 »
     slot/          écran de jeu : SlotGame, SlotControls, PaytableModal, HistoryModal
     widgets/       widgets réutilisables : SymbolIcon, PaylineDiagram, ResultGrid, Stepper
-    ...            menu, HUD, pause, crédits, contrôles tactiles
-  styles/          CSS (thème sombre et or, mise en page responsive)
+    ...            menu, HUD (salle + boussole), pause, crédits, contrôles tactiles
+  styles/          CSS (thème sombre et or, mise en page responsive, styles Phase 3)
 .github/workflows/ déploiement GitHub Pages
 server/            (à venir) serveur multijoueur Node.js + Socket.IO
 ```
 
 ## Modèles 3D et GLB
 
-Blender n’est pas disponible dans l’environnement de développement cloud. Les modèles sont donc **construits par code avec Three.js** : de vrais meshes et des matériaux PBR, jamais des images 2D. Les textures (marbre, tapis, enseignes, tuiles de symboles) sont générées sur des canvas.
+Blender n’est pas disponible dans l’environnement de développement cloud. Les modèles sont donc **construits par code avec Three.js** : de vrais meshes et des matériaux PBR, jamais des images 2D. Les textures (marbre, tapis, feutres, tapis de roulette/craps/baccarat, dés, cartes, enseignes, tuiles de symboles) sont générées sur des canvas.
 
-Chaque machine à sous est un `THREE.Group` exportable en `.glb` : entrez dans une machine, puis cliquez sur « GLB » en haut de l’écran de jeu (ou `downloadObjectAsGLB()` dans `src/three/utils/glbExport.ts`). Le fichier s’ouvre dans Blender ou tout visualiseur glTF.
+Chaque machine à sous est un `THREE.Group` exportable en `.glb` : entrez dans une machine, puis cliquez sur « GLB » en haut de l’écran de jeu.
 
 ## Notes de développement
 
-- Un outil de développement `window.__royale` (téléportation, lecture de l’état joueur / machine / portefeuille, entrée directe dans une machine) n’existe qu’en mode `npm run dev` ; il est absent du build de production.
+- Un outil de développement `window.__royale` (téléportation, téléportation par salle, lecture de l’état joueur / salle / machine / portefeuille, entrée directe dans une machine) n’existe qu’en mode `npm run dev` ; il est absent du build de production.
 - `?touch=1` dans l’URL force l’interface tactile (tablettes hybrides, tests).
 - Le fichier `package-lock.json` n’est pas versionné ; la CI installe les dépendances avec `npm install`.
-- Le rendu WebGL logiciel (sans GPU) est lent : sur une machine sans accélération graphique, l’animation des rouleaux prend plus de temps réel que sur un appareil normal.
+- Le rendu WebGL logiciel (sans GPU) est très lent : sur une machine sans accélération graphique, le chargement initial et l’animation des rouleaux prennent plus de temps réel que sur un appareil normal.
