@@ -168,7 +168,7 @@ export class AudioEngine {
     if (!this.ready) return;
     const base = 150 - index * 18;
     this.tone({ freq: base, duration: 0.16, type: 'sine', gain: 0.32, slideTo: base * 0.45 });
-    this.noise({ duration: 0.05, gain: 0.12, freq: 1800, q: 2 });
+    this.noise({ duration: 0.05, gain: 0.12, freq: 1700 });
     if (this.spinVoice && this.ctx) {
       const softer = Math.max(0.02, 0.08 - (index + 1) * 0.018);
       this.spinVoice.gain.gain.setTargetAtTime(softer, this.ctx.currentTime, 0.05);
@@ -302,6 +302,30 @@ export class AudioEngine {
     this.noise({ duration: 0.04, gain: 0.08, freq: 2800, q: 4 });
     this.tone({ freq: 1100, duration: 0.05, type: 'triangle', gain: 0.09, when: 0.12, slideTo: 700 });
     this.tone({ freq: 1320, duration: 0.08, type: 'triangle', gain: 0.1, when: 0.22, slideTo: 880 });
+  }
+
+  /** Lancer de dés au craps : série de claquements qui ralentissent et s'espacent. */
+  diceRoll(durationSec = 1.6): void {
+    if (!this.ready) return;
+    const hits = 16;
+    let when = 0;
+    for (let i = 0; i < hits; i++) {
+      const progress = i / hits;
+      const strength = 1 - progress * 0.55;
+      this.noise({ duration: 0.05, gain: 0.13 * strength, freq: 900 + Math.random() * 1400, q: 1.4, when });
+      this.tone({ freq: 170 + Math.random() * 110, duration: 0.07, type: 'triangle', gain: 0.1 * strength, when, slideTo: 90 });
+      when += 0.045 + progress * progress * 0.13;
+      if (when > durationSec) break;
+    }
+  }
+
+  /** Dés qui s'arrêtent sur le tapis : double impact sourd et claquement sec. */
+  diceLand(): void {
+    if (!this.ready) return;
+    this.tone({ freq: 150, duration: 0.12, type: 'sine', gain: 0.22, slideTo: 80 });
+    this.noise({ duration: 0.05, gain: 0.14, freq: 2100, q: 2 });
+    this.tone({ freq: 130, duration: 0.1, type: 'sine', gain: 0.16, when: 0.09, slideTo: 70 });
+    this.noise({ duration: 0.045, gain: 0.1, freq: 1700, q: 2, when: 0.09 });
   }
 
   /** Démarre la musique d'ambiance d'une machine (boucle d'arpèges douce). */

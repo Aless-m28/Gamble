@@ -26,6 +26,8 @@ export interface WalletState extends WalletSnapshot {
   setBetting: (betPerLine: number, activeLines: number) => void;
   /** Débite une mise de table ; refuse (false) si le solde est insuffisant. */
   stakeChips: (amount: number) => boolean;
+  /** Rend au solde une mise annulée avant règlement (effacer une mise de craps non lancée). */
+  refundChips: (amount: number) => void;
   /** Crédite le retour d'une partie de table et enregistre l'entrée d'historique. */
   settleTableRound: (round: {
     game: TableHistoryEntry['game'];
@@ -116,6 +118,14 @@ export const useWallet = create<WalletState>((set, get) => ({
     set({ balance: state.balance - stake });
     persist(get());
     return true;
+  },
+
+  refundChips: (amount) => {
+    const state = get();
+    const credit = Math.round(amount);
+    if (!Number.isFinite(credit) || credit <= 0) return;
+    set({ balance: state.balance + credit });
+    persist(get());
   },
 
   settleTableRound: (round) => {
