@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { audio } from '../../audio';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { BLACKJACK_RULES } from '../../games/blackjack';
@@ -7,6 +7,7 @@ import { CRAPS_RULES } from '../../games/craps';
 import { POKER_RULES } from '../../games/poker';
 import { ROULETTE_RULES } from '../../games/roulette';
 import { useTableStore, type TableGameKind } from '../../games/tableStore';
+import { useChallengesStore } from '../../games/challengeStore';
 import BaccaratGame from './BaccaratGame';
 import BlackjackGame from './BlackjackGame';
 import CrapsGame from './CrapsGame';
@@ -79,6 +80,32 @@ export default function TableGame() {
     }, 950);
     return () => window.clearTimeout(id);
   }, [kind, pokerToAct, pokerHandNumber, pokerHand]);
+
+  // Défis quotidiens : progression comptée à chaque manche terminée.
+  const roulettePhase = useTableStore((s) => s.roulettePhase);
+  const baPhase = useTableStore((s) => s.baPhase);
+  const crapsPhase = useTableStore((s) => s.crapsPhase);
+  const crapsRoll = useTableStore((s) => s.crapsRoll);
+  const lastPokerHand = useRef(0);
+  useEffect(() => {
+    if (kind === 'roulette' && roulettePhase === 'result') useChallengesStore.getState().record('roulette-round', 1);
+  }, [kind, roulettePhase]);
+  useEffect(() => {
+    if (kind === 'baccarat' && baPhase === 'result') useChallengesStore.getState().record('baccarat-round', 1);
+  }, [kind, baPhase]);
+  useEffect(() => {
+    if (kind === 'craps' && crapsPhase === 'result' && crapsRoll && banner?.won) useChallengesStore.getState().record('craps-win', 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, crapsPhase, roundToken]);
+  useEffect(() => {
+    if (kind === 'blackjack' && bjRound?.phase === 'settled') useChallengesStore.getState().record('bj-hand', 1);
+  }, [kind, bjRound]);
+  useEffect(() => {
+    if (kind === 'poker' && pokerHand?.phase === 'complete' && pokerHand.handNumber !== lastPokerHand.current) {
+      lastPokerHand.current = pokerHand.handNumber;
+      useChallengesStore.getState().record('poker-hand', 1);
+    }
+  }, [kind, pokerHand]);
 
   // Craps : filet de sécurité si le rendu 3D ne rappelle pas la fin du lancer.
   const crapsRollToken = useTableStore((s) => s.crapsRollToken);

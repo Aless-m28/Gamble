@@ -12,7 +12,7 @@ import {
   zoneName,
   type RoomDef,
 } from '../rooms';
-import { isPlayableTable, playableKind, TABLE_LIST, tablePromptLabel, tablesInRoom } from '../tables';
+import { isArcadeTableKind, isPlayableTable, playableKind, TABLE_LIST, tablePromptLabel, tablesInRoom } from '../tables';
 
 const ROOM_IDS: RoomDef['id'][] = [
   'hall',
@@ -232,28 +232,46 @@ describe('données des tables et objets interactifs', () => {
     }
   });
 
-  it('les tables encore fermées annoncent le nom, la règle et la Phase 4', () => {
+  it('les emplacements décoratifs annoncent le nom et la règle, sans « Phase 4 »', () => {
     const table = tablesInRoom('tournaments')[0]!;
     const label = tablePromptLabel(table);
     expect(label).toContain(table.name);
     expect(label).toContain(table.rules);
-    expect(label).toContain('Phase 4');
+    expect(label).not.toContain('Phase 4');
+    expect(label).not.toContain('Jouer');
   });
 
   it('les tables jouables (roulette, blackjack, baccarat, poker, craps) ouvrent le jeu', () => {
     for (const room of ['roulette', 'blackjack', 'vip', 'poker', 'craps'] as const) {
       for (const table of tablesInRoom(room)) {
-        expect(isPlayableTable(table), table.id).toBe(true);
-        expect(playableKind(table), table.id).not.toBeNull();
+        const playable = isPlayableTable(table) || isArcadeTableKind(table.kind);
+        expect(playable, table.id).toBe(true);
+        if (isPlayableTable(table)) expect(playableKind(table), table.id).not.toBeNull();
         const label = tablePromptLabel(table);
         expect(label, table.id).toContain('Jouer');
         expect(label, table.id).not.toContain('Phase 4');
       }
     }
-    for (const room of ['tournaments', 'bar', 'social'] as const) {
+    // Salle des tournois : seul l'emplacement décoratif de la scène reste non jouable.
+    for (const table of tablesInRoom('tournaments')) {
+      expect(isPlayableTable(table), table.id).toBe(false);
+      expect(isArcadeTableKind(table.kind), table.id).toBe(false);
+      expect(tablePromptLabel(table)).not.toContain('Phase 4');
+    }
+    // Bar et espace social : les stands Phase 4c sont jouables et annoncent « Jouer ».
+    for (const room of ['bar', 'social'] as const) {
+      const arcade = tablesInRoom(room).filter((t) => isArcadeTableKind(t.kind));
+      expect(arcade.length, room).toBeGreaterThan(0);
       for (const table of tablesInRoom(room)) {
         expect(isPlayableTable(table), table.id).toBe(false);
+        const label = tablePromptLabel(table);
+        expect(label, table.id).not.toContain('Phase 4');
+        if (isArcadeTableKind(table.kind)) expect(label, table.id).toContain('Jouer');
       }
+    }
+    // Chaque jeu Phase 4c a au moins un emplacement 3D.
+    for (const kind of ['wheel', 'highcard', 'sicbo', 'keno', 'lottery', 'challenge', 'barstop', 'target']) {
+      expect(TABLE_LIST.some((t) => t.kind === kind), kind).toBe(true);
     }
   });
 });
