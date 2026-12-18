@@ -248,6 +248,21 @@ kbd {
   animation: modal-rise 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   user-select: text;
   -webkit-user-select: text;
+  scrollbar-color: rgba(212, 175, 55, 0.45) transparent;
+  scrollbar-width: thin;
+}
+
+.modal__card::-webkit-scrollbar {
+  width: 8px;
+}
+
+.modal__card::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.45);
+  border-radius: 999px;
+}
+
+.modal__card::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .modal__card--wide {
@@ -390,6 +405,12 @@ kbd {
   box-shadow: 0 6px 18px rgba(212, 175, 55, 0.3);
 }
 
+.pause-sound {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
 .pause-hint {
   margin: 0.6rem 0 0;
   font-size: 0.8rem;
@@ -441,7 +462,7 @@ kbd {
 }
 
 .fatal-error__card p {
-  margin: 0 0 1.3rem;
+  margin: 0 1.3rem;
   color: var(--muted);
   line-height: 1.6;
   font-size: 0.92rem;

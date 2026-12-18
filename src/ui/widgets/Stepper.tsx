@@ -1,0 +1,40 @@
+interface StepperProps {
+  label: string;
+  value: string;
+  onMinus: () => void;
+  onPlus: () => void;
+  canMinus: boolean;
+  canPlus: boolean;
+  disabled?: boolean;
+  ariaLabel?: string;
+}
+
+/** Sélecteur numérique à deux boutons (− / +), réutilisable (mise, lignes…). */
+export default function Stepper({ label, value, onMinus, onPlus, canMinus, canPlus, disabled, ariaLabel }: StepperProps) {
+  return (
+    <div className="stepper" role="group" aria-label={ariaLabel ?? label}>
+      <span className="stepper__label">{label}</span>
+      <div className="stepper__row">
+        <button
+          type="button"
+          className="stepper__btn"
+          onClick={onMinus}
+          disabled={disabled || !canMinus}
+          aria-label={`Diminuer ${label}`}
+        >
+          −
+        </button>
+        <span className="stepper__value">{value}</span>
+        <button
+          type="button"
+          className="stepper__btn"
+          onClick={onPlus}
+          disabled={disabled || !canPlus}
+          aria-label={`Augmenter ${label}`}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
