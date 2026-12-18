@@ -33,6 +33,44 @@ export class MaterialLibrary {
 
   private readonly disposables: Array<{ dispose(): void }> = [];
 
+  /** Matériaux simples (sans texture ni objet) mis en commun entre toutes les salles. */
+  private readonly simpleCache = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly simpleMatSet = new WeakSet<THREE.Material>();
+
+  /**
+   * Renvoie un matériau standard/physical mis en cache quand ses paramètres sont
+   * des valeurs simples (couleur, rugbilité, métal…). Les matériaux partagés
+   * réduisent les programmes de shaders et permettent la fusion des maillages.
+   */
+  acquire(params: THREE.MeshStandardMaterialParameters, physical = false): THREE.MeshStandardMaterial {
+    const norm: Array<[string, string | number | boolean]> = [];
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined) continue;
+      if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+        norm.push([key, value]);
+      } else {
+        return physical
+          ? new THREE.MeshPhysicalMaterial(params as THREE.MeshPhysicalMaterialParameters)
+          : new THREE.MeshStandardMaterial(params);
+      }
+    }
+    norm.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    const cacheKey = `${physical ? 'P' : 'S'}:${JSON.stringify(norm)}`;
+    const existing = this.simpleCache.get(cacheKey);
+    if (existing) return existing;
+    const mat = physical
+      ? new THREE.MeshPhysicalMaterial(params as THREE.MeshPhysicalMaterialParameters)
+      : new THREE.MeshStandardMaterial(params);
+    this.simpleCache.set(cacheKey, mat);
+    this.simpleMatSet.add(mat);
+    return mat;
+  }
+
+  /** Vrai si le matériau est partagé par la bibliothèque (ne pas le libérer avec une salle). */
+  isShared(mat: THREE.Material): boolean {
+    return this.simpleMatSet.has(mat);
+  }
+
   constructor() {
     const marbleBlack = createMarbleTexture({
       base: '#0b0b10',
@@ -55,7 +93,7 @@ export class MaterialLibrary {
     marbleWhite.repeat.set(2, 2);
 
     const roughness = createRoughnessNoise(3, 0.12, 0.2);
-    const floorMap = createCheckerMarbleTexture(1024);
+    const floorMap = createCheckerMarbleTexture(512);
     const roughnessFloor = roughness.clone();
     roughnessFloor.repeat.set(1, 1);
     roughnessFloor.needsUpdate = true;
@@ -260,5 +298,7 @@ export class MaterialLibrary {
 
   dispose(): void {
     for (const item of this.disposables) item.dispose();
+    for (const mat of this.simpleCache.values()) mat.dispose();
+    this.simpleCache.clear();
   }
 }

@@ -72,7 +72,8 @@ function createResources(kit: SceneKit): SharedNpcResources {
 function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
-  m.castShadow = true;
+  // Les PNJ ne projettent pas d'ombre (économie de la shadow map statique).
+  m.castShadow = false;
   m.receiveShadow = true;
   parent.add(m);
   return m;
