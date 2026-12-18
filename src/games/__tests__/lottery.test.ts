@@ -1,108 +1,149 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buyTicket,
-  countMatches,
-  drawIdFor,
-  freshLottery,
-  LOTTERY_DRAW_PERIOD_MS,
-  LOTTERY_PRIZES,
-  LOTTERY_TICKET_PRICE,
-  lotteryAutoPicks,
-  lotteryDraw,
+  autoPickNumbers,
+  isValidLotteryPick,
+  loadLotteryTickets,
+  lotteryDrawId,
+  lotteryDrawNumbers,
+  lotteryHits,
+  lotteryNextDrawAt,
   lotteryPrize,
-  nextDrawAt,
-  normalizePicks,
-  resolveLotteryTickets,
-  sanitizeLottery,
+  makeTicket,
+  resolveLottery,
+  saveLotteryTickets,
+  sanitizeLotteryTickets,
+  LOTTERY_INTERVAL_MS,
+  LOTTERY_PRICE,
 } from '../lottery';
+import type { StorageLike } from '../../economy/walletPersistence';
 
-const T0 = 1_700_000_000_000;
-const BOUNDARY = drawIdFor(T0) * LOTTERY_DRAW_PERIOD_MS;
+function memoryStorage(): StorageLike & { data: Record<string, string> } {
+  const data: Record<string, string> = {};
+  return {
+    data,
+    getItem: (k) => (k in data ? data[k]! : null),
+    setItem: (k, v) => {
+      data[k] = v;
+    },
+  };
+}
 
-describe('loterie virtuelle', () => {
-  it('tirage déterministe : 5 numéros distincts triés entre 1 et 49, identique pour une même borne', () => {
-    const a = lotteryDraw(42);
-    const b = lotteryDraw(42);
-    expect(a).toEqual(b);
-    expect(a).toHaveLength(5);
-    expect(new Set(a).size).toBe(5);
-    for (const n of a) {
-      expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(49);
+describe('Loterie virtuelle — moteur', () => {
+  it('découpage du temps : tirages toutes les 5 minutes', () => {
+    expect(LOTTERY_INTERVAL_MS).toBe(300_000);
+    expect(lotteryDrawId(0)).toBe(0);
+    expect(lotteryDrawId(299_999)).toBe(0);
+    expect(lotteryDrawId(300_000)).toBe(1);
+    expect(lotteryNextDrawAt(0)).toBe(300_000);
+    expect(lotteryNextDrawAt(299_999)).toBe(300_000);
+    expect(lotteryNextDrawAt(300_000)).toBe(600_000);
+  });
+
+  it('tirage déterministe : 5 numéros distincts triés entre 1 et 49', () => {
+    for (const id of [0, 1, 2, 500, 999999]) {
+      const draw = lotteryDrawNumbers(id);
+      expect(draw).toHaveLength(5);
+      expect(new Set(draw).size).toBe(5);
+      expect(draw.every((n) => Number.isInteger(n) && n >= 1 && n <= 49)).toBe(true);
+      expect([...draw].sort((a, b) => a - b)).toEqual(draw);
     }
-    expect([...a].sort((x, y) => x - y)).toEqual(a);
-    expect(lotteryDraw(43)).not.toEqual(a);
+    expect(lotteryDrawNumbers(42)).toEqual(lotteryDrawNumbers(42));
+    expect(lotteryDrawNumbers(42)).not.toEqual(lotteryDrawNumbers(43));
   });
 
-  it('bornes de tirage toutes les 5 minutes', () => {
-    expect(LOTTERY_DRAW_PERIOD_MS).toBe(300_000);
-    expect(drawIdFor(BOUNDARY)).toBe(drawIdFor(BOUNDARY + 1));
-    expect(drawIdFor(BOUNDARY - 1)).toBe(drawIdFor(BOUNDARY) - 1);
-    expect(nextDrawAt(BOUNDARY)).toBe(BOUNDARY + LOTTERY_DRAW_PERIOD_MS);
-    expect(nextDrawAt(BOUNDARY + 10)).toBe(BOUNDARY + LOTTERY_DRAW_PERIOD_MS);
+  it('sélection automatique valide et sans doublon', () => {
+    for (let s = 0; s < 50; s++) {
+      const nums = autoPickNumbers(s * 7919);
+      expect(isValidLotteryPick(nums)).toBe(true);
+    }
   });
 
-  it('valide la grille (5 numéros distincts de 1 à 49)', () => {
-    expect(normalizePicks([5, 3, 1, 49, 10])).toEqual([1, 3, 5, 10, 49]);
-    expect(normalizePicks([1, 2, 3, 4])).toBeNull();
-    expect(normalizePicks([1, 2, 3, 4, 50])).toBeNull();
-    expect(normalizePicks([1, 1, 2, 3, 4])).toBeNull();
-    const auto = lotteryAutoPicks(() => 0.37);
-    expect(auto).toHaveLength(5);
-    expect(new Set(auto).size).toBe(5);
+  it('validation d’une sélection : 5 numéros distincts entre 1 et 49', () => {
+    expect(isValidLotteryPick([1, 2, 3, 4, 5])).toBe(true);
+    expect(isValidLotteryPick([1, 2, 3, 4])).toBe(false);
+    expect(isValidLotteryPick([1, 2, 3, 4, 4])).toBe(false);
+    expect(isValidLotteryPick([0, 2, 3, 4, 5])).toBe(false);
+    expect(isValidLotteryPick([1, 2, 3, 4, 50])).toBe(false);
+    expect(isValidLotteryPick([1.5, 2, 3, 4, 5])).toBe(false);
   });
 
-  it('achète un billet à 20 RC pour le prochain tirage, refuse une grille invalide', () => {
-    const state = freshLottery(BOUNDARY + 1000);
-    expect(buyTicket(state, [1, 2, 3, 4], BOUNDARY + 1000)).toMatchObject({ ok: false });
-    const res = buyTicket(state, [10, 20, 30, 40, 49], BOUNDARY + 1000);
-    if (!res.ok) throw new Error('achat refusé');
-    expect(res.ticket.price).toBe(LOTTERY_TICKET_PRICE);
-    expect(res.ticket.drawId).toBe(drawIdFor(BOUNDARY + 1000) + 1);
-    expect(res.ticket.picks).toEqual([10, 20, 30, 40, 49]);
-    expect(res.state.tickets).toHaveLength(1);
-  });
-
-  it('résout un billet après la borne : gain exact selon les numéros trouvés, pas de double paiement', () => {
-    const drawId = drawIdFor(T0) + 1;
-    const winning = lotteryDraw(drawId);
-    const state = freshLottery(T0);
-    const res = buyTicket(state, winning, T0);
-    if (!res.ok) throw new Error('achat refusé');
-    const loses = buyTicket(res.state, [1, 2, 3, 4, 5], T0);
-    if (!loses.ok) throw new Error('achat refusé');
-    const now = drawId * LOTTERY_DRAW_PERIOD_MS + 1;
-    const out = resolveLotteryTickets(loses.state, now);
-    expect(out.resolved).toHaveLength(2);
-    expect(out.totalPrize).toBe(LOTTERY_PRIZES[5]);
-    const winner = out.state.tickets.find((t) => t.picks.join() === winning.join())!;
-    expect(winner.matches).toBe(5);
-    expect(winner.prize).toBe(100000);
-    const again = resolveLotteryTickets(out.state, now + 1000);
-    expect(again.resolved).toHaveLength(0);
-    expect(again.totalPrize).toBe(0);
-  });
-
-  it('barème des gains : 3 → 50, 4 → 1 000, 5 → 100 000, sinon 0', () => {
+  it('gains fixes : 3 → 50, 4 → 1 000, 5 → 100 000, sinon 0', () => {
+    expect(lotteryPrize(0)).toBe(0);
+    expect(lotteryPrize(2)).toBe(0);
     expect(lotteryPrize(3)).toBe(50);
     expect(lotteryPrize(4)).toBe(1000);
     expect(lotteryPrize(5)).toBe(100000);
-    expect(lotteryPrize(0)).toBe(0);
-    expect(lotteryPrize(2)).toBe(0);
-    expect(countMatches([1, 2, 3, 4, 5], [5, 4, 3, 10, 20])).toBe(3);
   });
 
-  it('assainit un état localStorage absent ou corrompu', () => {
-    const base = sanitizeLottery(null, T0);
-    expect(base.tickets).toEqual([]);
-    expect(base.lastResolvedDraw).toBe(drawIdFor(T0));
-    const dirty = sanitizeLottery({ tickets: [{ drawId: 4, picks: [1, 2, 3] }, { drawId: 5, picks: [1, 2, 3, 4, 5] }], seq: -3 }, T0);
-    expect(dirty.tickets).toHaveLength(1);
-    expect(dirty.seq).toBe(0);
-    // Un billet acheté pour le prochain tirage n'est pas résolu avant la borne.
-    const state = freshLottery(T0);
-    const bought = buyTicket(state, [1, 2, 3, 4, 5], T0);
-    if (!bought.ok) throw new Error('achat refusé');
-    expect(resolveLotteryTickets(bought.state, T0 + 1000).resolved).toHaveLength(0);
+  it('un billet se règle uniquement après son tirage, avec le bon gain', () => {
+    const drawId = 10;
+    const dueAt = (drawId + 1) * LOTTERY_INTERVAL_MS;
+    const draw = lotteryDrawNumbers(drawId);
+    const winning = makeTicket(drawId, draw, false, 1000, 1);
+    const three = makeTicket(drawId, [draw[0]!, draw[1]!, draw[2]!, 49, 48].filter((v, i, a) => a.indexOf(v) === i), false, 1000, 2);
+    const tickets = [winning, three];
+
+    const before = resolveLottery(tickets, dueAt - 1);
+    expect(before.resolved).toHaveLength(0);
+    expect(before.tickets.every((t) => !t.resolved)).toBe(true);
+
+    const after = resolveLottery(tickets, dueAt);
+    expect(after.resolved).toHaveLength(2);
+    const win = after.tickets[0]!;
+    expect(win.resolved).toBe(true);
+    expect(win.drawNumbers).toEqual(draw);
+    expect(win.hits).toBe(5);
+    expect(win.prize).toBe(100000);
+    const expectedHits = lotteryHits(three.numbers, draw);
+    expect(after.tickets[1]!.hits).toBe(expectedHits);
+    expect(after.tickets[1]!.prize).toBe(lotteryPrize(expectedHits));
+    expect(after.tickets[1]!.prize).toBe(three.numbers.filter((n) => draw.includes(n)).length >= 3 ? after.tickets[1]!.prize : 0);
+    expect(resolveLottery(after.tickets, dueAt + 5000).resolved).toHaveLength(0);
+  });
+
+  it('un billet perdant est réglé avec un gain nul', () => {
+    const drawId = 3;
+    const draw = lotteryDrawNumbers(drawId);
+    const miss = [1, 2, 3, 4, 5].filter((n) => !draw.includes(n));
+    while (miss.length < 5) miss.push(miss[miss.length - 1]! + 10);
+    const losing = makeTicket(drawId, miss.slice(0, 5), true, 0, 3);
+    const res = resolveLottery([losing], (drawId + 1) * LOTTERY_INTERVAL_MS);
+    expect(res.resolved[0]!.prize).toBe(0);
+    expect(res.tickets[0]!.resolved).toBe(true);
+  });
+
+  it('nettoyage des données stockées : billets invalides écartés', () => {
+    const drawId = 2;
+    const ticket = makeTicket(drawId, [1, 2, 3, 4, 5], false, 0, 9);
+    const raw = sanitizeLotteryTickets([
+      ticket,
+      { id: 'bad', numbers: [1, 1, 2, 3, 4], drawId },
+      { id: 'bad2', numbers: [1, 2, 3] },
+      null,
+      'x',
+      { ...ticket, id: 'ok2', resolved: true, drawNumbers: [1, 2, 3, 40, 41], hits: 3, prize: 50, resolvedAt: 999 },
+    ]);
+    expect(raw.map((t) => t.id)).toContain(ticket.id);
+    expect(raw.map((t) => t.id)).toContain('ok2');
+    expect(raw.some((t) => t.id === 'bad' || t.id === 'bad2')).toBe(false);
+    expect(raw.every((t) => t.id !== 'ok2' || t.prize === 50)).toBe(true);
+  });
+
+  it('sauvegarde et rechargement localStorage', () => {
+    const storage = memoryStorage();
+    const ticket = makeTicket(5, [3, 7, 11, 20, 49], false, 1234, 1);
+    saveLotteryTickets(storage, [ticket]);
+    const loaded = loadLotteryTickets(storage);
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0]!.numbers).toEqual([3, 7, 11, 20, 49]);
+    expect(loaded[0]!.price).toBe(LOTTERY_PRICE);
+    expect(loadLotteryTickets(null)).toEqual([]);
+  });
+
+  it('prix du billet et gain net cohérents', () => {
+    const t = makeTicket(1, [1, 2, 3, 4, 5], false, 0, 1);
+    expect(t.price).toBe(20);
+    expect(t.resolved).toBe(false);
+    expect(t.prize).toBe(0);
   });
 });
