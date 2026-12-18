@@ -1,0 +1,223 @@
+.menu {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(1.15rem + var(--safe-top)) calc(1.4rem + var(--safe-right)) calc(1.1rem + var(--safe-bottom))
+    calc(1.4rem + var(--safe-left));
+  pointer-events: none;
+  animation: menu-in 0.7s ease both;
+}
+
+.menu > * {
+  pointer-events: auto;
+}
+
+.menu__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(7, 7, 11, 0.28) 0%, rgba(7, 7, 11, 0.72) 62%, rgba(4, 4, 8, 0.94) 100%),
+    linear-gradient(180deg, rgba(4, 4, 8, 0.72) 0%, rgba(4, 4, 8, 0) 26%, rgba(4, 4, 8, 0) 70%, rgba(4, 4, 8, 0.86) 100%);
+}
+
+.menu__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.menu__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 0.5rem;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.menu__eyebrow {
+  margin: 0 0 0.9rem;
+  font-size: clamp(0.64rem, 1.8vw, 0.8rem);
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+
+.menu__title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(3.2rem, 12vw, 7.6rem);
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  color: var(--cream);
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.75);
+}
+
+.menu__title-gold {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.86em;
+  background: linear-gradient(180deg, #fff3c9 0%, #f3d27a 34%, #c79a35 66%, #8a651c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 26px rgba(212, 175, 55, 0.35));
+}
+
+.menu__rule {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(380px, 72vw);
+  margin: 1.25rem 0 0.95rem;
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
+.menu__rule span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+
+.menu__rule span:last-child {
+  background: linear-gradient(90deg, var(--gold), transparent);
+}
+
+.menu__rule i {
+  font-style: normal;
+  text-shadow: 0 0 14px rgba(212, 175, 55, 0.8);
+}
+
+.menu__tagline {
+  max-width: 30rem;
+  margin: 0 0 2rem;
+  font-size: clamp(0.9rem, 2.4vw, 1.04rem);
+  letter-spacing: 0.04em;
+  color: rgba(244, 238, 226, 0.82);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+}
+
+.menu__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  width: min(330px, 100%);
+}
+
+.menu__actions .btn {
+  width: 100%;
+}
+
+.menu__loading {
+  width: min(330px, 100%);
+  margin-top: 1.3rem;
+  text-align: center;
+}
+
+.menu__loading-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.menu__loading-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold-bright), var(--gold));
+  box-shadow: 0 0 14px rgba(247, 220, 138, 0.7);
+  transition: width 0.3s ease;
+}
+
+.menu__loading p {
+  margin: 0.55rem 0 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.menu__footer {
+  text-align: center;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: rgba(244, 238, 226, 0.62);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.menu__footer p {
+  margin: 0.15rem 0;
+}
+
+.menu__footer strong {
+  color: var(--gold-bright);
+  font-weight: 600;
+}
+
+.menu__footer-keys {
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (max-width: 520px) {
+  .menu__tagline {
+    margin-bottom: 1.6rem;
+  }
+
+  .brand {
+    font-size: 0.88rem;
+    letter-spacing: 0.16em;
+  }
+
+  .wallet-pill {
+    padding: 0.35rem 0.75rem 0.35rem 0.45rem;
+  }
+
+  .wallet-pill__unit {
+    display: none;
+  }
+
+  .menu__footer-keys {
+    display: none;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .menu__title {
+    font-size: clamp(2.6rem, 9vh, 4.2rem);
+  }
+
+  .menu__tagline {
+    margin-bottom: 1rem;
+  }
+
+  .menu__rule {
+    margin: 0.6rem 0 0.5rem;
+  }
+
+  .menu__footer-keys {
+    display: none;
+  }
+}
