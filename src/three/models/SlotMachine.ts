@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
-import { createCurvedTileGeometry, createSymbolTileTexture } from '../materials/symbolTextures';
+import { createCurvedTileGeometry, createSymbolStripAtlas } from '../materials/symbolTextures';
 import { createSignTexture } from '../materials/proceduralTextures';
 import { createMachineCrest } from './MachineCrest';
 import { SlotPaylineOverlay } from './SlotPaylines';
@@ -173,22 +174,19 @@ export class SlotMachine {
     this.segAngle = (Math.PI * 2) / stripLength;
     const pitch = 2 * REEL_RADIUS * Math.sin(this.segAngle / 2);
 
-    // Une texture + un matériau par symbole (partagés par les trois rouleaux).
-    const symbolMats = new Map<string, THREE.MeshStandardMaterial>();
-    for (const sym of config.symbols) {
-      const tex = createSymbolTileTexture(sym.art, sym.color, sym.glow, config.theme.accent);
-      const mat = new THREE.MeshStandardMaterial({
-        map: tex,
-        emissiveMap: tex,
-        emissive: 0xffffff,
-        emissiveIntensity: 0.22,
-        roughness: 0.34,
-        metalness: 0.2,
-        envMapIntensity: 0.9,
-      });
-      this.disposables.push(tex, mat);
-      symbolMats.set(sym.id, mat);
-    }
+    // Un atlas unique par machine (une colonne par symbole) et un seul matériau
+    // pour les trois rouleaux : chaque rouleau devient un maillage unique.
+    const atlas = createSymbolStripAtlas(config.symbols, config.theme.accent);
+    const reelMat = new THREE.MeshStandardMaterial({
+      map: atlas.texture,
+      emissiveMap: atlas.texture,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.22,
+      roughness: 0.34,
+      metalness: 0.2,
+      envMapIntensity: 0.9,
+    });
+    this.disposables.push(atlas.texture, reelMat);
     const tileArc = this.segAngle * 0.95;
     const tileGeo = createCurvedTileGeometry(REEL_RADIUS + 0.004, REEL_WIDTH * 0.97, tileArc, 6);
     const drumGeo = new THREE.CylinderGeometry(REEL_RADIUS - 0.012, REEL_RADIUS - 0.012, REEL_WIDTH, 28, 1, true);
@@ -199,6 +197,7 @@ export class SlotMachine {
     for (let r = 0; r < 3; r++) {
       const strip = config.strips[r] ?? [];
       const reelRoot = new THREE.Group();
+      reelRoot.userData.dynamic = true;
       reelRoot.position.set(REEL_CENTERS[r] ?? 0, REEL_BANK_Y, REEL_Z);
       this.group.add(reelRoot);
 
@@ -221,15 +220,32 @@ export class SlotMachine {
         ring.position.y = sy * (REEL_WIDTH / 2 - 0.004);
         spinner.add(ring);
       }
+      // Toutes les tuiles du rouleau sont fusionnées en un seul maillage :
+      // leurs UV pointent vers la colonne du symbole dans l'atlas.
+      const pieces: THREE.BufferGeometry[] = [];
+      const rot = new THREE.Matrix4();
       for (let j = 0; j < strip.length; j++) {
         const symbolId = strip[j] as string;
-        const mat = symbolMats.get(symbolId);
-        if (!mat) continue;
-        const tile = new THREE.Mesh(tileGeo, mat);
-        tile.rotation.y = j * this.segAngle;
-        tile.castShadow = false;
-        tile.receiveShadow = true;
-        spinner.add(tile);
+        const column = atlas.indexById.get(symbolId);
+        if (column === undefined) continue;
+        const piece = tileGeo.clone();
+        const uv = piece.getAttribute('uv');
+        for (let k = 0; k < uv.count; k++) {
+          uv.setX(k, (uv.getX(k) + column) / atlas.count);
+        }
+        uv.needsUpdate = true;
+        rot.makeRotationY(j * this.segAngle);
+        piece.applyMatrix4(rot);
+        pieces.push(piece);
+      }
+      const reelGeo = pieces.length > 0 ? mergeGeometries(pieces, false) : null;
+      for (const piece of pieces) piece.dispose();
+      if (reelGeo) {
+        this.disposables.push(reelGeo);
+        const reelMesh = new THREE.Mesh(reelGeo, reelMat);
+        reelMesh.castShadow = false;
+        reelMesh.receiveShadow = true;
+        spinner.add(reelMesh);
       }
       this.reels.push({
         spinner,
@@ -266,8 +282,8 @@ export class SlotMachine {
     topper.position.set(0, topperY, 0.1);
     const headerTex = createSignTexture({
       lines: [config.theme.headerText],
-      width: 1024,
-      height: 256,
+      width: 512,
+      height: 128,
       background: config.theme.panel,
       color: '#ffe08a',
       border: true,
@@ -366,6 +382,10 @@ export class SlotMachine {
     this.group.add(crest.group);
     this.disposables.push(...crest.disposables);
 
+    // Parties statiques fusionnables (le groupe reste dynamique pour les rouleaux et l'écran).
+    for (const reel of this.reels) reel.spinner.parent!.userData.dynamic = true;
+    this.paylines.group.userData.dynamic = true;
+
     // ============================================================ LUMIÈRE D'APPOINT
     if (placement.light === false) {
       this.light = null;
@@ -435,6 +455,14 @@ export class SlotMachine {
     return this.animating;
   }
 
+  /** État interne des rouleaux (diagnostic). */
+  debugState(): { animating: boolean; reels: Array<{ spinning: boolean; elapsed: number; duration: number }> } {
+    return {
+      animating: this.animating,
+      reels: this.reels.map((r) => ({ spinning: r.spinning, elapsed: r.elapsed, duration: r.duration })),
+    };
+  }
+
   private drawLcd(balance: number, bet: number, win: number): void {
     const ctx = this.lcdCtx;
     const w = this.lcdCanvas.width;
@@ -465,9 +493,13 @@ export class SlotMachine {
     this.lcdTexture.needsUpdate = true;
   }
 
+  // Tableau réutilisé à chaque image (aucune allocation dans la boucle de jeu).
+  private readonly finishedReels: number[] = [];
+
   update(dt: number, elapsed: number): void {
     // Rouleaux : décélération douce (ease-out cubique), arrêt un par un.
-    const finished: number[] = [];
+    const finished = this.finishedReels;
+    finished.length = 0;
     for (let i = 0; i < this.reels.length; i++) {
       const reel = this.reels[i] as ReelState;
       if (!reel.spinning) continue;
