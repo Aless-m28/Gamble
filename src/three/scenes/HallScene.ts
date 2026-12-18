@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { QualityPreset } from '../../config/settings';
+import type { QualityPreset, QualityRuntime } from '../../config/settings';
 import { ROOM_LIST, getZoneAt } from '../../data/rooms';
 import { NpcSystem } from '../models/Npc';
 import type { SlotMachine } from '../models/SlotMachine';
@@ -10,6 +10,7 @@ import { SceneKit } from './rooms/kit';
 import { createNpcDefs } from './rooms/npcDefs';
 import { buildRoom } from './rooms/roomBuilders';
 import { buildShell } from './rooms/shell';
+import { mergeStaticMeshes } from './staticMerge';
 import type { HallBuild, Interactable } from './rooms/types';
 
 export type { HallBuild, Interactable, TableInfo } from './rooms/types';
@@ -18,17 +19,27 @@ export { getZoneAt };
 interface RoomGroup {
   id: string;
   group: THREE.Group;
+  lights: THREE.PointLight[];
 }
 
 /** Demi-largeur (m) de la fenêtre de salles visibles autour du joueur dans le couloir. */
 const CORRIDOR_VIEW_RANGE = 12;
 
 /**
- * Scène complète du Royale Casino (Phase 3) : les 10 salles reliées par
- * l'Avenue Royale, le hall, la salle des machines (10 machines jouables),
- * les tables et objets interactifs, les PNJ, les néons et les animations.
+ * Scène complète du Royale Casino : les 10 salles reliées par l'Avenue Royale,
+ * le hall, la salle des machines (10 machines jouables), les tables et objets
+ * interactifs, les PNJ, les néons et les animations.
+ *
+ * La scène est construite UNE seule fois avec tout ce que la qualité Élevée
+ * peut afficher (reflets, projecteur à ombres, lumières). Changer de qualité
+ * ne fait qu'activer/désactiver ces éléments, sans reconstruction ni freeze.
  */
-export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, preset: QualityPreset): HallBuild {
+export function buildHall(
+  mats: MaterialLibrary,
+  renderer: THREE.WebGLRenderer,
+  preset: QualityPreset,
+  runtime: QualityRuntime,
+): HallBuild {
   const root = new THREE.Group();
   root.name = 'CasinoScene';
 
@@ -44,10 +55,11 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
   const shellGroup = new THREE.Group();
   shellGroup.name = 'Shell';
   root.add(shellGroup);
-  const shellKit = new SceneKit({ ...shared, root: shellGroup });
+  const shellKit = new SceneKit({ ...shared, root: shellGroup, lightBudget: 4 });
   buildShell(shellKit, renderer);
   const corridorLights = shellKit.corridorLights;
   const reflectorsByZone = shellKit.reflectorsByZone;
+  mergeStaticMeshes(shellGroup, geos);
 
   // ---------------------------------------------------------------- SALLES
   const roomGroups: RoomGroup[] = [];
@@ -57,12 +69,15 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
     const group = new THREE.Group();
     group.name = `Room_${room.id}`;
     root.add(group);
-    const kit = new SceneKit({ ...shared, root: group });
+    const kit = new SceneKit({ ...shared, root: group, lightBudget: 2 });
     buildRoom(kit, room);
+    // Fusions : mobilier/décor statiques par matériau, puis parties statiques de chaque machine.
+    mergeStaticMeshes(group, geos);
+    for (const machine of kit.machines) mergeStaticMeshes(machine.group, geos);
     machines.push(...kit.machines);
     roulettes.push(...kit.roulettes);
     fountains.push(...kit.fountains);
-    roomGroups.push({ id: room.id, group });
+    roomGroups.push({ id: room.id, group, lights: kit.lights });
   }
 
   // ---------------------------------------------------------------- JEUX DE TABLE (Phase 4a)
@@ -79,27 +94,83 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
   // ---------------------------------------------------------------- PNJ
   const npcKit = new SceneKit({ ...shared, root });
   const npcs = new NpcSystem(npcKit, createNpcDefs());
+  const npcGroups = root.children.filter((child) => child.name.startsWith('Npc_'));
+  for (const npcGroup of npcGroups) mergeStaticMeshes(npcGroup, geos);
+
+  // ---------------------------------------------------------------- DIAGNOSTIC (maillages par zone)
+  const countMeshes = (obj: THREE.Object3D): number => {
+    let count = 0;
+    obj.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) count += 1;
+    });
+    return count;
+  };
+  const meshCounts: Record<string, number> = { shell: countMeshes(shellGroup) };
+  for (const r of roomGroups) meshCounts[r.id] = countMeshes(r.group);
+
+  const shadowLight = (root.getObjectByName('HallShadowSpot') as THREE.SpotLight | null) ?? null;
+
+  // ---------------------------------------------------------------- REFLETS : throttling
+  // Le miroir du sol n'est rérendu qu'une frame sur N (`reflectionInterval`) et
+  // pas du tout quand la caméra ne bouge pas : l'image précédente reste affichée.
+  for (const ref of reflectorsByZone) {
+    const reflector = ref.object as unknown as {
+      onBeforeRender: (r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.Camera, g: THREE.BufferGeometry, m: THREE.Material, gr: THREE.Group) => void;
+    };
+    const original = reflector.onBeforeRender.bind(ref.object);
+    const lastPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+    const lastQuat = new THREE.Quaternion();
+    let frame = 0;
+    reflector.onBeforeRender = (r, s, c, g, m, gr) => {
+      frame += 1;
+      const interval = Math.max(1, Math.round(runtime.reflectionInterval));
+      const cam = c as THREE.PerspectiveCamera;
+      const moved = lastPos.distanceToSquared(cam.position) > 1e-7 || Math.abs(lastQuat.dot(cam.quaternion)) < 0.999999;
+      if (!moved && frame % interval !== 0) return;
+      lastPos.copy(cam.position);
+      lastQuat.copy(cam.quaternion);
+      original(r, s, c, g, m, gr);
+    };
+  }
+
+  // ---------------------------------------------------------------- VISIBILITÉ
+  const visibleRooms = new Set<string>();
+  let lastX = 0;
+  let lastZ = 0;
 
   /**
    * N'affiche que la salle du joueur (ou, dans le couloir, les salles dont la
-   * porte est proche) : économie GPU et de lumières sur mobile.
+   * porte est proche) et n'allume que ses lumières : budget constant, shaders
+   * uniformes.
    */
   const updateVisibility = (x: number, z: number) => {
+    lastX = x;
+    lastZ = z;
     const zone = getZoneAt(x, z);
+    visibleRooms.clear();
     for (const r of roomGroups) {
+      let visible: boolean;
       if (zone === 'corridor') {
         const doorX = ROOM_LIST.find((room) => room.id === r.id)?.door.x ?? 0;
-        r.group.visible = Math.abs(doorX - x) <= CORRIDOR_VIEW_RANGE;
+        visible = Math.abs(doorX - x) <= CORRIDOR_VIEW_RANGE;
       } else {
-        r.group.visible = r.id === zone;
+        visible = r.id === zone;
       }
+      r.group.visible = visible;
+      if (visible) visibleRooms.add(r.id);
+      for (const light of r.lights) light.visible = zone === r.id;
     }
+    for (const light of corridorLights) light.visible = zone === 'corridor';
     for (const ref of reflectorsByZone) {
-      ref.object.visible = zone !== null && ref.zones.includes(zone);
+      ref.object.visible = runtime.floorReflection && zone !== null && ref.zones.includes(zone);
     }
   };
-  // Au chargement, toutes les salles restent visibles pour que le moteur
-  // pré-compile leurs shaders ; la première image applique le filtrage par zone.
+
+  const setQuality = (next: QualityRuntime) => {
+    runtime.floorReflection = next.floorReflection;
+    runtime.reflectionInterval = next.reflectionInterval;
+    updateVisibility(lastX, lastZ);
+  };
 
   const update = (dt: number, elapsed: number, playerX?: number, playerZ?: number) => {
     if (playerX !== undefined && playerZ !== undefined) updateVisibility(playerX, playerZ);
@@ -115,7 +186,7 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
       r.ball.position.z = Math.sin(a) * 0.4;
     }
     tableGames.update(dt);
-    // Fontaine : le jet pulse et l'eau ondule.
+    // Fontaine : le jet pulse et l'eau ondule (seulement si l'espace social est visible).
     for (let i = 0; i < fountains.length; i++) {
       const f = fountains[i]!;
       const pulse = 0.92 + Math.sin(elapsed * 2.2 + i) * 0.08;
@@ -123,9 +194,11 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
       f.water.position.y = 0.58 + Math.sin(elapsed * 1.6 + i) * 0.012;
     }
     // Lumières du couloir : légère respiration.
-    corridorLights.forEach((l, i) => {
-      l.intensity = 5.4 + Math.sin(elapsed * 1.1 + i * 1.5) * 0.45;
-    });
+    if (corridorLights[0]?.visible) {
+      corridorLights.forEach((l, i) => {
+        l.intensity = 5.4 + Math.sin(elapsed * 1.1 + i * 1.5) * 0.45;
+      });
+    }
     npcs.update(dt, elapsed);
   };
 
@@ -137,5 +210,8 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
     root.clear();
   };
 
-  return { root, obstacles, interactables, machines, tableGames, roulettes, update, dispose };
+  // Première application : la salle d'apparition (hall) est filtrée dès la construction.
+  updateVisibility(0, 12);
+
+  return { root, obstacles, interactables, machines, tableGames, roulettes, shadowLight, meshCounts, setQuality, update, dispose };
 }

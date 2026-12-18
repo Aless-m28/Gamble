@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export interface MergeStats {
+  /** Nombre de maillages statiques candidats avant fusion. */
+  before: number;
+  /** Nombre de maillages après fusion (groupés par matériau). */
+  after: number;
+}
+
+/**
+ * Fusionne les maillages statiques d'un groupe par matériau (1 draw call par
+ * matériau au lieu d'un par objet). Sont exclus :
+ * - les sous-arbres marqués `userData.dynamic = true` (rouleaux, roues, eau, reflets…) ;
+ * - les matériaux transparents (verre, cristal, eau) et les matériaux multiples ;
+ * - les InstancedMesh et les Reflector.
+ * Les géométries fusionnées sont ajoutées à `geosOut` pour être libérées avec la scène.
+ */
+export function mergeStaticMeshes(root: THREE.Object3D, geosOut: THREE.BufferGeometry[]): MergeStats {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+
+  interface Item {
+    mesh: THREE.Mesh;
+    geo: THREE.BufferGeometry;
+    cast: boolean;
+  }
+  const buckets = new Map<THREE.Material, Item[]>();
+  let before = 0;
+
+  const visit = (obj: THREE.Object3D): void => {
+    if (obj !== root && obj.userData && obj.userData.dynamic === true) return;
+    const mesh = obj as THREE.Mesh;
+    if (
+      mesh.isMesh &&
+      !(mesh as unknown as { isInstancedMesh?: boolean }).isInstancedMesh &&
+      !(mesh as unknown as { isReflector?: boolean }).isReflector &&
+      !Array.isArray(mesh.material)
+    ) {
+      const mat = mesh.material as THREE.Material;
+      const geo = mesh.geometry as THREE.BufferGeometry;
+      if (!mat.transparent && geo && geo.attributes.position && !mesh.userData.keepSeparate) {
+        before += 1;
+        const g: THREE.BufferGeometry = geo.index ? geo.toNonIndexed() : geo.clone();
+        for (const name of Object.keys(g.attributes)) {
+          if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+        }
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (!g.attributes.uv) {
+          const count = g.getAttribute('position').count;
+          g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+        }
+        g.morphAttributes = {};
+        g.clearGroups();
+        const matrix = new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld);
+        g.applyMatrix4(matrix);
+        let list = buckets.get(mat);
+        if (!list) {
+          list = [];
+          buckets.set(mat, list);
+        }
+        list.push({ mesh, geo: g, cast: mesh.castShadow });
+      }
+    }
+    for (const child of obj.children) visit(child);
+  };
+  visit(root);
+
+  let after = 0;
+  const removals: THREE.Mesh[] = [];
+  for (const [mat, list] of buckets) {
+    if (list.length < 2) {
+      for (const item of list) item.geo.dispose();
+      after += list.length;
+      continue;
+    }
+    const merged = mergeGeometries(
+      list.map((item) => item.geo),
+      false,
+    );
+    if (!merged) {
+      for (const item of list) item.geo.dispose();
+      after += list.length;
+      continue;
+    }
+    for (const item of list) {
+      item.geo.dispose();
+      removals.push(item.mesh);
+    }
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = list.some((item) => item.cast);
+    mesh.receiveShadow = true;
+    mesh.name = `${root.name || 'room'}_merged`;
+    root.add(mesh);
+    geosOut.push(merged);
+    after += 1;
+  }
+
+  for (const mesh of removals) mesh.parent?.remove(mesh);
+  return { before, after };
+}
