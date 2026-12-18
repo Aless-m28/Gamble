@@ -14,6 +14,8 @@ const GAME_LABEL: Record<string, string> = {
   roulette: 'Roulette',
   blackjack: 'Blackjack',
   baccarat: 'Baccarat',
+  poker: 'Poker Texas Hold’em',
+  craps: 'Craps',
 };
 
 /** Historique des parties jouées à cette table, avec statistiques et détail de chaque main. */
