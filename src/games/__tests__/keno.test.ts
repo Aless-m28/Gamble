@@ -37,8 +37,8 @@ describe('Keno', () => {
     const draw = [1, 5, 9, 12, 17, 20, 22, 25, 30, 33, 35, 38, 40, 42, 45, 50, 55, 60, 70, 80];
     expect(kenoHits([1, 2, 3, 5, 7], draw)).toBe(2);
     expect(kenoReturn([1, 2, 3, 5, 7], draw, 50)).toBe(0); // 5 cochés, 2 trouvés = perdu
-    expect(kenoReturn([1, 5, 9, 12, 80], draw, 50)).toBe(50 * 20); // 5 trouvés sur 5
-    expect(kenoReturn([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], draw, 10)).toBe(10 * 1); // 10 cochés, 4 trouvés
+    expect(kenoReturn([1, 5, 9, 12, 80], draw, 50)).toBe(50 * 600); // 5 trouvés sur 5 → ×600
+    expect(kenoReturn([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], draw, 10)).toBe(10 * 1); // 10 cochés, 3 trouvés → ×1
   });
 
   it('probabilités hypergéométriques et RTP raisonnable pour chaque nombre de cochés', () => {
