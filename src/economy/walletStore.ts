@@ -8,6 +8,7 @@ import {
   saveWallet,
   HISTORY_LIMIT,
   type SpinHistoryEntry,
+  type TableHistoryEntry,
   type WalletSnapshot,
 } from './walletPersistence';
 
@@ -23,6 +24,17 @@ export interface WalletState extends WalletSnapshot {
   /** Crédite le gain, met à jour cagnotte, totaux et historique (appelé à la fin du tour). */
   applySpinSettle: (outcome: SpinOutcome, machineName: string) => SpinHistoryEntry;
   setBetting: (betPerLine: number, activeLines: number) => void;
+  /** Débite une mise de table ; refuse (false) si le solde est insuffisant. */
+  stakeChips: (amount: number) => boolean;
+  /** Crédite le retour d'une partie de table et enregistre l'entrée d'historique. */
+  settleTableRound: (round: {
+    game: TableHistoryEntry['game'];
+    tableId: string;
+    tableName: string;
+    detail: string;
+    staked: number;
+    returned: number;
+  }) => TableHistoryEntry;
   setMuted: (muted: boolean) => void;
   /** Réinitialise le portefeuille (outil de développement). */
   resetWallet: () => void;
@@ -36,6 +48,7 @@ function snapshotOf(state: WalletState): WalletSnapshot {
     totalLost: state.totalLost,
     jackpots: state.jackpots,
     history: state.history,
+    tableHistory: state.tableHistory,
     betPerLine: state.betPerLine,
     activeLines: state.activeLines,
     muted: state.muted,
@@ -94,6 +107,41 @@ export const useWallet = create<WalletState>((set, get) => ({
   setBetting: (betPerLine, activeLines) => {
     set({ betPerLine, activeLines });
     persist(get());
+  },
+
+  stakeChips: (amount) => {
+    const state = get();
+    const stake = Math.round(amount);
+    if (!Number.isFinite(stake) || stake <= 0 || state.balance < stake) return false;
+    set({ balance: state.balance - stake });
+    persist(get());
+    return true;
+  },
+
+  settleTableRound: (round) => {
+    const state = get();
+    const returned = Math.max(0, Math.round(round.returned));
+    const balanceAfter = state.balance + returned;
+    const entry: TableHistoryEntry = {
+      id: makeHistoryId(round.staked + returned, Date.now()),
+      at: Date.now(),
+      game: round.game,
+      tableId: round.tableId,
+      tableName: round.tableName,
+      detail: round.detail,
+      staked: Math.max(0, Math.round(round.staked)),
+      returned,
+      net: returned - Math.max(0, Math.round(round.staked)),
+      balanceAfter,
+    };
+    set({
+      balance: balanceAfter,
+      totalWon: state.totalWon + returned,
+      totalLost: state.totalLost + Math.max(0, Math.round(round.staked) - returned),
+      tableHistory: [entry, ...state.tableHistory].slice(0, HISTORY_LIMIT),
+    });
+    persist(get());
+    return entry;
   },
 
   setMuted: (muted) => {

@@ -50,7 +50,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'blackjack',
     kind: 'blackjack',
     name: 'Table de blackjack n°1',
-    rules: '21 ou le plus proche de 21 sans dépasser ; le croupier tire à 17.',
+    rules: '21 sans dépasser ; le croupier tire à 16 et reste à 17 ; blackjack naturel 3:2.',
     position: [-17.2, -11.5],
     rotationY: 0,
   },
@@ -59,7 +59,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'blackjack',
     kind: 'blackjack',
     name: 'Table de blackjack n°2',
-    rules: '21 ou le plus proche de 21 sans dépasser ; le croupier tire à 17.',
+    rules: '21 sans dépasser ; le croupier tire à 16 et reste à 17 ; blackjack naturel 3:2.',
     position: [-13.4, -17],
     rotationY: 0,
   },
@@ -68,7 +68,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'blackjack',
     kind: 'blackjack',
     name: 'Table de blackjack n°3',
-    rules: '21 ou le plus proche de 21 sans dépasser ; le croupier tire à 17.',
+    rules: '21 sans dépasser ; le croupier tire à 16 et reste à 17 ; blackjack naturel 3:2.',
     position: [-17.2, -22.5],
     rotationY: 0,
   },
@@ -108,7 +108,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'roulette',
     kind: 'roulette',
     name: 'Table de roulette n°1',
-    rules: 'Roulette européenne : 37 numéros, le zéro fait sauter les mises simples.',
+    rules: 'Roulette européenne 37 numéros, perte simple : le zéro fait perdre toutes les mises.',
     position: [0.6, -12],
     rotationY: 0,
   },
@@ -117,7 +117,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'roulette',
     kind: 'roulette',
     name: 'Table de roulette n°2',
-    rules: 'Roulette européenne : 37 numéros, le zéro fait sauter les mises simples.',
+    rules: 'Roulette européenne 37 numéros, perte simple : le zéro fait perdre toutes les mises.',
     position: [5.4, -12],
     rotationY: 0,
   },
@@ -126,7 +126,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'roulette',
     kind: 'roulette',
     name: 'Grande roulette du Royale',
-    rules: 'Roulette européenne : 37 numéros, le zéro fait sauter les mises simples.',
+    rules: 'Roulette européenne 37 numéros, perte simple : le zéro fait perdre toutes les mises.',
     position: [3, -21],
     rotationY: 0,
   },
@@ -168,7 +168,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'vip',
     kind: 'baccarat',
     name: 'Table de baccarat',
-    rules: 'Le plus proche de 9 gagne ; un 9 naturel bat toute autre main.',
+    rules: 'Punto Banco : le plus proche de 9 gagne ; Joueur 1:1, Banque 0,95:1, Égalité 8:1.',
     position: [35, -13],
     rotationY: 0,
   },
@@ -222,7 +222,24 @@ export function tablesInRoom(room: RoomId): TableDef[] {
   return TABLE_LIST.filter((t) => t.room === room);
 }
 
-/** Invite affichée en jeu : nom + règle en une ligne + état Phase 4. */
+/** Jeux de table jouables depuis la Phase 4a. */
+export type PlayableGameKind = 'roulette' | 'blackjack' | 'baccarat';
+
+const PLAYABLE_KINDS: readonly PlayableGameKind[] = ['roulette', 'blackjack', 'baccarat'];
+
+export function playableKind(table: TableDef): PlayableGameKind | null {
+  return (PLAYABLE_KINDS as readonly string[]).includes(table.kind) ? (table.kind as PlayableGameKind) : null;
+}
+
+export function isPlayableTable(table: TableDef): boolean {
+  return playableKind(table) !== null;
+}
+
+/**
+ * Invite affichée en jeu : nom + règle en une ligne.
+ * Tables jouables : « Jouer à … ». Autres tables : « … · Phase 4 ».
+ */
 export function tablePromptLabel(table: TableDef): string {
+  if (isPlayableTable(table)) return `Jouer à « ${table.name} » — ${table.rules}`;
   return `${table.name} — ${table.rules} · Phase 4`;
 }

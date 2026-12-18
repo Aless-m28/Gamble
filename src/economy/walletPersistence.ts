@@ -27,6 +27,24 @@ export interface SpinHistoryEntry {
   balanceAfter: number;
 }
 
+/** Partie terminée à un jeu de table (roulette, blackjack, baccarat). */
+export interface TableHistoryEntry {
+  id: string;
+  at: number;
+  game: 'roulette' | 'blackjack' | 'baccarat';
+  tableId: string;
+  tableName: string;
+  /** Résumé court du tour (numéro sorti, main du joueur, résultat…). */
+  detail: string;
+  /** Total misé sur la partie (mise, double, split, assurance…). */
+  staked: number;
+  /** Total crédité (mises rendues + gains). */
+  returned: number;
+  /** Variation nette du solde (returned − staked). */
+  net: number;
+  balanceAfter: number;
+}
+
 export interface WalletSnapshot {
   version: 2;
   balance: number;
@@ -35,6 +53,8 @@ export interface WalletSnapshot {
   /** Cagnotte du jackpot par identifiant de machine. */
   jackpots: Record<string, number>;
   history: SpinHistoryEntry[];
+  /** Historique des parties de table (tous jeux confondus). */
+  tableHistory: TableHistoryEntry[];
   betPerLine: number;
   activeLines: number;
   muted: boolean;
@@ -62,6 +82,7 @@ export function defaultWallet(): WalletSnapshot {
     totalLost: 0,
     jackpots: defaultJackpots(),
     history: [],
+    tableHistory: [],
     betPerLine: DEFAULT_BET_PER_LINE,
     activeLines: DEFAULT_ACTIVE_LINES,
     muted: false,
@@ -90,6 +111,32 @@ function sanitizeHistory(raw: unknown): SpinHistoryEntry[] {
       lineWin: Math.max(0, Math.round(finiteNumber(e.lineWin, 0))),
       jackpotWin: Math.max(0, Math.round(finiteNumber(e.jackpotWin, 0))),
       totalWin: Math.max(0, Math.round(finiteNumber(e.totalWin, 0))),
+      net: Math.round(finiteNumber(e.net, 0)),
+      balanceAfter: Math.max(0, Math.round(finiteNumber(e.balanceAfter, 0))),
+    });
+    if (entries.length >= HISTORY_LIMIT) break;
+  }
+  return entries;
+}
+
+const TABLE_GAMES = new Set(['roulette', 'blackjack', 'baccarat']);
+
+function sanitizeTableHistory(raw: unknown): TableHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const entries: TableHistoryEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const e = item as Record<string, unknown>;
+    if (typeof e.id !== 'string' || typeof e.game !== 'string' || !TABLE_GAMES.has(e.game)) continue;
+    entries.push({
+      id: e.id,
+      at: finiteNumber(e.at, 0),
+      game: e.game as TableHistoryEntry['game'],
+      tableId: typeof e.tableId === 'string' ? e.tableId : '',
+      tableName: typeof e.tableName === 'string' ? e.tableName : 'Table',
+      detail: typeof e.detail === 'string' ? e.detail : '',
+      staked: Math.max(0, Math.round(finiteNumber(e.staked, 0))),
+      returned: Math.max(0, Math.round(finiteNumber(e.returned, 0))),
       net: Math.round(finiteNumber(e.net, 0)),
       balanceAfter: Math.max(0, Math.round(finiteNumber(e.balanceAfter, 0))),
     });
@@ -133,6 +180,7 @@ export function sanitizeWallet(raw: unknown): WalletSnapshot {
     totalLost: Math.max(0, Math.round(finiteNumber(data.totalLost, 0))),
     jackpots,
     history: sanitizeHistory(data.history),
+    tableHistory: sanitizeTableHistory(data.tableHistory),
     betPerLine,
     activeLines,
     muted: data.muted === true,
