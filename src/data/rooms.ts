@@ -1,0 +1,217 @@
+/**
+ * Plan du Royale Casino (Phase 3) : données pures des 10 salles et du couloir central.
+ * Aucun import Three.js / React : utilisable par les tests, la carte du menu et la scène 3D.
+ *
+ * Repère : X vers l'est (droite), Z vers le sud (le joueur regarde vers -Z au départ).
+ * - Couloir « Avenue Royale » : Z de -3 à 3, X de -40 à 40.
+ * - Salles nord : Z de -27 à -3 (porte sur le mur z = -3).
+ * - Salles sud : Z de 3 à 22 (porte sur le mur z = 3).
+ */
+
+export type RoomId =
+  | 'hall'
+  | 'slots'
+  | 'blackjack'
+  | 'poker'
+  | 'roulette'
+  | 'craps'
+  | 'tournaments'
+  | 'vip'
+  | 'bar'
+  | 'social';
+
+export type RoomZone = RoomId | 'corridor';
+
+export interface RoomBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface RoomDoor {
+  /** Abscisse du centre de la porte sur le mur du couloir. */
+  x: number;
+  width: number;
+  /** « north » : salle au nord du couloir (mur z = -3) ; « south » : salle au sud (mur z = 3). */
+  side: 'north' | 'south';
+}
+
+export interface RoomDef {
+  id: RoomId;
+  name: string;
+  shortName: string;
+  tagline: string;
+  /** Couleur d'accent de la salle (enseignes, néons, carte). */
+  accent: string;
+  bounds: RoomBounds;
+  door: RoomDoor;
+  /** Point d'arrivée (téléportation / entrée par la porte) et orientation du regard. */
+  spawn: { x: number; z: number; yaw: number };
+  /** Emplacement sur la carte du menu (grille 7 colonnes × 3 rangées). */
+  map: { col: number; row: number; span: number };
+}
+
+export const BUILDING = {
+  minX: -40,
+  maxX: 40,
+  minZ: -27,
+  maxZ: 22,
+  roomHeight: 6.5,
+  corridorHeight: 4.8,
+  wallThickness: 0.4,
+  doorHeight: 3.6,
+} as const;
+
+export const CORRIDOR = {
+  id: 'corridor' as const,
+  name: 'Avenue Royale',
+  minX: -40,
+  maxX: 40,
+  minZ: -3,
+  maxZ: 3,
+} as const;
+
+export const ROOM_LIST: readonly RoomDef[] = [
+  {
+    id: 'hall',
+    name: 'Hall Principal',
+    shortName: 'Hall',
+    tagline: 'Accueil, marbre et lustres — le cœur du casino.',
+    accent: '#d4a53a',
+    bounds: { minX: -16, maxX: 16, minZ: 3, maxZ: 22 },
+    door: { x: 0, width: 5, side: 'south' },
+    spawn: { x: 0, z: 17.5, yaw: 0 },
+    map: { col: 2, row: 2, span: 3 },
+  },
+  {
+    id: 'slots',
+    name: 'Salle des Machines à Sous',
+    shortName: 'Machines à sous',
+    tagline: 'Dix machines, dix univers, un seul jackpot à chaque fois.',
+    accent: '#ff3d6e',
+    bounds: { minX: -40, maxX: -20, minZ: -27, maxZ: -3 },
+    door: { x: -30, width: 4, side: 'north' },
+    spawn: { x: -30, z: -5.5, yaw: 0 },
+    map: { col: 0, row: 0, span: 1 },
+  },
+  {
+    id: 'blackjack',
+    name: 'Salle de Blackjack',
+    shortName: 'Blackjack',
+    tagline: 'Trois tables de 21, croupiers et cartes prêtes.',
+    accent: '#2fbf71',
+    bounds: { minX: -20, maxX: -11, minZ: -27, maxZ: -3 },
+    door: { x: -15.5, width: 3.6, side: 'north' },
+    spawn: { x: -15.5, z: -5.5, yaw: 0 },
+    map: { col: 1, row: 0, span: 1 },
+  },
+  {
+    id: 'poker',
+    name: 'Salle de Poker',
+    shortName: 'Poker',
+    tagline: 'Tables de Texas Hold’em sous les suspensions.',
+    accent: '#3d8bff',
+    bounds: { minX: -11, maxX: -2, minZ: -27, maxZ: -3 },
+    door: { x: -6.5, width: 3.6, side: 'north' },
+    spawn: { x: -6.5, z: -5.5, yaw: 0 },
+    map: { col: 2, row: 0, span: 1 },
+  },
+  {
+    id: 'roulette',
+    name: 'Salle de Roulette',
+    shortName: 'Roulette',
+    tagline: 'Roulette européenne : la roue tourne, le zéro veille.',
+    accent: '#e0362f',
+    bounds: { minX: -2, maxX: 8, minZ: -27, maxZ: -3 },
+    door: { x: 3, width: 3.6, side: 'north' },
+    spawn: { x: 3, z: -5.5, yaw: 0 },
+    map: { col: 3, row: 0, span: 1 },
+  },
+  {
+    id: 'craps',
+    name: 'Salle des Dés',
+    shortName: 'Craps',
+    tagline: 'Table de craps, dés porte-bonheur et ambiance bouillante.',
+    accent: '#19b8c9',
+    bounds: { minX: 8, maxX: 17, minZ: -27, maxZ: -3 },
+    door: { x: 12.5, width: 3.6, side: 'north' },
+    spawn: { x: 12.5, z: -5.5, yaw: 0 },
+    map: { col: 4, row: 0, span: 1 },
+  },
+  {
+    id: 'tournaments',
+    name: 'Salle des Tournois',
+    shortName: 'Tournois',
+    tagline: 'Scène, tableau des tournois et gradins.',
+    accent: '#a45cff',
+    bounds: { minX: 17, maxX: 30, minZ: -27, maxZ: -3 },
+    door: { x: 23.5, width: 4, side: 'north' },
+    spawn: { x: 23.5, z: -5.5, yaw: 0 },
+    map: { col: 5, row: 0, span: 1 },
+  },
+  {
+    id: 'vip',
+    name: 'Salon VIP',
+    shortName: 'VIP',
+    tagline: 'Salon privé : baccarat, fauteuils de velours et champagne.',
+    accent: '#ffcc4d',
+    bounds: { minX: 30, maxX: 40, minZ: -27, maxZ: -3 },
+    door: { x: 35, width: 3.6, side: 'north' },
+    spawn: { x: 35, z: -5.5, yaw: 0 },
+    map: { col: 6, row: 0, span: 1 },
+  },
+  {
+    id: 'social',
+    name: 'Espace Social',
+    shortName: 'Social',
+    tagline: 'Coins salon, fontaine des vœux et rencontres.',
+    accent: '#ff8a5c',
+    bounds: { minX: -40, maxX: -16, minZ: 3, maxZ: 22 },
+    door: { x: -28, width: 4, side: 'south' },
+    spawn: { x: -28, z: 5.5, yaw: Math.PI },
+    map: { col: 0, row: 2, span: 2 },
+  },
+  {
+    id: 'bar',
+    name: 'Bar Le Royale',
+    shortName: 'Bar',
+    tagline: 'Comptoir, tabourets et boissons virtuelles.',
+    accent: '#ff9f43',
+    bounds: { minX: 16, maxX: 40, minZ: 3, maxZ: 22 },
+    door: { x: 28, width: 4, side: 'south' },
+    spawn: { x: 28, z: 5.5, yaw: Math.PI },
+    map: { col: 5, row: 2, span: 2 },
+  },
+];
+
+export const ROOM_MAP: Readonly<Record<RoomId, RoomDef>> = Object.fromEntries(
+  ROOM_LIST.map((room) => [room.id, room]),
+) as Record<RoomId, RoomDef>;
+
+export function getRoom(id: RoomId): RoomDef {
+  return ROOM_MAP[id];
+}
+
+/** Renvoie la salle (ou le couloir) qui contient le point, ou null hors du bâtiment. */
+export function getZoneAt(x: number, z: number): RoomZone | null {
+  for (const room of ROOM_LIST) {
+    const b = room.bounds;
+    if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return room.id;
+  }
+  if (x >= CORRIDOR.minX && x <= CORRIDOR.maxX && z >= CORRIDOR.minZ && z <= CORRIDOR.maxZ) return 'corridor';
+  return null;
+}
+
+export function zoneName(zone: RoomZone): string {
+  return zone === 'corridor' ? CORRIDOR.name : ROOM_MAP[zone].name;
+}
+
+export function roomCenter(room: RoomDef): { x: number; z: number } {
+  return { x: (room.bounds.minX + room.bounds.maxX) / 2, z: (room.bounds.minZ + room.bounds.maxZ) / 2 };
+}
+
+/** Point d'entrée par la porte, côté couloir (utilisé pour placer les enseignes et les PNJ). */
+export function doorCorridorPoint(room: RoomDef): { x: number; z: number } {
+  return { x: room.door.x, z: room.door.side === 'north' ? CORRIDOR.minZ : CORRIDOR.maxZ };
+}
