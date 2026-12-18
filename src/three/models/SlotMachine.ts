@@ -4,11 +4,14 @@ import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { createCurvedTileGeometry, createSymbolTileTexture } from '../materials/symbolTextures';
 import { createSignTexture } from '../materials/proceduralTextures';
+import { createMachineCrest } from './MachineCrest';
 import { SlotPaylineOverlay } from './SlotPaylines';
 
 export interface SlotPlacement {
   position: [number, number];
   rotationY: number;
+  /** Lumière ponctuelle de la machine (désactivée en qualité Faible / Moyenne). */
+  light?: boolean;
 }
 
 interface ReelState {
@@ -50,7 +53,7 @@ export class SlotMachine {
   private readonly accentMat: THREE.MeshStandardMaterial;
   private readonly headerMat: THREE.MeshStandardMaterial;
   private readonly sideGlowMat: THREE.MeshStandardMaterial;
-  private readonly light: THREE.PointLight;
+  private readonly light: THREE.PointLight | null;
   private readonly paylines: SlotPaylineOverlay;
   private readonly lcdCanvas: HTMLCanvasElement;
   private readonly lcdCtx: CanvasRenderingContext2D;
@@ -358,10 +361,19 @@ export class SlotMachine {
     const leverKnob = add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), this.accentMat));
     leverKnob.position.set(0.7, 1.96, 0.1);
 
+    // ============================================================ ORNEMENT DISTINCTIF
+    const crest = createMachineCrest(config, mats, this.accentMat);
+    this.group.add(crest.group);
+    this.disposables.push(...crest.disposables);
+
     // ============================================================ LUMIÈRE D'APPOINT
-    this.light = new THREE.PointLight(accentEmissive, 1.3, 5.5, 1.9);
-    this.light.position.set(0, 2.15, 1.15);
-    this.group.add(this.light);
+    if (placement.light === false) {
+      this.light = null;
+    } else {
+      this.light = new THREE.PointLight(accentEmissive, 1.3, 5.5, 1.9);
+      this.light.position.set(0, 2.15, 1.15);
+      this.group.add(this.light);
+    }
 
     // Positionnement dans le hall.
     this.group.position.set(placement.position[0], 0, placement.position[1]);
@@ -497,7 +509,7 @@ export class SlotMachine {
     const boost = this.winFlash > 0 ? (this.jackpotFlash ? 2.4 : 1.3) : 0;
     this.headerMat.emissiveIntensity = 0.95 + pulse * 0.45 + boost * 0.5;
     this.sideGlowMat.emissiveIntensity = 0.95 + pulse * 0.6 + boost;
-    this.light.intensity = 1.05 + pulse * 0.45 + boost * 0.8;
+    if (this.light) this.light.intensity = 1.05 + pulse * 0.45 + boost * 0.8;
     if (this.jackpotFlash && this.winFlash > 0) {
       this.headerMat.emissiveIntensity = 2.2 + pulse * 1.8;
     }
