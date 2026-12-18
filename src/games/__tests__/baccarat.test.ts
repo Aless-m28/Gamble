@@ -75,11 +75,11 @@ describe('baccarat — table de tirage complète', () => {
       0: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
       1: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
       2: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-      3: [0, 1, 2, 3, 4, 5, 6, 7, 9],
-      4: [2, 3, 4, 5, 6, 7],
-      5: [4, 5, 6, 7],
-      6: [6, 7],
-      7: [],
+      3: [0, 1, 2, 3, 4, 5, 6, 7, 9], // reste sur 8
+      4: [2, 3, 4, 5, 6, 7], // reste sur 0,1,8,9
+      5: [4, 5, 6, 7], // reste sur 0,1,2,3,8,9
+      6: [6, 7], // reste sur 0-5,8,9
+      7: [], // reste toujours
       8: [],
       9: [],
     };
@@ -100,27 +100,29 @@ describe('baccarat — donne', () => {
     expect(round.bankerTotal).toBe(8);
     expect(round.outcome).toBe('tie');
     expect(round.natural).toBe(true);
-    expect(shoe).toHaveLength(2);
+    expect(shoe).toHaveLength(2); // seules les 4 cartes de la donne ont été prises
   });
 
   it('le Joueur reste sur 6 et le Banquier tire sur 5', () => {
     const { round } = playBaccarat(scriptedShoe([c('2'), c('4'), c('2'), c('3'), c('9'), c('10')]));
-    expect(round.player).toHaveLength(2);
+    expect(round.player).toHaveLength(2); // 2+4 = 6, reste
     expect(round.playerThirdValue).toBeNull();
-    expect(round.banker).toHaveLength(3);
+    expect(round.banker).toHaveLength(3); // 2+3 = 5, tire un 9 → 4
     expect(round.bankerTotal).toBe(4);
     expect(round.playerTotal).toBe(6);
     expect(round.outcome).toBe('player');
   });
 
   it('le Joueur tire sur 4, le Banquier avec 3 tire sauf si la 3e carte est un 8', () => {
-    const standCase = playBaccarat(scriptedShoe([c('2'), c('2'), c('1'), c('2'), c('8'), c('9')].map((x, i) => (i === 2 ? c('A') : x))));
+    // Joueur 2+2=4, tire 8 → 12 → total 2 ; Banquier 1+2=3 → reste (3e carte = 8)
+    const standCase = playBaccarat(scriptedShoe([c('2'), c('2'), c('A'), c('2'), c('8'), c('9')]));
     expect(standCase.round.playerThirdValue).toBe(8);
     expect(standCase.round.player).toHaveLength(3);
     expect(standCase.round.banker).toHaveLength(2);
     expect(standCase.round.bankerTotal).toBe(3);
     expect(standCase.round.outcome).toBe('banker');
 
+    // Même main mais 3e carte = 7 : le Banquier tire un 9 → 3+9 = 2 ; Joueur 2+2+7 = 1
     const drawCase = playBaccarat(scriptedShoe([c('2'), c('2'), c('A'), c('2'), c('7'), c('9')]));
     expect(drawCase.round.playerThirdValue).toBe(7);
     expect(drawCase.round.banker).toHaveLength(3);
@@ -131,6 +133,7 @@ describe('baccarat — donne', () => {
 
   it('le Banquier reste sur 4 si la 3e carte du Joueur est 0, 1, 8 ou 9', () => {
     for (const third of [c('10'), c('A'), c('8'), c('9')] as Card[]) {
+      // Joueur 2+3=5 tire `third` ; Banquier 1+3=4 → reste
       const { round } = playBaccarat(scriptedShoe([c('2'), c('3'), c('A'), c('3'), third, c('9')]));
       expect(round.player).toHaveLength(3);
       expect(round.banker).toHaveLength(2);
@@ -139,15 +142,18 @@ describe('baccarat — donne', () => {
   });
 
   it('le Banquier tire sur 5 si la 3e carte du Joueur est 4 à 7, sinon reste', () => {
+    // Joueur 1+2=3 tire 5 → 8 ; Banquier 2+3=5 tire 9 → 4
     const draws = playBaccarat(scriptedShoe([c('A'), c('2'), c('2'), c('3'), c('5'), c('9')]));
     expect(draws.round.banker).toHaveLength(3);
     expect(draws.round.bankerTotal).toBe(4);
+    // Joueur 1+2=3 tire 3 → 6 ; Banquier 2+3=5 reste
     const stands = playBaccarat(scriptedShoe([c('A'), c('2'), c('2'), c('3'), c('3'), c('9')]));
     expect(stands.round.banker).toHaveLength(2);
     expect(stands.round.bankerTotal).toBe(5);
   });
 
   it('Égalité quand les totaux sont identiques', () => {
+    // Joueur 3+4=7 reste ; Banquier 2+5=7 reste
     const { round } = playBaccarat(scriptedShoe([c('3'), c('4'), c('2'), c('5'), c('9'), c('9')]));
     expect(round.playerTotal).toBe(7);
     expect(round.bankerTotal).toBe(7);
@@ -194,6 +200,7 @@ describe('baccarat — paiements et commission', () => {
   it('Égalité : Joueur et Banque récupèrent leur mise (push)', () => {
     const p = baccaratPayouts({ player: 100, banker: 100, tie: 10 }, 'tie');
     expect(p.totalBet).toBe(210);
+    // Joueur 100 rendus, Banque 100 rendus, Égalité 10×9 = 90
     expect(p.totalReturned).toBe(290);
     expect(p.net).toBe(80);
     const withoutTie = baccaratPayouts({ player: 100, banker: 100, tie: 0 }, 'tie');
