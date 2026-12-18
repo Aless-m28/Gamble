@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { GAME_INFO } from '../config/settings';
 import type { SpinOutcome } from '../slots/resolveSpin';
+import { useChallengesStore } from '../games/challengeStore';
 import {
   browserStorage,
   makeHistoryId,
@@ -103,6 +104,7 @@ export const useWallet = create<WalletState>((set, get) => ({
       history,
     });
     persist(get());
+    if (outcome.totalWin > 0) useChallengesStore.getState().record('slots-win', outcome.totalWin);
     return entry;
   },
 

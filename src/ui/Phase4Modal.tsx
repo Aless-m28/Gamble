@@ -26,11 +26,11 @@ export default function Phase4Modal() {
         <p className="modal__text">{info.rules}</p>
         <div className="phase4-badge" role="status">
           <span className="phase4-badge__dot" aria-hidden="true" />
-          Disponible à la Phase 4
+          Emplacement décoratif
         </div>
         <p className="modal__note">
-          Ce jeu n’est pas encore ouvert. Aucune partie n’est simulée et aucun Royal Chip n’est engagé.
-          En attendant, les machines à sous de la salle des machines sont jouables.
+          Cet emplacement est décoratif : aucun jeu n’y est proposé et aucun Royal Chip n’est engagé.
+          Toutes les tables, bornes et stands du casino sont jouables.
         </p>
         <div className="modal__actions">
           <button type="button" className="btn btn--gold" onClick={close}>

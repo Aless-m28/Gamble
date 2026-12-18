@@ -16,7 +16,15 @@ export type TableKind =
   | 'stage'
   | 'reception'
   | 'vitrine'
-  | 'lounge';
+  | 'lounge'
+  | 'wheel'
+  | 'highcard'
+  | 'sicbo'
+  | 'keno'
+  | 'lottery'
+  | 'challenge'
+  | 'barstop'
+  | 'target';
 
 export interface TableDef {
   id: string;
@@ -151,13 +159,33 @@ export const TABLE_LIST: readonly TableDef[] = [
     rotationY: 0,
   },
 
+  // ---------------------------------------------------------------- Phase 4c : autres jeux
+  {
+    id: 'pk-highcard',
+    room: 'poker',
+    kind: 'highcard',
+    name: 'Table High Card',
+    rules: 'Duel de cartes contre le croupier : la plus haute carte gagne, égalité remboursée.',
+    position: [-4.2, -7.3],
+    rotationY: 0,
+  },
+  {
+    id: 'cr-sicbo',
+    room: 'craps',
+    kind: 'sicbo',
+    name: 'Table de Sic Bo',
+    rules: 'Trois dés : Petit/Grand, Somme, Brelan, Paire et Simple numéro.',
+    position: [12.5, -17.3],
+    rotationY: 0,
+  },
+
   // ---------------------------------------------------------------- Tournois
   {
     id: 'tr-stage',
     room: 'tournaments',
     kind: 'stage',
     name: 'Scène des tournois',
-    rules: 'Inscriptions et tableaux des tournois Royale ; parties à la Phase 4.',
+    rules: 'Scène et tableau des inscriptions des tournois Royale ; emplacement décoratif.',
     position: [23.5, -24.2],
     rotationY: 0,
   },
@@ -175,16 +203,70 @@ export const TABLE_LIST: readonly TableDef[] = [
 
   // ---------------------------------------------------------------- Bar
   {
+    id: 'bar-lottery',
+    room: 'bar',
+    kind: 'lottery',
+    name: 'Loto Royal · Loterie virtuelle',
+    rules: 'Billet 20 RC, 5 numéros sur 49, tirage toutes les 5 minutes.',
+    position: [33.4, 19.8],
+    rotationY: Math.PI,
+  },
+  {
+    id: 'bar-target',
+    room: 'bar',
+    kind: 'target',
+    name: 'Stand « Lancer sur cible »',
+    rules: 'Arrêtez le curseur sur la cible : ×6, ×3 ou ×2 la mise.',
+    position: [22.8, 19.8],
+    rotationY: Math.PI,
+  },
+  {
     id: 'bar-counter',
     room: 'bar',
     kind: 'bar',
     name: 'Comptoir du bar Le Royale',
-    rules: 'Boissons virtuelles et sans effet sur le solde ; service à la Phase 4.',
+    rules: 'Comptoir décoratif du bar : boissons virtuelles sans effet sur le solde.',
     position: [34.6, 12],
     rotationY: 0,
   },
 
   // ---------------------------------------------------------------- Social
+  {
+    id: 'social-wheel',
+    room: 'social',
+    kind: 'wheel',
+    name: 'Roue de la Fortune',
+    rules: 'Roue de 38 secteurs : couleur, pair/impair, numéro précis et multiplicateur ×2.',
+    position: [-30.6, 7.2],
+    rotationY: Math.PI,
+  },
+  {
+    id: 'social-keno',
+    room: 'social',
+    kind: 'keno',
+    name: 'Borne Keno Royale',
+    rules: 'Grille de 80 numéros, 1 à 10 numéros cochés, tirage de 20 numéros.',
+    position: [-25.4, 7.2],
+    rotationY: Math.PI,
+  },
+  {
+    id: 'social-challenge',
+    room: 'social',
+    kind: 'challenge',
+    name: 'Stand du Défi du jour',
+    rules: 'Un défi par jour, une récompense en Royal Chips à réclamer.',
+    position: [-30.6, 18.8],
+    rotationY: Math.PI,
+  },
+  {
+    id: 'social-barstop',
+    room: 'social',
+    kind: 'barstop',
+    name: 'Borne « Arrêt parfait »',
+    rules: 'Arrêtez le curseur au centre de la barre : ×6, ×3 ou ×2 la mise.',
+    position: [-25.4, 18.8],
+    rotationY: Math.PI,
+  },
   {
     id: 'social-fountain',
     room: 'social',
@@ -208,7 +290,7 @@ export const TABLE_LIST: readonly TableDef[] = [
     room: 'social',
     kind: 'lounge',
     name: 'Coin salon',
-    rules: 'Espace pour discuter entre joueurs ; animations sociales à la Phase 4.',
+    rules: 'Coin salon décoratif pour discuter entre joueurs.',
     position: [-36, 9],
     rotationY: 0,
   },
@@ -235,11 +317,20 @@ export function isPlayableTable(table: TableDef): boolean {
   return playableKind(table) !== null;
 }
 
+/** Jeux Phase 4c jouables depuis un objet 3D (écran plein sur la scène 3D). */
+export type ArcadeTableKind = 'wheel' | 'highcard' | 'sicbo' | 'keno' | 'lottery' | 'challenge' | 'barstop' | 'target';
+
+const ARCADE_TABLE_KINDS: readonly ArcadeTableKind[] = ['wheel', 'highcard', 'sicbo', 'keno', 'lottery', 'challenge', 'barstop', 'target'];
+
+export function isArcadeTableKind(kind: string): kind is ArcadeTableKind {
+  return (ARCADE_TABLE_KINDS as readonly string[]).includes(kind);
+}
+
 /**
  * Invite affichée en jeu : nom + règle en une ligne.
- * Tables jouables : « Jouer à … ». Autres tables : « … · Phase 4 ».
+ * Tables jouables (Phase 4a à 4c) : « Jouer à … ». Objets décoratifs : nom + règle.
  */
 export function tablePromptLabel(table: TableDef): string {
-  if (isPlayableTable(table)) return `Jouer à « ${table.name} » — ${table.rules}`;
-  return `${table.name} — ${table.rules} · Phase 4`;
+  if (isPlayableTable(table) || isArcadeTableKind(table.kind)) return `Jouer à « ${table.name} » — ${table.rules}`;
+  return `${table.name} — ${table.rules}`;
 }
