@@ -50,6 +50,7 @@ export function addCard(
   const mat = kit.mat({ map: tex, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(0.12, 0.17)), mat);
   mesh.name = 'static-card';
+  mesh.userData.dynamic = true;
   mesh.rotation.set(-Math.PI / 2, 0, rotY);
   mesh.position.set(x, y, z);
   parent.add(mesh);
@@ -276,6 +277,7 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   const rotorTex = kit.track(createRouletteWheelTexture());
   const rotorMat = kit.mat({ map: rotorTex, roughness: 0.4, metalness: 0.15 });
   const rotor = new THREE.Group();
+  rotor.userData.dynamic = true;
   rotor.position.y = 0.19;
   wheel.add(rotor);
   const rotorDisc = new THREE.Mesh(kit.geo(new THREE.CircleGeometry(R * 0.94, 36)), rotorMat);
@@ -286,6 +288,7 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   kit.sphere(0.09, kit.mats.goldBright, 0, 0.48, 0, { seg: 16, parent: wheel });
   // Bille en orbite.
   const ball = new THREE.Mesh(kit.geo(new THREE.SphereGeometry(0.035, 12, 10)), kit.glow('#fff8e8', 0.4));
+  ball.userData.dynamic = true;
   ball.position.set(R * 0.72, 0.22, 0);
   wheel.add(ball);
   // Jetons posés sur le tapis.
@@ -337,12 +340,14 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
   const dieGeo = kit.geo(new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.04));
   const die1 = new THREE.Mesh(dieGeo, diceFaces);
   die1.name = 'static-die';
+  die1.userData.dynamic = true;
   die1.position.set(0.55, 1.06, 0.18);
   die1.rotation.set(0.3, 0.6, 0.15);
   die1.castShadow = true;
   g.add(die1);
   const die2 = new THREE.Mesh(dieGeo, diceFaces);
   die2.name = 'static-die';
+  die2.userData.dynamic = true;
   die2.position.set(0.95, 1.06, -0.2);
   die2.rotation.set(-0.2, 1.1, 0.35);
   die2.castShadow = true;
@@ -397,6 +402,8 @@ export function addFountain(kit: SceneKit, x: number, z: number): { water: THREE
     }),
   );
   const jet = kit.cylinder(0.02, 0.16, 1.15, jetMat, 0, 3.0, 0, { seg: 12, parent: g, cast: false });
+  water.userData.dynamic = true;
+  jet.userData.dynamic = true;
   kit.obstacleAt(x, z, 2.45, 2.45);
   return { water, jet };
 }
