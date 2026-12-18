@@ -546,7 +546,7 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       anchorY = 1.7;
       break;
     case 'vitrine':
-      addVitrine(kit, x, z, rotY);
+      addVitrine(kit, x, z, table.rotationY);
       anchorY = 1.4;
       break;
     case 'lounge':
