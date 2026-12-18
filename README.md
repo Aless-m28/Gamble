@@ -4,7 +4,7 @@ Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie vi
 
 Le frontend est un site statique (React + TypeScript + Vite + Three.js + Zustand) déployé sur GitHub Pages. Le futur serveur multijoueur (Node.js + Socket.IO, autoritaire) vivra dans un dossier séparé `server/` du même dépôt et sera hébergé ailleurs que sur Pages.
 
-## État actuel — Phase 4a : roulette, blackjack et baccarat jouables
+## État actuel — Phase 4b : poker Texas Hold’em et craps jouables (avec roulette, blackjack et baccarat)
 
 ### Les 10 salles
 
@@ -15,9 +15,9 @@ Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l�
 | **Hall Principal** | Accueil, marbre en damier, lustres monumentaux, comptoir d’accueil, banquettes, bornes d’information |
 | **Salle des Machines à Sous** | Les **10 machines jouables**, chacune avec son modèle 3D distinct (couleurs, enseigne, symboles, ornements de bandeau, médaillons latéraux, néons) |
 | **Salle de Blackjack** | 3 tables de blackjack (cartes, sabot, jetons, chaises), croupier et joueurs décoratifs |
-| **Salle de Poker** | 3 tables de poker sous suspensions, cartes communes et jetons |
+| **Salle de Poker** | 3 tables de poker sous suspensions, cartes communes, jetons et 4 PNJ assis par table (styles prudent, agressif, bluffeur, mathématique) |
 | **Salle de Roulette** | 3 tables de roulette européenne avec roue 3D animée (rotor numéroté, bille en orbite) et tapis de mise |
-| **Salle des Dés (Craps)** | 2 tables de craps, dés géants, sculpture de dés |
+| **Salle des Dés (Craps)** | 2 tables de craps : dés 3D animés, croupier animé au lancer, tapis de mises, sculpture de dés |
 | **Salle des Tournois** | Scène surélevée, écran de classement, pupitre, rangées de sièges, faisceaux lumineux, faisceaux lumineux |
 | **Salon VIP** | Baccarat, velours rouge, lustres, coin salon, champagne, statue dorée, cordons |
 | **Bar Le Royale** | Comptoir, 5 tabourets, contre-bar avec 66 bouteilles instanciées, tireuses, tables hautes, juke-box, néon |
@@ -25,7 +25,7 @@ Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l�
 
 - **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 10 salles sur une carte et permet de **s’y téléporter instantanément**.
 - **HUD de salle** : nom de la salle en cours et **mini-boussole** (la flèche indique le nord du casino) en jeu.
-- **Tables et objets interactifs** : chaque table, comptoir, fontaine, vitrine, scène et l’accueil est approchable avec une invite cohérente (`E` sur PC, bouton Interagir sur mobile) affichant le nom et la règle en une ligne. Les tables de roulette, de blackjack et de baccarat **ouvrent un vrai jeu** (voir ci-dessous). Les tables de poker et de craps, le bar, la fontaine, la vitrine, la scène, le coin salon et l’accueil ouvrent une fiche **« Disponible à la Phase 4 »** : aucun bouton factice, aucun Royal Chip engagé.
+- **Tables et objets interactifs** : chaque table, comptoir, fontaine, vitrine, scène et l’accueil est approchable avec une invite cohérente (`E` sur PC, bouton Interagir sur mobile) affichant le nom et la règle en une ligne. Les tables de roulette, de blackjack, de baccarat, **de poker et de craps ouvrent un vrai jeu** (voir ci-dessous). Le bar, la fontaine, la vitrine, la scène, le coin salon et l’accueil ouvrent une fiche **« Disponible à la Phase 4 »** : aucun bouton factice, aucun Royal Chip engagé.
 - **PNJ décoratifs** : marcheurs dans le couloir, le hall et la salle des machines ; joueurs assis aux tables de blackjack, poker, roulette, craps, baccarat et au bar ; croupiers, barman, intervenant sur scène et invités debout. Animations simples (marche, rebond, oscillation). Ils ne bloquent pas le joueur.
 - **Décor** : fontaine animée, statues, jardinières, écrans LED, vitrines, néons, lustres et suspensions.
 - **Collisions** : murs, cloisons, portes (ouvertures de 3,6 à 5 m), tables, comptoirs, mobilier et bornes bloquent le joueur ; les 10 salles et le couloir sont entièrement parcourables à pied.
@@ -66,6 +66,37 @@ Les tables de roulette (salle de roulette, 3 tables), de blackjack (salle de bla
 - **3D et sons** : cartes 3D créées pour la main (rang et couleur), jetons 3D sur le tapis, roue et bille animées, sons synthétisés de jetons, de cartes, de roue et de bille, résultats de gain / perte.
 - **Économie** : le solde ne devient jamais négatif ; une mise n’est acceptée que si elle est couverte ; les parties de table sont enregistrées dans `tableHistory` (même sauvegarde localStorage que les machines à sous, rétrocompatible).
 
+## Poker Texas Hold'em et Craps (Phase 4b)
+
+Les tables de poker (salle de poker, 3 tables) et de craps (salle des dés, 2 tables) sont désormais **réellement jouables** avec des Royal Chips virtuels. `E` entre à table : la caméra se braque sur la table 3D, `Échap` ou « Quitter » rend la caméra au joueur au même endroit (impossible pendant une main de poker, un lancer de dés ou tant que des mises de craps sont en jeu). Les tables privées et le multijoueur restent réservés à la Phase 5.
+
+### Poker Texas Hold'em
+
+| Élément | Détail |
+| --- | --- |
+| **Adversaires** | 4 bots gérés par l'ordinateur, un par style : Comtesse Vera (prudent), Marco « Lux » (agressif), Dorian Bluff (bluffeur), Prof. Ada (mathématique). Décisions mêlant force de main, cotes du pot et tirage aléatoire pondéré : jamais prévisibles. |
+| **Déroulement** | Bouton tournant, blindes, 2 cartes fermées, flop (3 cartes), turn, river ; check, call, raise, fold, all-in ; tours de parole, relances minimales, relance qui rouvre l'action, tapis, élimination, main suivante. |
+| **Classement des mains** | Évaluateur exact de 7 cartes (21 combinaisons de 5) : carte haute, paire, double paire, brelan, suite (roue A-2-3-4-5 incluse), couleur, full, carré, quinte flush, quinte flush royale ; départage par les kickers ; partage du pot en cas d'égalité parfaite (odd chips au premier siège après le bouton). |
+| **Pots** | Pots principal et secondaires calculés automatiquement en cas d'all-in (chaque joueur ne peut gagner que ce qu'il a couvert) ; les jetons sont toujours conservés. |
+| **Cash game fictif** | Blindes 10/20 ; le joueur joue avec son solde de Royal Chips (chaque mise est débitée du portefeuille, les gains sont crédités au règlement de la main) ; les 4 adversaires ont 1 000 jetons et se recavent s'ils tombent à zéro. |
+| **Sit & Go** | Inscription 500 RC, 1 000 jetons chacun, blindes qui doublent toutes les 4 mains (10/20 → 320/640), éliminations, fin quand un seul joueur possède des jetons ; récompense de 2 000 RC au vainqueur, inscription perdue si éliminé ou si la table est quittée en cours de tournoi. |
+| **3D et sons** | Cartes 3D distribuées depuis le sabot, retournées au flop/turn/river et révélées au showdown, jetons 3D pour le pot et les mises de chaque siège, PNJ assis autour de la table, sons de cartes, de jetons et de gain/perte. |
+| **Interface** | Panneaux des 4 adversaires (style, cartes, tapis, mise, dernière action, main au showdown), pot et cartes communes, votre main et votre main actuelle, boutons Se coucher / Parole / Suivre / Relancer (curseur + ½ pot / Pot / Tapis) / Tapis, journal des coups, bandeau de résultat, modales « Règles » et « Historique » (une entrée par main). |
+
+### Craps 3D
+
+| Élément | Détail |
+| --- | --- |
+| **Dés** | Deux dés physiques 3D qui roulent, rebondissent et s'arrêtent sur le résultat tiré aléatoirement ; le croupier 3D au bout de la table arme et lance son bras. |
+| **Phases** | Come-out (pastille OFF) puis point établi (pastille ON avec le numéro) ; 7-out ou point répété ramènent au come-out. |
+| **Mises** | Pass Line, Don't Pass, Come, Don't Come, Odds Pass, Odds Don't, Place 6, Place 8. Odds disponibles uniquement point établi avec la mise Pass / Don't Pass correspondante. |
+| **Paiements** | Pass / Don't Pass / Come / Don't Come 1:1 ; Odds Pass 2:1 sur 4/10, 3:2 sur 5/9, 6:5 sur 6/8 ; Odds Don't 1:2 sur 4/10, 2:3 sur 5/9, 5:6 sur 6/8 ; Place 6/8 7:6 ; Don't Pass / Don't Come : 12 annule la mise (push). |
+| **Résolution** | Come et Don't Come se règlent au lancer suivant (7/11 gagnent pour Come, 2/3/12 perdent ; 2/3 gagnent pour Don't Come, 12 annule, 7/11 perdent) puis suivent leur propre numéro, avec gain sur ce numéro (Come) ou sur 7 (Don't Come). Toutes les mises sont réglées à chaque lancer et les mises gagnantes retirées et créditées ; un 7 en phase de point résout toutes les mises. |
+| **Interface** | Pastille ON/OFF, deux dés animés, total et événements du lancer, tapis de 8 boutons de mise avec montant en jeu et paiement affiché, mises Come/Don't Come « en voyage », sélecteur de jetons, total en jeu, boutons Effacer (remboursé avant lancer) et Lancer les dés, historique des lancers, bandeau de gain/perte, modales « Règles » et « Historique ». |
+
+- **Économie** : solde jamais négatif ; les mises de craps sont débitées à la pose (remboursées si « Effacer » avant le lancer) et les mises réglées à chaque lancer ; poker et craps enregistrent leurs parties dans `tableHistory` (même sauvegarde localStorage rétrocompatible, `game: 'poker' | 'craps'`).
+- **Fichiers** : moteurs purs `src/games/poker.ts`, `src/games/pokerBots.ts`, `src/games/craps.ts` ; magasin `src/games/tableStore.ts` ; 3D `src/three/models/TableGames3D.ts` et `src/three/scenes/rooms/props.ts` ; écrans `src/ui/table/PokerGame.tsx` et `src/ui/table/CrapsGame.tsx` ; styles `src/styles/tables.css`.
+
 ## Logique de jeu testable et prête pour un serveur autoritaire
 
 La logique des machines à sous est dans `src/slots/`, en **fonctions pures sans aucune dépendance à l’affichage** (ni Three.js, ni React, ni DOM) :
@@ -95,7 +126,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 npm test
 ```
 
-60 tests couvrent : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines (salle, espacement, porte dégagée, orientation) et les tables interactives (dans leur salle, espacées, invites avec règle et mention Phase 4).
+157 tests couvrent : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
 
 ## Économie Royal Chips
 
@@ -109,7 +140,7 @@ npm run dev        # serveur de développement Vite
 npm run typecheck  # vérification TypeScript stricte (tsc -b)
 npm run lint       # ESLint
 npm test           # tests unitaires Vitest
-npm run build      # build de production dans dist/
+npm run build      # build de production
 ```
 
 Déploiement : chaque push sur `main` déclenche `.github/workflows/deploy.yml`, qui vérifie les types, lance les tests, construit le site et le publie sur GitHub Pages (source : GitHub Actions).
@@ -128,11 +159,12 @@ src/
     __tests__/     tests des données de salles, machines et tables
   economy/         portefeuille virtuel persistant (localStorage) et formatage des Royal Chips
   game/            moteur : Game.ts, store UI, entrées, systèmes (joueur, collisions, interaction)
+  games/           logique pure des jeux de table (roulette, blackjack, baccarat, poker, craps) + tests
   slots/           logique pure des machines à sous + tests unitaires + slotStore
   three/
     core/          renderer, post-processing, environnement HDRI procédural
     materials/     matériaux PBR, textures procédurales, tuiles de symboles, textures des salles
-    models/        SlotMachine, MachineCrest, SlotPaylines, Chandelier, Npc, mobilier
+    models/        SlotMachine, MachineCrest, SlotPaylines, Chandelier, Npc, TableGames3D, mobilier
     scenes/
       HallScene.ts assemblage général (structure, salles, PNJ, animations)
       rooms/       kit de construction, structure, murs, props, 10 salles, PNJ
@@ -141,9 +173,10 @@ src/
     MapModal.tsx   plan du casino avec téléportation rapide
     Phase4Modal.tsx fiche « Disponible à la Phase 4 »
     slot/          écran de jeu : SlotGame, SlotControls, PaytableModal, HistoryModal
+    table/         écrans des jeux de table : TableGame, RouletteGame, BlackjackGame, BaccaratGame, PokerGame, CrapsGame, TableHistory
     widgets/       widgets réutilisables : SymbolIcon, PaylineDiagram, ResultGrid, Stepper
     ...            menu, HUD (salle + boussole), pause, crédits, contrôles tactiles
-  styles/          CSS (thème sombre et or, mise en page responsive, styles Phase 3)
+  styles/          CSS (thème sombre et or, mise en page responsive, styles Phase 3 / jeux de table)
 .github/workflows/ déploiement GitHub Pages
 server/            (à venir) serveur multijoueur Node.js + Socket.IO
 ```
