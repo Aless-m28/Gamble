@@ -59,7 +59,7 @@ export default function PauseMenu() {
           <div className="pause-sound">
             <button
               type="button"
-              className={`pause-sound-btn${!muted ? ' is-active' : ''}`}
+              className={`quality-btn${!muted ? ' is-active' : ''}`}
               aria-pressed={!muted}
               onClick={() => {
                 if (!muted) toggleSound();
@@ -69,7 +69,7 @@ export default function PauseMenu() {
             </button>
             <button
               type="button"
-              className={`pause-sound-btn${muted ? ' is-active' : ''}`}
+              className={`quality-btn${muted ? ' is-active' : ''}`}
               aria-pressed={muted}
               onClick={() => {
                 if (muted) toggleSound();

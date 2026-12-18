@@ -1,0 +1,282 @@
+/* ============================================================ PHASE 3 : exploration, carte, HUD de salle, fiches Phase 4 */
+
+.hud__topleft,
+.hud__topright {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.hud__topright {
+  align-items: flex-end;
+}
+
+.hud__room {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  align-self: flex-start;
+  padding: 0.32rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--cream);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: hud-in 0.4s ease both;
+}
+
+.hud__room-pin {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.9);
+}
+
+.hud__compass {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(8, 7, 12, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.55);
+}
+
+.hud__compass::before,
+.hud__compass::after {
+  content: '';
+  position: absolute;
+  background: rgba(244, 238, 226, 0.25);
+}
+.hud__compass::before {
+  left: 50%;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  transform: translateX(-50%);
+}
+.hud__compass::after {
+  top: 50%;
+  left: 4px;
+  right: 4px;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.hud__compass-needle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(var(--compass-rot, 0deg));
+  transition: transform 0.08s linear;
+}
+
+.hud__compass-north {
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  line-height: 1;
+  transform: translateY(-1px);
+}
+
+.hud__compass-needle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -5px;
+  margin-top: 3px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid rgba(244, 238, 226, 0.85);
+}
+
+/* ------------------------------------------------------------ Plan du casino */
+.modal__card--map {
+  width: min(980px, 100%);
+}
+
+.casino-map {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 1rem 0 0.6rem;
+}
+
+.casino-map__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.casino-map__corridor {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.8rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  border: 1px dashed rgba(212, 175, 55, 0.55);
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.14), rgba(212, 175, 55, 0.04), rgba(212, 175, 55, 0.14));
+  color: var(--cream);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.casino-map__corridor i {
+  font-style: normal;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: rgba(244, 238, 226, 0.55);
+  text-transform: none;
+}
+
+.casino-map__room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-height: 86px;
+  padding: 0.6rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 3px solid var(--room-accent, var(--gold));
+  background: rgba(16, 13, 22, 0.78);
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.casino-map__room:hover,
+.casino-map__room:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--room-accent, var(--gold));
+  background: rgba(28, 22, 36, 0.92);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 18px color-mix(in srgb, var(--room-accent, #d4a53a) 35%, transparent);
+  outline: none;
+}
+
+.casino-map__room.is-current {
+  border-color: var(--room-accent, var(--gold));
+  box-shadow: 0 0 0 1px var(--room-accent, var(--gold)) inset;
+}
+
+.casino-map__room-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.casino-map__room-tag {
+  font-size: 0.66rem;
+  line-height: 1.3;
+  color: rgba(244, 238, 226, 0.62);
+}
+
+.casino-map__you {
+  margin-top: auto;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.2);
+  color: var(--gold);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------ Fiche Phase 4 */
+.modal__card--phase4 {
+  width: min(540px, 100%);
+}
+
+.phase4-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.9rem 0 0.2rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  background: rgba(212, 175, 55, 0.12);
+  color: var(--gold);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.phase4-badge__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.95);
+  animation: phase4-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes phase4-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.pause-map-btn {
+  width: 100%;
+}
+
+/* ------------------------------------------------------------ Mobile */
+@media (max-width: 760px) {
+  .casino-map__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .casino-map__room {
+    grid-column: auto !important;
+    min-height: 64px;
+  }
+  .casino-map__corridor {
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .casino-map__room-tag {
+    display: none;
+  }
+  .hud__compass {
+    width: 40px;
+    height: 40px;
+  }
+  .hud__room {
+    font-size: 0.64rem;
+    padding: 0.26rem 0.6rem;
+  }
+  .hud__prompt {
+    white-space: normal;
+    text-align: left;
+    border-radius: 16px;
+  }
+}
