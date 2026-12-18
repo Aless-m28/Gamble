@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useWallet } from '../../economy/walletStore';
 import type { Card, Rank } from '../blackjack';
 import { rouletteBetNumbers } from '../roulette';
-import { useTableStore } from '../tableStore';
+import { emptyCrapsBets } from '../craps';
+import { legalActions } from '../poker';
+import { POKER_BOT_STACK, POKER_SNG_BUY_IN, useTableStore } from '../tableStore';
 
 function c(rank: Rank, suit: Card['suit'] = '♠'): Card {
   return { rank, suit };
@@ -22,8 +24,38 @@ beforeEach(() => {
     baRound: null,
     bjRound: null,
     banner: null,
+    pokerHand: null,
+    pokerMode: 'cash',
+    pokerBuyInPaid: false,
+    pokerSngDone: false,
+    pokerSngResult: null,
+    pokerHandNumber: 0,
+    pokerButton: 0,
+    pokerStacks: [POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK],
+    pokerOut: [false, false, false, false, false],
+    crapsBets: emptyCrapsBets(),
+    crapsPoint: null,
+    crapsPhase: 'betting',
+    crapsRoll: null,
+    crapsHistory: [],
   });
 });
+
+/** Joue une main de poker au magasin : les bots agissent, le joueur suit ou parole. */
+function playPokerHandOnce(): void {
+  let guard = 0;
+  while (guard < 300) {
+    const hand = useTableStore.getState().pokerHand;
+    if (!hand || hand.phase !== 'betting') break;
+    if (hand.toAct > 0) {
+      useTableStore.getState().pokerBotAct();
+    } else {
+      const legal = legalActions(hand, 0);
+      useTableStore.getState().pokerAction(legal.canCheck ? { type: 'check' } : { type: 'call' });
+    }
+    guard += 1;
+  }
+}
 
 describe('tableStore — roulette', () => {
   it('débite la mise, crédite le gain et enregistre l’historique', () => {
@@ -168,5 +200,163 @@ describe('tableStore — baccarat', () => {
     useTableStore.getState().finishBaccarat();
     expect(useWallet.getState().balance).toBe(10_000);
     expect(useWallet.getState().tableHistory[0]?.net).toBe(0);
+  });
+});
+
+
+describe('tableStore — poker', () => {
+  it('cash game : la main se déroule et le solde reste cohérent avec le tapis', () => {
+    useTableStore.getState().enterTable('pk-1');
+    expect(useWallet.getState().balance).toBe(10_000);
+    expect(useTableStore.getState().startPokerHand()).toBe(true);
+    const started = useTableStore.getState().pokerHand;
+    expect(started).not.toBeNull();
+    expect(started?.players).toHaveLength(5);
+    expect(started?.players.slice(1).map((p) => p.style)).toEqual(['prudent', 'agressif', 'bluffeur', 'mathematique']);
+    // Impossible de quitter pendant la main.
+    expect(useTableStore.getState().leaveTable()).toBe(false);
+    playPokerHandOnce();
+    const hand = useTableStore.getState().pokerHand;
+    expect(hand?.phase).toBe('complete');
+    // Invariant : solde du portefeuille = tapis du joueur ; jetons conservés.
+    expect(useWallet.getState().balance).toBe(hand?.players[0]?.stack);
+    const total = useWallet.getState().balance + (hand?.players.slice(1).reduce((sum, p) => sum + p.stack, 0) ?? 0);
+    expect(total).toBe(10_000 + 4 * POKER_BOT_STACK);
+    const entry = useWallet.getState().tableHistory[0];
+    expect(entry?.game).toBe('poker');
+    expect(entry?.tableId).toBe('pk-1');
+    expect(entry?.staked).toBe(hand?.players[0]?.totalBet);
+    expect(entry?.returned).toBe(hand?.outcome?.winnings[0] ?? 0);
+    expect(useWallet.getState().balance).toBe(10_000 - (entry?.staked ?? 0) + (entry?.returned ?? 0));
+    // Une fois la main terminée, on peut quitter.
+    expect(useTableStore.getState().leaveTable()).toBe(true);
+  });
+
+  it('Sit & Go : inscription débitée, tapis de tournoi, abandon sans remboursement', () => {
+    useTableStore.getState().enterTable('pk-1');
+    useTableStore.getState().setPokerMode('sng');
+    expect(useTableStore.getState().startPokerHand()).toBe(true);
+    expect(useWallet.getState().balance).toBe(10_000 - POKER_SNG_BUY_IN);
+    const hand = useTableStore.getState().pokerHand;
+    expect(hand?.players.every((p) => p.stack <= 1000)).toBe(true);
+    expect(useTableStore.getState().pokerBuyInPaid).toBe(true);
+    // Le Sit & Go n'écrit pas d'entrée d'historique à chaque main.
+    playPokerHandOnce();
+    const historyAfterHand = useWallet.getState().tableHistory.filter((e) => e.game === 'poker');
+    expect(useWallet.getState().balance).toBe(10_000 - POKER_SNG_BUY_IN);
+    expect(historyAfterHand.length).toBe(useTableStore.getState().pokerSngDone ? 1 : 0);
+    // Abandon (ou fin) : si le tournoi n'est pas fini, l'inscription est perdue.
+    if (!useTableStore.getState().pokerSngDone) {
+      expect(useTableStore.getState().leaveTable()).toBe(true);
+      const entry = useWallet.getState().tableHistory[0];
+      expect(entry?.game).toBe('poker');
+      expect(entry?.staked).toBe(POKER_SNG_BUY_IN);
+      expect(entry?.returned).toBe(0);
+      expect(entry?.detail).toContain('Sit & Go');
+    }
+    expect(useWallet.getState().balance).toBeLessThanOrEqual(10_000);
+    expect(useWallet.getState().balance).toBeGreaterThanOrEqual(0);
+  });
+
+  it('refuse de s’asseoir en Sit & Go avec un solde insuffisant', () => {
+    useTableStore.getState().enterTable('pk-1');
+    useWallet.setState({ balance: 100 });
+    useTableStore.getState().setPokerMode('sng');
+    expect(useTableStore.getState().startPokerHand()).toBe(false);
+    expect(useWallet.getState().balance).toBe(100);
+    expect(useTableStore.getState().notice).toContain('Solde insuffisant');
+  });
+});
+
+describe('tableStore — craps', () => {
+  it('come-out gagnant : mise débitée, gain 1:1 crédité, historique enregistré', () => {
+    useTableStore.getState().enterTable('cr-1');
+    useTableStore.getState().setChip(20);
+    useTableStore.getState().placeCrapsBet('pass');
+    expect(useTableStore.getState().crapsBets.pass).toBe(20);
+    expect(useWallet.getState().balance).toBe(9_980);
+    expect(useTableStore.getState().rollCraps([3, 4])).toBe(true);
+    expect(useTableStore.getState().crapsPhase).toBe('rolling');
+    expect(useTableStore.getState().leaveTable()).toBe(false);
+    useTableStore.getState().finishCrapsRoll();
+    expect(useTableStore.getState().crapsPhase).toBe('result');
+    expect(useWallet.getState().balance).toBe(10_020);
+    expect(useTableStore.getState().crapsPoint).toBeNull();
+    expect(useTableStore.getState().crapsBets.pass).toBe(0);
+    const entry = useWallet.getState().tableHistory[0];
+    expect(entry?.game).toBe('craps');
+    expect(entry?.staked).toBe(20);
+    expect(entry?.returned).toBe(40);
+    expect(entry?.net).toBe(20);
+    expect(useTableStore.getState().crapsHistory[0]?.total).toBe(7);
+    // Aucune mise en jeu : on peut quitter.
+    expect(useTableStore.getState().leaveTable()).toBe(true);
+  });
+
+  it('point établi puis répété : Pass + Odds Pass crédités au bon tarif', () => {
+    useTableStore.getState().enterTable('cr-1');
+    useTableStore.getState().setChip(20);
+    useTableStore.getState().placeCrapsBet('pass');
+    useTableStore.getState().rollCraps([2, 4]); // 6 → point établi
+    useTableStore.getState().finishCrapsRoll();
+    expect(useTableStore.getState().crapsPoint).toBe(6);
+    expect(useWallet.getState().balance).toBe(9_980);
+    // Les Odds sont refusées sans point ou sans Pass ; ici elles sont valides.
+    useTableStore.getState().placeCrapsBet('oddsPass');
+    expect(useTableStore.getState().crapsBets.oddsPass).toBe(20);
+    expect(useWallet.getState().balance).toBe(9_960);
+    // Quitter avec des mises en jeu est bloqué.
+    expect(useTableStore.getState().leaveTable()).toBe(false);
+    useTableStore.getState().rollCraps([3, 3]); // 6 → point répété
+    useTableStore.getState().finishCrapsRoll();
+    // Pass : 40 rendus ; Odds Pass 6/8 : 20 + 24 = 44 rendus → +84
+    expect(useWallet.getState().balance).toBe(9_960 + 84);
+    expect(useTableStore.getState().crapsPoint).toBeNull();
+    expect(useTableStore.getState().crapsBets.pass).toBe(0);
+    expect(useTableStore.getState().crapsBets.oddsPass).toBe(0);
+    const entry = useWallet.getState().tableHistory[0];
+    expect(entry?.game).toBe('craps');
+    expect(entry?.staked).toBe(40);
+    expect(entry?.returned).toBe(84);
+    expect(entry?.net).toBe(44);
+  });
+
+  it('Odds refusées hors point, effacement remboursé, mises perdues sur 7-out', () => {
+    useTableStore.getState().enterTable('cr-1');
+    useTableStore.getState().setChip(20);
+    useTableStore.getState().placeCrapsBet('oddsPass');
+    expect(useTableStore.getState().crapsBets.oddsPass).toBe(0);
+    expect(useTableStore.getState().notice).toContain('Odds Pass');
+    useTableStore.getState().placeCrapsBet('pass');
+    useTableStore.getState().clearCrapsBets();
+    expect(useTableStore.getState().crapsBets.pass).toBe(0);
+    expect(useWallet.getState().balance).toBe(10_000);
+    // Point 5 puis 7-out : la mise Pass est perdue.
+    useTableStore.getState().placeCrapsBet('pass');
+    useTableStore.getState().rollCraps([2, 3]);
+    useTableStore.getState().finishCrapsRoll();
+    expect(useTableStore.getState().crapsPoint).toBe(5);
+    useTableStore.getState().placeCrapsBet('pass');
+    useTableStore.getState().rollCraps([3, 4]);
+    useTableStore.getState().finishCrapsRoll();
+    expect(useTableStore.getState().crapsPoint).toBeNull();
+    expect(useWallet.getState().balance).toBe(9_980);
+    const entry = useWallet.getState().tableHistory[0];
+    expect(entry?.staked).toBe(20);
+    expect(entry?.returned).toBe(0);
+    expect(entry?.detail).toContain('7-out');
+  });
+
+  it('refuse un lancer sans mise et un second lancer pendant l’animation', () => {
+    useTableStore.getState().enterTable('cr-1');
+    expect(useTableStore.getState().rollCraps([3, 4])).toBe(false);
+    expect(useTableStore.getState().notice).toContain('mise');
+    useTableStore.getState().placeCrapsBet('come');
+    expect(useTableStore.getState().rollCraps([3, 4])).toBe(true);
+    expect(useTableStore.getState().rollCraps([1, 1])).toBe(false);
+    useTableStore.getState().finishCrapsRoll();
+    expect(useWallet.getState().balance).toBe(10_000 - 20 + 40);
+    useTableStore.getState().finishCrapsRoll(); // double appel ignoré
+    expect(useWallet.getState().balance).toBe(10_020);
   });
 });
