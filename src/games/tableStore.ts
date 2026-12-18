@@ -1014,7 +1014,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     }
     // Cash game : débite du portefeuille les blindes postées par le joueur.
     if (s.pokerMode === 'cash') {
-      const posted = (stacks[0] ?? 0) - (next.players[0]?.stack ?? 0);
+      const posted = next.players[0]?.totalBet ?? 0;
       if (posted > 0 && !wallet.stakeChips(posted)) {
         set({ notice: 'Solde insuffisant pour poster la blinde.' });
         audio.error();
@@ -1045,10 +1045,10 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     const hand = s.pokerHand;
     if (s.kind !== 'poker' || !hand || hand.phase !== 'betting' || hand.toAct !== 0) return;
-    const before = hand.players[0]?.stack ?? 0;
     const next = applyAction(hand, 0, action);
     if (next === hand) return;
-    const committed = before - (next.players[0]?.stack ?? 0);
+    // Mise ajoutée par cette action (le tapis peut déjà inclure les gains si la main se termine).
+    const committed = (next.players[0]?.totalBet ?? 0) - (hand.players[0]?.totalBet ?? 0);
     if (s.pokerMode === 'cash' && committed > 0) {
       if (!useWallet.getState().stakeChips(committed)) {
         set({ notice: 'Solde insuffisant pour cette action.' });
