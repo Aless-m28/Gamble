@@ -15,6 +15,8 @@ export interface KitOptions {
   interactables: Interactable[];
   geos: THREE.BufferGeometry[];
   extras: Array<{ dispose(): void }>;
+  /** Nombre maximal de PointLights de cette zone (uniformise les shaders : budget constant). */
+  lightBudget?: number;
 }
 
 /**
@@ -40,6 +42,9 @@ export class SceneKit {
   corridorLights: THREE.PointLight[] = [];
   /** Reflets au sol : affichés uniquement dans leur zone (économie de rendu). */
   reflectorsByZone: Array<{ zones: string[]; object: THREE.Object3D }> = [];
+  /** PointLights de la zone (activées uniquement quand la zone est visible). */
+  readonly lights: THREE.PointLight[] = [];
+  readonly lightBudget: number;
 
   constructor(options: KitOptions) {
     this.root = options.root;
@@ -49,6 +54,7 @@ export class SceneKit {
     this.interactables = options.interactables;
     this.geos = options.geos;
     this.extras = options.extras;
+    this.lightBudget = options.lightBudget ?? 2;
   }
 
   geo<T extends THREE.BufferGeometry>(g: T): T {
@@ -61,19 +67,16 @@ export class SceneKit {
     return item;
   }
 
-  /** Matériau standard enregistré pour libération. */
+  /** Matériau standard enregistré pour libération (ou partagé s'il est simple). */
   mat(params: THREE.MeshStandardMaterialParameters, physical = false): THREE.MeshStandardMaterial {
-    const m = physical
-      ? new THREE.MeshPhysicalMaterial(params as THREE.MeshPhysicalMaterialParameters)
-      : new THREE.MeshStandardMaterial(params);
-    this.extras.push(m);
+    const m = this.mats.acquire(params, physical);
+    if (!this.mats.isShared(m)) this.extras.push(m);
     return m;
   }
 
   /** Matériau émissif teinté (néons, LED, lampes). */
   glow(color: string | number, intensity = 1.6): THREE.MeshStandardMaterial {
-    const c = new THREE.Color(color);
-    return this.mat({ color: c, emissive: c, emissiveIntensity: intensity, roughness: 0.4, metalness: 0 });
+    return this.mat({ color, emissive: color, emissiveIntensity: intensity, roughness: 0.4, metalness: 0 });
   }
 
   /** Ajoute un objet au groupe racine (et le renvoie). */
@@ -198,8 +201,8 @@ export class SceneKit {
       createSignTexture({
         lines,
         sub,
-        width: 1024,
-        height: 384,
+        width: 512,
+        height: 192,
         background: opts.background ?? '#08060a',
         color: opts.color ?? '#ffd77a',
         subColor: opts.subColor ?? '#f2e2b8',
@@ -245,8 +248,8 @@ export class SceneKit {
         lines,
         accent: opts.accent ?? '#ffd45e',
         background: opts.background ?? '#070a14',
-        width: opts.width ?? 768,
-        height: opts.height ?? 384,
+        width: opts.width ?? 512,
+        height: opts.height ?? 256,
       }),
     );
     const mat = this.track(
@@ -272,7 +275,11 @@ export class SceneKit {
     return mat;
   }
 
-  /** Lumière ponctuelle enregistrée (pour l'animation) ; toutes les qualités en ont une par salle. */
+  /**
+   * Lumière ponctuelle de la zone, dans la limite du budget (2 par salle).
+   * Le budget constant garde le même nombre de lumières partout : un seul
+   * programme de shader est compilé et les lumières inutiles ne coûtent rien.
+   */
   pointLight(
     color: number,
     intensity: number,
@@ -282,10 +289,12 @@ export class SceneKit {
     z: number,
     opts: { onlyHigh?: boolean; decay?: number } = {},
   ): THREE.PointLight | null {
-    if (opts.onlyHigh && !this.preset.shadows) return null;
+    if (opts.onlyHigh) return null;
+    if (this.lights.length >= this.lightBudget) return null;
     const light = new THREE.PointLight(color, intensity, distance, opts.decay ?? 1.8);
     light.position.set(x, y, z);
     this.root.add(light);
+    this.lights.push(light);
     return light;
   }
 
