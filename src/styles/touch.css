@@ -1,0 +1,135 @@
+.touch {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+}
+
+/* Zone de regard : moitié droite de l'écran, au-dessus des boutons du bas. */
+.touch__look {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 58%;
+  height: 100%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch__joystick {
+  position: absolute;
+  left: calc(1.4rem + var(--safe-left));
+  bottom: calc(1.6rem + var(--safe-bottom));
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  background: radial-gradient(circle at 50% 45%, rgba(212, 175, 55, 0.14) 0%, rgba(8, 7, 12, 0.55) 70%);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 24px rgba(212, 175, 55, 0.12);
+}
+
+.touch__joystick-ring {
+  position: absolute;
+  inset: 22px;
+  border-radius: 50%;
+  border: 1px dashed rgba(247, 220, 138, 0.28);
+  pointer-events: none;
+}
+
+.touch__joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #fff0c2, var(--gold) 55%, #8a651c 100%);
+  border: 1px solid rgba(255, 240, 200, 0.8);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 18px rgba(212, 175, 55, 0.4);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.touch__pause {
+  position: absolute;
+  top: calc(0.9rem + var(--safe-top));
+  right: calc(0.9rem + var(--safe-right));
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  pointer-events: auto;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: var(--cream);
+  font-weight: 800;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.touch__interact {
+  position: absolute;
+  right: calc(1.5rem + var(--safe-right));
+  bottom: calc(2.3rem + var(--safe-bottom));
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  border: 1px solid rgba(255, 236, 178, 0.75);
+  color: #1a1206;
+  background: linear-gradient(160deg, #fbe9ad 0%, var(--gold) 45%, #a67c22 100%);
+  box-shadow: 0 10px 26px rgba(212, 175, 55, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  touch-action: none;
+  animation: interact-pop 0.25s ease both;
+}
+
+.touch__interact:active {
+  transform: scale(0.94);
+}
+
+.touch__interact-icon {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.touch__interact-label {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@keyframes interact-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .touch__joystick {
+    width: 112px;
+    height: 112px;
+    bottom: calc(0.9rem + var(--safe-bottom));
+  }
+
+  .touch__joystick-knob {
+    width: 48px;
+    height: 48px;
+  }
+
+  .touch__interact {
+    width: 76px;
+    height: 76px;
+    bottom: calc(1.1rem + var(--safe-bottom));
+  }
+}
