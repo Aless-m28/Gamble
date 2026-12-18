@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { RoomDef } from '../../../data/rooms';
-import { tablePromptLabel, type TableDef } from '../../../data/tables';
+import { playableKind, tablePromptLabel, type TableDef } from '../../../data/tables';
 import {
   createBaccaratMatTexture,
   createCardTexture,
@@ -19,6 +19,10 @@ export interface RouletteSpin {
   rotor: THREE.Object3D;
   ball: THREE.Object3D;
   speed: number;
+  tableId?: string;
+  group?: THREE.Group;
+  wheel?: THREE.Group;
+  radius?: number;
 }
 
 const CHIP_COLORS = ['#c8102e', '#1d4ed8', '#0f8a3c', '#111114', '#d4a53a'];
@@ -45,6 +49,7 @@ export function addCard(
   const tex = kit.track(createCardTexture(face));
   const mat = kit.mat({ map: tex, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(0.12, 0.17)), mat);
+  mesh.name = 'static-card';
   mesh.rotation.set(-Math.PI / 2, 0, rotY);
   mesh.position.set(x, y, z);
   parent.add(mesh);
@@ -97,8 +102,10 @@ export function addFeltsTable(
   z: number,
   rotY: number,
   kind: 'blackjack' | 'poker' | 'baccarat',
+  tableId?: string,
 ): void {
   const g = kit.group(x, 0, z, rotY);
+  if (tableId) g.userData.tableId = tableId;
   const isPoker = kind === 'poker';
   const isBaccarat = kind === 'baccarat';
   const radius = isPoker ? 1.5 : isBaccarat ? 1.45 : 1.3;
@@ -175,8 +182,9 @@ export function addFeltsTable(
 }
 
 /** Table de roulette européenne avec roue et tapis 3D. */
-export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: number, big = false): RouletteSpin {
+export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: number, big = false, tableId?: string): RouletteSpin {
   const g = kit.group(x, 0, z, rotY);
+  if (tableId) g.userData.tableId = tableId;
   const w = big ? 4.0 : 3.5;
   const d = big ? 2.5 : 2.2;
   // Piètement et caisse.
@@ -233,7 +241,7 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   addChair(kit, g, 0.7, d / 2 + 0.35, Math.PI);
   kit.obstacleAt(x, z, w / 2 + 0.08, d / 2 + 0.08);
   kit.obstacleAt(x, z + (rotY === 0 ? 1 : 1) * (d / 2 + 0.38), w * 0.34, 0.32);
-  return { rotor, ball, speed: big ? 1.4 : 1.0 };
+  return { rotor, ball, speed: big ? 1.4 : 1.0, tableId, group: g, wheel, radius: R };
 }
 
 /** Table de craps : longue table en feutre, dés géants et rail en bois. */
@@ -377,7 +385,7 @@ export function addVitrine(kit: SceneKit, x: number, z: number, rotY = 0): void 
   // Trophée : coupe, tige, socle et anses.
   kit.cylinder(0.09, 0.26, 0.4, kit.mats.goldBright, 0, 1.6, 0, { seg: 18, parent: g });
   kit.cylinder(0.035, 0.05, 0.22, kit.mats.gold, 0, 1.32, 0, { seg: 10, parent: g });
-  kit.box(0.34, 0.08, 0.34, kit.mats.blackMarble, 0, 1.17, 0, { parent: g });
+  kit.box(0.34, 0.08, 0.34, kit.mats.blackMarble, 0, 1.17, 0, { seg: 18, parent: g });
   for (const sx of [-1, 1]) {
     kit.torus(0.1, 0.022, kit.mats.gold, sx * 0.27, 1.64, 0, { parent: g, seg: 16 });
   }
@@ -451,19 +459,19 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
   let anchorZ = z;
   switch (table.kind) {
     case 'blackjack':
-      addFeltsTable(kit, x, z, table.rotationY, 'blackjack');
+      addFeltsTable(kit, x, z, table.rotationY, 'blackjack', table.id);
       anchorY = 1.0;
       break;
     case 'poker':
-      addFeltsTable(kit, x, z, table.rotationY, 'poker');
+      addFeltsTable(kit, x, z, table.rotationY, 'poker', table.id);
       anchorY = 1.0;
       break;
     case 'baccarat':
-      addFeltsTable(kit, x, z, table.rotationY, 'baccarat');
+      addFeltsTable(kit, x, z, table.rotationY, 'baccarat', table.id);
       anchorY = 1.0;
       break;
     case 'roulette':
-      kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3'));
+      kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3', table.id));
       anchorY = 1.05;
       break;
     case 'craps':
@@ -495,14 +503,29 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       anchorZ = z - 0.55;
       break;
   }
-  kit.interactable(
-    {
-      id: `table-${table.id}`,
-      label: tablePromptLabel(table),
-      table: { title: table.name, rules: table.rules, roomName: room.name, kind: table.kind },
-    },
-    anchorX,
-    anchorY,
-    anchorZ,
-  );
+  const game = playableKind(table);
+  if (game) {
+    kit.interactable(
+      {
+        id: `table-${table.id}`,
+        label: tablePromptLabel(table),
+        game,
+        gameId: table.id,
+      },
+      anchorX,
+      anchorY,
+      anchorZ,
+    );
+  } else {
+    kit.interactable(
+      {
+        id: `table-${table.id}`,
+        label: tablePromptLabel(table),
+        table: { title: table.name, rules: table.rules, roomName: room.name, kind: table.kind },
+      },
+      anchorX,
+      anchorY,
+      anchorZ,
+    );
+  }
 }
