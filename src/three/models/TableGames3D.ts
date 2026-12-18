@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { BaccaratRoundResult } from '../../games/baccarat';
 import type { BlackjackRound, Card } from '../../games/blackjack';
+import type { PokerHand } from '../../games/poker';
 import { ROULETTE_WHEEL_ORDER, type RouletteBet } from '../../games/roulette';
-import { createCardTexture, createPlayingCardTexture } from '../materials/roomTextures';
+import { createCardTexture, createDiceFaceTexture, createPlayingCardTexture } from '../materials/roomTextures';
 import type { RouletteSpin } from '../scenes/rooms/props';
 
 /**
@@ -49,6 +51,42 @@ interface RouletteAnim {
 }
 
 const TABLE_TOP = 0.925;
+const CRAPS_FELT = 0.904;
+const DIE_HALF = 0.15;
+
+/** Orientation (euler) qui place la face de valeur `v` vers le haut du cube [3,4,1,6,2,5]. */
+const DICE_REST_EULER: Record<number, [number, number, number]> = {
+  1: [0, 0, 0],
+  2: [-Math.PI / 2, 0, 0],
+  3: [0, 0, Math.PI / 2],
+  4: [0, 0, -Math.PI / 2],
+  5: [Math.PI / 2, 0, 0],
+  6: [Math.PI, 0, 0],
+};
+
+/** Positions locales des cartes fermées des 5 sièges de poker (0 = joueur humain, en bas). */
+const POKER_SEAT_POS: ReadonlyArray<{ x: number; z: number }> = [
+  { x: 0, z: 0.86 },
+  { x: -0.88, z: 0.2 },
+  { x: -0.46, z: -0.78 },
+  { x: 0.46, z: -0.78 },
+  { x: 0.88, z: 0.2 },
+];
+
+interface CrapsAnim {
+  t: number;
+  duration: number;
+  die1: THREE.Mesh;
+  die2: THREE.Mesh;
+  from1: THREE.Vector3;
+  from2: THREE.Vector3;
+  to1: THREE.Vector3;
+  to2: THREE.Vector3;
+  e1: [number, number, number];
+  e2: [number, number, number];
+  onDone: (() => void) | null;
+  running: boolean;
+}
 
 function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - t, 3);
@@ -136,7 +174,7 @@ export class TableGames3D {
   private readonly chipMats = new Map<number, THREE.MeshStandardMaterial>();
 
   private activeTableId: string | null = null;
-  private activeKind: 'roulette' | 'blackjack' | 'baccarat' | null = null;
+  private activeKind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | null = null;
   private activeGroup: THREE.Group | null = null;
   private hiddenStatics: THREE.Object3D[] = [];
   private cards: CardSlot[] = [];
@@ -145,6 +183,11 @@ export class TableGames3D {
   private shoePos = new THREE.Vector3(0.72, TABLE_TOP + 0.06, -0.4);
   private rouletteIdle = 0;
   private roulette: RouletteAnim | null = null;
+  private craps: CrapsAnim | null = null;
+  private dealer: THREE.Group | null = null;
+  private dealerArm: THREE.Group | null = null;
+  private tableClock = 0;
+  private readonly diceFaces: THREE.MeshStandardMaterial[];
   private roulettes: RouletteRef[];
   /** Retrouve le groupe 3D d'une table (pour masquer ses cartes décoratives). */
   findTableRoot: (tableId: string) => THREE.Object3D | null = () => null;
@@ -154,13 +197,23 @@ export class TableGames3D {
     this.group.name = 'TableGames3D';
     this.backTex = createCardTexture('back');
     this.backMat = new THREE.MeshBasicMaterial({ map: this.backTex, side: THREE.DoubleSide });
+    this.diceFaces = [3, 4, 1, 6, 2, 5].map(
+      (pips) =>
+        new THREE.MeshStandardMaterial({
+          map: createDiceFaceTexture(pips),
+          roughness: 0.35,
+          metalness: 0,
+          emissive: new THREE.Color(0xfff1d6),
+          emissiveIntensity: 0.08,
+        }),
+    );
   }
 
   get activeTable(): string | null {
     return this.activeTableId;
   }
 
-  get activeGame(): 'roulette' | 'blackjack' | 'baccarat' | null {
+  get activeGame(): 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | null {
     return this.activeKind;
   }
 
@@ -205,7 +258,7 @@ export class TableGames3D {
   }
 
   /** Entre en jeu à une table : prépare le groupe d'animation et masque les cartes décoratives. */
-  enter(tableId: string, kind: 'roulette' | 'blackjack' | 'baccarat', x: number, z: number, rotY: number): void {
+  enter(tableId: string, kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps', x: number, z: number, rotY: number): void {
     this.leave();
     this.activeTableId = tableId;
     this.activeKind = kind;
@@ -219,7 +272,7 @@ export class TableGames3D {
     const root = this.findTableRoot(tableId);
     if (root) {
       root.traverse((obj) => {
-        if (obj.name === 'static-card' && obj.visible) {
+        if ((obj.name === 'static-card' || (kind === 'craps' && obj.name === 'static-die')) && obj.visible) {
           obj.visible = false;
           this.hiddenStatics.push(obj);
         }
@@ -227,6 +280,95 @@ export class TableGames3D {
     }
     if (kind === 'blackjack') this.shoePos.set(0.72, TABLE_TOP + 0.07, -0.35);
     if (kind === 'baccarat') this.shoePos.set(0.9, TABLE_TOP + 0.07, -0.55);
+    if (kind === 'poker') this.shoePos.set(-0.95, TABLE_TOP + 0.08, -0.15);
+    if (kind === 'craps') this.setupCraps();
+  }
+
+  /** Prépare les deux dés 3D et le croupier animé de la table de craps. */
+  private setupCraps(): void {
+    if (!this.activeGroup) return;
+    const dieGeo = new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.04);
+    const mkDie = (value: number, x: number, z: number): THREE.Mesh => {
+      const die = new THREE.Mesh(dieGeo, this.diceFaces);
+      die.castShadow = true;
+      die.position.set(x, CRAPS_FELT + DIE_HALF, z);
+      const e = DICE_REST_EULER[value] ?? DICE_REST_EULER[1]!;
+      die.rotation.set(e[0], e[1], e[2]);
+      this.activeGroup?.add(die);
+      return die;
+    };
+    const die1 = mkDie(1, 0.55, 0.16);
+    const die2 = mkDie(6, 0.95, -0.2);
+    this.craps = {
+      t: 0,
+      duration: 0,
+      die1,
+      die2,
+      from1: die1.position.clone(),
+      from2: die2.position.clone(),
+      to1: new THREE.Vector3(0.55, CRAPS_FELT + DIE_HALF, 0.16),
+      to2: new THREE.Vector3(0.95, CRAPS_FELT + DIE_HALF, -0.2),
+      e1: [0, 0, 0],
+      e2: [Math.PI, 0, 0],
+      onDone: null,
+      running: false,
+    };
+    // Croupier stylisé au bout de la table (gilet bordeaux, nœud papillon doré).
+    const dealer = new THREE.Group();
+    dealer.position.set(-2.55, 0, 0.05);
+    dealer.rotation.y = Math.PI / 2;
+    const vest = new THREE.MeshStandardMaterial({ color: 0x6d1020, roughness: 0.55, metalness: 0.05 });
+    const shirt = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.7, metalness: 0 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe6b98f, roughness: 0.7, metalness: 0 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.6, metalness: 0.1 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd4a53a, roughness: 0.3, metalness: 0.7 });
+    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = dealer) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      parent.add(m);
+      return m;
+    };
+    add(new THREE.CylinderGeometry(0.13, 0.16, 0.78, 12), dark, 0, 0.39, 0);
+    add(new THREE.CylinderGeometry(0.17, 0.21, 0.58, 14), vest, 0, 1.03, 0);
+    add(new THREE.CylinderGeometry(0.08, 0.13, 0.16, 12), shirt, 0, 1.32, 0.03);
+    add(new THREE.BoxGeometry(0.1, 0.05, 0.04), gold, 0, 1.33, 0.13);
+    add(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 10), skin, 0, 1.44, 0);
+    add(new THREE.SphereGeometry(0.145, 16, 12), skin, 0, 1.6, 0);
+    add(new THREE.SphereGeometry(0.15, 14, 10), dark, 0, 1.66, -0.03);
+    // Bras gauche posé sur le rail.
+    const leftArm = add(new THREE.CylinderGeometry(0.05, 0.055, 0.52, 10), vest, -0.23, 1.12, 0.12);
+    leftArm.rotation.x = 0.9;
+    leftArm.rotation.z = -0.25;
+    add(new THREE.SphereGeometry(0.055, 10, 8), skin, -0.26, 1.02, 0.36);
+    // Bras droit mobile (lancer des dés).
+    const armPivot = new THREE.Group();
+    armPivot.position.set(0.23, 1.26, 0.02);
+    dealer.add(armPivot);
+    const rightArm = add(new THREE.CylinderGeometry(0.05, 0.055, 0.52, 10), vest, 0, -0.24, 0.06, armPivot);
+    rightArm.rotation.x = -0.25;
+    const rightHand = add(new THREE.SphereGeometry(0.06, 10, 8), skin, 0, -0.5, 0.12, armPivot);
+    rightHand.name = 'dealer-hand';
+    armPivot.rotation.x = -0.35;
+    this.activeGroup.add(dealer);
+    this.dealer = dealer;
+    this.dealerArm = armPivot;
+  }
+
+  /** Lance les dés de craps : ils roulent, rebondissent et s'arrêtent sur les faces tirées. */
+  rollDice(d1: number, d2: number, duration: number, onDone: () => void): void {
+    if (!this.craps || this.activeKind !== 'craps') return;
+    const c = this.craps;
+    c.t = 0;
+    c.duration = Math.max(0.4, duration);
+    c.from1.set(-0.1, CRAPS_FELT + DIE_HALF + 0.28, 0.05);
+    c.from2.set(0.5, CRAPS_FELT + DIE_HALF + 0.34, -0.32);
+    c.e1 = DICE_REST_EULER[Math.max(1, Math.min(6, Math.round(d1)))] ?? DICE_REST_EULER[1]!;
+    c.e2 = DICE_REST_EULER[Math.max(1, Math.min(6, Math.round(d2)))] ?? DICE_REST_EULER[1]!;
+    c.onDone = onDone;
+    c.running = true;
+    // Le croupier arme son bras puis lance.
+    if (this.dealerArm) this.dealerArm.rotation.x = -2.2;
   }
 
   /** Quitte la table : retire cartes, jetons et rend la main aux animations d'ambiance. */
@@ -242,6 +384,9 @@ export class TableGames3D {
     }
     this.roulette = null;
     this.rouletteIdle = 0;
+    this.craps = null;
+    this.dealer = null;
+    this.dealerArm = null;
     this.activeTableId = null;
     this.activeKind = null;
   }
@@ -309,9 +454,55 @@ export class TableGames3D {
       desired.set(`bp-${i}`, { card, hidden: false, x: -0.45 + i * 0.16, z: 0.44 });
     });
     round.banker.forEach((card, i) => {
-      desired.set(`bb-${i}`, { card, hidden: false, x: -0.45 + i * 0.16, z: -0.44 });
+      desired.set(`bb-${i}`, { card, hidden: false, x: -0.65 + i * 0.16, z: -0.44 });
     });
     this.reconcileCards(desired);
+  }
+
+  /** Met à jour les cartes et jetons 3D du poker (cartes communes au centre, cartes fermées par siège). */
+  syncPoker(hand: PokerHand | null): void {
+    if (!this.activeGroup || this.activeKind !== 'poker') return;
+    if (!hand) {
+      this.clearCards();
+      this.clearChips();
+      return;
+    }
+    const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();
+    hand.community.forEach((card, i) => {
+      desired.set(`c-${i}`, { card, hidden: false, x: -0.32 + i * 0.16, z: 0.02 });
+    });
+    const reveal = new Set(hand.outcome?.reveal ?? []);
+    hand.players.forEach((p, seat) => {
+      const pos = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
+      p.cards.forEach((card, j) => {
+        const hidden = seat !== 0 && !reveal.has(seat);
+        desired.set(`h-${seat}-${j}`, { card, hidden, x: pos.x + (j === 0 ? -0.085 : 0.085), z: pos.z });
+      });
+    });
+    this.reconcileCards(desired);
+    // Jetons : pot au centre et mises devant chaque joueur.
+    this.clearChips();
+    const pot = hand.players.reduce((sum, p) => sum + p.totalBet, 0);
+    const mat = this.chipMat(chipColorFor(Math.max(20, pot)));
+    const potStack = Math.min(7, Math.max(1, Math.round(pot / 40)));
+    for (let k = 0; k < potStack; k++) {
+      const chip = new THREE.Mesh(this.chipGeo, mat);
+      chip.position.set(0.05 + (k % 2) * 0.03, TABLE_TOP + 0.01 + k * 0.021, 0.42);
+      this.activeGroup.add(chip);
+      this.chips.push(chip);
+    }
+    for (const p of hand.players) {
+      if (p.bet <= 0) continue;
+      const pos = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
+      const stack = Math.min(4, Math.max(1, Math.round(p.bet / 40)));
+      const m = this.chipMat(chipColorFor(Math.max(20, p.bet)));
+      for (let k = 0; k < stack; k++) {
+        const chip = new THREE.Mesh(this.chipGeo, m);
+        chip.position.set(pos.x * 0.55, TABLE_TOP + 0.012 + k * 0.021, pos.z * 0.55);
+        this.activeGroup.add(chip);
+        this.chips.push(chip);
+      }
+    }
   }
 
   private reconcileCards(desired: Map<string, { card: Card; hidden: boolean; x: number; z: number }>): void {
@@ -447,7 +638,47 @@ export class TableGames3D {
       }
     }
 
-    // ----- Roulette active
+    // ----- Croupier et dés de craps
+    this.tableClock += dt;
+    if (this.activeKind === 'craps') {
+      if (this.dealer && this.dealerArm) {
+        // Respiration du croupier + geste de lancer pendant la première seconde.
+        this.dealer.position.y = Math.sin(this.tableClock * 2.1) * 0.012;
+        const c = this.craps;
+        if (c && c.running) {
+          const k = Math.min(1, c.t / c.duration);
+          if (k < 0.28) this.dealerArm.rotation.x = -2.2 + (k / 0.28) * 3.1;
+          else this.dealerArm.rotation.x = 0.9 - Math.min(1, (k - 0.28) / 0.4) * 1.25;
+        } else {
+          this.dealerArm.rotation.x = -0.35 + Math.sin(this.tableClock * 1.4) * 0.05;
+        }
+      }
+      const c = this.craps;
+      if (c && c.running) {
+        c.t += dt;
+        const k = Math.min(1, c.t / c.duration);
+        const e = easeOutCubic(k);
+        const bounce = Math.abs(Math.sin(k * Math.PI * 3)) * 0.55 * (1 - k);
+        c.die1.position.lerpVectors(c.from1, c.to1, e);
+        c.die1.position.y += bounce;
+        c.die2.position.lerpVectors(c.from2, c.to2, e);
+        c.die2.position.y += bounce * 0.85;
+        const spin = 1 - e;
+        c.die1.rotation.set(c.e1[0] + spin * Math.PI * 4, c.e1[1] + spin * Math.PI * 2, c.e1[2] + spin * Math.PI * 3);
+        c.die2.rotation.set(c.e2[0] + spin * Math.PI * 5, c.e2[1] + spin * Math.PI * 2, c.e2[2] + spin * Math.PI * 2);
+        if (k >= 1) {
+          c.die1.position.copy(c.to1);
+          c.die2.position.copy(c.to2);
+          c.die1.rotation.set(c.e1[0], c.e1[1], c.e1[2]);
+          c.die2.rotation.set(c.e2[0], c.e2[1], c.e2[2]);
+          c.running = false;
+          const cb = c.onDone;
+          c.onDone = null;
+          cb?.();
+        }
+      }
+      return;
+    }
     if (this.activeKind !== 'roulette' || !this.activeTableId) return;
     const ref = this.roulettes.find((r) => r.tableId === this.activeTableId);
     if (!ref || !ref.wheel) return;
@@ -497,6 +728,11 @@ export class TableGames3D {
       this.roulette.onDone = null;
     }
     this.roulette = null;
+    if (this.craps) {
+      this.craps.running = false;
+      this.craps.onDone = null;
+      this.craps = null;
+    }
   }
 
   dispose(): void {
@@ -510,6 +746,10 @@ export class TableGames3D {
       m.dispose();
     }
     for (const m of this.chipMats.values()) m.dispose();
+    for (const m of this.diceFaces) {
+      m.map?.dispose();
+      m.dispose();
+    }
     this.frontMats.clear();
     this.chipMats.clear();
   }
