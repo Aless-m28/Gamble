@@ -3,7 +3,7 @@ import { QUALITY_PRESETS, type QualityLevel, type QualityPreset } from '../confi
 import { useWallet } from '../economy/walletStore';
 import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
-import { useTableStore } from '../games/tableStore';
+import { useTableStore, type TableGameKind } from '../games/tableStore';
 import { getTable } from '../data/tables';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
@@ -67,7 +67,7 @@ export class Game {
 
   private slotMachineId: string | null = null;
   private activeTableId: string | null = null;
-  private activeTableKind: 'roulette' | 'blackjack' | 'baccarat' | null = null;
+  private activeTableKind: TableGameKind | null = null;
   private lastZone: RoomZone | null = null;
   private camBlend = 0;
   private lastFov = HALL_FOV;
@@ -137,6 +137,12 @@ export class Game {
       }
       if ((state.baRound !== prev.baRound || state.baPhase !== prev.baPhase) && state.kind === 'baccarat') {
         this.hall.tableGames.syncBaccarat(state.baRound);
+      }
+      if (state.pokerHand !== prev.pokerHand && state.kind === 'poker') {
+        this.hall.tableGames.syncPoker(state.pokerHand);
+      }
+      if (state.crapsRollToken !== prev.crapsRollToken) {
+        this.beginCrapsRoll();
       }
     });
 
@@ -323,14 +329,27 @@ export class Game {
     const gz = def.position[1];
     const toWorld = (lx: number, ly: number, lz: number) =>
       new THREE.Vector3(gx + lx * Math.cos(ry) + lz * Math.sin(ry), ly, gz - lx * Math.sin(ry) + lz * Math.cos(ry));
-    const eye = def.kind === 'roulette' ? toWorld(0.15, 1.95, 3.0) : toWorld(0, 1.78, 2.95);
-    const look = def.kind === 'roulette' ? toWorld(0.15, 0.78, -0.15) : toWorld(0, 0.82, 0.05);
+    let eye: THREE.Vector3;
+    let look: THREE.Vector3;
+    if (def.kind === 'roulette') {
+      eye = toWorld(0.15, 1.95, 3.0);
+      look = toWorld(0.15, 0.78, -0.15);
+    } else if (def.kind === 'poker') {
+      eye = toWorld(0, 2.0, 3.05);
+      look = toWorld(0, 0.9, 0.05);
+    } else if (def.kind === 'craps') {
+      eye = toWorld(0.25, 2.35, 3.55);
+      look = toWorld(0.25, 0.9, -0.05);
+    } else {
+      eye = toWorld(0, 1.78, 2.95);
+      look = toWorld(0, 0.82, 0.05);
+    }
     this.machinePos.copy(eye);
     tempMatrix.lookAt(eye, look, tempUp);
     this.machineQuat.setFromRotationMatrix(tempMatrix);
   }
 
-  private handleTableChange(tableId: string | null, kind: 'roulette' | 'blackjack' | 'baccarat' | null): void {
+  private handleTableChange(tableId: string | null, kind: TableGameKind | null): void {
     const wasInTable = this.activeTableId !== null;
     if (tableId && kind) {
       const def = getTable(tableId);
@@ -344,6 +363,7 @@ export class Game {
       if (kind === 'roulette') this.hall.tableGames.syncRouletteChips(ts.rouletteBets);
       if (kind === 'blackjack') this.hall.tableGames.syncBlackjack(ts.bjRound);
       if (kind === 'baccarat') this.hall.tableGames.syncBaccarat(ts.baRound);
+      if (kind === 'poker') this.hall.tableGames.syncPoker(ts.pokerHand);
       if (kind === 'roulette' && ts.roulettePhase === 'spinning' && ts.rouletteResult) this.beginRouletteSpin();
     } else {
       this.activeTableId = null;
@@ -366,6 +386,14 @@ export class Game {
     this.hall.tableGames.spinRoulette(ts.rouletteResult.result, ROULETTE_SPIN_SECONDS, () => {
       useTableStore.getState().finishRoulette();
       this.hall.tableGames.clearRouletteChips();
+    });
+  }
+
+  private beginCrapsRoll(): void {
+    const ts = useTableStore.getState();
+    if (ts.kind !== 'craps' || ts.crapsPhase !== 'rolling' || !ts.crapsRoll) return;
+    this.hall.tableGames.rollDice(ts.crapsRoll.dice[0], ts.crapsRoll.dice[1], 1.6, () => {
+      useTableStore.getState().finishCrapsRoll();
     });
   }
 
