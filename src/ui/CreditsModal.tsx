@@ -29,7 +29,7 @@ export default function CreditsModal() {
           </div>
           <div>
             <dt>Technologies</dt>
-            <dd>TypeScript · React · Three.js · Vite · Zustand</dd>
+            <dd>TypeScript · React · Three.js · Vite · Zustand · Vitest</dd>
           </div>
           <div>
             <dt>Modèles 3D</dt>
@@ -37,8 +37,9 @@ export default function CreditsModal() {
           </div>
         </dl>
         <p className="modal__note">
-          Phase 1 — Fondations : hall principal explorable, contrôles PC et mobile, premier modèle 3D. Les jeux
-          d’argent (machines à sous, tables) arrivent dans les phases suivantes.
+          Phase 2 — La machine à sous « Classic Slots » est jouable de bout en bout dans le hall : rouleaux 3D,
+          cinq lignes de paiement, mises, gains, jackpot progressif et historique. D’autres machines et activités
+          arrivent dans les phases suivantes. Aucun achat, aucun gain réel.
         </p>
         <div className="modal__actions">
           <button type="button" className="btn btn--gold" onClick={close}>

@@ -1,10 +1,18 @@
+import { audio } from '../audio';
 import { QUALITY_ORDER, QUALITY_PRESETS } from '../config/settings';
+import { useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
   const isTouch = useGameStore((s) => s.isTouch);
+  const muted = useWallet((s) => s.muted);
+
+  const toggleSound = () => {
+    audio.unlock();
+    useWallet.getState().setMuted(!muted);
+  };
 
   const resume = () => getCurrentGame()?.resume();
 
@@ -47,6 +55,33 @@ export default function PauseMenu() {
         </section>
 
         <section className="pause-section">
+          <h3>Son</h3>
+          <div className="pause-sound">
+            <button
+              type="button"
+              className={`quality-btn${!muted ? ' is-active' : ''}`}
+              aria-pressed={!muted}
+              onClick={() => {
+                if (!muted) toggleSound();
+              }}
+            >
+              Son activé
+            </button>
+            <button
+              type="button"
+              className={`quality-btn${muted ? ' is-active' : ''}`}
+              aria-pressed={muted}
+              onClick={() => {
+                if (muted) toggleSound();
+              }}
+            >
+              Muet
+            </button>
+          </div>
+          <p className="pause-hint">Rouleaux, gains, jackpot et musique d’ambiance sont synthétisés dans le navigateur.</p>
+        </section>
+
+        <section className="pause-section">
           <h3>Commandes</h3>
           <ul className="pause-keys">
             {isTouch ? (
@@ -58,7 +93,7 @@ export default function PauseMenu() {
                   <kbd>Glisser à droite</kbd> regarder autour
                 </li>
                 <li>
-                  <kbd>Interagir</kbd> examiner une machine
+                  <kbd>Interagir</kbd> jouer à une machine
                 </li>
               </>
             ) : (
@@ -70,7 +105,7 @@ export default function PauseMenu() {
                   <kbd>Souris</kbd> regarder autour
                 </li>
                 <li>
-                  <kbd>E</kbd> interagir
+                  <kbd>E</kbd> jouer à une machine
                 </li>
                 <li>
                   <kbd>Échap</kbd> pause

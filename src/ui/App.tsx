@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { audio } from '../audio';
+import { useWallet } from '../economy/walletStore';
 import { Game } from '../game/Game';
 import { useGameStore } from '../game/store';
+import { useSlotStore } from '../slots/slotStore';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
 import PauseMenu from './PauseMenu';
-import SlotInfoPanel from './SlotInfoPanel';
+import SlotGame from './slot/SlotGame';
 import TouchControls from './TouchControls';
 
 export default function App() {
@@ -16,6 +19,7 @@ export default function App() {
   const panel = useGameStore((s) => s.panel);
   const isTouch = useGameStore((s) => s.isTouch);
   const error = useGameStore((s) => s.error);
+  const inMachine = useSlotStore((s) => s.machineId !== null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -35,10 +39,15 @@ export default function App() {
         game = instance;
         instance.start();
         if (import.meta.env.DEV) {
-          // Outil de développement uniquement (absent du build de production).
+          // Outils de développement uniquement (absents du build de production).
           (window as unknown as Record<string, unknown>).__royale = {
             teleport: (x: number, z: number, yaw: number, pitch?: number) => instance.teleport(x, z, yaw, pitch),
             state: () => instance.getPlayerState(),
+            slot: () => useSlotStore.getState(),
+            wallet: () => useWallet.getState(),
+            enterMachine: (id: string) => useSlotStore.getState().enterMachine(id),
+            spin: () => useSlotStore.getState().spin(),
+            leave: () => useSlotStore.getState().leaveMachine(),
           };
         }
         setGameReady(true);
@@ -58,8 +67,19 @@ export default function App() {
     };
   }, []);
 
+  // Le contexte audio ne peut démarrer qu'après un geste de l'utilisateur.
+  useEffect(() => {
+    const unlock = () => audio.unlock();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
   return (
-    <div className={`app app--${screen}`}>
+    <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}`}>
       <canvas ref={canvasRef} className="viewport" aria-label="Vue 3D du casino" />
 
       {error && (
@@ -83,10 +103,15 @@ export default function App() {
 
       {!error && screen === 'playing' && (
         <>
-          <Hud />
-          {isTouch && panel === null && <TouchControls />}
+          {inMachine ? (
+            <SlotGame />
+          ) : (
+            <>
+              <Hud />
+              {isTouch && panel === null && <TouchControls />}
+            </>
+          )}
           {panel === 'pause' && <PauseMenu />}
-          {panel === 'slot' && <SlotInfoPanel />}
         </>
       )}
     </div>
