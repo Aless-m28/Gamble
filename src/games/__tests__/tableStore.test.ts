@@ -336,7 +336,6 @@ describe('tableStore — craps', () => {
     useTableStore.getState().rollCraps([2, 3]);
     useTableStore.getState().finishCrapsRoll();
     expect(useTableStore.getState().crapsPoint).toBe(5);
-    useTableStore.getState().placeCrapsBet('pass');
     useTableStore.getState().rollCraps([3, 4]);
     useTableStore.getState().finishCrapsRoll();
     expect(useTableStore.getState().crapsPoint).toBeNull();
