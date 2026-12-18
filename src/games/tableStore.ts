@@ -33,6 +33,27 @@ import {
   type Card,
 } from './blackjack';
 import {
+  crapsAtRisk,
+  cloneCrapsBets,
+  emptyCrapsBets,
+  resolveCrapsRoll,
+  rollDice,
+  rollLabel,
+  type CrapsBetKind,
+  type CrapsBets,
+  type CrapsRollOutcome,
+} from './craps';
+import {
+  applyAction,
+  legalActions,
+  nextSeat,
+  startHand,
+  type PokerAction,
+  type PokerHand,
+  type SeatDef,
+} from './poker';
+import { decideBotAction } from './pokerBots';
+import {
   addRouletteBet,
   drawRouletteNumber,
   evaluateRoulette,
@@ -44,7 +65,26 @@ import {
   type RouletteRoundResult,
 } from './roulette';
 
-export type TableGameKind = 'roulette' | 'blackjack' | 'baccarat';
+export type TableGameKind = 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps';
+export type PokerMode = 'cash' | 'sng';
+
+/** Adversaires de poker (styles variés imposés par la Phase 4b). */
+export const POKER_BOTS: readonly SeatDef[] = [
+  { id: 'vera', name: 'Comtesse Vera', style: 'prudent', stack: 1000 },
+  { id: 'marco', name: 'Marco « Lux »', style: 'agressif', stack: 1000 },
+  { id: 'dorian', name: 'Dorian Bluff', style: 'bluffeur', stack: 1000 },
+  { id: 'ada', name: 'Prof. Ada', style: 'mathematique', stack: 1000 },
+];
+export const POKER_SEATS = 5;
+export const POKER_CASH_SMALL_BLIND = 10;
+export const POKER_CASH_BIG_BLIND = 20;
+export const POKER_BOT_STACK = 1000;
+export const POKER_SNG_BUY_IN = 500;
+export const POKER_SNG_STACK = 1000;
+export const POKER_SNG_PRIZE = 2000;
+export const POKER_SNG_LEVEL_HANDS = 4;
+
+export const CRAPS_CHIPS = [10, 20, 50, 100, 200] as const;
 export type TableOverlay = 'history' | 'rules' | null;
 
 export const ROULETTE_CHIPS = [5, 10, 25, 50, 100, 250] as const;
@@ -57,6 +97,20 @@ export interface TableResultBanner {
   won: boolean;
   title: string;
   detail: string;
+  net: number;
+  /** Masque le montant RC (Sit & Go : les jetons de tournoi ne sont pas du solde). */
+  hideNet?: boolean;
+}
+
+export interface CrapsRollRecord {
+  id: number;
+  dice: [number, number];
+  total: number;
+  events: string[];
+  label: string;
+  pointAfter: number | null;
+  staked: number;
+  returned: number;
   net: number;
 }
 
@@ -95,6 +149,25 @@ interface TableSessionState {
   baPayouts: BaccaratPayouts | null;
   baDealToken: number;
   baPendingStake: number;
+
+  // --- Poker
+  pokerMode: PokerMode;
+  pokerHand: PokerHand | null;
+  pokerStacks: number[];
+  pokerOut: boolean[];
+  pokerButton: number;
+  pokerHandNumber: number;
+  pokerBuyInPaid: boolean;
+  pokerSngDone: boolean;
+  pokerSngResult: 'won' | 'lost' | null;
+
+  // --- Craps
+  crapsPhase: 'betting' | 'rolling' | 'result';
+  crapsPoint: number | null;
+  crapsBets: CrapsBets;
+  crapsRoll: CrapsRollOutcome | null;
+  crapsRollToken: number;
+  crapsHistory: CrapsRollRecord[];
 
   // --- Commun
   banner: TableResultBanner | null;
@@ -138,6 +211,19 @@ interface TableSessionState {
   repeatBaccaratBets: () => void;
   dealBaccarat: (forcedShoe?: Card[]) => boolean;
   finishBaccarat: () => void;
+
+  // Poker
+  setPokerMode: (mode: PokerMode) => void;
+  startPokerHand: () => boolean;
+  pokerAction: (action: PokerAction) => void;
+  pokerBotAct: () => void;
+  resetPokerSession: () => void;
+
+  // Craps
+  placeCrapsBet: (kind: CrapsBetKind) => void;
+  clearCrapsBets: () => void;
+  rollCraps: (forcedDice?: [number, number]) => boolean;
+  finishCrapsRoll: () => void;
 }
 
 let rng: Rng = createRng(randomSeed());
@@ -145,14 +231,25 @@ let rng: Rng = createRng(randomSeed());
 export function tableChipsFor(kind: TableGameKind): readonly number[] {
   if (kind === 'baccarat') return BACCARAT_CHIPS;
   if (kind === 'blackjack') return BLACKJACK_CHIPS;
+  if (kind === 'craps') return CRAPS_CHIPS;
+  if (kind === 'poker') return [10, 20, 50, 100];
   return ROULETTE_CHIPS;
+}
+
+/** Blindes du Sit & Go selon le nombre de mains jouées (elles montent toutes les 4 mains). */
+export function pokerSngBlinds(handNumber: number): { smallBlind: number; bigBlind: number } {
+  const level = Math.max(0, Math.min(4, Math.floor(handNumber / POKER_SNG_LEVEL_HANDS)));
+  const mult = 2 ** level;
+  return { smallBlind: 10 * mult, bigBlind: 20 * mult };
 }
 
 export function tableGameKind(tableId: string | null): TableGameKind | null {
   if (!tableId) return null;
   const def = getTable(tableId);
   if (!def) return null;
-  return def.kind === 'roulette' || def.kind === 'blackjack' || def.kind === 'baccarat' ? def.kind : null;
+  return def.kind === 'roulette' || def.kind === 'blackjack' || def.kind === 'baccarat' || def.kind === 'poker' || def.kind === 'craps'
+    ? def.kind
+    : null;
 }
 
 function largestChipAtMost(chips: readonly number[], max: number): number | null {
@@ -229,6 +326,23 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   baDealToken: 0,
   baPendingStake: 0,
 
+  pokerMode: 'cash',
+  pokerHand: null,
+  pokerStacks: [POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK],
+  pokerOut: [false, false, false, false, false],
+  pokerButton: 0,
+  pokerHandNumber: 0,
+  pokerBuyInPaid: false,
+  pokerSngDone: false,
+  pokerSngResult: null,
+
+  crapsPhase: 'betting',
+  crapsPoint: null,
+  crapsBets: emptyCrapsBets(),
+  crapsRoll: null,
+  crapsRollToken: 0,
+  crapsHistory: [],
+
   banner: null,
   roundToken: 0,
 
@@ -268,6 +382,20 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       baRound: null,
       baPayouts: null,
       baPendingStake: 0,
+      pokerMode: 'cash',
+      pokerHand: null,
+      pokerStacks: [Math.max(0, wallet.balance), POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK],
+      pokerOut: [false, false, false, false, false],
+      pokerButton: 0,
+      pokerHandNumber: 0,
+      pokerBuyInPaid: false,
+      pokerSngDone: false,
+      pokerSngResult: null,
+      crapsPhase: 'betting',
+      crapsPoint: null,
+      crapsBets: emptyCrapsBets(),
+      crapsRoll: null,
+      crapsHistory: [],
       banner: null,
       roundToken: get().roundToken + 1,
     });
@@ -279,7 +407,36 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.roulettePhase === 'spinning' || s.baPhase === 'dealing' || (s.bjRound && (s.bjRound.phase === 'dealer' || s.bjBusy))) {
       return false;
     }
-    set({ tableId: null, kind: null, tableName: '', roomName: '', overlay: null, notice: null, banner: null });
+    // Poker : impossible de quitter pendant une main ; un Sit & Go en cours est abandonné (inscription perdue).
+    if (s.kind === 'poker' && s.pokerHand && s.pokerHand.phase === 'betting') return false;
+    if (s.kind === 'poker' && s.pokerBuyInPaid) {
+      useWallet.getState().settleTableRound({
+        game: 'poker',
+        tableId: s.tableId ?? '',
+        tableName: s.tableName,
+        detail: 'Sit & Go abandonné en cours de partie',
+        staked: POKER_SNG_BUY_IN,
+        returned: 0,
+      });
+    }
+    // Craps : impossible de quitter pendant le lancer ou tant que des mises sont en jeu.
+    if (s.kind === 'craps' && (s.crapsPhase === 'rolling' || crapsAtRisk(s.crapsBets) > 0)) return false;
+    set({
+      tableId: null,
+      kind: null,
+      tableName: '',
+      roomName: '',
+      overlay: null,
+      notice: null,
+      banner: null,
+      pokerHand: null,
+      pokerBuyInPaid: false,
+      pokerSngDone: false,
+      pokerSngResult: null,
+      crapsBets: emptyCrapsBets(),
+      crapsPoint: null,
+      crapsRoll: null,
+    });
     return true;
   },
 
@@ -751,9 +908,508 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       roundToken: s.roundToken + 1,
     });
   },
+
+  // ============================================================ POKER
+  setPokerMode: (mode) => {
+    const s = get();
+    if (s.kind !== 'poker' || s.pokerHand) return;
+    set({ pokerMode: mode, notice: null });
+    audio.click();
+  },
+
+  startPokerHand: () => {
+    const s = get();
+    if (s.kind !== 'poker') return false;
+    const hand = s.pokerHand;
+    if (hand && hand.phase === 'betting') return false;
+    const wallet = useWallet.getState();
+    let stacks = s.pokerStacks.slice();
+    let out = s.pokerOut.slice();
+    let handNumber = s.pokerHandNumber;
+    let button = s.pokerButton;
+    let buyInPaid = s.pokerBuyInPaid;
+    let sngDone = s.pokerSngDone;
+    let sngResult = s.pokerSngResult;
+
+    if (!hand) {
+      handNumber = 0;
+      button = POKER_SEATS - 1; // le premier bouton actif devient le siège 0
+      if (s.pokerMode === 'sng') {
+        if (wallet.balance < POKER_SNG_BUY_IN || !wallet.stakeChips(POKER_SNG_BUY_IN)) {
+          set({ notice: `Solde insuffisant : le Sit & Go coûte ${POKER_SNG_BUY_IN} RC.` });
+          audio.error();
+          return false;
+        }
+        buyInPaid = true;
+        sngDone = false;
+        sngResult = null;
+        stacks = [POKER_SNG_STACK, POKER_SNG_STACK, POKER_SNG_STACK, POKER_SNG_STACK, POKER_SNG_STACK];
+        out = [false, false, false, false, false];
+      } else {
+        if (wallet.balance <= 0) {
+          set({ notice: 'Solde insuffisant : ajoutez des Royal Chips pour jouer au cash game.' });
+          audio.error();
+          return false;
+        }
+        stacks = [wallet.balance, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK];
+        out = [false, false, false, false, false];
+      }
+    } else {
+      if (s.pokerMode === 'sng') {
+        if (sngDone) {
+          set({ notice: 'Sit & Go terminé : lancez « Nouvelle partie » pour rejouer.' });
+          return false;
+        }
+        stacks = hand.players.map((p) => p.stack);
+        out = hand.players.map((p) => p.out || p.stack <= 0);
+      } else {
+        if (wallet.balance <= 0) {
+          set({ notice: 'Solde insuffisant : ajoutez des Royal Chips pour continuer.' });
+          audio.error();
+          return false;
+        }
+        stacks = hand.players.map((p) => p.stack);
+        stacks[0] = wallet.balance;
+        for (let i = 1; i < stacks.length; i++) if ((stacks[i] ?? 0) <= 0) stacks[i] = POKER_BOT_STACK;
+        out = stacks.map(() => false);
+      }
+    }
+
+    const activeIdx = stacks.map((_, i) => i).filter((i) => !out[i] && (stacks[i] ?? 0) > 0);
+    if (activeIdx.length < 2) {
+      set({ notice: 'Il faut au moins deux joueurs avec des jetons pour jouer.' });
+      return false;
+    }
+    // Bouton suivant parmi les joueurs actifs.
+    const seatRefs = stacks.map((stack, index) => ({ index, out: !!out[index] || stack <= 0 }));
+    let nextButton = nextSeat(seatRefs, button, (p) => !p.out);
+    if (nextButton === -1) nextButton = activeIdx[0] as number;
+    button = nextButton;
+
+    const blinds =
+      s.pokerMode === 'sng'
+        ? pokerSngBlinds(handNumber)
+        : { smallBlind: POKER_CASH_SMALL_BLIND, bigBlind: POKER_CASH_BIG_BLIND };
+    const maxSeat = POKER_SEATS - 1;
+    const defs: SeatDef[] = [
+      { id: 'humain', name: 'Vous', style: 'humain', stack: stacks[0] ?? 0, out: !!out[0] },
+      ...POKER_BOTS.map((b, i) => ({
+        id: b.id,
+        name: b.name,
+        style: b.style,
+        stack: stacks[Math.min(maxSeat, i + 1)] ?? POKER_BOT_STACK,
+        out: !!out[Math.min(maxSeat, i + 1)],
+      })),
+    ];
+    let next: PokerHand;
+    try {
+      next = startHand(
+        defs,
+        { handNumber: handNumber + 1, button, smallBlind: blinds.smallBlind, bigBlind: blinds.bigBlind },
+        rng,
+      );
+    } catch {
+      set({ notice: 'Impossible de démarrer la main.' });
+      return false;
+    }
+    // Cash game : débite du portefeuille les blindes postées par le joueur.
+    if (s.pokerMode === 'cash') {
+      const posted = (stacks[0] ?? 0) - (next.players[0]?.stack ?? 0);
+      if (posted > 0 && !wallet.stakeChips(posted)) {
+        set({ notice: 'Solde insuffisant pour poster la blinde.' });
+        audio.error();
+        return false;
+      }
+    }
+    set({
+      pokerHand: next,
+      pokerStacks: next.players.map((p) => p.stack),
+      pokerOut: next.players.map((p) => p.out),
+      pokerButton: next.button,
+      pokerHandNumber: handNumber + 1,
+      pokerBuyInPaid: buyInPaid,
+      pokerSngDone: sngDone,
+      pokerSngResult: sngResult,
+      notice: null,
+      banner: null,
+      roundToken: s.roundToken + 1,
+    });
+    audio.cardDeal();
+    audio.cardDeal();
+    if (next.players.some((p) => p.totalBet > 0)) audio.chip();
+    if (next.phase === 'complete') finalizePokerHand(next);
+    return true;
+  },
+
+  pokerAction: (action) => {
+    const s = get();
+    const hand = s.pokerHand;
+    if (s.kind !== 'poker' || !hand || hand.phase !== 'betting' || hand.toAct !== 0) return;
+    const before = hand.players[0]?.stack ?? 0;
+    const next = applyAction(hand, 0, action);
+    if (next === hand) return;
+    const committed = before - (next.players[0]?.stack ?? 0);
+    if (s.pokerMode === 'cash' && committed > 0) {
+      if (!useWallet.getState().stakeChips(committed)) {
+        set({ notice: 'Solde insuffisant pour cette action.' });
+        audio.error();
+        return;
+      }
+    }
+    if (action.type === 'fold' || action.type === 'check') audio.click();
+    else audio.chip();
+    const dealt = next.community.length - hand.community.length;
+    for (let i = 0; i < dealt; i++) {
+      audio.cardDeal();
+      if (i === dealt - 1) audio.cardFlip();
+    }
+    finalizePokerHand(next);
+  },
+
+  pokerBotAct: () => {
+    const s = get();
+    const hand = s.pokerHand;
+    if (s.kind !== 'poker' || !hand || hand.phase !== 'betting' || hand.toAct <= 0) return;
+    const idx = hand.toAct;
+    const action = decideBotAction(hand, idx, rng);
+    let next = applyAction(hand, idx, action);
+    if (next === hand) {
+      // Filet de sécurité : action toujours légale.
+      const legal = legalActions(hand, idx);
+      next = applyAction(hand, idx, legal.canCheck ? { type: 'check' } : { type: 'fold' });
+    }
+    if (next === hand) return;
+    const actor = next.players[idx];
+    if (action.type === 'fold') audio.click();
+    else if (action.type === 'check' && actor?.lastAction === 'Parole') audio.click();
+    else audio.chip();
+    const dealt = next.community.length - hand.community.length;
+    for (let i = 0; i < dealt; i++) {
+      audio.cardDeal();
+      if (i === dealt - 1) audio.cardFlip();
+    }
+    finalizePokerHand(next);
+  },
+
+  resetPokerSession: () => {
+    const s = get();
+    if (s.kind !== 'poker') return;
+    if (s.pokerHand && s.pokerHand.phase === 'betting') return;
+    if (s.pokerBuyInPaid) {
+      useWallet.getState().settleTableRound({
+        game: 'poker',
+        tableId: s.tableId ?? '',
+        tableName: s.tableName,
+        detail: 'Sit & Go abandonné',
+        staked: POKER_SNG_BUY_IN,
+        returned: 0,
+      });
+    }
+    const balance = useWallet.getState().balance;
+    set({
+      pokerHand: null,
+      pokerStacks: [balance, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK],
+      pokerOut: [false, false, false, false, false],
+      pokerButton: 0,
+      pokerHandNumber: 0,
+      pokerBuyInPaid: false,
+      pokerSngDone: false,
+      pokerSngResult: null,
+      banner: null,
+      notice: null,
+      roundToken: s.roundToken + 1,
+    });
+  },
+
+  // ============================================================ CRAPS
+  placeCrapsBet: (kind) => {
+    const s = get();
+    if (s.kind !== 'craps' || s.crapsPhase === 'rolling') return;
+    if (kind === 'oddsPass' && (s.crapsPoint === null || s.crapsBets.pass <= 0)) {
+      set({ notice: 'Odds Pass : uniquement quand un point est établi et qu’une mise Pass Line est en jeu.' });
+      audio.error();
+      return;
+    }
+    if (kind === 'oddsDont' && (s.crapsPoint === null || s.crapsBets.dontPass <= 0)) {
+      set({ notice: 'Odds Don’t : uniquement quand un point est établi et qu’une mise Don’t Pass est en jeu.' });
+      audio.error();
+      return;
+    }
+    const amount = s.chip;
+    const wallet = useWallet.getState();
+    if (amount > wallet.balance || !wallet.stakeChips(amount)) {
+      set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
+      audio.error();
+      return;
+    }
+    const bets = cloneCrapsBets(s.crapsBets);
+    switch (kind) {
+      case 'pass':
+        bets.pass += amount;
+        break;
+      case 'dontPass':
+        bets.dontPass += amount;
+        break;
+      case 'come':
+        bets.come += amount;
+        break;
+      case 'dontCome':
+        bets.dontCome += amount;
+        break;
+      case 'oddsPass':
+        bets.oddsPass += amount;
+        break;
+      case 'oddsDont':
+        bets.oddsDont += amount;
+        break;
+      case 'place6':
+        bets.place6 += amount;
+        break;
+      case 'place8':
+        bets.place8 += amount;
+        break;
+    }
+    set({ crapsBets: bets, notice: null, banner: null });
+    audio.chip();
+  },
+
+  clearCrapsBets: () => {
+    const s = get();
+    if (s.kind !== 'craps' || s.crapsPhase === 'rolling') return;
+    const refund = crapsAtRisk(s.crapsBets);
+    if (refund > 0) useWallet.getState().refundChips(refund);
+    set({ crapsBets: emptyCrapsBets(), notice: null });
+    audio.click();
+  },
+
+  rollCraps: (forcedDice) => {
+    const s = get();
+    if (s.kind !== 'craps' || s.crapsPhase === 'rolling') return false;
+    if (crapsAtRisk(s.crapsBets) <= 0) {
+      set({ notice: 'Placez au moins une mise (Pass, Don’t Pass, Come, Odds ou Place) avant de lancer les dés.' });
+      audio.error();
+      return false;
+    }
+    const dice: [number, number] = forcedDice ?? rollDice(rng);
+    const phase = s.crapsPoint === null ? 'comeout' : 'point';
+    const outcome = resolveCrapsRoll(phase, s.crapsPoint, s.crapsBets, dice);
+    set({
+      crapsRoll: outcome,
+      crapsPhase: 'rolling',
+      crapsRollToken: s.crapsRollToken + 1,
+      notice: null,
+      banner: null,
+      roundToken: s.roundToken + 1,
+    });
+    audio.diceRoll(1.6);
+    return true;
+  },
+
+  finishCrapsRoll: () => {
+    const s = get();
+    if (s.kind !== 'craps' || s.crapsPhase !== 'rolling' || !s.crapsRoll) return;
+    const o = s.crapsRoll;
+    const net = o.totalReturned - o.totalStaked;
+    const resolved = o.lines.length > 0;
+    if (resolved) {
+      useWallet.getState().settleTableRound({
+        game: 'craps',
+        tableId: s.tableId ?? '',
+        tableName: s.tableName,
+        detail: crapsDetail(o),
+        staked: o.totalStaked,
+        returned: o.totalReturned,
+      });
+    }
+    if (resolved) {
+      if (net > 0) audio.winSmall();
+      else if (net < 0) audio.lose();
+      else audio.chip();
+    }
+    const record: CrapsRollRecord = {
+      id: s.roundToken + 1,
+      dice: o.dice,
+      total: o.total,
+      events: o.events,
+      label: rollLabel(o),
+      pointAfter: o.pointAfter,
+      staked: o.totalStaked,
+      returned: o.totalReturned,
+      net,
+    };
+    set({
+      crapsPhase: 'result',
+      crapsPoint: o.pointAfter,
+      crapsBets: o.betsAfter,
+      crapsHistory: [record, ...s.crapsHistory].slice(0, 16),
+      banner: resolved
+        ? {
+            won: net > 0,
+            title: net > 0 ? (o.pointMade || o.total === 7 || o.total === 11 ? 'Gain !' : 'Gain') : net === 0 ? 'Mise rendue' : 'Perdu',
+            detail: crapsDetail(o),
+            net,
+          }
+        : null,
+      roundToken: s.roundToken + 1,
+    });
+  },
 }));
 
-/** Règle le croupier de blackjack avec le portefeuille et affiche le bandeau de résultat. */
+function pokerDetail(hand: PokerHand, humanIndex: number): string {
+  const human = hand.players[humanIndex];
+  const outcome = hand.outcome;
+  const parts: string[] = [];
+  if (outcome?.showdown) {
+    const humanHand = outcome.hands[humanIndex];
+    if (humanHand && human && !human.folded) parts.push(`Vous : ${humanHand.name}`);
+  }
+  if (outcome) {
+    const winners = Object.entries(outcome.winnings)
+      .filter(([, amount]) => amount > 0)
+      .map(([idx, amount]) => {
+        const p = hand.players[Number(idx)];
+        const hv = outcome.hands[Number(idx)];
+        return `${p?.name ?? 'Joueur'}${hv ? ` (${hv.name})` : ''} +${amount}`;
+      });
+    if (winners.length > 0) parts.push(winners.join(' · '));
+  }
+  if (human?.folded) parts.unshift('Vous : couché');
+  if (parts.length === 0) parts.push(`Main #${hand.handNumber} terminée`);
+  return `Main #${hand.handNumber} · ${parts.join(' · ')}`;
+}
+
+function finalizePokerHand(hand: PokerHand): void {
+  const s = useTableStore.getState();
+  if (s.kind !== 'poker') return;
+  const human = hand.players[0];
+  const winnings = hand.outcome?.winnings[0] ?? 0;
+  const base = {
+    pokerHand: hand,
+    pokerStacks: hand.players.map((p) => p.stack),
+    pokerOut: hand.players.map((p) => p.out || p.stack <= 0),
+    notice: null,
+  };
+  if (hand.phase !== 'complete') {
+    useTableStore.setState(base);
+    return;
+  }
+  if (s.pokerMode === 'cash') {
+    const staked = human?.totalBet ?? 0;
+    useWallet.getState().settleTableRound({
+      game: 'poker',
+      tableId: s.tableId ?? '',
+      tableName: s.tableName,
+      detail: pokerDetail(hand, 0),
+      staked,
+      returned: winnings,
+    });
+    const net = winnings - staked;
+    if (net > 0) audio.winSmall();
+    else if (net < 0) audio.lose();
+    else audio.chip();
+    const wonTitle = hand.outcome?.showdown ? 'Main remportée' : 'Pot remporté';
+    useTableStore.setState({
+      ...base,
+      pokerStacks: hand.players.map((p, i) => (i === 0 ? useWallet.getState().balance : p.stack)),
+      pokerOut: hand.players.map((p) => p.out),
+      banner: {
+        won: net > 0,
+        title: net > 0 ? wonTitle : net === 0 ? 'Égalité' : human?.folded ? 'Couché' : 'Perdu',
+        detail: pokerDetail(hand, 0),
+        net,
+      },
+      roundToken: s.roundToken + 1,
+    });
+    return;
+  }
+  // ----- Sit & Go : jetons de tournoi, récompense au vainqueur.
+  const alive = hand.players.filter((p) => p.stack > 0 && !p.out);
+  const humanOut = !human || human.stack <= 0 || human.out;
+  const paid = s.pokerBuyInPaid;
+  if (humanOut) {
+    if (paid) {
+      useWallet.getState().settleTableRound({
+        game: 'poker',
+        tableId: s.tableId ?? '',
+        tableName: s.tableName,
+        detail: `Sit & Go · éliminé à la main #${hand.handNumber}`,
+        staked: POKER_SNG_BUY_IN,
+        returned: 0,
+      });
+    }
+    audio.lose();
+    useTableStore.setState({
+      ...base,
+      pokerBuyInPaid: false,
+      pokerSngDone: true,
+      pokerSngResult: 'lost',
+      banner: {
+        won: false,
+        title: 'Éliminé',
+        detail: paid ? `Sit & Go terminé à la main #${hand.handNumber} · inscription perdue` : `Sit & Go terminé à la main #${hand.handNumber}`,
+        net: paid ? -POKER_SNG_BUY_IN : 0,
+      },
+      roundToken: s.roundToken + 1,
+    });
+    return;
+  }
+  if (alive.length <= 1) {
+    if (paid) {
+      useWallet.getState().settleTableRound({
+        game: 'poker',
+        tableId: s.tableId ?? '',
+        tableName: s.tableName,
+        detail: `Sit & Go remporté en ${hand.handNumber} main${hand.handNumber > 1 ? 's' : ''}`,
+        staked: POKER_SNG_BUY_IN,
+        returned: POKER_SNG_PRIZE,
+      });
+    }
+    audio.winBig();
+    useTableStore.setState({
+      ...base,
+      pokerBuyInPaid: false,
+      pokerSngDone: true,
+      pokerSngResult: 'won',
+      banner: {
+        won: true,
+        title: 'Victoire !',
+        detail: `Sit & Go remporté · récompense ${POKER_SNG_PRIZE} RC`,
+        net: paid ? POKER_SNG_PRIZE - POKER_SNG_BUY_IN : 0,
+      },
+      roundToken: s.roundToken + 1,
+    });
+    return;
+  }
+  const netChips = winnings - (human?.totalBet ?? 0);
+  if (netChips > 0) audio.winSmall();
+  else if (human?.folded || (human?.totalBet ?? 0) > winnings) audio.lose();
+  else audio.chip();
+  useTableStore.setState({
+    ...base,
+    banner: {
+      won: netChips > 0,
+      title: netChips > 0 ? 'Main remportée' : human?.folded ? 'Couché' : netChips === 0 ? 'Mise rendue' : 'Main perdue',
+      detail: pokerDetail(hand, 0),
+      net: netChips,
+      hideNet: true,
+    },
+    roundToken: s.roundToken + 1,
+  });
+}
+
+function crapsDetail(o: CrapsRollOutcome): string {
+  const dice = `${o.dice[0]} + ${o.dice[1]} = ${o.total}`;
+  const lines = o.lines.map((l) => {
+    if (l.result === 'win') return `${l.label} +${l.returned - l.bet}`;
+    if (l.result === 'push') return `${l.label} annulé`;
+    return `${l.label} −${l.bet}`;
+  });
+  const events = o.events.join(' · ');
+  return lines.length > 0 ? `${dice} · ${events} · ${lines.join(', ')}` : `${dice} · ${events}`;
+}
+
+/** Règle le croupier de blackjack
+ avec le portefeuille et affiche le bandeau de résultat. */
 function settleBlackjack(round: BlackjackRound): void {
   const s = useTableStore.getState();
   if (s.kind !== 'blackjack' || s.tableId === null) return;
