@@ -3,6 +3,8 @@ import { QUALITY_PRESETS, type QualityLevel, type QualityPreset } from '../confi
 import { useWallet } from '../economy/walletStore';
 import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
+import { useTableStore } from '../games/tableStore';
+import { getTable } from '../data/tables';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
 import { createRenderer } from '../three/core/Renderer';
@@ -18,6 +20,8 @@ import { PlayerController } from './systems/PlayerController';
 
 const HALL_FOV = 68;
 const MACHINE_FOV = 63;
+const TABLE_FOV = 60;
+const ROULETTE_SPIN_SECONDS = 5.2;
 
 // Laisse le navigateur peindre l'écran de chargement. Le délai de secours évite
 // qu'un onglet en arrière-plan (où requestAnimationFrame est suspendu) bloque le démarrage.
@@ -62,6 +66,8 @@ export class Game {
   private resizeQueued = false;
 
   private slotMachineId: string | null = null;
+  private activeTableId: string | null = null;
+  private activeTableKind: 'roulette' | 'blackjack' | 'baccarat' | null = null;
   private lastZone: RoomZone | null = null;
   private camBlend = 0;
   private lastFov = HALL_FOV;
@@ -72,6 +78,7 @@ export class Game {
 
   private readonly unsubscribe: () => void;
   private readonly unsubscribeSlot: () => void;
+  private readonly unsubscribeTable: () => void;
   private readonly unsubscribeWallet: () => void;
 
   private constructor(canvas: HTMLCanvasElement, preset: QualityPreset) {
@@ -111,6 +118,26 @@ export class Game {
       if (state.machineId !== prev.machineId) this.handleMachineChange(state.machineId);
       if (state.spinToken !== prev.spinToken) this.beginSpinAnimation();
       if (state.phase !== prev.phase) this.refreshLcd();
+    });
+
+    this.unsubscribeTable = useTableStore.subscribe((state, prev) => {
+      if (state.tableId !== prev.tableId || state.kind !== prev.kind) {
+        this.handleTableChange(state.tableId, state.kind);
+        return;
+      }
+      if (!this.activeTableId) return;
+      if (state.rouletteBets !== prev.rouletteBets && state.kind === 'roulette') {
+        this.hall.tableGames.syncRouletteChips(state.rouletteBets);
+      }
+      if (state.rouletteSpinToken !== prev.rouletteSpinToken) {
+        this.beginRouletteSpin();
+      }
+      if (state.bjRound !== prev.bjRound && state.kind === 'blackjack') {
+        this.hall.tableGames.syncBlackjack(state.bjRound);
+      }
+      if ((state.baRound !== prev.baRound || state.baPhase !== prev.baPhase) && state.kind === 'baccarat') {
+        this.hall.tableGames.syncBaccarat(state.baRound);
+      }
     });
 
     this.unsubscribeWallet = useWallet.subscribe((state, prev) => {
@@ -165,7 +192,8 @@ export class Game {
 
     const store = useGameStore.getState();
     const inMachine = this.slotMachineId !== null;
-    const controlsActive = this.active && !inMachine;
+    const inTable = this.activeTableId !== null;
+    const controlsActive = this.active && !inMachine && !inTable;
 
     // PlayerController remet toujours la caméra sur la tête du joueur ; le mélange
     // vers la caméra de la machine est appliqué ensuite.
@@ -179,7 +207,7 @@ export class Game {
       if (this.inputManager.consumeInteract()) this.interact(target);
     } else {
       this.inputManager.consumeInteract();
-      if (inMachine) store.setPrompt(null);
+      if (inMachine || inTable) store.setPrompt(null);
     }
 
     this.updateCameraBlend(dt);
@@ -190,6 +218,11 @@ export class Game {
     if (!target) return;
     if (target.machineId) {
       useSlotStore.getState().enterMachine(target.machineId);
+      return;
+    }
+    if (target.game && target.gameId) {
+      useTableStore.getState().enterTable(target.gameId);
+      this.inputManager.exitPointerLock();
       return;
     }
     if (target.table) {
@@ -280,10 +313,66 @@ export class Game {
     machine.setDisplay({ balance: wallet.balance, bet: wallet.betPerLine * wallet.activeLines, win });
   }
 
-  /** Mélange la caméra entre la tête du joueur (hall) et la vue de la machine. */
+  // ============================================================ JEUX DE TABLE (Phase 4a)
+  /** Calcule la pose de caméra face à une table de jeu. */
+  private computeTablePose(tableId: string): void {
+    const def = getTable(tableId);
+    if (!def) return;
+    const ry = def.rotationY;
+    const gx = def.position[0];
+    const gz = def.position[1];
+    const toWorld = (lx: number, ly: number, lz: number) =>
+      new THREE.Vector3(gx + lx * Math.cos(ry) + lz * Math.sin(ry), ly, gz - lx * Math.sin(ry) + lz * Math.cos(ry));
+    const eye = def.kind === 'roulette' ? toWorld(0.15, 1.95, 3.0) : toWorld(0, 1.78, 2.95);
+    const look = def.kind === 'roulette' ? toWorld(0.15, 0.78, -0.15) : toWorld(0, 0.82, 0.05);
+    this.machinePos.copy(eye);
+    tempMatrix.lookAt(eye, look, tempUp);
+    this.machineQuat.setFromRotationMatrix(tempMatrix);
+  }
+
+  private handleTableChange(tableId: string | null, kind: 'roulette' | 'blackjack' | 'baccarat' | null): void {
+    const wasInTable = this.activeTableId !== null;
+    if (tableId && kind) {
+      const def = getTable(tableId);
+      this.activeTableId = tableId;
+      this.activeTableKind = kind;
+      if (def) {
+        this.computeTablePose(tableId);
+        this.hall.tableGames.enter(tableId, kind, def.position[0], def.position[1], def.rotationY);
+      }
+      const ts = useTableStore.getState();
+      if (kind === 'roulette') this.hall.tableGames.syncRouletteChips(ts.rouletteBets);
+      if (kind === 'blackjack') this.hall.tableGames.syncBlackjack(ts.bjRound);
+      if (kind === 'baccarat') this.hall.tableGames.syncBaccarat(ts.baRound);
+      if (kind === 'roulette' && ts.roulettePhase === 'spinning' && ts.rouletteResult) this.beginRouletteSpin();
+    } else {
+      this.activeTableId = null;
+      this.activeTableKind = null;
+      this.hall.tableGames.resetRouletteSpin();
+      this.hall.tableGames.leave();
+    }
+    this.syncInputEnabled();
+    if (wasInTable && tableId === null) {
+      const store = useGameStore.getState();
+      if (store.screen === 'playing' && this.active && !isCoarsePointer()) {
+        this.inputManager.requestPointerLock();
+      }
+    }
+  }
+
+  private beginRouletteSpin(): void {
+    const ts = useTableStore.getState();
+    if (ts.kind !== 'roulette' || !ts.rouletteResult) return;
+    this.hall.tableGames.spinRoulette(ts.rouletteResult.result, ROULETTE_SPIN_SECONDS, () => {
+      useTableStore.getState().finishRoulette();
+      this.hall.tableGames.clearRouletteChips();
+    });
+  }
+
+  /** Mélange la caméra entre la tête du joueur (hall) et la vue de la machine ou de la table. */
   private updateCameraBlend(dt: number): void {
     const machine = this.currentMachine();
-    const target = machine ? 1 : 0;
+    const target = machine || this.activeTableId ? 1 : 0;
     if (this.camBlend === 0 && target === 0) {
       return;
     }
@@ -295,6 +384,7 @@ export class Game {
     this.camBlend += (target - this.camBlend) * k;
     if (target === 0 && this.camBlend < 0.01) this.camBlend = 0;
     if (target === 1 && this.camBlend > 0.999) this.camBlend = 1;
+    const focusFov = this.activeTableId ? TABLE_FOV : MACHINE_FOV;
 
     const s = this.camBlend * this.camBlend * (3 - 2 * this.camBlend);
     if (s > 0) {
@@ -308,7 +398,7 @@ export class Game {
       );
       this.camera.quaternion.slerpQuaternions(this.hallQuat, this.machineQuat, s);
     }
-    const fov = HALL_FOV + (MACHINE_FOV - HALL_FOV) * s;
+    const fov = HALL_FOV + (focusFov - HALL_FOV) * s;
     if (Math.abs(fov - this.lastFov) > 0.01) {
       this.lastFov = fov;
       this.camera.fov = fov;
@@ -320,7 +410,12 @@ export class Game {
   private syncInputEnabled(): void {
     const s = useGameStore.getState();
     const enabled =
-      s.screen === 'playing' && !s.paused && s.panel === null && s.phase4 === null && this.slotMachineId === null;
+      s.screen === 'playing' &&
+      !s.paused &&
+      s.panel === null &&
+      s.phase4 === null &&
+      this.slotMachineId === null &&
+      this.activeTableId === null;
     if (enabled === this.active) return;
     this.active = enabled;
     this.inputManager.setEnabled(enabled);
@@ -348,6 +443,19 @@ export class Game {
       }
       // Pendant la rotation, on ne quitte pas la machine : le tour se termine.
       slot.leaveMachine();
+      return;
+    }
+    const table = useTableStore.getState();
+    if (table.tableId) {
+      if (table.overlay) {
+        table.closeOverlay();
+        return;
+      }
+      // Pendant une animation (roue, distribution, croupier), on reste à table.
+      if (!table.leaveTable()) {
+        table.clearNotice();
+        return;
+      }
       return;
     }
     if (store.screen !== 'playing') return;
@@ -390,6 +498,7 @@ export class Game {
   /** Remet le joueur au point d'apparition (retour au menu puis nouvelle partie). */
   resetPlayer(): void {
     useSlotStore.getState().leaveMachine();
+    useTableStore.getState().leaveTable();
     this.player.reset();
     this.lastZone = null;
     this.updateRoomIndicator();
@@ -404,6 +513,7 @@ export class Game {
   teleportToRoom(roomId: RoomId): void {
     const slot = useSlotStore.getState();
     if (slot.machineId) slot.leaveMachine();
+    useTableStore.getState().leaveTable();
     const spawn = getRoom(roomId).spawn;
     this.player.setPose(spawn.x, spawn.z, spawn.yaw, 0);
     this.lastZone = null;
@@ -461,6 +571,14 @@ export class Game {
       this.computeMachinePose(machine);
       this.refreshLcd();
     }
+    // Réattache la table de jeu active (la scène vient d'être reconstruite).
+    if (this.activeTableId && this.activeTableKind) {
+      const tid = this.activeTableId;
+      const kind = this.activeTableKind;
+      this.activeTableId = null;
+      this.activeTableKind = null;
+      this.handleTableChange(tid, kind);
+    }
 
     // Les matériaux doivent être recompilés quand on active/désactive les ombres.
     this.scene.traverse((obj) => {
@@ -503,6 +621,7 @@ export class Game {
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.unsubscribe();
     this.unsubscribeSlot();
+    this.unsubscribeTable();
     this.unsubscribeWallet();
     this.inputManager.exitPointerLock();
     this.inputManager.dispose();
