@@ -1,0 +1,177 @@
+import { GAME_INFO } from '../config/settings';
+import { SLOT_MACHINE_LIST } from '../data/machines';
+import { SLOT_REELS } from '../slots/types';
+
+/**
+ * Sauvegarde locale du portefeuille (localStorage). Fonctions pures autour d'un
+ * objet de stockage injecté, pour rester testables sans navigateur.
+ */
+
+export const WALLET_STORAGE_KEY = 'royale-casino:v2:wallet';
+export const HISTORY_LIMIT = 60;
+
+export interface SpinHistoryEntry {
+  id: string;
+  /** Horodatage (ms). */
+  at: number;
+  machineId: string;
+  machineName: string;
+  bet: number;
+  betPerLine: number;
+  activeLines: number;
+  lineWin: number;
+  jackpotWin: number;
+  totalWin: number;
+  /** Variation nette du solde sur ce tour (gain − mise). */
+  net: number;
+  balanceAfter: number;
+}
+
+export interface WalletSnapshot {
+  version: 2;
+  balance: number;
+  totalWon: number;
+  totalLost: number;
+  /** Cagnotte du jackpot par identifiant de machine. */
+  jackpots: Record<string, number>;
+  history: SpinHistoryEntry[];
+  betPerLine: number;
+  activeLines: number;
+  muted: boolean;
+}
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+const DEFAULT_BET_PER_LINE = 10;
+const DEFAULT_ACTIVE_LINES = 1;
+
+export function defaultJackpots(): Record<string, number> {
+  const pools: Record<string, number> = {};
+  for (const config of SLOT_MACHINE_LIST) pools[config.id] = config.jackpot.seed;
+  return pools;
+}
+
+export function defaultWallet(): WalletSnapshot {
+  return {
+    version: 2,
+    balance: GAME_INFO.startingChips,
+    totalWon: 0,
+    totalLost: 0,
+    jackpots: defaultJackpots(),
+    history: [],
+    betPerLine: DEFAULT_BET_PER_LINE,
+    activeLines: DEFAULT_ACTIVE_LINES,
+    muted: false,
+  };
+}
+
+function finiteNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function sanitizeHistory(raw: unknown): SpinHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const entries: SpinHistoryEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const e = item as Record<string, unknown>;
+    if (typeof e.id !== 'string' || typeof e.machineId !== 'string') continue;
+    entries.push({
+      id: e.id,
+      at: finiteNumber(e.at, 0),
+      machineId: e.machineId,
+      machineName: typeof e.machineName === 'string' ? e.machineName : e.machineId,
+      bet: Math.max(0, Math.round(finiteNumber(e.bet, 0))),
+      betPerLine: Math.max(0, Math.round(finiteNumber(e.betPerLine, 0))),
+      activeLines: Math.max(1, Math.round(finiteNumber(e.activeLines, 1))),
+      lineWin: Math.max(0, Math.round(finiteNumber(e.lineWin, 0))),
+      jackpotWin: Math.max(0, Math.round(finiteNumber(e.jackpotWin, 0))),
+      totalWin: Math.max(0, Math.round(finiteNumber(e.totalWin, 0))),
+      net: Math.round(finiteNumber(e.net, 0)),
+      balanceAfter: Math.max(0, Math.round(finiteNumber(e.balanceAfter, 0))),
+    });
+    if (entries.length >= HISTORY_LIMIT) break;
+  }
+  return entries;
+}
+
+/** Nettoie des données lues du stockage ; toute valeur invalide retombe sur un défaut sûr. */
+export function sanitizeWallet(raw: unknown): WalletSnapshot {
+  const base = defaultWallet();
+  if (!raw || typeof raw !== 'object') return base;
+  const data = raw as Record<string, unknown>;
+
+  const balance = Math.max(0, Math.floor(finiteNumber(data.balance, base.balance)));
+
+  const jackpots = defaultJackpots();
+  if (data.jackpots && typeof data.jackpots === 'object') {
+    const stored = data.jackpots as Record<string, unknown>;
+    for (const config of SLOT_MACHINE_LIST) {
+      const value = stored[config.id];
+      if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+        jackpots[config.id] = Math.floor(value);
+      }
+    }
+  }
+
+  // Mise par ligne : doit exister dans Classic Slots (référence), sinon valeur par défaut.
+  const reference = SLOT_MACHINE_LIST[0];
+  const steps = reference?.betSteps ?? [DEFAULT_BET_PER_LINE];
+  const storedBet = finiteNumber(data.betPerLine, DEFAULT_BET_PER_LINE);
+  const betPerLine = steps.includes(storedBet) ? storedBet : DEFAULT_BET_PER_LINE;
+  const maxLines = reference?.paylines.length ?? 5;
+  const storedLines = Math.round(finiteNumber(data.activeLines, DEFAULT_ACTIVE_LINES));
+  const activeLines = Math.min(maxLines, Math.max(1, storedLines));
+
+  return {
+    version: 2,
+    balance,
+    totalWon: Math.max(0, Math.round(finiteNumber(data.totalWon, 0))),
+    totalLost: Math.max(0, Math.round(finiteNumber(data.totalLost, 0))),
+    jackpots,
+    history: sanitizeHistory(data.history),
+    betPerLine,
+    activeLines,
+    muted: data.muted === true,
+  };
+}
+
+export function loadWallet(storage: StorageLike | null): WalletSnapshot {
+  if (!storage) return defaultWallet();
+  try {
+    const raw = storage.getItem(WALLET_STORAGE_KEY);
+    if (!raw) return defaultWallet();
+    return sanitizeWallet(JSON.parse(raw) as unknown);
+  } catch {
+    return defaultWallet();
+  }
+}
+
+export function saveWallet(storage: StorageLike | null, snapshot: WalletSnapshot): void {
+  if (!storage) return;
+  try {
+    storage.setItem(WALLET_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Stockage plein ou bloqué (navigation privée) : le jeu continue en mémoire.
+  }
+}
+
+/** Accès sûr au localStorage du navigateur. */
+export function browserStorage(): StorageLike | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Clé unique d'une entrée d'historique. */
+export function makeHistoryId(seed: number, at: number): string {
+  return `${at.toString(36)}-${Math.floor(seed).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+export const HISTORY_LINES = SLOT_REELS;
