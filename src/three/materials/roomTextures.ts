@@ -350,3 +350,30 @@ export function createCardTexture(face: 'back' | 'ace' | 'king' = 'back'): THREE
   }
   return toTexture(c);
 }
+
+/** Carte à jouer dynamique (rang + couleur) pour les mains de blackjack et de baccarat. */
+export function createPlayingCardTexture(rank: string, suit: string): THREE.CanvasTexture {
+  const w = 128;
+  const h = 180;
+  const { c, ctx } = makeCanvas(w, h);
+  const red = suit === '♥' || suit === '♦';
+  ctx.fillStyle = '#fbf7ec';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#cfc3a6';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(3, 3, w - 6, h - 6);
+  ctx.fillStyle = red ? '#c3181f' : '#17171b';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 34px Georgia, serif';
+  ctx.fillText(rank, 24, 26);
+  ctx.font = '700 22px Georgia, serif';
+  ctx.fillText(suit, 24, 54);
+  ctx.font = '700 72px Georgia, serif';
+  ctx.fillText(suit, w / 2 + 6, h / 2 + 8);
+  ctx.font = '700 34px Georgia, serif';
+  ctx.fillText(rank, w - 24, h - 26);
+  ctx.font = '700 22px Georgia, serif';
+  ctx.fillText(suit, w - 24, h - 56);
+  return toTexture(c);
+}

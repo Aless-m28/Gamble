@@ -242,6 +242,68 @@ export class AudioEngine {
     }
   }
 
+  /** Jeton posé sur le tapis : petit claquement cristallin. */
+  chip(): void {
+    if (!this.ready) return;
+    this.noise({ duration: 0.04, gain: 0.1, freq: 3200, q: 3 });
+    this.tone({ freq: 1760, duration: 0.08, type: 'triangle', gain: 0.08, slideTo: 1320 });
+    this.tone({ freq: 2637, duration: 0.06, type: 'sine', gain: 0.05, when: 0.02 });
+  }
+
+  /** Carte distribuée : froissement bref. */
+  cardDeal(): void {
+    if (!this.ready) return;
+    this.noise({ duration: 0.09, gain: 0.12, freq: 2600, q: 1.2 });
+    this.noise({ duration: 0.05, gain: 0.07, freq: 1400, q: 0.8, when: 0.035 });
+  }
+
+  /** Carte retournée : claquement plus net. */
+  cardFlip(): void {
+    if (!this.ready) return;
+    this.noise({ duration: 0.06, gain: 0.14, freq: 1900, q: 1.5 });
+    this.tone({ freq: 320, duration: 0.05, type: 'sine', gain: 0.07, slideTo: 180 });
+  }
+
+  /** Roue de la roulette : cliquetis de bille qui ralentit et ronronnement de la roue. */
+  rouletteSpin(durationSec = 5): void {
+    if (!this.ready || !this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    const ticks = Math.floor(durationSec * 14);
+    let when = 0;
+    for (let i = 0; i < ticks; i++) {
+      const progress = i / ticks;
+      const interval = 0.055 + progress * progress * 0.22;
+      this.noise({ duration: 0.025, gain: 0.045 * (1 - progress * 0.5), freq: 2400 + (1 - progress) * 1200, q: 5, when });
+      when += interval;
+    }
+    if (!this.noiseBuffer) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(260, now);
+    filter.frequency.exponentialRampToValueAtTime(120, now + durationSec);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.06, now + 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.master);
+    src.start(now);
+    src.stop(now + durationSec + 0.05);
+  }
+
+  /** La bille tombe dans une case : deux rebonds puis un clic final. */
+  rouletteDrop(): void {
+    if (!this.ready) return;
+    this.tone({ freq: 900, duration: 0.06, type: 'triangle', gain: 0.12, slideTo: 600 });
+    this.noise({ duration: 0.04, gain: 0.08, freq: 2800, q: 4 });
+    this.tone({ freq: 1100, duration: 0.05, type: 'triangle', gain: 0.09, when: 0.12, slideTo: 700 });
+    this.tone({ freq: 1320, duration: 0.08, type: 'triangle', gain: 0.1, when: 0.22, slideTo: 880 });
+  }
+
   /** Démarre la musique d'ambiance d'une machine (boucle d'arpèges douce). */
   startMusic(music: SlotMusicDef): void {
     this.stopMusic();
