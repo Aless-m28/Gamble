@@ -11,7 +11,7 @@ export const royalDiamonds: SlotMachineConfig = {
   symbols: [
     { id: 'coin', label: 'Pièce', art: 'coin', color: '#8a94a8', glow: '#cfe4ff' },
     { id: 'star', label: 'Étoile', art: 'star', color: '#4a78c8', glow: '#9fd0ff' },
-    { id: 'hearr', label: 'Rubis', art: 'heart', color: '#c8102e', glow: '#ff4a6a' },
+    { id: 'heart', label: 'Rubis', art: 'heart', color: '#c8102e', glow: '#ff4a6a' },
     { id: 'crown', label: 'Couronne', art: 'crown', color: '#c99a1e', glow: '#ffe08a' },
     { id: 'diamond', label: 'Diamant', art: 'diamond', color: '#3aa8e0', glow: '#8fe6ff' },
   ],

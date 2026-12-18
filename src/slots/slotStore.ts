@@ -1,0 +1,185 @@
+import { create } from 'zustand';
+import { audio } from '../audio';
+import { getSlotConfig } from '../data/machines';
+import { useWallet } from '../economy/walletStore';
+import { resolveSpin, type SpinOutcome } from './resolveSpin';
+import { createRng, randomSeed } from './rng';
+import { SLOT_REELS, type SlotMachineConfig } from './types';
+
+export type SlotPhase = 'idle' | 'spinning' | 'result';
+export type SlotOverlay = 'paytable' | 'history' | null;
+
+/**
+ * Session de jeu sur une machine à sous. Orchestre la logique pure (`resolveSpin`),
+ * le portefeuille, l'audio et l'animation 3D (pilotée par le moteur via `spinToken`).
+ */
+export interface SlotStoreState {
+  machineId: string | null;
+  phase: SlotPhase;
+  /** Incrémenté à chaque tour pour déclencher l'animation 3D. */
+  spinToken: number;
+  outcome: SpinOutcome | null;
+  stoppedReels: number;
+  overlay: SlotOverlay;
+  notice: string | null;
+
+  enterMachine: (id: string) => boolean;
+  leaveMachine: () => boolean;
+  spin: () => boolean;
+  notifyReelStopped: (reel: number) => void;
+  setBetPerLine: (value: number) => void;
+  setActiveLines: (value: number) => void;
+  openOverlay: (overlay: Exclude<SlotOverlay, null>) => void;
+  closeOverlay: () => void;
+  clearNotice: () => void;
+}
+
+function clampBetToConfig(config: SlotMachineConfig, betPerLine: number): number {
+  if (config.betSteps.includes(betPerLine)) return betPerLine;
+  // Mise la plus proche parmi celles proposées par la machine.
+  let best = config.defaultBetPerLine;
+  let bestDist = Infinity;
+  for (const step of config.betSteps) {
+    const dist = Math.abs(step - betPerLine);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = step;
+    }
+  }
+  return best;
+}
+
+function clampLines(config: SlotMachineConfig, lines: number): number {
+  return Math.min(config.paylines.length, Math.max(1, Math.round(lines)));
+}
+
+export const useSlotStore = create<SlotStoreState>((set, get) => ({
+  machineId: null,
+  phase: 'idle',
+  spinToken: 0,
+  outcome: null,
+  stoppedReels: 0,
+  overlay: null,
+  notice: null,
+
+  enterMachine: (id) => {
+    const config = getSlotConfig(id);
+    if (!config) return false;
+    const wallet = useWallet.getState();
+    const betPerLine = clampBetToConfig(config, wallet.betPerLine);
+    const activeLines = clampLines(config, wallet.activeLines);
+    if (betPerLine !== wallet.betPerLine || activeLines !== wallet.activeLines) {
+      wallet.setBetting(betPerLine, activeLines);
+    }
+    set({
+      machineId: id,
+      phase: 'idle',
+      outcome: null,
+      stoppedReels: 0,
+      overlay: null,
+      notice: null,
+    });
+    audio.startMusic(config.music);
+    return true;
+  },
+
+  leaveMachine: () => {
+    if (get().phase === 'spinning') return false;
+    get().closeOverlay();
+    set({ machineId: null, phase: 'idle', outcome: null, stoppedReels: 0, notice: null });
+    audio.stopMusic();
+    return true;
+  },
+
+  spin: () => {
+    const state = get();
+    if (!state.machineId || state.phase === 'spinning') return false;
+    const config = getSlotConfig(state.machineId);
+    if (!config) return false;
+    const wallet = useWallet.getState();
+    const betPerLine = clampBetToConfig(config, wallet.betPerLine);
+    const activeLines = clampLines(config, wallet.activeLines);
+    const poolBefore = wallet.jackpots[config.id] ?? config.jackpot.seed;
+
+    const resolution = resolveSpin({
+      config,
+      balance: wallet.balance,
+      jackpotPool: poolBefore,
+      betPerLine,
+      activeLines,
+      rng: createRng(randomSeed()),
+    });
+    if (!resolution.ok) {
+      const notice =
+        resolution.error === 'insufficient-funds'
+          ? 'Solde insuffisant pour cette mise. Baissez la mise ou le nombre de lignes.'
+          : 'Mise invalide pour cette machine.';
+      set({ notice });
+      audio.error();
+      return false;
+    }
+    const { outcome } = resolution;
+    wallet.applySpinStart(config.id, outcome.bet, outcome.jackpotContribution);
+    set({
+      phase: 'spinning',
+      outcome,
+      stoppedReels: 0,
+      notice: null,
+      spinToken: state.spinToken + 1,
+    });
+    audio.spinStart(SLOT_REELS);
+    return true;
+  },
+
+  notifyReelStopped: (reel) => {
+    const state = get();
+    if (state.phase !== 'spinning' || !state.outcome) return;
+    audio.reelStop(reel);
+    const stopped = Math.min(SLOT_REELS, state.stoppedReels + 1);
+    if (stopped < SLOT_REELS) {
+      set({ stoppedReels: stopped });
+      return;
+    }
+    const outcome = state.outcome;
+    const config = getSlotConfig(state.machineId);
+    useWallet.getState().applySpinSettle(outcome, config?.name ?? outcome.machineId);
+    set({ stoppedReels: stopped, phase: 'result' });
+
+    if (outcome.jackpotHit) {
+      audio.jackpot();
+    } else if (outcome.totalWin > 0) {
+      if (outcome.totalWin >= outcome.bet * 12) audio.winBig();
+      else audio.winSmall();
+    } else {
+      audio.lose();
+    }
+  },
+
+  setBetPerLine: (value) => {
+    if (get().phase === 'spinning') return;
+    const config = getSlotConfig(get().machineId);
+    if (!config || !config.betSteps.includes(value)) return;
+    const wallet = useWallet.getState();
+    wallet.setBetting(value, clampLines(config, wallet.activeLines));
+    audio.click();
+  },
+
+  setActiveLines: (value) => {
+    if (get().phase === 'spinning') return;
+    const config = getSlotConfig(get().machineId);
+    if (!config) return;
+    const lines = clampLines(config, value);
+    const wallet = useWallet.getState();
+    wallet.setBetting(clampBetToConfig(config, wallet.betPerLine), lines);
+    audio.click();
+  },
+
+  openOverlay: (overlay) => set({ overlay }),
+  closeOverlay: () => set({ overlay: null }),
+  clearNotice: () => set({ notice: null }),
+}));
+
+/** Configuration active (ou null). */
+export function activeSlotConfig(): SlotMachineConfig | null {
+  return getSlotConfig(useSlotStore.getState().machineId);
+}
