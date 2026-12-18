@@ -222,10 +222,10 @@ export function tablesInRoom(room: RoomId): TableDef[] {
   return TABLE_LIST.filter((t) => t.room === room);
 }
 
-/** Jeux de table jouables depuis la Phase 4a. */
-export type PlayableGameKind = 'roulette' | 'blackjack' | 'baccarat';
+/** Jeux de table jouables (Phase 4a et 4b). */
+export type PlayableGameKind = 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps';
 
-const PLAYABLE_KINDS: readonly PlayableGameKind[] = ['roulette', 'blackjack', 'baccarat'];
+const PLAYABLE_KINDS: readonly PlayableGameKind[] = ['roulette', 'blackjack', 'baccarat', 'poker', 'craps'];
 
 export function playableKind(table: TableDef): PlayableGameKind | null {
   return (PLAYABLE_KINDS as readonly string[]).includes(table.kind) ? (table.kind as PlayableGameKind) : null;

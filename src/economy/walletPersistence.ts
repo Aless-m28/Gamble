@@ -31,7 +31,7 @@ export interface SpinHistoryEntry {
 export interface TableHistoryEntry {
   id: string;
   at: number;
-  game: 'roulette' | 'blackjack' | 'baccarat';
+  game: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps';
   tableId: string;
   tableName: string;
   /** Résumé court du tour (numéro sorti, main du joueur, résultat…). */
@@ -119,7 +119,7 @@ function sanitizeHistory(raw: unknown): SpinHistoryEntry[] {
   return entries;
 }
 
-const TABLE_GAMES = new Set(['roulette', 'blackjack', 'baccarat']);
+const TABLE_GAMES = new Set(['roulette', 'blackjack', 'baccarat', 'poker', 'craps']);
 
 function sanitizeTableHistory(raw: unknown): TableHistoryEntry[] {
   if (!Array.isArray(raw)) return [];
