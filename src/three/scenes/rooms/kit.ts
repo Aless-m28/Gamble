@@ -1,0 +1,308 @@
+import * as THREE from 'three';
+import type { QualityPreset } from '../../../config/settings';
+import type { AABB } from '../../../game/systems/CollisionSystem';
+import type { MaterialLibrary } from '../../materials/MaterialLibrary';
+import { createSignTexture } from '../../materials/proceduralTextures';
+import { createBoardTexture } from '../../materials/roomTextures';
+import type { SlotMachine } from '../../models/SlotMachine';
+import type { Interactable } from './types';
+
+export interface KitOptions {
+  root: THREE.Group;
+  mats: MaterialLibrary;
+  preset: QualityPreset;
+  obstacles: AABB[];
+  interactables: Interactable[];
+  geos: THREE.BufferGeometry[];
+  extras: Array<{ dispose(): void }>;
+}
+
+/**
+ * Boîte à outils de construction des salles : crée les maillages, matériaux,
+ * textures, lumières, collisions et points d'interaction en les enregistrant
+ * pour que la scène puisse tout libérer d'un coup.
+ */
+export class SceneKit {
+  readonly root: THREE.Group;
+  readonly mats: MaterialLibrary;
+  readonly preset: QualityPreset;
+  readonly obstacles: AABB[];
+  readonly interactables: Interactable[];
+  readonly geos: THREE.BufferGeometry[];
+  readonly extras: Array<{ dispose(): void }>;
+  /** Roues de roulette à animer (remplies par les constructeurs de tables). */
+  readonly roulettes: Array<{ rotor: THREE.Object3D; ball: THREE.Object3D; speed: number }> = [];
+  /** Fontaines dont l'eau et le jet s'animent. */
+  readonly fountains: Array<{ water: THREE.Object3D; jet: THREE.Object3D }> = [];
+  /** Machines à sous construites (remplies par la salle des machines). */
+  readonly machines: SlotMachine[] = [];
+  /** Lumières du couloir (remplies par la structure, animées par la scène). */
+  corridorLights: THREE.PointLight[] = [];
+  /** Reflets au sol : affichés uniquement dans leur zone (économie de rendu). */
+  reflectorsByZone: Array<{ zones: string[]; object: THREE.Object3D }> = [];
+
+  constructor(options: KitOptions) {
+    this.root = options.root;
+    this.mats = options.mats;
+    this.preset = options.preset;
+    this.obstacles = options.obstacles;
+    this.interactables = options.interactables;
+    this.geos = options.geos;
+    this.extras = options.extras;
+  }
+
+  geo<T extends THREE.BufferGeometry>(g: T): T {
+    this.geos.push(g);
+    return g;
+  }
+
+  track<T extends { dispose(): void }>(item: T): T {
+    this.extras.push(item);
+    return item;
+  }
+
+  /** Matériau standard enregistré pour libération. */
+  mat(params: THREE.MeshStandardMaterialParameters, physical = false): THREE.MeshStandardMaterial {
+    const m = physical
+      ? new THREE.MeshPhysicalMaterial(params as THREE.MeshPhysicalMaterialParameters)
+      : new THREE.MeshStandardMaterial(params);
+    this.extras.push(m);
+    return m;
+  }
+
+  /** Matériau émissif teinté (néons, LED, lampes). */
+  glow(color: string | number, intensity = 1.6): THREE.MeshStandardMaterial {
+    const c = new THREE.Color(color);
+    return this.mat({ color: c, emissive: c, emissiveIntensity: intensity, roughness: 0.4, metalness: 0 });
+  }
+
+  /** Ajoute un objet au groupe racine (et le renvoie). */
+  add<T extends THREE.Object3D>(obj: T): T {
+    this.root.add(obj);
+    return obj;
+  }
+
+  group(x = 0, y = 0, z = 0, rotY = 0): THREE.Group {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    this.root.add(g);
+    return g;
+  }
+
+  box(
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    opts: { cast?: boolean; receive?: boolean; parent?: THREE.Object3D } = {},
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.geo(new THREE.BoxGeometry(w, h, d)), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = opts.cast ?? true;
+    mesh.receiveShadow = opts.receive ?? true;
+    (opts.parent ?? this.root).add(mesh);
+    return mesh;
+  }
+
+  cylinder(
+    rTop: number,
+    rBottom: number,
+    h: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    opts: { seg?: number; open?: boolean; cast?: boolean; parent?: THREE.Object3D } = {},
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(
+      this.geo(new THREE.CylinderGeometry(rTop, rBottom, h, opts.seg ?? 18, 1, opts.open ?? false)),
+      mat,
+    );
+    mesh.position.set(x, y, z);
+    mesh.castShadow = opts.cast ?? true;
+    mesh.receiveShadow = true;
+    (opts.parent ?? this.root).add(mesh);
+    return mesh;
+  }
+
+  sphere(
+    radius: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    opts: { seg?: number; parent?: THREE.Object3D; cast?: boolean } = {},
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.geo(new THREE.SphereGeometry(radius, opts.seg ?? 16, Math.max(8, Math.floor((opts.seg ?? 16) * 0.75)))), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = opts.cast ?? true;
+    mesh.receiveShadow = true;
+    (opts.parent ?? this.root).add(mesh);
+    return mesh;
+  }
+
+  torus(
+    radius: number,
+    tube: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    opts: { parent?: THREE.Object3D; rotX?: number; rotZ?: number; seg?: number; cast?: boolean } = {},
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.geo(new THREE.TorusGeometry(radius, tube, 10, opts.seg ?? 28)), mat);
+    mesh.position.set(x, y, z);
+    if (opts.rotX !== undefined) mesh.rotation.x = opts.rotX;
+    if (opts.rotZ !== undefined) mesh.rotation.z = opts.rotZ;
+    mesh.castShadow = opts.cast ?? true;
+    mesh.receiveShadow = true;
+    (opts.parent ?? this.root).add(mesh);
+    return mesh;
+  }
+
+  plane(
+    w: number,
+    h: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+    rotX = 0,
+    rotY = 0,
+    opts: { parent?: THREE.Object3D; cast?: boolean } = {},
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.geo(new THREE.PlaneGeometry(w, h)), mat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rotX, rotY, 0);
+    mesh.castShadow = opts.cast ?? false;
+    mesh.receiveShadow = opts.cast ?? false;
+    (opts.parent ?? this.root).add(mesh);
+    return mesh;
+  }
+
+  /** Enseigne lumineuse encadrée d'or (texte + sous-titre). */
+  sign(
+    lines: string[],
+    sub: string | undefined,
+    w: number,
+    h: number,
+    pos: [number, number, number],
+    rotY: number,
+    opts: { emissive?: number; color?: string; subColor?: string; background?: string; frame?: boolean } = {},
+  ): THREE.MeshStandardMaterial {
+    const tex = this.track(
+      createSignTexture({
+        lines,
+        sub,
+        width: 1024,
+        height: 384,
+        background: opts.background ?? '#08060a',
+        color: opts.color ?? '#ffd77a',
+        subColor: opts.subColor ?? '#f2e2b8',
+        border: true,
+      }),
+    );
+    const mat = this.track(
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        emissiveMap: tex,
+        emissive: 0xffffff,
+        emissiveIntensity: opts.emissive ?? 0.9,
+        roughness: 0.4,
+        metalness: 0.1,
+      }),
+    );
+    this.plane(w, h, mat, pos[0], pos[1], pos[2], 0, rotY);
+    if (opts.frame !== false) {
+      const fw = 0.09;
+      const frame = this.group(pos[0], pos[1], pos[2], rotY);
+      frame.translateZ(-0.04);
+      this.box(w + fw * 2, fw, 0.09, this.mats.gold, 0, h / 2 + fw / 2, 0, { parent: frame, cast: false });
+      this.box(w + fw * 2, fw, 0.09, this.mats.gold, 0, -h / 2 - fw / 2, 0, { parent: frame, cast: false });
+      this.box(fw, h, 0.09, this.mats.gold, -w / 2 - fw / 2, 0, 0, { parent: frame, cast: false });
+      this.box(fw, h, 0.09, this.mats.gold, w / 2 + fw / 2, 0, 0, { parent: frame, cast: false });
+    }
+    return mat;
+  }
+
+  /** Écran LED (tableau, classement, info) : renvoie le matériau pour l'animation. */
+  board(
+    title: string,
+    lines: string[],
+    w: number,
+    h: number,
+    pos: [number, number, number],
+    rotY: number,
+    opts: { accent?: string; background?: string; emissive?: number; frame?: boolean; width?: number; height?: number } = {},
+  ): THREE.MeshStandardMaterial {
+    const tex = this.track(
+      createBoardTexture({
+        title,
+        lines,
+        accent: opts.accent ?? '#ffd45e',
+        background: opts.background ?? '#070a14',
+        width: opts.width ?? 768,
+        height: opts.height ?? 384,
+      }),
+    );
+    const mat = this.track(
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        emissiveMap: tex,
+        emissive: 0xffffff,
+        emissiveIntensity: opts.emissive ?? 1.05,
+        roughness: 0.35,
+        metalness: 0.1,
+      }),
+    );
+    this.plane(w, h, mat, pos[0], pos[1], pos[2], 0, rotY);
+    if (opts.frame !== false) {
+      const frame = this.group(pos[0], pos[1], pos[2], rotY);
+      frame.translateZ(-0.05);
+      const fw = 0.08;
+      this.box(w + fw * 2, fw, 0.1, this.mats.darkMetal, 0, h / 2 + fw / 2, 0, { parent: frame, cast: false });
+      this.box(w + fw * 2, fw, 0.1, this.mats.darkMetal, 0, -h / 2 - fw / 2, 0, { parent: frame, cast: false });
+      this.box(fw, h, 0.1, this.mats.darkMetal, -w / 2 - fw / 2, 0, 0, { parent: frame, cast: false });
+      this.box(fw, h, 0.1, this.mats.darkMetal, w / 2 + fw / 2, 0, 0, { parent: frame, cast: false });
+    }
+    return mat;
+  }
+
+  /** Lumière ponctuelle enregistrée (pour l'animation) ; toutes les qualités en ont une par salle. */
+  pointLight(
+    color: number,
+    intensity: number,
+    distance: number,
+    x: number,
+    y: number,
+    z: number,
+    opts: { onlyHigh?: boolean; decay?: number } = {},
+  ): THREE.PointLight | null {
+    if (opts.onlyHigh && !this.preset.shadows) return null;
+    const light = new THREE.PointLight(color, intensity, distance, opts.decay ?? 1.8);
+    light.position.set(x, y, z);
+    this.root.add(light);
+    return light;
+  }
+
+  obstacle(minX: number, maxX: number, minZ: number, maxZ: number): void {
+    this.obstacles.push({ minX, maxX, minZ, maxZ });
+  }
+
+  /** Obstacle rectangulaire centré autour de (x, z), orienté sur les axes. */
+  obstacleAt(x: number, z: number, halfX: number, halfZ: number): void {
+    this.obstacles.push({ minX: x - halfX, maxX: x + halfX, minZ: z - halfZ, maxZ: z + halfZ });
+  }
+
+  /** Ajoute un point d'interaction (ancre monde) et l'enregistre. */
+  interactable(point: { id: string; label: string; machineId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
+    const anchor = new THREE.Object3D();
+    anchor.position.set(x, y, z);
+    this.root.add(anchor);
+    this.interactables.push({ ...point, anchor, anchorOffset: new THREE.Vector3() });
+  }
+}
