@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { QUALITY_PRESETS, type QualityLevel, type QualityPreset } from '../config/settings';
+import { BUILD_PRESET, QUALITY_PRESETS, type QualityLevel, type QualityPreset, type QualityRuntime } from '../config/settings';
 import { useWallet } from '../economy/walletStore';
 import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
@@ -13,6 +13,8 @@ import type { SlotMachine } from '../three/models/SlotMachine';
 import { buildHall, type HallBuild, type Interactable } from '../three/scenes/HallScene';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
+import { perf } from './perf/perfMonitor';
+import { autoQualityDecision, createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
 import { useGameStore } from './store';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
@@ -57,6 +59,11 @@ export class Game {
   private hall: HallBuild;
   private collision: CollisionSystem;
   private preset: QualityPreset;
+  /** Qualité appliquée à la volée (sans reconstruire la scène). */
+  private readonly qualityRuntime: QualityRuntime = { floorReflection: true, reflectionInterval: 2 };
+  private autoState: AutoQualityState = createAutoQualityState();
+  private lastAutoCheck = 0;
+  private lastCompass = '';
 
   private rafId = 0;
   private lastTime = 0;
@@ -67,7 +74,6 @@ export class Game {
 
   private slotMachineId: string | null = null;
   private activeTableId: string | null = null;
-  private activeTableKind: TableGameKind | null = null;
   private lastZone: RoomZone | null = null;
   private camBlend = 0;
   private lastFov = HALL_FOV;
@@ -97,20 +103,23 @@ export class Game {
     this.scene.environmentIntensity = preset.envIntensity;
 
     this.materials = new MaterialLibrary();
-    this.hall = buildHall(this.materials, this.renderer, preset);
+    // La scène est toujours construite avec le preset « complet » ; la qualité
+    // choisie n'active/désactive que des éléments au fil de l'eau.
+    this.hall = buildHall(this.materials, this.renderer, BUILD_PRESET, this.qualityRuntime);
     this.scene.add(this.hall.root);
     this.collision = new CollisionSystem(this.hall.obstacles);
 
     this.inputManager = new InputManager(canvas);
     this.player = new PlayerController(this.camera);
 
-    this.postfx = new PostFX(this.renderer, this.scene, this.camera, preset);
+    this.postfx = new PostFX(this.renderer, this.scene, this.camera, BUILD_PRESET);
 
     this.inputManager.onEscape = () => this.handleEscape();
     this.inputManager.onPointerLockChange = (locked) => useGameStore.getState().setPointerLocked(locked);
 
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
+      if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
       this.syncInputEnabled();
     });
 
@@ -166,14 +175,14 @@ export class Game {
 
   /** Construit le jeu de façon asynchrone pour laisser l'écran de chargement s'afficher. */
   static async create(canvas: HTMLCanvasElement, onProgress: (progress: number, label: string) => void): Promise<Game> {
-    const preset = QUALITY_PRESETS[useGameStore.getState().quality];
     onProgress(0.15, 'Initialisation du moteur graphique…');
     await nextFrame();
-    const game = new Game(canvas, preset);
+    const game = new Game(canvas, BUILD_PRESET);
     onProgress(0.55, 'Marbre, dorures et lustres…');
     await nextFrame();
-    // Pré-compile les shaders pour éviter les à-coups au premier affichage.
-    game.renderer.compile(game.scene, game.camera);
+    // Pré-compile toutes les variantes de shaders (couloir, salle, avec et sans
+    // ombres) pendant l'écran de chargement : plus aucune compilation en jeu.
+    game.precompileVariants();
     onProgress(0.85, 'Allumage des lumières…');
     await nextFrame();
     game.postfx.render();
@@ -193,6 +202,7 @@ export class Game {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, Math.max(0.001, (time - this.lastTime) / 1000));
+    const wallFrameMs = Math.max(0, time - this.lastTime);
     this.lastTime = time;
     this.elapsed += dt;
 
@@ -201,6 +211,7 @@ export class Game {
     const inTable = this.activeTableId !== null;
     const controlsActive = this.active && !inMachine && !inTable;
 
+    const frameStart = performance.now();
     // PlayerController remet toujours la caméra sur la tête du joueur ; le mélange
     // vers la caméra de la machine est appliqué ensuite.
     this.player.update(dt, this.inputManager, this.collision, controlsActive);
@@ -217,7 +228,23 @@ export class Game {
     }
 
     this.updateCameraBlend(dt);
+    const updateEnd = performance.now();
+    this.renderer.info.reset();
     this.postfx.render();
+    const renderEnd = performance.now();
+    perf.updateMs = perf.updateMs * 0.9 + (updateEnd - frameStart) * 0.1;
+    perf.postMs = perf.postMs * 0.9 + (renderEnd - updateEnd) * 0.1;
+    // Le temps de frame affiché est le temps réel entre deux images (attente GPU/vsync comprise).
+    perf.quality = `${this.preset.label}${useGameStore.getState().qualityMode === 'auto' ? ' (auto)' : ''}`;
+    perf.recordFrame(wallFrameMs, this.renderer);
+
+    // Qualité Auto : baisse après ~2,5 s de frames lentes, remonte après ~8 s confortables.
+    if (store.qualityMode === 'auto' && time - this.lastAutoCheck > 500) {
+      this.lastAutoCheck = time;
+      const decision = autoQualityDecision(this.autoState, time, perf.avgFrameMs(), store.quality, 'high');
+      this.autoState = decision.state;
+      if (decision.next !== store.quality) useGameStore.getState().setAutoQuality(decision.next);
+    }
   };
 
   private interact(target: Interactable | null): void {
@@ -244,8 +271,14 @@ export class Game {
       this.lastZone = zone;
       useGameStore.getState().setRoom(zone);
     }
-    const deg = THREE.MathUtils.radToDeg(this.player.yaw);
-    document.documentElement.style.setProperty('--compass-rot', `${deg.toFixed(1)}deg`);
+    // La boussole CSS n'est mise à jour que quand l'angle change réellement (0,1°).
+    const compass = `${THREE.MathUtils.radToDeg(this.player.yaw).toFixed(1)}deg`;
+    if (compass !== this.lastCompass) {
+      this.lastCompass = compass;
+      document.documentElement.style.setProperty('--compass-rot', compass);
+    }
+    perf.room = zone ?? '—';
+    perf.meshesInRoom = this.hall.meshCounts[zone ?? 'shell'] ?? this.hall.meshCounts.shell ?? 0;
   }
 
   // ============================================================ MACHINES À SOUS
@@ -354,7 +387,6 @@ export class Game {
     if (tableId && kind) {
       const def = getTable(tableId);
       this.activeTableId = tableId;
-      this.activeTableKind = kind;
       if (def) {
         this.computeTablePose(tableId);
         this.hall.tableGames.enter(tableId, kind, def.position[0], def.position[1], def.rotationY);
@@ -366,8 +398,7 @@ export class Game {
       if (kind === 'poker') this.hall.tableGames.syncPoker(ts.pokerHand);
       if (kind === 'roulette' && ts.roulettePhase === 'spinning' && ts.rouletteResult) this.beginRouletteSpin();
     } else {
-      this.activeTableId = null;
-      this.activeTableKind = null;
+            this.activeTableId = null;
       this.hall.tableGames.resetRouletteSpin();
       this.hall.tableGames.leave();
     }
@@ -548,6 +579,11 @@ export class Game {
     this.updateRoomIndicator();
   }
 
+  /** État des rouleaux de la machine active (diagnostic). */
+  getSlotDebug(): { animating: boolean; reels: Array<{ spinning: boolean; elapsed: number; duration: number }> } | null {
+    return this.currentMachine()?.debugState() ?? null;
+  }
+
   /** Salle (ou couloir) où se trouve le joueur. */
   getRoomId(): RoomZone | null {
     return getZoneAt(this.player.position.x, this.player.position.y);
@@ -576,47 +612,73 @@ export class Game {
   }
 
   // ============================================================ QUALITÉ / RENDU
-  private applyQuality(level: QualityLevel): void {
-    const preset = QUALITY_PRESETS[level];
-    this.preset = preset;
-
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
-    this.renderer.shadowMap.enabled = preset.shadows;
-    this.scene.environmentIntensity = preset.envIntensity;
-    this.postfx.setBloom(preset.bloom, preset.bloomStrength);
-
-    // Reconstruit le hall (reflets au sol, ombres, taille des textures).
-    this.scene.remove(this.hall.root);
-    this.hall.dispose();
-    this.hall = buildHall(this.materials, this.renderer, preset);
-    this.scene.add(this.hall.root);
-    this.collision = new CollisionSystem(this.hall.obstacles);
-
-    // Réattache l'état de la machine active après reconstruction.
-    const machine = this.currentMachine();
-    if (machine) {
-      machine.setPaylines(useWallet.getState().activeLines);
-      this.computeMachinePose(machine);
-      this.refreshLcd();
-    }
-    // Réattache la table de jeu active (la scène vient d'être reconstruite).
-    if (this.activeTableId && this.activeTableKind) {
-      const tid = this.activeTableId;
-      const kind = this.activeTableKind;
-      this.activeTableId = null;
-      this.activeTableKind = null;
-      this.handleTableChange(tid, kind);
-    }
-
-    // Les matériaux doivent être recompilés quand on active/désactive les ombres.
+  /** Force la recompilation des matériaux (nécessaire quand on active/désactive les ombres). */
+  private markMaterialsForUpdate(): void {
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) m.needsUpdate = true;
     });
+  }
 
+  /**
+   * Pré-compile pendant l'écran de chargement les deux dispositions de lumières
+   * (couloir = 4 ponctuelles, salle = 2 ponctuelles) avec et sans ombres.
+   */
+  private precompileVariants(): void {
+    const shadowLight = this.hall.shadowLight;
+    this.renderer.shadowMap.enabled = true;
+    if (shadowLight) shadowLight.castShadow = true;
+    // Variante couloir (4 PointLights) puis variante salle (2 PointLights).
+    this.hall.update(0, 0, 0, 0);
     this.renderer.compile(this.scene, this.camera);
+    this.hall.update(0, 0, 0, 12);
+    this.renderer.compile(this.scene, this.camera);
+    // Variante sans ombres (palier Faible / Moyenne).
+    this.renderer.shadowMap.enabled = false;
+    if (shadowLight) shadowLight.castShadow = false;
+    this.markMaterialsForUpdate();
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.shadowMap.enabled = true;
+    if (shadowLight) shadowLight.castShadow = true;
+    this.markMaterialsForUpdate();
+    // Applique la qualité réelle (aucune reconstruction).
+    this.applyQuality(useGameStore.getState().quality);
+    // Replace la visibilité sur la salle d'apparition.
+    const pos = this.player.position;
+    this.hall.update(0, 0, pos.x, pos.y);
+  }
+
+  /** Applique un palier de qualité à la volée : aucun objet n'est reconstruit. */
+  private applyQuality(level: QualityLevel): void {
+    const preset = QUALITY_PRESETS[level];
+    const shadowChanged = this.preset.shadows !== preset.shadows;
+    this.preset = preset;
+
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
+    this.renderer.shadowMap.enabled = preset.shadows;
+    this.scene.environmentIntensity = preset.envIntensity;
+    this.postfx.setBloom(preset.bloom, preset.bloomStrength, preset.bloomScale);
+    this.hall.setQuality({ floorReflection: preset.floorReflection, reflectionInterval: preset.reflectionInterval });
+
+    const light = this.hall.shadowLight;
+    if (light) {
+      if (preset.shadows && light.shadow.mapSize.x !== preset.shadowMapSize) {
+        light.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+        light.shadow.map?.dispose();
+        light.shadow.map = null;
+      }
+      light.castShadow = preset.shadows;
+    }
+    // La shadow map statique est recalculée une seule fois après un changement.
+    this.renderer.shadowMap.needsUpdate = true;
+
+    if (shadowChanged) {
+      this.markMaterialsForUpdate();
+      this.renderer.compile(this.scene, this.camera);
+    }
+
     this.handleResize();
     useGameStore.getState().setPrompt(null);
   }
