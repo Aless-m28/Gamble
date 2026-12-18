@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
+import { isArcadeTableKind } from '../data/tables';
 import { useWallet } from '../economy/walletStore';
 import { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
@@ -8,6 +9,7 @@ import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
+import ArcadeOverlay from './arcade/ArcadeOverlay';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
@@ -159,7 +161,7 @@ export default function App() {
               onClose={() => useGameStore.getState().openPanel('pause')}
             />
           )}
-          {phase4 && <Phase4Modal />}
+          {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
         </>
       )}
     </div>

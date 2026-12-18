@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { audio } from '../audio';
 import { QUALITY_ORDER, QUALITY_PRESETS } from '../config/settings';
 import { useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
+import ChallengesPanel from './arcade/ChallengesPanel';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
   const isTouch = useGameStore((s) => s.isTouch);
   const muted = useWallet((s) => s.muted);
+  const [showChallenges, setShowChallenges] = useState(false);
 
   const toggleSound = () => {
     audio.unlock();
@@ -24,6 +27,7 @@ export default function PauseMenu() {
   };
 
   return (
+    <>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div className="modal__card modal__card--pause">
         <p className="modal__eyebrow">Royale Casino</p>
@@ -94,6 +98,14 @@ export default function PauseMenu() {
         </section>
 
         <section className="pause-section">
+          <h3>Défis du jour</h3>
+          <button type="button" className="btn btn--ghost pause-map-btn" onClick={() => setShowChallenges(true)}>
+            Voir le défi du jour
+          </button>
+          <p className="pause-hint">Un défi par jour, renouvelé à minuit, avec une récompense en Royal Chips.</p>
+        </section>
+
+        <section className="pause-section">
           <h3>Commandes</h3>
           <ul className="pause-keys">
             {isTouch ? (
@@ -137,5 +149,23 @@ export default function PauseMenu() {
         </div>
       </div>
     </div>
+    {showChallenges && (
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pause-challenge-title">
+        <div className="modal__card modal__card--wide slot-modal">
+          <p className="modal__eyebrow">Royale Casino · Défis quotidiens</p>
+          <h2 id="pause-challenge-title" className="modal__title">
+            Défi du jour
+          </h2>
+          <div className="modal__rule" aria-hidden="true" />
+          <ChallengesPanel />
+          <div className="modal__actions">
+            <button type="button" className="btn btn--gold" onClick={() => setShowChallenges(false)}>
+              Fermer
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

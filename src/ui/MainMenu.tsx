@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { GAME_INFO } from '../config/settings';
 import { formatChips, useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 import { isCoarsePointer } from '../game/input/InputManager';
+import ChallengesPanel from './arcade/ChallengesPanel';
 
 interface MainMenuProps {
   ready: boolean;
@@ -12,6 +14,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const progress = useGameStore((s) => s.loadingProgress);
   const label = useGameStore((s) => s.loadingLabel);
   const balance = useWallet((s) => s.balance);
+  const [showChallenges, setShowChallenges] = useState(false);
 
   const play = () => {
     if (!ready) return;
@@ -61,6 +64,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
           >
             Plan du casino
           </button>
+          <button type="button" className="btn btn--ghost" onClick={() => setShowChallenges(true)}>
+            Défis du jour
+          </button>
           <button
             type="button"
             className="btn btn--ghost"
@@ -81,6 +87,24 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </div>
         )}
       </main>
+
+      {showChallenges && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-challenge-title">
+          <div className="modal__card modal__card--wide slot-modal">
+            <p className="modal__eyebrow">Royale Casino · Défis quotidiens</p>
+            <h2 id="menu-challenge-title" className="modal__title">
+              Défi du jour
+            </h2>
+            <div className="modal__rule" aria-hidden="true" />
+            <ChallengesPanel />
+            <div className="modal__actions">
+              <button type="button" className="btn btn--gold" onClick={() => setShowChallenges(false)}>
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer className="menu__footer">
         <p>
