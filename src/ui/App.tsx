@@ -7,6 +7,7 @@ import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
 import { useSlotStore } from '../slots/slotStore';
+import { useTableStore } from '../games/tableStore';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
@@ -14,6 +15,7 @@ import MapModal from './MapModal';
 import PauseMenu from './PauseMenu';
 import Phase4Modal from './Phase4Modal';
 import SlotGame from './slot/SlotGame';
+import TableGame from './table/TableGame';
 import TouchControls from './TouchControls';
 
 export default function App() {
@@ -27,6 +29,7 @@ export default function App() {
   const isTouch = useGameStore((s) => s.isTouch);
   const error = useGameStore((s) => s.error);
   const inMachine = useSlotStore((s) => s.machineId !== null);
+  const inTable = useTableStore((s) => s.tableId !== null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -58,6 +61,9 @@ export default function App() {
             enterMachine: (id: string) => useSlotStore.getState().enterMachine(id),
             spin: () => useSlotStore.getState().spin(),
             leave: () => useSlotStore.getState().leaveMachine(),
+            table: () => useTableStore.getState(),
+            enterTable: (id: string) => useTableStore.getState().enterTable(id),
+            leaveTable: () => useTableStore.getState().leaveTable(),
           };
         }
         setGameReady(true);
@@ -104,7 +110,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}`}>
+    <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}${inTable ? ' app--table' : ''}`}>
       <canvas ref={canvasRef} className="viewport" aria-label="Vue 3D du casino" />
 
       {error && (
@@ -137,6 +143,8 @@ export default function App() {
         <>
           {inMachine ? (
             <SlotGame />
+          ) : inTable ? (
+            <TableGame />
           ) : (
             <>
               <Hud />

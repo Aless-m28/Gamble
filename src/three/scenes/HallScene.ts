@@ -3,6 +3,7 @@ import type { QualityPreset } from '../../config/settings';
 import { ROOM_LIST, getZoneAt } from '../../data/rooms';
 import { NpcSystem } from '../models/Npc';
 import type { SlotMachine } from '../models/SlotMachine';
+import { TableGames3D } from '../models/TableGames3D';
 import type { AABB } from '../../game/systems/CollisionSystem';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SceneKit } from './rooms/kit';
@@ -50,7 +51,7 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
 
   // ---------------------------------------------------------------- SALLES
   const roomGroups: RoomGroup[] = [];
-  const roulettes: Array<{ rotor: THREE.Object3D; ball: THREE.Object3D; speed: number }> = [];
+  const roulettes: Array<{ rotor: THREE.Object3D; ball: THREE.Object3D; speed: number; tableId?: string; group?: THREE.Group; wheel?: THREE.Group; radius?: number }> = [];
   const fountains: Array<{ water: THREE.Object3D; jet: THREE.Object3D }> = [];
   for (const room of ROOM_LIST) {
     const group = new THREE.Group();
@@ -63,6 +64,17 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
     fountains.push(...kit.fountains);
     roomGroups.push({ id: room.id, group });
   }
+
+  // ---------------------------------------------------------------- JEUX DE TABLE (Phase 4a)
+  const tableGames = new TableGames3D(roulettes);
+  root.add(tableGames.group);
+  tableGames.findTableRoot = (tableId: string) => {
+    let found: THREE.Object3D | null = null;
+    root.traverse((obj) => {
+      if (!found && obj.userData && obj.userData.tableId === tableId) found = obj;
+    });
+    return found;
+  };
 
   // ---------------------------------------------------------------- PNJ
   const npcKit = new SceneKit({ ...shared, root });
@@ -93,13 +105,16 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
     if (playerX !== undefined && playerZ !== undefined) updateVisibility(playerX, playerZ);
     for (const m of machines) m.update(dt, elapsed);
     // Roues de roulette : le rotor tourne, la bille orbite en sens inverse.
+    // La roulette de la table active est pilotée par TableGames3D (jeu en cours).
     for (let i = 0; i < roulettes.length; i++) {
       const r = roulettes[i]!;
+      if (tableGames.handlesRoulette(r.tableId)) continue;
       r.rotor.rotation.y += dt * r.speed * (i % 2 === 0 ? 1 : -1);
       const a = elapsed * (1.7 + i * 0.2);
       r.ball.position.x = Math.cos(a) * 0.4;
       r.ball.position.z = Math.sin(a) * 0.4;
     }
+    tableGames.update(dt);
     // Fontaine : le jet pulse et l'eau ondule.
     for (let i = 0; i < fountains.length; i++) {
       const f = fountains[i]!;
@@ -115,11 +130,12 @@ export function buildHall(mats: MaterialLibrary, renderer: THREE.WebGLRenderer, 
   };
 
   const dispose = () => {
+    tableGames.dispose();
     for (const m of machines) m.dispose();
     for (const e of extras) e.dispose();
     for (const g of geos) g.dispose();
     root.clear();
   };
 
-  return { root, obstacles, interactables, machines, update, dispose };
+  return { root, obstacles, interactables, machines, tableGames, roulettes, update, dispose };
 }

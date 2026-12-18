@@ -12,7 +12,7 @@ import {
   zoneName,
   type RoomDef,
 } from '../rooms';
-import { TABLE_LIST, tablePromptLabel, tablesInRoom } from '../tables';
+import { isPlayableTable, playableKind, TABLE_LIST, tablePromptLabel, tablesInRoom } from '../tables';
 
 const ROOM_IDS: RoomDef['id'][] = [
   'hall',
@@ -89,7 +89,6 @@ describe('données des salles', () => {
       expect(x - width / 2, room.id).toBeGreaterThan(room.bounds.minX + 0.5);
       expect(x + width / 2, room.id).toBeLessThan(room.bounds.maxX - 0.5);
       const p = doorCorridorPoint(room);
-      // La porte est sur la frontière : on vérifie juste côté couloir.
       const inCorridor = p.z + (room.door.side === 'north' ? 0.2 : -0.2);
       expect(getZoneAt(p.x, inCorridor), room.id).toBe('corridor');
     }
@@ -109,12 +108,11 @@ describe('données des salles', () => {
 
   it('le point d’apparition est dans la salle, près de la porte et regarde vers l’intérieur', () => {
     for (const room of ROOM_LIST) {
-      if (room.id === 'hall') continue; // Le hall garde son apparition historique, loin de la porte.
+      if (room.id === 'hall') continue;
       const { x, z, yaw } = room.spawn;
       expect(inside(room, x, z, 1.0), room.id).toBe(true);
       const distToDoor = Math.hypot(x - room.door.x, z - (room.door.side === 'north' ? room.bounds.maxZ : room.bounds.minZ));
       expect(distToDoor, room.id).toBeLessThanOrEqual(4);
-      // Direction du regard : forward = (-sin yaw, -cos yaw).
       const dirZ = -Math.cos(yaw);
       const intoRoom = room.door.side === 'north' ? dirZ < -0.5 : dirZ > 0.5;
       expect(intoRoom, room.id).toBe(true);
@@ -183,7 +181,6 @@ describe('données des machines dans la salle des machines', () => {
 
   it('chaque machine fait face à l’intérieur de la salle', () => {
     for (const p of SLOT_ROOM_PLACEMENTS) {
-      // La face avant de la machine pointe vers (sin ry, cos ry).
       const front = { x: Math.sin(p.rotationY), z: Math.cos(p.rotationY) };
       const toCenter = { x: -20 - p.position[0], z: -15 - p.position[1] };
       expect(front.x * toCenter.x + front.z * toCenter.z, p.id).toBeGreaterThan(0);
@@ -235,11 +232,26 @@ describe('données des tables et objets interactifs', () => {
     }
   });
 
-  it('l’invite annonce le nom, la règle et la Phase 4', () => {
-    const table = tablesInRoom('roulette')[0]!;
+  it('les tables encore fermées annoncent le nom, la règle et la Phase 4', () => {
+    const table = tablesInRoom('poker')[0]!;
     const label = tablePromptLabel(table);
     expect(label).toContain(table.name);
     expect(label).toContain(table.rules);
     expect(label).toContain('Phase 4');
+  });
+
+  it('les tables jouables (roulette, blackjack, baccarat) ouvrent le jeu', () => {
+    for (const room of ['roulette', 'blackjack', 'vip'] as const) {
+      for (const table of tablesInRoom(room)) {
+        expect(isPlayableTable(table), table.id).toBe(true);
+        expect(playableKind(table), table.id).not.toBeNull();
+        const label = tablePromptLabel(table);
+        expect(label, table.id).toContain('Jouer');
+        expect(label, table.id).not.toContain('Phase 4');
+      }
+    }
+    for (const table of [...tablesInRoom('poker'), ...tablesInRoom('craps')]) {
+      expect(isPlayableTable(table), table.id).toBe(false);
+    }
   });
 });
