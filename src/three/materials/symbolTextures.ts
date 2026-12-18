@@ -7,7 +7,7 @@ import type { SymbolArt } from '../../slots/types';
  * Chaque tuile est ensuite plaquée sur un segment de cylindre du rouleau 3D.
  */
 
-const SIZE = 512;
+const SIZE = 256;
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   ctx.beginPath();
@@ -374,7 +374,7 @@ function drawArtDetails(ctx: CanvasRenderingContext2D, art: SymbolArt, cx: numbe
   ctx.restore();
 }
 
-/** Crée la texture carrée (512×512) d'une tuile de symbole. */
+/** Crée la texture carrée (256×256) d'une tuile de symbole. */
 export function createSymbolTileTexture(art: SymbolArt, color: string, glow: string, accent: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
@@ -489,6 +489,43 @@ export function createSymbolTileTexture(art: SymbolArt, color: string, glow: str
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.needsUpdate = true;
   return tex;
+}
+
+/**
+ * Atlas horizontal des symboles d'une machine : une colonne par symbole.
+ * Les trois rouleaux partagent ainsi une seule texture et un seul matériau,
+ * ce qui permet de fusionner chaque rouleau en un seul maillage (1 draw call).
+ */
+export interface SymbolStripAtlas {
+  texture: THREE.CanvasTexture;
+  indexById: Map<string, number>;
+  count: number;
+}
+
+export function createSymbolStripAtlas(
+  symbols: ReadonlyArray<{ id: string; art: SymbolArt; color: string; glow: string }>,
+  accent: string,
+): SymbolStripAtlas {
+  const count = Math.max(1, symbols.length);
+  const canvas = document.createElement('canvas');
+  canvas.width = SIZE * count;
+  canvas.height = SIZE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D indisponible');
+  const indexById = new Map<string, number>();
+  symbols.forEach((sym, i) => {
+    indexById.set(sym.id, i);
+    const tile = createSymbolTileTexture(sym.art, sym.color, sym.glow, accent);
+    ctx.drawImage(tile.image as CanvasImageSource, i * SIZE, 0);
+    tile.dispose();
+  });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return { texture, indexById, count };
 }
 
 function parseHex(hex: string): [number, number, number] {
