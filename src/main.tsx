@@ -6,6 +6,7 @@ import './styles/menu.css';
 import './styles/hud.css';
 import './styles/touch.css';
 import './styles/slot.css';
+import './styles/phase3.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Élément #root introuvable');

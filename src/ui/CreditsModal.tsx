@@ -37,9 +37,9 @@ export default function CreditsModal() {
           </div>
         </dl>
         <p className="modal__note">
-          Phase 2 — La machine à sous « Classic Slots » est jouable de bout en bout dans le hall : rouleaux 3D,
-          cinq lignes de paiement, mises, gains, jackpot progressif et historique. D’autres machines et activités
-          arrivent dans les phases suivantes. Aucun achat, aucun gain réel.
+          Phase 3 — Le casino compte 10 salles reliées par l’Avenue Royale : hall, salle des machines à sous
+          (10 machines jouables avec jackpot progressif), blackjack, poker, roulette, craps, tournois, salon VIP, bar
+          et espace social. Les jeux de table arrivent à la Phase 4. Aucun achat, aucun gain réel.
         </p>
         <div className="modal__actions">
           <button type="button" className="btn btn--gold" onClick={close}>

@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import { detectDefaultQuality, isTouchDevice, type QualityLevel } from '../config/settings';
+import type { RoomZone } from '../data/rooms';
+import type { TableInfo } from '../three/scenes/rooms/types';
 
 export type Screen = 'menu' | 'playing';
-export type PanelId = 'credits' | 'pause' | null;
+export type PanelId = 'credits' | 'pause' | 'map' | null;
 
 export interface InteractionPrompt {
   id: string;
@@ -21,6 +23,10 @@ export interface GameUiState {
   isTouch: boolean;
   pointerLocked: boolean;
   error: string | null;
+  /** Salle (ou couloir) où se trouve le joueur. */
+  room: RoomZone | null;
+  /** Fiche d'une table / objet dont le jeu arrive à la Phase 4. */
+  phase4: TableInfo | null;
 
   // actions
   setScreen: (screen: Screen) => void;
@@ -35,12 +41,15 @@ export interface GameUiState {
   setPointerLocked: (locked: boolean) => void;
   setError: (error: string | null) => void;
   startGameLoading: () => void;
+  setRoom: (room: RoomZone | null) => void;
+  openPhase4: (info: TableInfo) => void;
+  closePhase4: () => void;
 }
 
 export const useGameStore = create<GameUiState>((set, get) => ({
   screen: 'menu',
   loadingProgress: 0,
-  loadingLabel: 'Préparation du hall…',
+  loadingLabel: 'Préparation du casino…',
   paused: false,
   panel: null,
   prompt: null,
@@ -48,16 +57,18 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   isTouch: isTouchDevice(),
   pointerLocked: false,
   error: null,
+  room: null,
+  phase4: null,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
       // La pause n'ouvre le menu que si aucun panneau n'est déjà ouvert.
-      panel: paused ? (s.panel === 'credits' ? s.panel : 'pause') : null,
+      panel: paused ? (s.panel === 'credits' || s.panel === 'map' ? s.panel : 'pause') : null,
     })),
   openPanel: (panel) => set({ panel, paused: panel !== null }),
   closePanel: () => set({ panel: null, paused: false }),
@@ -69,5 +80,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setQuality: (quality) => set({ quality }),
   setPointerLocked: (pointerLocked) => set({ pointerLocked }),
   setError: (error) => set({ error }),
-  startGameLoading: () => set({ loadingProgress: 0, loadingLabel: 'Préparation du hall…' }),
+  startGameLoading: () => set({ loadingProgress: 0, loadingLabel: 'Préparation du casino…' }),
+  setRoom: (room) => set({ room }),
+  openPhase4: (phase4) => set({ phase4, paused: true }),
+  closePhase4: () => set({ phase4: null, paused: false }),
 }));
