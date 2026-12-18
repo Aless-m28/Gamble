@@ -8,6 +8,7 @@ import './styles/touch.css';
 import './styles/slot.css';
 import './styles/tables.css';
 import './styles/tables-4b.css';
+import './styles/arcade.css';
 import './styles/phase3.css';
 
 const container = document.getElementById('root');

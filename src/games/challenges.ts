@@ -1,154 +1,125 @@
-import { KENO_DRAWS, KENO_NUMBERS, kenoProbability } from './keno';
+import type { StorageLike } from '../economy/walletPersistence';
 
 /**
- * Défis quotidiens (Phase 4c) : un défi par jour civil local, renouvelé à minuit.
- * Le défi est choisi de façon déterministe à partir du numéro de jour ; la progression
- * est enregistrée dans localStorage par jour et la récompense est versée en Royal Chips.
+ * Défis quotidiens (Phase 4c) : un défi par jour (choisi dans une liste fixe selon la date),
+ * progression sauvegardée par jour dans localStorage, renouvelé à minuit (heure locale).
  */
-export type ChallengeMetric =
-  | 'slots-win'
-  | 'roulette-rounds'
-  | 'baccarat-rounds'
-  | 'cashout-win'
-  | 'craps-win'
-  | 'bj-hands'
-  | 'poker-hands'
-  | 'sicbo-rounds';
+export const CHALLENGE_STORAGE_KEY = 'royale-casino:v2:challenges';
+
+export type ChallengeMode = 'count' | 'sum' | 'best';
 
 export interface ChallengeDef {
   id: string;
   title: string;
-  description: string;
-  metric: ChallengeMetric;
+  /** Événement qui fait progresser le défi. */
+  key: string;
+  mode: ChallengeMode;
   target: number;
   reward: number;
-  /** Clé stable pour lier la progression au défi du jour. */
-  rewardKind: 'chips';
 }
 
-export const CHALLENGE_DEFS: readonly ChallengeDef[] = [
-  {
-    id: 'slots-lucky',
-    title: 'Machine chanceuse',
-    description: 'Gagnez 100 RC sur les machines à sous (une seule manche gagnante suffit).',
-    metric: 'slots-win',
-    target: 100,
-    reward: 150,
-    rewardKind: 'chips',
-  },
-  {
-    id: 'roulette-wheel',
-    title: 'Coup de roulette',
-    description: 'Jouez 2 tours de roulette.',
-    metric: 'roulette-rounds',
-    target: 2,
-    reward: 100,
-    rewardKind: 'chips',
-  },
-  {
-    id: 'baccarat-duel',
-    title: 'Duel de baccarat',
-    description: 'Jouez 2 manches de baccarat.',
-    metric: 'baccarat-rounds',
-    target: 2,
-    reward: 100,
-    rewardKind: 'chips',
-  },
-  {
-    id: 'cashout-crazy',
-    title: 'Cash out',
-    description: 'Gagnez 150 RC sur les machines à sous et encaissez le gain.',
-    metric: 'cashout-win',
-    target: 150,
-    reward: 200,
-    rewardKind: 'chips',
-  },
-  {
-    id: 'craps-lucky',
-    title: 'Dés chanceux',
-    description: 'Réussissez 2 lancers gagnants au craps.',
-    metric: 'craps-win',
-    target: 2,
-    reward: 150,
-    rewardKind: 'chips',
-  },
-  {
-    id: 'blackjack-hands',
-    title: 'Bras de blackjack',
-    description: 'Jouez 5 mains de blackjack.',
-    metric: 'bj-hands',
-    target: 5,
-    reward: 150,
-    rewardKind: 'chips',
-  },
-  {
-    id: 'poker-hands',
-    title: 'Table de poker',
-    description: 'Jouez 3 mains de poker Texas Hold’em.',
-    metric: 'poker-hands',
-    target: 3,
-    reward: 200,
-    rewardKind: 'chips',
-  },
-  {
-    id: 'sicbo-throw',
-    title: 'Lancer sic bo',
-    description: 'Jouez 2 manches de sic bo.',
-    metric: 'sicbo-rounds',
-    target: 2,
-    reward: 100,
-    rewardKind: 'chips',
-  },
+export const CHALLENGE_POOL: readonly ChallengeDef[] = [
+  { id: 'slots-win', title: 'Gagner 200 RC aux machines à sous', key: 'slots-win', mode: 'sum', target: 200, reward: 200 },
+  { id: 'bj-hands', title: 'Jouer 4 mains de blackjack', key: 'bj-hand', mode: 'count', target: 4, reward: 150 },
+  { id: 'roulette-rounds', title: 'Jouer 3 tours de roulette', key: 'roulette-round', mode: 'count', target: 3, reward: 150 },
+  { id: 'keno-3', title: 'Trouver au moins 3 numéros sur un tirage Keno', key: 'keno-hits', mode: 'best', target: 3, reward: 200 },
+  { id: 'craps-win', title: 'Gagner 2 lancers au craps', key: 'craps-win', mode: 'count', target: 2, reward: 200 },
+  { id: 'wheel-spins', title: 'Jouer 2 tours de roue de la fortune', key: 'wheel-spin', mode: 'count', target: 2, reward: 150 },
+  { id: 'poker-hands', title: 'Jouer 2 mains de poker', key: 'poker-hand', mode: 'count', target: 2, reward: 200 },
+  { id: 'highcard-win', title: 'Gagner 2 duels de High Card', key: 'highcard-win', mode: 'count', target: 2, reward: 150 },
+  { id: 'sicbo-win', title: 'Gagner 2 lancers au Sic Bo', key: 'sicbo-win', mode: 'count', target: 2, reward: 150 },
+  { id: 'precision-good', title: 'Réussir 2 mini-jeux de précision', key: 'precision-win', mode: 'count', target: 2, reward: 150 },
+  { id: 'lottery-ticket', title: 'Acheter un ticket de loterie virtuelle', key: 'lottery-ticket', mode: 'count', target: 1, reward: 100 },
+  { id: 'baccarat-rounds', title: 'Jouer 2 tours de baccarat', key: 'baccarat-round', mode: 'count', target: 2, reward: 150 },
 ];
 
-export const DAILY_CHALLENGE_COUNT = CHALLENGE_DEFS.length;
+/** Clé locale du jour : AAAA-MM-JJ (heure locale du joueur). */
+export function dateKey(at: number): string {
+  const d = new Date(at);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
-/** Numéro du jour civil local depuis l'époque (1er janvier 1970 = jour 0). */
-export function dayNumber(at: number = Date.now()): number {
+/** Numéro de jour calendaire local (pour choisir le défi). */
+export function dayNumber(at: number): number {
   const d = new Date(at);
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
 }
 
-/** Horodatage (ms) du prochain minuit local après `at`. */
-export function nextMidnight(at: number = Date.now()): number {
+/** Défi du jour (déterministe pour une date donnée). */
+export function dailyChallenge(at: number): ChallengeDef {
+  const idx = ((dayNumber(at) % CHALLENGE_POOL.length) + CHALLENGE_POOL.length) % CHALLENGE_POOL.length;
+  return CHALLENGE_POOL[idx]!;
+}
+
+export interface ChallengeState {
+  day: string;
+  progress: number;
+  claimed: boolean;
+}
+
+export function defaultChallengeState(at: number): ChallengeState {
+  return { day: dateKey(at), progress: 0, claimed: false };
+}
+
+export function sanitizeChallengeState(raw: unknown, at: number): ChallengeState {
+  const base = defaultChallengeState(at);
+  if (!raw || typeof raw !== 'object') return base;
+  const d = raw as Record<string, unknown>;
+  if (d.day !== base.day) return base;
+  const def = dailyChallenge(at);
+  const progress = typeof d.progress === 'number' && Number.isFinite(d.progress) ? Math.max(0, Math.min(def.target, d.progress)) : 0;
+  return { day: base.day, progress, claimed: d.claimed === true && progress >= def.target };
+}
+
+/** Ajoute de la progression pour l'événement `key` (ignore les autres jours et les défis terminés). */
+export function applyChallengeEvent(state: ChallengeState, at: number, key: string, value: number): ChallengeState {
+  const fresh = state.day === dateKey(at) ? state : defaultChallengeState(at);
+  const def = dailyChallenge(at);
+  if (def.key !== key) return fresh;
+  const amount = Math.max(0, Number.isFinite(value) ? value : 0);
+  if (amount <= 0) return fresh;
+  let progress: number;
+  if (def.mode === 'count') progress = fresh.progress + 1;
+  else if (def.mode === 'sum') progress = fresh.progress + amount;
+  else progress = Math.max(fresh.progress, amount);
+  return { day: fresh.day, progress: Math.min(def.target, progress), claimed: fresh.claimed };
+}
+
+export function isChallengeComplete(state: ChallengeState, at: number): boolean {
+  if (state.day !== dateKey(at)) return false;
+  return state.progress >= dailyChallenge(at).target;
+}
+
+export function msUntilMidnight(at: number): number {
   const d = new Date(at);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 0, 0).getTime();
+  return Math.max(0, next - at);
 }
 
-export function dailyChallenge(at: number = Date.now()): ChallengeDef {
-  const day = dayNumber(at);
-  const idx = ((day % DAILY_CHALLENGE_COUNT) + DAILY_CHALLENGE_COUNT) % DAILY_CHALLENGE_COUNT;
-  return CHALLENGE_DEFS[idx]!;
+export function loadChallengeState(storage: StorageLike | null, at: number): ChallengeState {
+  if (!storage) return defaultChallengeState(at);
+  try {
+    const raw = storage.getItem(CHALLENGE_STORAGE_KEY);
+    if (!raw) return defaultChallengeState(at);
+    return sanitizeChallengeState(JSON.parse(raw) as unknown, at);
+  } catch {
+    return defaultChallengeState(at);
+  }
 }
 
-export function formatCountdown(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return `${String(h).padStart(2, '0')} h ${String(m).padStart(2, '0')} min ${String(sec).padStart(2, '0')} s`;
+export function saveChallengeState(storage: StorageLike | null, state: ChallengeState): void {
+  if (!storage) return;
+  try {
+    storage.setItem(CHALLENGE_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Stockage indisponible : l'état reste en mémoire.
+  }
 }
 
-/**
- * Progression à enregistrer pour une partie : ne s'applique que si la métrique correspond au défi du jour.
- * Retourne la nouvelle progression (bornée à la cible).
- */
-export function addChallengeProgress(
-  def: ChallengeDef,
-  current: number,
-  metric: ChallengeMetric,
-  value: number,
-): number {
-  if (def.metric !== metric) return current;
-  return Math.max(0, Math.min(def.target, current + Math.max(0, value)));
-}
-
-// Référence aux constantes Keno : le défi « 3 numéros au Keno » est couvert par les statistiques du jeu.
-void KENO_DRAWS;
-void KENO_NUMBERS;
-void kenoProbability;
-
-export const CHALLENGE_RULES =
-  'Un défi par jour, renouvelé à minuit (heure locale). Le défi du jour est le même pour tous et déterminé par la date : ' +
-  'progressez en jouant normalement aux jeux du casino. Une fois l’objectif atteint, réclamez la récompense en Royal Chips ' +
-  'depuis le menu, le menu pause ou le stand Défis du jour. La progression et la récompense sont sauvegardées par jour.';
+export const CHALLENGES_RULES =
+  'Un nouveau défi chaque jour (renouvelé à minuit, heure locale). Sa progression se remplit automatiquement en jouant aux jeux concernés. ' +
+  'Une fois l’objectif atteint, réclamez la récompense en Royal Chips : elle est créditée une seule fois par défi. ' +
+  'La progression et la réclamation sont sauvegardées dans ce navigateur.';

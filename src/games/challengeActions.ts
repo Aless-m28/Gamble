@@ -1,23 +1,27 @@
-import { dailyChallenge, dayNumber } from './challenges';
+import { audio } from '../audio';
+import { useWallet } from '../economy/walletStore';
+import { dailyChallenge } from './challenges';
 import { useChallengesStore } from './challengeStore';
-import { useWalletStore } from '../economy/walletStore';
 
 /**
- * Réclame la récompense du défi du jour (si terminé et non encore réclamé).
- * Le versement passe par le portefeuille Royal Chips, avec une entrée d'historique « challenge ».
+ * Réclame la récompense du défi du jour et la crédite en Royal Chips.
+ * Renvoie le montant crédité (0 si le défi n'est pas terminé ou déjà réclamé).
  */
-export function claimDailyChallenge(at: number = Date.now()): { ok: boolean; reward: number } {
-  const store = useChallengesStore.getState();
-  const day = dayNumber(at);
-  store.tick(at);
-  const state = useChallengesStore.getState();
-  const def = dailyChallenge(at);
-  const progress = Math.max(0, Math.min(def.target, state.progress));
-  if (state.day !== day || state.id !== def.id || progress < def.target || state.claimed) {
-    return { ok: false, reward: 0 };
+export function claimDailyChallenge(): number {
+  const reward = useChallengesStore.getState().claim();
+  if (reward <= 0) {
+    audio.error();
+    return 0;
   }
-  const ok = store.claim(def.id, day);
-  if (!ok) return { ok: false, reward: 0 };
-  useWalletStore.getState().settleTableRound('challenge', 'daily-challenge', 'Défi du jour', def.reward, def.reward);
-  return { ok: true, reward: def.reward };
+  const def = dailyChallenge(Date.now());
+  useWallet.getState().settleTableRound({
+    game: 'challenge',
+    tableId: 'daily-challenge',
+    tableName: 'Défi du jour',
+    detail: `Défi réussi : ${def.title}`,
+    staked: 0,
+    returned: reward,
+  });
+  audio.winSmall();
+  return reward;
 }
