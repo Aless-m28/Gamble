@@ -3,6 +3,7 @@ import { audio } from '../../audio';
 import { browserStorage, type StorageLike } from '../../economy/walletPersistence';
 import { useWallet } from '../../economy/walletStore';
 import { useProfile } from '../../progression/profileStore';
+import { shopItem } from '../../progression/catalog';
 import { usePolish } from '../../polish/polishStore';
 import {
   playBaccaratBanque, playCascade, playDoubleExposure, playKrakenDice, playRouletteFr, playWar, makeDeck, seasonProgress, seasonTier, claimableSeasonRewards,
@@ -78,6 +79,12 @@ export const useP12 = create<P12State>((set, get) => {
       if (!reward || xp < reward.xp || get().seasonClaimed.includes(tier)) return { ok: false };
       if (reward.kind === 'chips' && reward.value > 0) useWallet.getState().creditChips(reward.value, `Saison 2 · palier ${tier}`, 'reward');
       persist({ seasonClaimed: [...get().seasonClaimed, tier], cosmetics: reward.cosmetic ? [...get().cosmetics, reward.cosmetic] : get().cosmetics });
+      // Phase 14 : les cosmétiques de la Saison 2 (tapis Nébuleuse, émote Comète, effet Tempête du Kraken)
+      // rejoignent l'inventaire du profil et sont équipés aussitôt pour apparaître dans les salles 3D.
+      if (reward.cosmetic && shopItem(reward.cosmetic)) {
+        useProfile.getState().grantItem(reward.cosmetic);
+        useProfile.getState().equipLocal(reward.cosmetic);
+      }
       audio.notify('reward');
       return { ok: true, cosmetic: reward.cosmetic, chips: reward.kind === 'chips' ? reward.value : undefined };
     },

@@ -1,5 +1,5 @@
 /**
- * Album de cartes à collectionner (Phase bonus 9) : 24 cartes réparties en
+ * Album de cartes à collectionner (Phase bonus 9, étendu Phase 14) : 26 cartes réparties en
  * 4 raretés, gagnées par les activités (parties, bonus, tournois, roue) et les
  * coffres. Les doublons sont convertis en fragments. Compléter une rareté ou
  * l’album entier donne une récompense réelle (Royal Chips virtuels, titre, XP).
@@ -47,11 +47,13 @@ const RAW: Array<[string, CardRarity, string, string]> = [
   ['card-sphinx', 'rare', 'Sphinx d’Égypte', '🐫'],
   ['card-wheel', 'rare', 'Roue de la fortune', '🎡'],
   ['card-pirate', 'rare', 'Coffre du pirate', '🏴‍☠️'],
+  ['card-kraken-coin', 'rare', 'Écu du Kraken', '🐙'],
   ['card-dragon', 'epic', 'Dragon de Vegas', '🐉'],
   ['card-galaxy', 'epic', 'Nébuleuse Royale', '🌌'],
   ['card-bingo', 'epic', 'Boule 75', '🎱'],
   ['card-tiger', 'epic', 'Tigre de jade', '🐯'],
   ['card-mermaid', 'epic', 'Reine de l’Atlantide', '🧜‍♀️'],
+  ['card-nebula-comet', 'epic', 'Comète Nébuleuse', '☄️'],
   ['card-joker', 'legendary', 'Joker de minuit', '🃏'],
   ['card-royal-flush', 'legendary', 'Quinte Royale', '♛'],
 ];
@@ -161,10 +163,10 @@ export interface CompletionReward {
 
 export const COMPLETION_REWARDS: readonly CompletionReward[] = [
   { key: 'album-common', label: 'Les 10 cartes communes', rc: 250, passXp: 60 },
-  { key: 'album-rare', label: 'Les 7 cartes rares', rc: 500, passXp: 120 },
-  { key: 'album-epic', label: 'Les 5 cartes épiques', rc: 1000, passXp: 200 },
+  { key: 'album-rare', label: 'Les 8 cartes rares', rc: 500, passXp: 120 },
+  { key: 'album-epic', label: 'Les 6 cartes épiques', rc: 1000, passXp: 200 },
   { key: 'album-legendary', label: 'Les 2 cartes légendaires', rc: 2500, item: 'title-collector', passXp: 300 },
-  { key: 'album-all', label: 'Album complet (24 cartes)', rc: 5000, item: 'title-collector', passXp: 500 },
+  { key: 'album-all', label: 'Album complet (26 cartes)', rc: 5000, item: 'title-collector', passXp: 500 },
 ];
 
 export function rarityComplete(album: AlbumPersisted, rarity: CardRarity): boolean {
