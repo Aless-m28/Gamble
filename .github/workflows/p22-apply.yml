@@ -2,7 +2,7 @@ name: p22-apply
 on:
   push:
     paths:
-      - '.github/p22-apply.flag'
+      - '.github/p22-apply-diag.flag'
 permissions:
   contents: write
 jobs:
@@ -13,14 +13,31 @@ jobs:
         with:
           fetch-depth: 0
       - name: Apply Phase 22 archive
+        id: apply
+        continue-on-error: true
         run: |
-          set -euo pipefail
-          curl -fL "https://tmpfiles.org/dl/1797705774.7153ae3d04878db5/wFAbsmTduUvV/p22-code.tar.xz" -o /tmp/p22.tar.xz
-          echo "0d13cb7b2575e53f313f6250d8349bcd6ce857e4931bae8d9fffee46400c1341  /tmp/p22.tar.xz" | sha256sum -c -
-          tar -xJf /tmp/p22.tar.xz
-          git rm --ignore-unmatch .github/workflows/p22-apply.yml .github/p22-apply.flag
+          {
+            set -x
+            curl -fL "https://tmpfiles.org/dl/1797705774.7153ae3d04878db5/wFAbsmTduUvV/p22-code.tar.xz" -o /tmp/p22.tar.xz
+            ls -la /tmp/p22.tar.xz
+            sha256sum /tmp/p22.tar.xz
+            echo "0d13cb7b2575e53f313f6250d8349bcd6ce857e4931bae8d9fffee46400c1341  /tmp/p22.tar.xz" | sha256sum -c -
+            tar -xJf /tmp/p22.tar.xz
+            git rm --ignore-unmatch .github/workflows/p22-apply.yml .github/p22-apply.flag .github/p22-apply-diag.flag
+            git config user.name "Aless-m28"
+            git config user.email "aless-m28@users.noreply.github.com"
+            git add -A
+            git status --short | head -20
+            git commit -m "Phase 22 - Direction artistique minimaliste (code, tests, docs)"
+            git push origin HEAD:main
+          } > /tmp/diag.txt 2>&1
+      - name: Report failure
+        if: steps.apply.outcome == 'failure'
+        run: |
           git config user.name "Aless-m28"
           git config user.email "aless-m28@users.noreply.github.com"
-          git add -A
-          git commit -m "Phase 22 - Direction artistique minimaliste (code, tests, docs)"
-          git push origin HEAD:main
+          git checkout -b p22-diag-${{ github.run_id }}
+          cp /tmp/diag.txt diag.txt
+          git add -f diag.txt
+          git commit -m "diag p22"
+          git push origin HEAD
