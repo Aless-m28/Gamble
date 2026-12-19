@@ -2,6 +2,12 @@ import { create } from 'zustand';
 import { detectDefaultQuality, isTouchDevice, loadQualityMode, saveQualityMode, type QualityLevel, type QualityMode } from '../config/settings';
 import type { RoomZone } from '../data/rooms';
 import type { TableInfo } from '../three/scenes/rooms/types';
+import type { P12GameId } from '../games/p12/games';
+
+export interface P12OpenState {
+  game: P12GameId;
+  tableId?: string;
+}
 
 export type Screen = 'menu' | 'playing';
 export type PanelId =
@@ -34,6 +40,8 @@ export interface GameUiState {
   room: RoomZone | null;
   /** Fiche d'une table / objet dont le jeu arrive à la Phase 4. */
   phase4: TableInfo | null;
+  /** Table Phase 13 ouverte : jeu p12 affiché par-dessus la salle. */
+  p12: P12OpenState | null;
 
   // actions
   setScreen: (screen: Screen) => void;
@@ -55,6 +63,8 @@ export interface GameUiState {
   setRoom: (room: RoomZone | null) => void;
   openPhase4: (info: TableInfo) => void;
   closePhase4: () => void;
+  openP12: (game: P12GameId, tableId?: string) => void;
+  closeP12: () => void;
 }
 
 const initialQualityMode: QualityMode = loadQualityMode('auto');
@@ -76,11 +86,12 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   error: null,
   room: null,
   phase4: null,
+  p12: null,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -111,4 +122,6 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setRoom: (room) => set({ room }),
   openPhase4: (phase4) => set({ phase4, paused: true }),
   closePhase4: () => set({ phase4: null, paused: false }),
+  openP12: (game, tableId) => set({ p12: { game, tableId }, paused: true }),
+  closeP12: () => set({ p12: null, paused: false }),
 }));

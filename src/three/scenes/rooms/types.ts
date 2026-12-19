@@ -18,6 +18,8 @@ export interface Interactable {
   id: string;
   label: string;
   machineId?: string;
+  /** Présent pour les tables Phase 13 : ouvre le jeu p12 dans le hub par-dessus la salle. */
+  p12Game?: import('../../../games/p12/games').P12GameId;
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;
   gameId?: string;

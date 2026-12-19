@@ -94,6 +94,8 @@ const AMBIENCE_THEMES: Record<string, AmbienceTheme> = {
   vip: { pad: [103.83, 155.56, 207.65, 311.13], wave: 'sine', airHz: 320, gain: 0.36, events: [{ type: 'bell', freq: 1318.51 }, { type: 'glass', freq: 2200 }, { type: 'tone', freq: 415.3 }] },
   social: { pad: [130.81, 164.81, 196.0, 261.63], wave: 'sine', airHz: 440, gain: 0.4, events: [{ type: 'glass', freq: 1760 }, { type: 'tone', freq: 523.25 }, { type: 'glass', freq: 2093 }] },
   bar: { pad: [98.0, 146.83, 174.61, 233.08], wave: 'triangle', airHz: 500, gain: 0.44, events: [{ type: 'glass', freq: 1568 }, { type: 'glass', freq: 1864.66 }, { type: 'chip', freq: 2000 }, { type: 'tone', freq: 349.23 }] },
+  astral: { pad: [220, 330, 440, 660], wave: 'sine', airHz: 300, gain: 0.38, events: [{ type: 'bell', freq: 880 }, { type: 'tone', freq: 523.25 }, { type: 'hum', freq: 110 }] },
+  taverne: { pad: [146.8, 174.6, 220, 261.6], wave: 'triangle', airHz: 540, gain: 0.46, events: [{ type: 'glass', freq: 1480 }, { type: 'chip', freq: 2100 }, { type: 'tone', freq: 293.66 }, { type: 'hum', freq: 98 }] },
 };
 
 /** Thème d'ambiance d'une salle (repli : hall). */

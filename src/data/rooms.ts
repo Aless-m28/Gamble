@@ -1,5 +1,5 @@
 /**
- * Plan du Royale Casino (Phase 3) : données pures des 10 salles et du couloir central.
+ * Plan du Royale Casino : données pures des 12 salles (10 historiques + Astral et Taverne) et du couloir central.
  * Aucun import Three.js / React : utilisable par les tests, la carte du menu et la scène 3D.
  *
  * Repère : X vers l'est (droite), Z vers le sud (le joueur regarde vers -Z au départ).
@@ -18,7 +18,9 @@ export type RoomId =
   | 'tournaments'
   | 'vip'
   | 'bar'
-  | 'social';
+  | 'social'
+  | 'astral'
+  | 'taverne';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -48,13 +50,15 @@ export interface RoomDef {
   door: RoomDoor;
   /** Point d'arrivée (téléportation / entrée par la porte) et orientation du regard. */
   spawn: { x: number; z: number; yaw: number };
-  /** Emplacement sur la carte du menu (grille 7 colonnes × 3 rangées). */
+  /** Emplacement sur la carte du menu (grille 9 colonnes × 3 rangées). */
   map: { col: number; row: number; span: number };
+  /** Brume propre à la salle (Phase 13 : Salon Astral, Taverne du Pirate). */
+  fog?: { color: string; density: number };
 }
 
 export const BUILDING = {
   minX: -40,
-  maxX: 40,
+  maxX: 68,
   minZ: -27,
   maxZ: 22,
   roomHeight: 6.5,
@@ -67,7 +71,7 @@ export const CORRIDOR = {
   id: 'corridor' as const,
   name: 'Avenue Royale',
   minX: -40,
-  maxX: 40,
+  maxX: 68,
   minZ: -3,
   maxZ: 3,
 } as const;
@@ -183,6 +187,30 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 28, z: 5.5, yaw: Math.PI },
     map: { col: 5, row: 2, span: 2 },
   },
+  {
+    id: 'astral',
+    name: 'Salon Astral',
+    shortName: 'Astral',
+    tagline: 'Station orbitale, néons violets et gravité douce.',
+    accent: '#8f7bff',
+    bounds: { minX: 40, maxX: 54, minZ: -27, maxZ: -3 },
+    door: { x: 47, width: 4, side: 'north' },
+    spawn: { x: 47, z: -5.5, yaw: 0 },
+    map: { col: 7, row: 0, span: 1 },
+    fog: { color: '#080a1e', density: 0.024 },
+  },
+  {
+    id: 'taverne',
+    name: 'Taverne du Pirate',
+    shortName: 'Taverne',
+    tagline: 'Rhumerie enfumée, tonneaux et dés du Kraken.',
+    accent: '#ffb25e',
+    bounds: { minX: 54, maxX: 68, minZ: -27, maxZ: -3 },
+    door: { x: 61, width: 4, side: 'north' },
+    spawn: { x: 61, z: -5.5, yaw: 0 },
+    map: { col: 8, row: 0, span: 1 },
+    fog: { color: '#1a0f08', density: 0.022 },
+  },
 ];
 
 export const ROOM_MAP: Readonly<Record<RoomId, RoomDef>> = Object.fromEntries(
@@ -209,6 +237,12 @@ export function zoneName(zone: RoomZone): string {
 
 export function roomCenter(room: RoomDef): { x: number; z: number } {
   return { x: (room.bounds.minX + room.bounds.maxX) / 2, z: (room.bounds.minZ + room.bounds.maxZ) / 2 };
+}
+
+/** Destination de téléportation (plan du casino, outils de développement) : point d'arrivée de la salle. */
+export function teleportDestination(roomId: RoomId): { x: number; z: number; yaw: number } {
+  const spawn = getRoom(roomId).spawn;
+  return { x: spawn.x, z: spawn.z, yaw: spawn.yaw };
 }
 
 /** Point d'entrée par la porte, côté couloir (utilisé pour placer les enseignes et les PNJ). */

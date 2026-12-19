@@ -40,7 +40,7 @@ test('capture automatique : jeux non replayables, perte sans détail, cumul', ()
   assert.equal(r2.ok, true);
 });
 
-test('PWA : manifest installable et service worker avec les 40 GLB', () => {
+test('PWA : manifest installable et service worker avec les GLB (dont les 8 modèles p12)', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest', import.meta.url), 'utf8'));
   assert.equal(manifest.name, 'Royale Casino');
   assert.equal(manifest.display, 'standalone');
@@ -50,8 +50,8 @@ test('PWA : manifest installable et service worker avec les 40 GLB', () => {
   assert.ok(sizes.includes('192x192'));
   assert.ok(sizes.includes('512x512'));
   const sw = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('royale-casino-v11'));
-  assert.ok((sw.match(/\.\/models\/[a-z0-9_-]+\.glb/g) ?? []).length >= 40);
+  assert.ok(sw.includes('royale-casino-v13'));
+  assert.ok((sw.match(/\.\/models\/[a-z0-9_-]+\.glb/g) ?? []).length >= 48);
   assert.ok(sw.includes("req.mode === 'navigate'"));
   assert.ok(sw.includes('./draco/draco_decoder.wasm'));
 });

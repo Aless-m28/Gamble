@@ -38,6 +38,8 @@ export class SceneKit {
   readonly fountains: Array<{ water: THREE.Object3D; jet: THREE.Object3D }> = [];
   /** Machines à sous construites (remplies par la salle des machines). */
   readonly machines: SlotMachine[] = [];
+  /** Animations 3D propres aux salles (Phase 13 : roue, dés, rouleaux). */
+  readonly animations: Array<(dt: number, elapsed: number) => void> = [];
   /** Lumières du couloir (remplies par la structure, animées par la scène). */
   corridorLights: THREE.PointLight[] = [];
   /** Reflets au sol : affichés uniquement dans leur zone (économie de rendu). */
@@ -308,7 +310,7 @@ export class SceneKit {
   }
 
   /** Ajoute un point d'interaction (ancre monde) et l'enregistre. */
-  interactable(point: { id: string; label: string; machineId?: string; game?: Interactable['game']; gameId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
+  interactable(point: { id: string; label: string; machineId?: string; p12Game?: Interactable['p12Game']; game?: Interactable['game']; gameId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
     const anchor = new THREE.Object3D();
     anchor.position.set(x, y, z);
     this.root.add(anchor);
