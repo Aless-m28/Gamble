@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { audio } from '../../audio';
 import { browserStorage, type StorageLike } from '../../economy/walletPersistence';
-import { useWallet } from '../../economy/walletStore';
+import { bank } from '../../economy/bank';
 import { useProfile, totalXp } from '../../progression/profileStore';
 import { useBonusStore } from '../bonus/bonusStore';
 import { currentSeason, SEASON_1, type SeasonDef } from './season';
@@ -181,7 +181,7 @@ export const useMeta = create<MetaState>((set, get) => {
     let rc = 0;
     if (reward.kind === 'rc') {
       rc = reward.amount;
-      useWallet.getState().creditChips(reward.amount, `Battle pass : ${reward.label}`, 'reward');
+      bank().creditChips(reward.amount, `Battle pass : ${reward.label}`, 'reward');
     } else if (reward.kind === 'item') {
       patch = addOwned(patch, [reward.value]);
     } else if (reward.kind === 'fragment') {
@@ -319,7 +319,7 @@ export const useMeta = create<MetaState>((set, get) => {
 
     buyPremiumPass: () => {
       const s = get();
-      const w = useWallet.getState();
+      const w = bank();
       const res = buyPremium(s.pass, w.balance);
       if (!res.ok) return { ok: false, error: res.error, price: res.price };
       if (!w.spendChips(res.price, 'Battle pass premium — saison 1 (Royal Chips virtuels)')) return { ok: false, error: 'Solde insuffisant.', price: res.price };
@@ -334,7 +334,7 @@ export const useMeta = create<MetaState>((set, get) => {
       if (!check.ok) return { ok: false, error: check.error };
       const step = questStepDef(stepId)!;
       let patch: Partial<MetaPersisted> = { quest: { ...s.quest, claimed: [...s.quest.claimed, stepId] } };
-      if (step.reward.rc) useWallet.getState().creditChips(step.reward.rc, `Quête d’événement : ${step.label}`, 'reward');
+      if (step.reward.rc) bank().creditChips(step.reward.rc, `Quête d’événement : ${step.label}`, 'reward');
       if (step.reward.fragments) patch = { ...patch, album: { ...get().album, fragments: get().album.fragments + step.reward.fragments } };
       if (step.reward.passXp) {
         const base = get().pass;
@@ -355,14 +355,14 @@ export const useMeta = create<MetaState>((set, get) => {
       const res = canClaimJackpotBonus({ lastClaimDay: s.lastJackpotDay }, now);
       if (!res.ok) return { ok: false, error: res.error };
       persist({ lastJackpotDay: dayKeyLocal(now) });
-      useWallet.getState().creditChips(res.amount, 'Heures du jackpot : bonus quotidien', 'reward');
+      bank().creditChips(res.amount, 'Heures du jackpot : bonus quotidien', 'reward');
       pushToast({ kind: 'event', icon: '🔥', text: `Bonus des heures du jackpot : +${res.amount} RC` });
       return { ok: true, rc: res.amount };
     },
 
     buyShopItem: (itemId) => {
       const s = get();
-      const w = useWallet.getState();
+      const w = bank();
       const season = currentSeason();
       const res = buyMetaItem(s.ownedItems, w.balance, itemId, season);
       if (!res.ok) return { ok: false, error: res.error, price: res.price };
@@ -399,7 +399,7 @@ export const useMeta = create<MetaState>((set, get) => {
       const res = claimCompletion(s.album, key);
       if (!res.ok || !res.reward) return { ok: false, error: res.error };
       let patch: Partial<MetaPersisted> = { album: res.album };
-      if (res.reward.rc) useWallet.getState().creditChips(res.reward.rc, `Album : ${res.reward.label}`, 'reward');
+      if (res.reward.rc) bank().creditChips(res.reward.rc, `Album : ${res.reward.label}`, 'reward');
       if (res.reward.item) patch = addOwned(patch, [res.reward.item]);
       if (res.reward.passXp) patch = { ...patch, pass: { ...get().pass, xp: Math.min(30 * 150, get().pass.xp + res.reward.passXp) } };
       persist(patch);

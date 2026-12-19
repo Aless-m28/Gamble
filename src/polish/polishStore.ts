@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { browserStorage, type StorageLike } from '../economy/walletPersistence';
+import { useDemoLedger } from '../economy/demoLedger';
 import {
   boardEntriesForDemo, defaultDemo, defaultTutorial, DEMO_STORAGE_KEY, demoCredit, demoDebit, detectLanguage, normalizeFontSize,
   normalizeLang, normalizePerfMode, POLISH_STORAGE_KEY, sanitizeDemo, sanitizeTutorial, tutorialNext, tutorialPrev, tutorialRestart,
@@ -109,7 +110,10 @@ export const usePolish = create<PolishState>((set, get) => {
       return res.ok;
     },
     demoCredit: (amount) => persist({ demo: demoCredit(get().demo, Math.max(0, Math.round(amount))) }),
-    demoReset: () => persist({ demo: { ...defaultDemo(), active: get().demo.active } }),
+    demoReset: () => {
+      useDemoLedger.getState().reset();
+      persist({ demo: { ...defaultDemo(), active: get().demo.active } });
+    },
     boardEntries: (entries, playerName) => boardEntriesForDemo(entries, playerName, get().demo.active),
   };
 });

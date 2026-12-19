@@ -1,6 +1,9 @@
+import { useBankBalance } from '../../economy/bank';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { useSlotStore } from '../../slots/slotStore';
 import type { SlotMachineConfig } from '../../slots/types';
+import { L } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import PaylineDiagram from '../widgets/PaylineDiagram';
 import Stepper from '../widgets/Stepper';
 
@@ -13,7 +16,8 @@ interface SlotControlsProps {
  * bouton Tourner et accès à la table de paiement et à l'historique.
  */
 export default function SlotControls({ config }: SlotControlsProps) {
-  const balance = useWallet((s) => s.balance);
+  const lang = usePolish((s) => s.lang);
+  const balance = useBankBalance();
   const betPerLine = useWallet((s) => s.betPerLine);
   const activeLines = useWallet((s) => s.activeLines);
   const phase = useSlotStore((s) => s.phase);
@@ -33,30 +37,31 @@ export default function SlotControls({ config }: SlotControlsProps) {
   const maxLines = config.paylines.length;
   const cost = currentBet * activeLines;
   const canAfford = balance >= cost;
+  const betLabel = L(lang, 'Mise par ligne', 'Bet per line');
 
   return (
     <div className="slot-controls">
       <div className="slot-controls__bets">
         <Stepper
-          label="Mise par ligne"
+          label={betLabel}
           value={`${formatChips(currentBet)} RC`}
           onMinus={() => setBetPerLine(steps[betIndex - 1] ?? currentBet)}
           onPlus={() => setBetPerLine(steps[betIndex + 1] ?? currentBet)}
           canMinus={betIndex > 0}
           canPlus={betIndex < steps.length - 1}
           disabled={spinning}
-          ariaLabel="Mise par ligne"
+          ariaLabel={betLabel}
         />
         <div className="slot-controls__lines">
           <Stepper
-            label="Lignes"
+            label={L(lang, 'Lignes', 'Lines')}
             value={`${activeLines} / ${maxLines}`}
             onMinus={() => setActiveLines(activeLines - 1)}
             onPlus={() => setActiveLines(activeLines + 1)}
             canMinus={activeLines > 1}
             canPlus={activeLines < maxLines}
             disabled={spinning}
-            ariaLabel="Nombre de lignes actives"
+            ariaLabel={L(lang, 'Nombre de lignes actives', 'Number of active lines')}
           />
           <PaylineDiagram
             lines={config.paylines}
@@ -72,29 +77,29 @@ export default function SlotControls({ config }: SlotControlsProps) {
           className={`spin-btn${spinning ? ' is-spinning' : ''}`}
           onClick={() => spin()}
           disabled={spinning || !canAfford}
-          aria-label="Lancer les rouleaux"
+          aria-label={L(lang, 'Lancer les rouleaux', 'Spin the reels')}
         >
           <span className="spin-btn__ring" aria-hidden="true" />
-          <span className="spin-btn__label">{spinning ? 'Rotation…' : 'Tourner'}</span>
+          <span className="spin-btn__label">{spinning ? L(lang, 'Rotation…', 'Spinning…') : L(lang, 'Tourner', 'Spin')}</span>
           <span className="spin-btn__cost">{formatChips(cost)} RC</span>
         </button>
         <p className="slot-controls__total">
           {canAfford ? (
             <>
-              Mise totale : <strong>{formatChips(cost)} Royal Chips</strong>
+              {L(lang, 'Mise totale :', 'Total bet:')} <strong>{formatChips(cost)} Royal Chips</strong>
             </>
           ) : (
-            <span className="slot-controls__warn">Solde insuffisant pour cette mise</span>
+            <span className="slot-controls__warn">{L(lang, 'Solde insuffisant pour cette mise', 'Not enough balance for this bet')}</span>
           )}
         </p>
       </div>
 
       <div className="slot-controls__side">
         <button type="button" className="slot-chip-btn" onClick={() => openOverlay('paytable')}>
-          Table de paiement
+          {L(lang, 'Table de paiement', 'Paytable')}
         </button>
         <button type="button" className="slot-chip-btn" onClick={() => openOverlay('history')}>
-          Historique
+          {L(lang, 'Historique', 'History')}
         </button>
       </div>
     </div>

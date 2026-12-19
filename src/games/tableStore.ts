@@ -3,7 +3,7 @@ import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
 import { getRoom } from '../data/rooms';
 import { getTable } from '../data/tables';
-import { useWallet } from '../economy/walletStore';
+import { bank } from '../economy/bank';
 import { createRng, randomSeed, type Rng } from '../slots/rng';
 import {
   baccaratPayouts,
@@ -353,7 +353,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (!def || !kind) return false;
     rng = createRng(randomSeed());
     const chips = tableChipsFor(kind);
-    const wallet = useWallet.getState();
+    const wallet = bank();
     let chip = chips[Math.min(1, chips.length - 1)] ?? 10;
     if (kind === 'roulette') chip = 10;
     if (chip > wallet.balance) chip = largestChipAtMost(chips, wallet.balance) ?? chips[0] ?? 1;
@@ -411,7 +411,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     // Poker : impossible de quitter pendant une main ; un Sit & Go en cours est abandonné (inscription perdue).
     if (s.kind === 'poker' && s.pokerHand && s.pokerHand.phase === 'betting') return false;
     if (s.kind === 'poker' && s.pokerBuyInPaid) {
-      useWallet.getState().settleTableRound({
+      bank().settleTableRound({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -463,7 +463,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'roulette' || s.roulettePhase === 'spinning') return;
     if (!isValidRouletteBet(type, numbers)) return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const current = totalRouletteBet(s.rouletteBets);
     if (current + s.chip > wallet.balance) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
@@ -498,7 +498,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   maxRouletteChip: () => {
     const s = get();
     if (s.kind !== 'roulette') return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (s.roulettePhase === 'spinning') return;
     const remaining = wallet.balance - totalRouletteBet(s.rouletteBets);
     const best = largestChipAtMost(ROULETTE_CHIPS, remaining);
@@ -515,7 +515,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'roulette' || s.roulettePhase === 'spinning') return;
     if (s.rouletteLastBets.length === 0) return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const total = totalRouletteBet(s.rouletteLastBets);
     if (total > wallet.balance) {
       set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
@@ -540,7 +540,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       audio.error();
       return false;
     }
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (!wallet.stakeChips(totalBet)) {
       set({ notice: 'Solde insuffisant pour cette mise.' });
       audio.error();
@@ -564,7 +564,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'roulette' || s.roulettePhase !== 'spinning' || !s.rouletteResult) return;
     const evaluation = s.rouletteResult;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const detail = `${evaluation.result} ${rouletteColorText(evaluation.result)}`;
     wallet.settleTableRound({
       game: 'roulette',
@@ -608,7 +608,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'blackjack') return;
     if (s.bjRound && s.bjRound.phase !== 'settled') return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (!Number.isFinite(amount) || amount <= 0) return;
     const rounded = Math.min(Math.round(amount), Math.max(10, wallet.balance));
     set({ bjBet: Math.max(10, rounded), notice: null });
@@ -619,7 +619,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'blackjack') return;
     if (s.bjRound && s.bjRound.phase !== 'settled') return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const best = largestChipAtMost(BLACKJACK_CHIPS, wallet.balance);
     if (best === null) {
       set({ notice: 'Solde insuffisant pour miser.' });
@@ -634,7 +634,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'blackjack') return;
     if (s.bjRound && s.bjRound.phase !== 'settled') return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const target = Math.min(s.bjLastBet, wallet.balance);
     if (target < 10) {
       set({ notice: 'Solde insuffisant pour répéter la mise.' });
@@ -649,7 +649,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'blackjack') return false;
     if (s.bjRound && s.bjRound.phase !== 'settled') return false;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (s.bjBet > wallet.balance) {
       set({ notice: 'Solde insuffisant pour cette mise.' });
       audio.error();
@@ -689,7 +689,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       return;
     }
     const extra = round.initialBet / 2;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (!wallet.stakeChips(extra)) {
       set({ notice: 'Solde insuffisant pour l’assurance.' });
       audio.error();
@@ -725,7 +725,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'blackjack' || !round || round.phase !== 'player') return;
     const hand = activeHand(round);
     if (!hand || !canDouble(round)) return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (!wallet.stakeChips(hand.bet)) {
       set({ notice: 'Solde insuffisant pour doubler.' });
       audio.error();
@@ -742,7 +742,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'blackjack' || !round || round.phase !== 'player') return;
     const hand = activeHand(round);
     if (!hand || !canSplit(round)) return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (!wallet.stakeChips(hand.bet)) {
       set({ notice: 'Solde insuffisant pour séparer.' });
       audio.error();
@@ -775,7 +775,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   placeBaccaratBet: (side) => {
     const s = get();
     if (s.kind !== 'baccarat' || s.baPhase === 'dealing') return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const current = baccaratTotalBets(s.baBetting);
     if (current + s.chip > wallet.balance) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
@@ -813,7 +813,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   baMaxBet: (side) => {
     const s = get();
     if (s.kind !== 'baccarat' || s.baPhase === 'dealing') return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const remaining = wallet.balance - baccaratTotalBets(s.baBetting);
     const best = largestChipAtMost(BACCARAT_CHIPS, remaining);
     if (best === null) {
@@ -830,7 +830,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'baccarat' || s.baPhase === 'dealing') return;
     if (baccaratTotalBets(s.baLastBets) === 0) return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (baccaratTotalBets(s.baLastBets) > wallet.balance) {
       set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
       audio.error();
@@ -854,7 +854,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       audio.error();
       return false;
     }
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (totalBet > wallet.balance || !wallet.stakeChips(totalBet)) {
       set({ notice: 'Solde insuffisant pour cette mise.' });
       audio.error();
@@ -888,7 +888,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'baccarat' || s.baPhase !== 'dealing' || !s.baRound || !s.baPayouts) return;
     const round = s.baRound;
     const payouts = s.baPayouts;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     wallet.settleTableRound({
       game: 'baccarat',
       tableId: s.tableId ?? '',
@@ -928,7 +928,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'poker') return false;
     const hand = s.pokerHand;
     if (hand && hand.phase === 'betting') return false;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     let stacks = s.pokerStacks.slice();
     let out = s.pokerOut.slice();
     let handNumber = s.pokerHandNumber;
@@ -1056,7 +1056,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     // Mise ajoutée par cette action (le tapis peut déjà inclure les gains si la main se termine).
     const committed = (next.players[0]?.totalBet ?? 0) - (hand.players[0]?.totalBet ?? 0);
     if (s.pokerMode === 'cash' && committed > 0) {
-      if (!useWallet.getState().stakeChips(committed)) {
+      if (!bank().stakeChips(committed)) {
         set({ notice: 'Solde insuffisant pour cette action.' });
         audio.error();
         return;
@@ -1102,7 +1102,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'poker') return;
     if (s.pokerHand && s.pokerHand.phase === 'betting') return;
     if (s.pokerBuyInPaid) {
-      useWallet.getState().settleTableRound({
+      bank().settleTableRound({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1111,7 +1111,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
         returned: 0,
       });
     }
-    const balance = useWallet.getState().balance;
+    const balance = bank().balance;
     set({
       pokerHand: null,
       pokerStacks: [balance, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK],
@@ -1142,7 +1142,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       return;
     }
     const amount = s.chip;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (amount > wallet.balance || !wallet.stakeChips(amount)) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
       audio.error();
@@ -1183,7 +1183,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'craps' || s.crapsPhase === 'rolling') return;
     const refund = crapsAtRisk(s.crapsBets);
-    if (refund > 0) useWallet.getState().refundChips(refund);
+    if (refund > 0) bank().refundChips(refund);
     set({ crapsBets: emptyCrapsBets(), notice: null });
     audio.click();
   },
@@ -1218,7 +1218,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const net = o.totalReturned - o.totalStaked;
     const resolved = o.lines.length > 0;
     if (resolved) {
-      useWallet.getState().settleTableRound({
+      bank().settleTableRound({
         game: 'craps',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1301,7 +1301,7 @@ function finalizePokerHand(hand: PokerHand): void {
   }
   if (s.pokerMode === 'cash') {
     const staked = human?.totalBet ?? 0;
-    useWallet.getState().settleTableRound({
+    bank().settleTableRound({
       game: 'poker',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -1316,7 +1316,7 @@ function finalizePokerHand(hand: PokerHand): void {
     const wonTitle = hand.outcome?.showdown ? 'Main remportée' : 'Pot remporté';
     useTableStore.setState({
       ...base,
-      pokerStacks: hand.players.map((p, i) => (i === 0 ? useWallet.getState().balance : p.stack)),
+      pokerStacks: hand.players.map((p, i) => (i === 0 ? bank().balance : p.stack)),
       pokerOut: hand.players.map((p) => p.out),
       banner: {
         won: net > 0,
@@ -1334,7 +1334,7 @@ function finalizePokerHand(hand: PokerHand): void {
   const paid = s.pokerBuyInPaid;
   if (humanOut) {
     if (paid) {
-      useWallet.getState().settleTableRound({
+      bank().settleTableRound({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1361,7 +1361,7 @@ function finalizePokerHand(hand: PokerHand): void {
   }
   if (alive.length <= 1) {
     if (paid) {
-      useWallet.getState().settleTableRound({
+      bank().settleTableRound({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1422,7 +1422,7 @@ function crapsDetail(o: CrapsRollOutcome): string {
 function settleBlackjack(round: BlackjackRound): void {
   const s = useTableStore.getState();
   if (s.kind !== 'blackjack' || s.tableId === null) return;
-  const wallet = useWallet.getState();
+  const wallet = bank();
   const net = round.totalReturned - round.totalStaked;
   const detail = bjDetail(round);
   wallet.settleTableRound({

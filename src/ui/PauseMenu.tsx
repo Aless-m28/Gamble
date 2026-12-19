@@ -4,12 +4,15 @@ import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 import AudioPanel from './AudioPanel';
 import ChallengesPanel from './arcade/ChallengesPanel';
+import { L, msg } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
   const qualityMode = useGameStore((s) => s.qualityMode);
   const perfVisible = useGameStore((s) => s.perfVisible);
   const isTouch = useGameStore((s) => s.isTouch);
+  const lang = usePolish((s) => s.lang);
   const [showChallenges, setShowChallenges] = useState(false);
 
   const resume = () => getCurrentGame()?.resume();
@@ -27,15 +30,15 @@ export default function PauseMenu() {
       <div className="modal__card modal__card--pause">
         <p className="modal__eyebrow">Royale Casino</p>
         <h2 id="pause-title" className="modal__title">
-          Pause
+          {L(lang, 'Pause', 'Paused')}
         </h2>
         <div className="modal__rule" aria-hidden="true" />
 
         <section className="pause-section">
-          <h3>Qualité graphique</h3>
-          <div className="quality-grid" role="radiogroup" aria-label="Qualité graphique">
+          <h3>{L(lang, 'Qualité graphique', 'Graphics quality')}</h3>
+          <div className="quality-grid" role="radiogroup" aria-label={L(lang, 'Qualité graphique', 'Graphics quality')}>
             {QUALITY_MODE_ORDER.map((mode) => {
-              const label = mode === 'auto' ? 'Auto' : QUALITY_PRESETS[mode as Exclude<QualityMode, 'auto'>].label;
+              const label = mode === 'auto' ? 'Auto' : msg(lang, QUALITY_PRESETS[mode as Exclude<QualityMode, 'auto'>].label);
               const active = qualityMode === mode;
               return (
                 <button
@@ -46,14 +49,15 @@ export default function PauseMenu() {
                   className={`quality-btn${active ? ' is-active' : ''}`}
                   onClick={() => useGameStore.getState().setQualityMode(mode)}
                 >
-                  {mode === 'auto' ? `Auto (${QUALITY_PRESETS[quality].label})` : label}
+                  {mode === 'auto' ? `Auto (${msg(lang, QUALITY_PRESETS[quality].label)})` : label}
                 </button>
               );
             })}
           </div>
           <p className="pause-hint">
-            Auto baisse le palier si les images ralentissent. Le changement est immédiat : ombres, reflets, bloom et
-            résolution s’adaptent sans recharger la scène.
+            {L(lang,
+              'Auto baisse le palier si les images ralentissent. Le changement est immédiat : ombres, reflets, bloom et résolution s’adaptent sans recharger la scène.',
+              'Auto lowers the preset when frame rate drops. Changes apply instantly: shadows, reflections, bloom and resolution adapt without reloading the scene.')}
           </p>
           <button
             type="button"
@@ -61,25 +65,25 @@ export default function PauseMenu() {
             aria-pressed={perfVisible}
             onClick={() => useGameStore.getState().setPerfVisible(!perfVisible)}
           >
-            Diagnostic perf : {perfVisible ? 'affiché' : 'masqué'}
+            {L(lang, `Diagnostic perf : ${perfVisible ? 'affiché' : 'masqué'}`, `Perf diagnostics: ${perfVisible ? 'shown' : 'hidden'}`)}
           </button>
         </section>
 
         <section className="pause-section">
-          <h3>Son</h3>
+          <h3>{L(lang, 'Son', 'Sound')}</h3>
           <AudioPanel />
         </section>
 
         <section className="pause-section">
-          <h3>Progression</h3>
-          <div className="pause-hub" role="group" aria-label="Progression">
+          <h3>{L(lang, 'Progression', 'Progress')}</h3>
+          <div className="pause-hub" role="group" aria-label={L(lang, 'Progression', 'Progress')}>
             {([
-              ['profile', '👤 Profil'],
-              ['wallet', '💰 Portefeuille'],
-              ['missions', '📜 Missions'],
-              ['leaderboard', '🏆 Classements'],
-              ['achievements', '🎖️ Succès'],
-              ['shop', '🛍️ Boutique'],
+              ['profile', L(lang, '👤 Profil', '👤 Profile')],
+              ['wallet', L(lang, '💰 Portefeuille', '💰 Wallet')],
+              ['missions', L(lang, '📜 Missions', '📜 Missions')],
+              ['leaderboard', L(lang, '🏆 Classements', '🏆 Leaderboards')],
+              ['achievements', L(lang, '🎖️ Succès', '🎖️ Achievements')],
+              ['shop', L(lang, '🛍️ Boutique', '🛍️ Shop')],
             ] as const).map(([id, label]) => (
               <button key={id} type="button" className="btn btn--ghost pause-map-btn" onClick={() => useGameStore.getState().openPanel(id)}>
                 {label}
@@ -89,67 +93,67 @@ export default function PauseMenu() {
         </section>
 
         <section className="pause-section">
-          <h3>Multijoueur</h3>
+          <h3>{L(lang, 'Multijoueur', 'Multiplayer')}</h3>
           <button
             type="button"
             className="btn btn--ghost pause-map-btn"
             onClick={() => useGameStore.getState().openPanel('online')}
           >
-            Salon multijoueur · joueurs en ligne
+            {L(lang, 'Salon multijoueur · joueurs en ligne', 'Multiplayer lobby · players online')}
           </button>
           <p className="pause-hint">
-            Rejoignez de vrais joueurs ou ouvrez une table privée avec code. Hors ligne, le casino reste en solo.
+            {L(lang, 'Rejoignez de vrais joueurs ou ouvrez une table privée avec code. Hors ligne, le casino reste en solo.', 'Join real players or open a private table with a code. Offline, the casino stays single-player.')}
           </p>
         </section>
 
         <section className="pause-section">
-          <h3>Explorer</h3>
+          <h3>{L(lang, 'Explorer', 'Explore')}</h3>
           <button
             type="button"
             className="btn btn--ghost pause-map-btn"
             onClick={() => useGameStore.getState().openPanel('map')}
           >
-            Plan du casino · voyage rapide
+            {L(lang, 'Plan du casino · voyage rapide', 'Casino map · fast travel')}
           </button>
-          <p className="pause-hint">Le plan permet de se rendre directement dans n’importe laquelle des 12 salles.</p>
+          <p className="pause-hint">{L(lang, 'Le plan permet de se rendre directement dans n’importe laquelle des 12 salles.', 'The map takes you straight to any of the 12 rooms.')}</p>
         </section>
 
         <section className="pause-section">
-          <h3>Défis du jour</h3>
+          <h3>{L(lang, 'Défis du jour', 'Daily challenges')}</h3>
           <button type="button" className="btn btn--ghost pause-map-btn" onClick={() => setShowChallenges(true)}>
-            Voir le défi du jour
+            {L(lang, 'Voir le défi du jour', 'View today’s challenge')}
           </button>
-          <p className="pause-hint">Un défi par jour, renouvelé à minuit, avec une récompense en Royal Chips.</p>
+          <p className="pause-hint">{L(lang, 'Un défi par jour, renouvelé à minuit, avec une récompense en Royal Chips.', 'One challenge per day, renewed at midnight, with a Royal Chips reward.')}</p>
         </section>
 
         <section className="pause-section">
-          <h3>Commandes</h3>
+          <h3>{L(lang, 'Commandes', 'Controls')}</h3>
           <ul className="pause-keys">
             {isTouch ? (
               <>
                 <li>
-                  <kbd>Joystick</kbd> se déplacer
+                  <kbd>Joystick</kbd> {L(lang, 'se déplacer', 'move')}
                 </li>
                 <li>
-                  <kbd>Glisser à droite</kbd> regarder autour
+                  <kbd>{L(lang, 'Glisser à droite', 'Drag right')}</kbd> {L(lang, 'regarder autour', 'look around')}
                 </li>
                 <li>
-                  <kbd>Interagir</kbd> machine, table ou objet
+                  <kbd>{L(lang, 'Interagir', 'Interact')}</kbd> {L(lang, 'machine, table ou objet', 'machine, table or object')}
                 </li>
               </>
             ) : (
               <>
                 <li>
-                  <kbd>ZQSD</kbd> / <kbd>WASD</kbd> se déplacer
+                  <kbd>ZQSD</kbd> / <kbd>WASD</kbd> {L(lang, 'se déplacer', 'move')}
                 </li>
                 <li>
-                  <kbd>Souris</kbd> regarder autour
+                  <kbd>{L(lang, 'Souris', 'Mouse')}</kbd> {L(lang, 'regarder autour', 'look around')}
                 </li>
                 <li>
-                  <kbd>E</kbd> interagir (machine, table, objet)
+                  <kbd>E</kbd> {L(lang, 'interagir (machine, table, objet)', 'interact (machine, table, object)')}
                 </li>
                 <li>
-                  <kbd>Échap</kbd> pause
+                  <kbd>{L(lang, 'Échap', 'Esc')}</kbd> {L(lang, 'pause', 'pause')}
                 </li>
               </>
             )}
@@ -158,10 +162,10 @@ export default function PauseMenu() {
 
         <div className="modal__actions modal__actions--stack">
           <button type="button" className="btn btn--gold" onClick={resume}>
-            Reprendre
+            {L(lang, 'Reprendre', 'Resume')}
           </button>
           <button type="button" className="btn btn--ghost" onClick={quitToMenu}>
-            Retour au menu principal
+            {L(lang, 'Retour au menu principal', 'Back to main menu')}
           </button>
         </div>
       </div>
@@ -169,15 +173,15 @@ export default function PauseMenu() {
     {showChallenges && (
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pause-challenge-title">
         <div className="modal__card modal__card--wide slot-modal">
-          <p className="modal__eyebrow">Royale Casino · Défis quotidiens</p>
+          <p className="modal__eyebrow">{L(lang, 'Royale Casino · Défis quotidiens', 'Royale Casino · Daily challenges')}</p>
           <h2 id="pause-challenge-title" className="modal__title">
-            Défi du jour
+            {L(lang, 'Défi du jour', 'Daily challenge')}
           </h2>
           <div className="modal__rule" aria-hidden="true" />
           <ChallengesPanel />
           <div className="modal__actions">
             <button type="button" className="btn btn--gold" onClick={() => setShowChallenges(false)}>
-              Fermer
+              {L(lang, 'Fermer', 'Close')}
             </button>
           </div>
         </div>

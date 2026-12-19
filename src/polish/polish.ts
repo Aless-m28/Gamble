@@ -4,6 +4,7 @@
  * le mode démo, les profils de performance mobile et la capture automatique des replays.
  */
 import type { HistoryEntry } from '../progression/engine';
+import { translateMessage } from './messages';
 
 // ------------------------------------------------------------------ LANGUE / I18N
 export type Lang = 'fr' | 'en';
@@ -65,6 +66,8 @@ export function t(lang: Lang, key: string, vars?: Record<string, string | number
 }
 /** Choix inline FR/EN pour les écrans récents. */
 export function L(lang: Lang, fr: string, en: string): string { return lang === 'en' ? en : fr; }
+/** Traduit un message dynamique FR émis par un store/moteur (notices, bandeaux, consignes). */
+export function msg(lang: Lang, text: string): string { return translateMessage(lang, text); }
 
 // ------------------------------------------------------------------ AFFICHAGE / ACCESSIBILITÉ
 export type FontSize = 'normal' | 'large' | 'xlarge';

@@ -1,6 +1,7 @@
+import { useBankBalance } from '../../economy/bank';
 import { useEffect, useState } from 'react';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import { useBonusStore } from '../../games/bonus/bonusStore';
 import { BINGO_BETS, bingoLetter } from '../../games/bonus/bingo';
 import { CHESTS, CHEST_COSMETICS } from '../../games/bonus/chests';
@@ -24,16 +25,18 @@ import { useGameStore } from '../../game/store';
 import BonusStage from '../../three/BonusStage';
 import { activeEvents, EVENT_QUEST_STEPS, formatCountdown, questStepState } from '../../games/meta/liveEvents';
 import { useMeta } from '../../games/meta/metaStore';
+import { L, msg } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 
 type Tab = 'vp' | 'bingo' | 'slots' | 'tournament' | 'wheel' | 'chests';
 
-const TABS: Array<{ id: Tab; icon: string; label: string }> = [
-  { id: 'vp', icon: '🃏', label: 'Poker vidéo' },
-  { id: 'bingo', icon: '🎱', label: 'Bingo 3D' },
-  { id: 'slots', icon: '🎰', label: 'Machines exclusives' },
-  { id: 'tournament', icon: '🏆', label: 'Tournoi de slots' },
-  { id: 'wheel', icon: '🎡', label: 'Roue du jour' },
-  { id: 'chests', icon: '🎁', label: 'Coffres' },
+const TABS: Array<{ id: Tab; icon: string; label: string; labelEn: string }> = [
+  { id: 'vp', icon: '🃏', label: 'Poker vidéo', labelEn: 'Video poker' },
+  { id: 'bingo', icon: '🎱', label: 'Bingo 3D', labelEn: '3D Bingo' },
+  { id: 'slots', icon: '🎰', label: 'Machines exclusives', labelEn: 'Exclusive slots' },
+  { id: 'tournament', icon: '🏆', label: 'Tournoi de slots', labelEn: 'Slots tournament' },
+  { id: 'wheel', icon: '🎡', label: 'Roue du jour', labelEn: 'Daily wheel' },
+  { id: 'chests', icon: '🎁', label: 'Coffres', labelEn: 'Chests' },
 ];
 
 const EXCLUSIVE_SLOTS: readonly string[] = ['las-vegas-retro', 'wild-west', 'atlantis'];
@@ -49,26 +52,27 @@ function formatMs(ms: number): string {
 /** Hub des activités bonus (Phase 8) : poker vidéo, bingo, machines exclusives, tournoi, roue, coffres. */
 export default function BonusHub({ onClose, onOpenMeta }: { onClose: () => void; onOpenMeta?: () => void }) {
   const [tab, setTab] = useState<Tab>('vp');
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
+  const lang = usePolish((s) => s.lang);
   return (
     <div className="modal bonus-modal" role="dialog" aria-modal="true" aria-labelledby="bonus-title">
       <div className="modal__card modal__card--wide bonus-card">
         <div className="bonus-head">
           <div>
-            <p className="modal__eyebrow">Royale Casino · Activités bonus</p>
+            <p className="modal__eyebrow">Royale Casino · {L(lang, 'Activités bonus', 'Bonus activities')}</p>
             <h2 id="bonus-title" className="modal__title">
-              Activités bonus
+              {L(lang, 'Activités bonus', 'Bonus activities')}
             </h2>
           </div>
           <div className="bonus-head__right">
             <span className="bonus-wallet">💰 {formatChips(balance)} RC</span>
-            <button type="button" className="prog-close" aria-label="Fermer les activités bonus" onClick={onClose}>
+            <button type="button" className="prog-close" aria-label={L(lang, 'Fermer les activités bonus', 'Close bonus activities')} onClick={onClose}>
               ✕
             </button>
           </div>
         </div>
         <EventBanner onOpenMeta={onOpenMeta} />
-        <div className="bonus-tabs" role="tablist" aria-label="Activités bonus">
+        <div className="bonus-tabs" role="tablist" aria-label={L(lang, 'Activités bonus', 'Bonus activities')}>
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -82,7 +86,7 @@ export default function BonusHub({ onClose, onOpenMeta }: { onClose: () => void;
                 setTab(t.id);
               }}
             >
-              <span aria-hidden="true">{t.icon}</span> {t.label}
+              <span aria-hidden="true">{t.icon}</span> {L(lang, t.label, t.labelEn)}
             </button>
           ))}
         </div>
@@ -103,6 +107,7 @@ export default function BonusHub({ onClose, onOpenMeta }: { onClose: () => void;
 function EventBanner({ onOpenMeta }: { onOpenMeta?: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   const counters = useMeta((s) => s.quest.counters);
+  const lang = usePolish((s) => s.lang);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
@@ -112,22 +117,22 @@ function EventBanner({ onOpenMeta }: { onOpenMeta?: () => void }) {
   const questDone = quest.filter((q) => q.state.done).length;
   if (events.length === 0) return null;
   return (
-    <div className="event-banner" role="status" aria-label="Événements live actifs">
+    <div className="event-banner" role="status" aria-label={L(lang, 'Événements live actifs', 'Active live events')}>
       <div className="event-banner__list">
         {events.map(({ def, window }) => (
           <span key={def.id} className="event-banner__item" style={{ borderColor: def.accent }}>
-            <b>{def.icon} {def.name}</b>
-            <em>{formatCountdown(window.msLeft)}</em>
+            <b>{def.icon} {msg(lang, def.name)}</b>
+            <em>{msg(lang, formatCountdown(window.msLeft))}</em>
           </span>
         ))}
       </div>
       <div className="event-banner__quest">
-        <span>🗺️ Quête : {questDone}/{quest.length}</span>
+        <span>🗺️ {L(lang, 'Quête', 'Quest')} : {questDone}/{quest.length}</span>
         <div className="event-banner__bar"><span style={{ width: `${(questDone / quest.length) * 100}%` }} /></div>
       </div>
       {onOpenMeta && (
         <button type="button" className="btn btn--ghost event-banner__btn" onClick={onOpenMeta}>
-          🎫 Pass & Événements
+          🎫 {L(lang, 'Pass & Événements', 'Pass & Events')}
         </button>
       )}
     </div>
@@ -147,15 +152,16 @@ function VideoPokerPanel() {
   const toggleHold = useBonusStore((s) => s.vpToggleHold);
   const draw = useBonusStore((s) => s.vpDraw);
   const clearNotice = useBonusStore((s) => s.vpClearNotice);
+  const lang = usePolish((s) => s.lang);
 
   return (
     <div className="bonus-game bp">
       <div className="bonus-game__head">
         <div>
-          <h3>Poker vidéo · Jacks or Better</h3>
-          <p>Recevez 5 cartes, gardez celles que vous voulez, remplacez les autres. Une paire de Valets ou mieux paie.</p>
+          <h3>{L(lang, 'Poker vidéo', 'Video poker')} · Jacks or Better</h3>
+          <p>{L(lang, 'Recevez 5 cartes, gardez celles que vous voulez, remplacez les autres. Une paire de Valets ou mieux paie.', 'Get 5 cards, keep the ones you want and replace the rest. A pair of Jacks or better pays.')}</p>
         </div>
-        <div className="bp__bets" role="group" aria-label="Mise">
+        <div className="bp__bets" role="group" aria-label={L(lang, 'Mise', 'Bet')}>
           {VIDEO_POKER_BETS.map((b) => (
             <button
               key={b}
@@ -175,13 +181,13 @@ function VideoPokerPanel() {
 
       {vp.notice && (
         <p className="bonus-notice" role="alert" onClick={clearNotice}>
-          {vp.notice}
+          {msg(lang, vp.notice)}
         </p>
       )}
 
       <div className="bp__layout">
-      <BonusStage model="video_poker" height={168} accent="#5b9dff" pulse={vp.phase === 'done' ? vp.win + 1 : vp.phase === 'held' ? 2 : 0} label="Machine de poker vidéo · scène 3D" />
-      <div className="bp__table" role="group" aria-label="Main de poker vidéo">
+      <BonusStage model="video_poker" height={168} accent="#5b9dff" pulse={vp.phase === 'done' ? vp.win + 1 : vp.phase === 'held' ? 2 : 0} label={L(lang, 'Machine de poker vidéo · scène 3D', 'Video poker machine · 3D scene')} />
+      <div className="bp__table" role="group" aria-label={L(lang, 'Main de poker vidéo', 'Video poker hand')}>
         {Array.from({ length: 5 }, (_, i) => {
           const card = vp.hand[i];
           const held = vp.held[i];
@@ -193,26 +199,26 @@ function VideoPokerPanel() {
               className={`bp__card${held && vp.phase === 'held' ? ' is-held' : ''}${faceDown ? ' is-empty' : ''}`}
               disabled={vp.phase !== 'held'}
               aria-pressed={held}
-              aria-label={card ? `Carte ${i + 1} : ${cardLabel(card)}${held ? ', gardée' : ''}` : `Emplacement ${i + 1}`}
+              aria-label={card ? L(lang, `Carte ${i + 1} : ${cardLabel(card)}${held ? ', gardée' : ''}`, `Card ${i + 1}: ${cardLabel(card)}${held ? ', held' : ''}`) : L(lang, `Emplacement ${i + 1}`, `Slot ${i + 1}`)}
               onClick={() => toggleHold(i)}
             >
               {card ? (
                 <span className="bp__face" style={{ color: suitColor(card.suit) }}>
-                  {cardLabel(card)}
+                  {msg(lang, cardLabel(card))}
                 </span>
               ) : (
                 <span className="bp__back" aria-hidden="true">
                   ♛
                 </span>
               )}
-              {held && vp.phase === 'held' && <span className="bp__hold">GARDÉE</span>}
+              {held && vp.phase === 'held' && <span className="bp__hold">{L(lang, 'GARDÉE', 'HELD')}</span>}
             </button>
           );
         })}
         {vp.phase === 'done' && (
           <div className={`bp__verdict${vp.win > 0 ? ' is-win' : ''}`} role="status">
-            <strong>{videoPokerLabel(vp.handName ?? 'nothing')}</strong>
-            <span>{vp.win > 0 ? `+${formatChips(vp.win)} RC (×${vp.multiplier})` : 'Aucun gain'}</span>
+            <strong>{msg(lang, videoPokerLabel(vp.handName ?? 'nothing'))}</strong>
+            <span>{vp.win > 0 ? `+${formatChips(vp.win)} RC (×${vp.multiplier})` : L(lang, 'Aucun gain', 'No win')}</span>
           </div>
         )}
       </div>
@@ -228,7 +234,7 @@ function VideoPokerPanel() {
               deal();
             }}
           >
-            🃏 Distribuer · {vp.bet} RC
+            🃏 {L(lang, 'Distribuer', 'Deal')} · {vp.bet} RC
           </button>
         ) : (
           <button
@@ -239,17 +245,17 @@ function VideoPokerPanel() {
               draw();
             }}
           >
-            🔄 Relancer les cartes non gardées
+            🔄 {L(lang, 'Relancer les cartes non gardées', 'Draw to the unheld cards')}
           </button>
         )}
       </div>
 
       <details className="bonus-rules">
-        <summary>Table de paiement (par mise)</summary>
+        <summary>{L(lang, 'Table de paiement (par mise)', 'Paytable (per bet)')}</summary>
         <ul className="bp__paytable">
           {VIDEO_POKER_HANDS.map((h) => (
             <li key={h.hand}>
-              <span>{h.label}</span>
+              <span>{msg(lang, h.label)}</span>
               <strong>{h.multiplier > 0 ? `×${h.multiplier}` : '—'}</strong>
             </li>
           ))}
@@ -267,6 +273,7 @@ function BingoPanel() {
   const play = useBonusStore((s) => s.bingoPlay);
   const revealNext = useBonusStore((s) => s.bingoRevealNext);
   const clearNotice = useBonusStore((s) => s.bingoClearNotice);
+  const lang = usePolish((s) => s.lang);
 
   useEffect(() => {
     if (b.phase !== 'drawing') return;
@@ -282,10 +289,10 @@ function BingoPanel() {
     <div className="bonus-game bg">
       <div className="bonus-game__head">
         <div>
-          <h3>Bingo 3D · 75 boules</h3>
-          <p>Un carton, 35 boules tirées par la machine. Ligne ×4, double ligne ×15, carton plein ×150.</p>
+          <h3>{L(lang, 'Bingo 3D · 75 boules', '3D Bingo · 75 balls')}</h3>
+          <p>{L(lang, 'Un carton, 35 boules tirées par la machine. Ligne ×4, double ligne ×15, carton plein ×150.', 'One card, 35 balls drawn by the machine. Line ×4, double line ×15, full card ×150.')}</p>
         </div>
-        <div className="bp__bets" role="group" aria-label="Mise du carton">
+        <div className="bp__bets" role="group" aria-label={L(lang, 'Mise du carton', 'Card bet')}>
           {BINGO_BETS.map((bet) => (
             <button
               key={bet}
@@ -305,11 +312,11 @@ function BingoPanel() {
 
       {b.notice && (
         <p className="bonus-notice" role="alert" onClick={clearNotice}>
-          {b.notice}
+          {msg(lang, b.notice)}
         </p>
       )}
 
-      <BonusStage model="bingo_machine" height={170} accent="#ff6f9c" pulse={b.revealed} label="Machine à boules de bingo · scène 3D" />
+      <BonusStage model="bingo_machine" height={170} accent="#ff6f9c" pulse={b.revealed} label={L(lang, 'Machine à boules de bingo · scène 3D', 'Bingo ball machine · 3D scene')} />
       <div className="bg__stage">
         <div className={`bg__machine${b.phase === 'drawing' ? ' is-running' : ''}`} aria-hidden="true">
           <div className="bg__glass">
@@ -329,14 +336,14 @@ function BingoPanel() {
                 <span className="bg__last-num">{lastBall}</span>
               </>
             ) : (
-              <span className="bg__last-idle">Prêt</span>
+              <span className="bg__last-idle">{L(lang, 'Prêt', 'Ready')}</span>
             )}
           </div>
           <p className="bg__count">
-            {b.revealed} / {b.drawn.length || 35} boules
+            {b.revealed} / {b.drawn.length || 35} {L(lang, 'boules', 'balls')}
           </p>
           {lastBall && (
-            <div className="bg__history" aria-label="Boules tirées">
+            <div className="bg__history" aria-label={L(lang, 'Boules tirées', 'Drawn balls')}>
               {shown
                 .slice(-8)
                 .reverse()
@@ -352,7 +359,7 @@ function BingoPanel() {
       </div>
 
       {b.ticket ? (
-        <div className="bg__ticket" role="grid" aria-label="Carton de bingo">
+        <div className="bg__ticket" role="grid" aria-label={L(lang, 'Carton de bingo', 'Bingo card')}>
           {['B', 'I', 'N', 'G', 'O'].map((letter, col) => (
             <div key={letter} className="bg__col" role="columnheader">
               <div className="bg__letter">{letter}</div>
@@ -370,15 +377,15 @@ function BingoPanel() {
           ))}
         </div>
       ) : (
-        <div className="bg__ticket bg__ticket--empty">Achetez un carton pour commencer.</div>
+        <div className="bg__ticket bg__ticket--empty">{L(lang, 'Achetez un carton pour commencer.', 'Buy a card to get started.')}</div>
       )}
 
       {b.phase === 'done' && b.result && (
         <div className={`bp__verdict${b.win > 0 ? ' is-win' : ''}`} role="status">
           <strong>
-            {b.result.fullCard ? 'CARTON PLEIN !' : b.result.doubleLine ? 'DOUBLE LIGNE !' : b.result.line ? 'LIGNE !' : 'Aucune ligne'}
+            {b.result.fullCard ? L(lang, 'CARTON PLEIN !', 'FULL CARD!') : b.result.doubleLine ? L(lang, 'DOUBLE LIGNE !', 'DOUBLE LINE!') : b.result.line ? L(lang, 'LIGNE !', 'LINE!') : L(lang, 'Aucune ligne', 'No line')}
           </strong>
-          <span>{b.win > 0 ? `+${formatChips(b.win)} RC (×${b.multiplier})` : 'Pas de gain cette fois'}</span>
+          <span>{b.win > 0 ? `+${formatChips(b.win)} RC (×${b.multiplier})` : L(lang, 'Pas de gain cette fois', 'No win this time')}</span>
         </div>
       )}
 
@@ -392,10 +399,10 @@ function BingoPanel() {
             void play();
           }}
         >
-          {b.phase === 'drawing' ? '🎱 Tirage en cours…' : `🎱 Acheter un carton · ${b.bet} RC`}
+          {b.phase === 'drawing' ? L(lang, '🎱 Tirage en cours…', '🎱 Drawing…') : L(lang, `🎱 Acheter un carton · ${b.bet} RC`, `🎱 Buy a card · ${b.bet} RC`)}
         </button>
       </div>
-      <p className="bonus-note">Solo hors ligne contre la machine. En ligne, le tirage et le gain sont calculés par le serveur.</p>
+      <p className="bonus-note">{L(lang, 'Solo hors ligne contre la machine. En ligne, le tirage et le gain sont calculés par le serveur.', 'Offline solo against the machine. Online, the draw and winnings are calculated by the server.')}</p>
     </div>
   );
 }
@@ -403,6 +410,7 @@ function BingoPanel() {
 // ----------------------------------------------------------- Machines exclusives
 
 function SlotsPanel({ onClose }: { onClose: () => void }) {
+  const lang = usePolish((s) => s.lang);
   const enter = (id: string) => {
     audio.unlock();
     audio.click();
@@ -416,8 +424,8 @@ function SlotsPanel({ onClose }: { onClose: () => void }) {
     <div className="bonus-game bs">
       <div className="bonus-game__head">
         <div>
-          <h3>3 nouvelles machines à sous</h3>
-          <p>Mêmes rouleaux 3D, lignes de paiement, jackpot progressif et musique propre. Modèles Blender dédiés.</p>
+          <h3>{L(lang, '3 nouvelles machines à sous', '3 new slot machines')}</h3>
+          <p>{L(lang, 'Mêmes rouleaux 3D, lignes de paiement, jackpot progressif et musique propre. Modèles Blender dédiés.', 'Same 3D reels, paylines, progressive jackpot and custom music. Dedicated Blender models.')}</p>
         </div>
       </div>
       <div className="bs__grid">
@@ -429,13 +437,13 @@ function SlotsPanel({ onClose }: { onClose: () => void }) {
               <div className="bs__marquee" style={{ background: `linear-gradient(160deg, ${cfg.theme.body}, ${cfg.theme.panel})`, color: cfg.theme.glow }}>
                 {cfg.theme.headerText}
               </div>
-              <h4>{cfg.name}</h4>
-              <p>{cfg.tagline}</p>
+              <h4>{msg(lang, cfg.name)}</h4>
+              <p>{msg(lang, cfg.tagline)}</p>
               <p className="bs__jackpot">
-                Jackpot progressif : <strong>{formatChips(cfg.jackpot.seed)} RC</strong>
+                {L(lang, 'Jackpot progressif', 'Progressive jackpot')} : <strong>{formatChips(cfg.jackpot.seed)} RC</strong>
               </p>
               <button type="button" className="btn btn--gold" onClick={() => enter(id)}>
-                🎰 Jouer à {cfg.name}
+                🎰 {L(lang, 'Jouer à', 'Play')} {msg(lang, cfg.name)}
               </button>
             </article>
           );
@@ -449,30 +457,31 @@ function SlotsPanel({ onClose }: { onClose: () => void }) {
 
 function TournamentPanel() {
   const t = useBonusStore((s) => s.tournament);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const [slotId, setSlotId] = useState<string>('las-vegas-retro');
   const play = useBonusStore((s) => s.tournamentPlay);
   const spin = useBonusStore((s) => s.tournamentSpin);
   const leave = useBonusStore((s) => s.tournamentLeave);
-  const playerName = useProfileName();
+  const lang = usePolish((s) => s.lang);
+  const playerName = useProfileName(lang);
 
   return (
     <div className="bonus-game bt">
       <div className="bonus-game__head">
         <div>
-          <h3>Tournoi de machines à sous</h3>
+          <h3>{L(lang, 'Tournoi de machines à sous', 'Slots tournament')}</h3>
           <p>
-            10 tours, 90 secondes, contre 5 bots. Inscription {TOURNAMENT_ENTRY_FEE} RC. Récompenses : 1er {TOURNAMENT_REWARDS[0]} RC, 2e{' '}
-            {TOURNAMENT_REWARDS[1]} RC, 3e {TOURNAMENT_REWARDS[2]} RC.
+            {L(lang, '10 tours, 90 secondes, contre 5 bots. Inscription', '10 spins, 90 seconds, against 5 bots. Entry fee')} {TOURNAMENT_ENTRY_FEE} RC. {L(lang, 'Récompenses', 'Prizes')} : {L(lang, '1er', '1st')} {TOURNAMENT_REWARDS[0]} RC, {L(lang, '2e', '2nd')}{' '}
+            {TOURNAMENT_REWARDS[1]} RC, {L(lang, '3e', '3rd')} {TOURNAMENT_REWARDS[2]} RC.
           </p>
         </div>
       </div>
 
-      {t.notice && <p className="bonus-notice" role="alert">{t.notice}</p>}
+      {t.notice && <p className="bonus-notice" role="alert">{msg(lang, t.notice)}</p>}
 
       {t.phase === 'idle' && (
         <>
-          <div className="bt__slots" role="group" aria-label="Machine du tournoi">
+          <div className="bt__slots" role="group" aria-label={L(lang, 'Machine du tournoi', 'Tournament machine')}>
             {EXCLUSIVE_SLOTS.concat(['lucky-seven']).map((id) => {
               const cfg = getSlotConfig(id);
               if (!cfg) return null;
@@ -486,7 +495,7 @@ function TournamentPanel() {
                     setSlotId(id);
                   }}
                 >
-                  {cfg.name}
+                  {msg(lang, cfg.name)}
                 </button>
               );
             })}
@@ -501,10 +510,10 @@ function TournamentPanel() {
                 void play(slotId, playerName);
               }}
             >
-              🏆 S’inscrire · {TOURNAMENT_ENTRY_FEE} RC
+              🏆 {L(lang, 'S’inscrire', 'Enter')} · {TOURNAMENT_ENTRY_FEE} RC
             </button>
           </div>
-          <p className="bonus-note">Solo contre bots hors ligne. En ligne, les 10 tours sont résolus par le serveur.</p>
+          <p className="bonus-note">{L(lang, 'Solo contre bots hors ligne. En ligne, les 10 tours sont résolus par le serveur.', 'Offline solo against bots. Online, the 10 spins are resolved by the server.')}</p>
         </>
       )}
 
@@ -512,21 +521,21 @@ function TournamentPanel() {
         <>
           <div className="bt__score">
             <div>
-              <span>Machine</span>
-              <strong>{getSlotConfig(t.slotId)?.name ?? t.slotId}</strong>
+              <span>{L(lang, 'Machine', 'Machine')}</span>
+              <strong>{msg(lang, getSlotConfig(t.slotId)?.name ?? t.slotId)}</strong>
             </div>
             <div>
-              <span>Tours restants</span>
+              <span>{L(lang, 'Tours restants', 'Spins left')}</span>
               <strong>
                 {t.spinsLeft} / {TOURNAMENT_SPINS}
               </strong>
             </div>
             <div>
-              <span>Score</span>
+              <span>{L(lang, 'Score', 'Score')}</span>
               <strong>{formatChips(t.score)} RC</strong>
             </div>
             <div>
-              <span>Dernier tour</span>
+              <span>{L(lang, 'Dernier tour', 'Last spin')}</span>
               <strong>{t.lastWin > 0 ? `+${formatChips(t.lastWin)} RC` : '—'}</strong>
             </div>
           </div>
@@ -542,10 +551,10 @@ function TournamentPanel() {
                 spin();
               }}
             >
-              🎰 Tour {TOURNAMENT_SPINS - t.spinsLeft + 1} / {TOURNAMENT_SPINS}
+              🎰 {L(lang, 'Tour', 'Spin')} {TOURNAMENT_SPINS - t.spinsLeft + 1} / {TOURNAMENT_SPINS}
             </button>
             <button type="button" className="btn btn--ghost" onClick={leave}>
-              Abandonner
+              {L(lang, 'Abandonner', 'Forfeit')}
             </button>
           </div>
         </>
@@ -555,14 +564,14 @@ function TournamentPanel() {
         <>
           <div className={`bp__verdict${t.outcome.reward > 0 ? ' is-win' : ''}`} role="status">
             <strong>
-              {tournamentRankLabel(t.outcome.rank)} sur {t.outcome.standings.length} — score {formatChips(t.score)} RC
+              {msg(lang, tournamentRankLabel(t.outcome.rank))} {L(lang, 'sur', 'of')} {t.outcome.standings.length} — {L(lang, 'score', 'score')} {formatChips(t.score)} RC
             </strong>
-            <span>{t.outcome.reward > 0 ? `Récompense : +${formatChips(t.outcome.reward)} RC` : 'Pas de récompense cette fois'}</span>
+            <span>{t.outcome.reward > 0 ? L(lang, `Récompense : +${formatChips(t.outcome.reward)} RC`, `Prize: +${formatChips(t.outcome.reward)} RC`) : L(lang, 'Pas de récompense cette fois', 'No prize this time')}</span>
           </div>
           <ol className="bt__standings">
             {t.outcome.standings.map((s) => (
               <li key={`${s.name}-${s.rank}`} className={s.isPlayer ? 'is-player' : ''}>
-                <span className="bt__rank">{tournamentRankLabel(s.rank)}</span>
+                <span className="bt__rank">{msg(lang, tournamentRankLabel(s.rank))}</span>
                 <span className="bt__name">{s.name}</span>
                 <strong>{formatChips(s.score)} RC</strong>
               </li>
@@ -577,7 +586,7 @@ function TournamentPanel() {
                 leave();
               }}
             >
-              🔁 Nouveau tournoi
+              🔁 {L(lang, 'Nouveau tournoi', 'New tournament')}
             </button>
           </div>
         </>
@@ -586,13 +595,14 @@ function TournamentPanel() {
   );
 }
 
-function useProfileName(): string {
-  const [name, setName] = useState('Vous');
+function useProfileName(lang: 'fr' | 'en'): string {
+  const fallback = L(lang, 'Vous', 'You');
+  const [name, setName] = useState(fallback);
   useEffect(() => {
     import('../../progression/profileStore').then((m) => {
-      setName(m.useProfile.getState().profile.name || 'Vous');
+      setName(m.useProfile.getState().profile.name || fallback);
     });
-  }, []);
+  }, [fallback]);
   return name;
 }
 
@@ -603,6 +613,7 @@ function WheelPanel() {
   const lastDay = useBonusStore((s) => s.lastWheelDay);
   const spin = useBonusStore((s) => s.wheelSpin);
   const clearNotice = useBonusStore((s) => s.wheelClearNotice);
+  const lang = usePolish((s) => s.lang);
   const [now, setNow] = useState(0);
   useEffect(() => {
     const first = window.setTimeout(() => setNow(Date.now()), 0);
@@ -621,16 +632,16 @@ function WheelPanel() {
     <div className="bonus-game bw">
       <div className="bonus-game__head">
         <div>
-          <h3>Roue de la fortune quotidienne</h3>
-          <p>Un seul tour par jour. Royal Chips ou clé de coffre, avec un anti-abus par date.</p>
+          <h3>{L(lang, 'Roue de la fortune quotidienne', 'Daily fortune wheel')}</h3>
+          <p>{L(lang, 'Un seul tour par jour. Royal Chips ou clé de coffre, avec un anti-abus par date.', 'One spin per day. Royal Chips or a chest key, with one-spin-per-day protection.')}</p>
         </div>
       </div>
       {wheel.notice && (
         <p className="bonus-notice" role="alert" onClick={clearNotice}>
-          {wheel.notice}
+          {msg(lang, wheel.notice)}
         </p>
       )}
-      <BonusStage model="daily_wheel" height={190} accent="#ffd45e" angle={(target * Math.PI) / 180} pulse={wheel.segmentIndex !== null ? wheel.segmentIndex + 1 : 0} label="Roue de la fortune · scène 3D" />
+      <BonusStage model="daily_wheel" height={190} accent="#ffd45e" angle={(target * Math.PI) / 180} pulse={wheel.segmentIndex !== null ? wheel.segmentIndex + 1 : 0} label={L(lang, 'Roue de la fortune · scène 3D', 'Fortune wheel · 3D scene')} />
       <div className="bw__stage">
         <div className="bw__pointer" aria-hidden="true">
           ▼
@@ -650,8 +661,8 @@ function WheelPanel() {
       </div>
       {wheel.prize && (
         <div className={`bp__verdict is-win`} role="status">
-          <strong>{wheel.prize.kind === 'key' ? 'Clé de coffre gagnée !' : `+${formatChips(wheel.prize.amount)} RC`}</strong>
-          <span>{wheel.prize.label}</span>
+          <strong>{wheel.prize.kind === 'key' ? L(lang, 'Clé de coffre gagnée !', 'Chest key won!') : `+${formatChips(wheel.prize.amount)} RC`}</strong>
+          <span>{msg(lang, wheel.prize.label)}</span>
         </div>
       )}
       <div className="bonus-actions">
@@ -664,10 +675,10 @@ function WheelPanel() {
             void spin();
           }}
         >
-          {wheel.spinning ? '🎡 La roue tourne…' : available ? '🎡 Tourner la roue' : '✅ Déjà tournée aujourd’hui'}
+          {wheel.spinning ? L(lang, '🎡 La roue tourne…', '🎡 Wheel spinning…') : available ? L(lang, '🎡 Tourner la roue', '🎡 Spin the wheel') : L(lang, '✅ Déjà tournée aujourd’hui', '✅ Already spun today')}
         </button>
       </div>
-      {!available && <p className="bonus-note">Prochain tour dans {formatMs(msUntilNextWheel(now))}.</p>}
+      {!available && <p className="bonus-note">{L(lang, 'Prochain tour dans', 'Next spin in')} {formatMs(msUntilNextWheel(now))}.</p>}
     </div>
   );
 }
@@ -681,32 +692,33 @@ function ChestsPanel() {
   const opened = useBonusStore((s) => s.chestsOpened);
   const openChest = useBonusStore((s) => s.openChest);
   const close = useBonusStore((s) => s.chestClose);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
+  const lang = usePolish((s) => s.lang);
 
   return (
     <div className="bonus-game bc">
       <div className="bonus-game__head">
         <div>
-          <h3>Coffres virtuels</h3>
-          <p>Ouvrez un coffre avec des Royal Chips ou une clé gagnée à la roue. Gains en Royal Chips et titres cosmétiques conservés.</p>
+          <h3>{L(lang, 'Coffres virtuels', 'Virtual chests')}</h3>
+          <p>{L(lang, 'Ouvrez un coffre avec des Royal Chips ou une clé gagnée à la roue. Gains en Royal Chips et titres cosmétiques conservés.', 'Open a chest with Royal Chips or a key won on the wheel. Win Royal Chips and cosmetic titles kept in your collection.')}</p>
         </div>
         <div className="bc__inv">
-          <span>🔑 {keys} clé{keys > 1 ? 's' : ''}</span>
-          <span>📦 {opened} ouvert{opened > 1 ? 's' : ''}</span>
+          <span>🔑 {keys} {L(lang, keys > 1 ? 'clés' : 'clé', keys > 1 ? 'keys' : 'key')}</span>
+          <span>📦 {opened} {L(lang, opened > 1 ? 'ouverts' : 'ouvert', opened > 1 ? 'opened' : 'opened')}</span>
         </div>
       </div>
 
-      {chest.notice && <p className="bonus-notice" role="alert" onClick={close}>{chest.notice}</p>}
+      {chest.notice && <p className="bonus-notice" role="alert" onClick={close}>{msg(lang, chest.notice)}</p>}
 
       {chest.reward && (
         <div className="bc__reward" role="status">
           <span className="bc__chest-icon" aria-hidden="true">{chest.opening === 'gold' ? '💎' : chest.opening === 'silver' ? '🎁' : '📦'}</span>
           <div>
             <strong>+{formatChips(chest.reward.rc)} RC</strong>
-            {chest.reward.cosmetic && <p>Cosmétique débloqué : {CHEST_COSMETICS[chest.reward.cosmetic]?.icon} {chest.reward.cosmeticLabel}</p>}
+            {chest.reward.cosmetic && <p>{L(lang, 'Cosmétique débloqué', 'Cosmetic unlocked')} : {CHEST_COSMETICS[chest.reward.cosmetic]?.icon} {msg(lang, chest.reward.cosmeticLabel ?? '')}</p>}
           </div>
           <button type="button" className="btn btn--ghost" onClick={close}>
-            Fermer
+            {L(lang, 'Fermer', 'Close')}
           </button>
         </div>
       )}
@@ -715,9 +727,9 @@ function ChestsPanel() {
         {CHESTS.map((def) => (
           <article key={def.tier} className="bc__card" style={{ borderColor: def.color }}>
             <span className="bc__icon" aria-hidden="true">{def.icon}</span>
-            <h4>{def.name}</h4>
+            <h4>{msg(lang, def.name)}</h4>
             <p>
-              {formatChips(def.rcMin)} à {formatChips(def.rcMax)} RC{def.cosmeticChance > 0 ? ` · ${def.cosmeticChance} % de titre cosmétique` : ''}
+              {formatChips(def.rcMin)} {L(lang, 'à', 'to')} {formatChips(def.rcMax)} RC{def.cosmeticChance > 0 ? L(lang, ` · ${def.cosmeticChance} % de titre cosmétique`, ` · ${def.cosmeticChance}% cosmetic title chance`) : ''}
             </p>
             <div className="bc__buttons">
               <button
@@ -729,7 +741,7 @@ function ChestsPanel() {
                   openChest(def.tier, 'rc');
                 }}
               >
-                Ouvrir · {def.priceRc} RC
+                {L(lang, 'Ouvrir', 'Open')} · {def.priceRc} RC
               </button>
               <button
                 type="button"
@@ -740,7 +752,7 @@ function ChestsPanel() {
                   openChest(def.tier, 'key');
                 }}
               >
-                🔑 {def.keys} clé{def.keys > 1 ? 's' : ''}
+                🔑 {def.keys} {L(lang, def.keys > 1 ? 'clés' : 'clé', def.keys > 1 ? 'keys' : 'key')}
               </button>
             </div>
           </article>
@@ -749,11 +761,11 @@ function ChestsPanel() {
 
       {cosmetics.length > 0 && (
         <div className="bc__collection">
-          <h4>Collection de titres cosmétiques</h4>
+          <h4>{L(lang, 'Collection de titres cosmétiques', 'Cosmetic titles collection')}</h4>
           <div className="bc__badges">
             {cosmetics.map((c) => (
               <span key={c} className="bc__badge">
-                {CHEST_COSMETICS[c]?.icon} {CHEST_COSMETICS[c]?.label ?? c}
+                {CHEST_COSMETICS[c]?.icon} {msg(lang, CHEST_COSMETICS[c]?.label ?? c)}
               </span>
             ))}
           </div>

@@ -1,6 +1,7 @@
+import { useBankBalance } from '../economy/bank';
 import { useEffect, useRef, useState } from 'react';
 import { GAME_INFO } from '../config/settings';
-import { formatChips, useWallet } from '../economy/walletStore';
+import { formatChips } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 import { isCoarsePointer } from '../game/input/InputManager';
@@ -12,7 +13,7 @@ import PolishHub from './polish/PolishHub';
 import P12Hub from './p12/P12Hub';
 import { useMeta } from '../games/meta/metaStore';
 import ChallengesPanel from './arcade/ChallengesPanel';
-import { t } from '../polish/polish';
+import { L, msg, t } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
 interface MainMenuProps {
@@ -24,7 +25,7 @@ type PolishTab = 'install' | 'lang' | 'tutorial' | 'help' | 'demo' | 'perf';
 export default function MainMenu({ ready }: MainMenuProps) {
   const progress = useGameStore((s) => s.loadingProgress);
   const label = useGameStore((s) => s.loadingLabel);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const [showChallenges, setShowChallenges] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
   const [showBonus, setShowBonus] = useState(false);
@@ -103,7 +104,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <i>♦</i>
           <span />
         </div>
-        <p className="menu__tagline">{GAME_INFO.tagline}</p>
+        <p className="menu__tagline">{msg(lang, GAME_INFO.tagline)}</p>
 
         {demoActive && (
           <p className="polish-hint" role="status">
@@ -126,7 +127,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <button type="button" className="btn btn--ghost" onClick={() => setShowChallenges(true)}>
             {tr('menu.challenges')}
           </button>
-          <div className="menu__hub" role="group" aria-label={lang === 'en' ? 'Progression' : 'Progression'}>
+          <div className="menu__hub" role="group" aria-label={L(lang, 'Progression', 'Progress')}>
             {([
               ['profile', tr('menu.profile')],
               ['wallet', tr('menu.wallet')],
@@ -182,7 +183,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
               <span style={{ width: `${Math.round(progress * 100)}%` }} />
             </div>
             <p>
-              {label} · {Math.round(progress * 100)} %
+              {msg(lang, label)} · {Math.round(progress * 100)} %
             </p>
           </div>
         )}

@@ -35,7 +35,7 @@ import SlotGame from './slot/SlotGame';
 import TableGame from './table/TableGame';
 import TouchControls from './TouchControls';
 import { usePolish } from '../polish/polishStore';
-import { L } from '../polish/polish';
+import { L, msg } from '../polish/polish';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -121,11 +121,13 @@ export default function App() {
         setGameReady(true);
       })
       .catch((err: unknown) => {
-        console.error('Échec du démarrage du moteur 3D', err);
+        console.error('3D engine failed to start', err);
         useGameStore
           .getState()
           .setError(
-            'Le moteur 3D n’a pas pu démarrer. Vérifiez que WebGL est activé dans votre navigateur, puis rechargez la page.',
+            L(usePolish.getState().lang,
+              'Le moteur 3D n’a pas pu démarrer. Vérifiez que WebGL est activé dans votre navigateur, puis rechargez la page.',
+              'The 3D engine could not start. Check that WebGL is enabled in your browser, then reload the page.'),
           );
       });
 
@@ -189,10 +191,10 @@ export default function App() {
       {error && (
         <div className="fatal-error" role="alert">
           <div className="fatal-error__card">
-            <h2>Impossible de lancer le casino</h2>
-            <p>{error}</p>
+            <h2>{L(lang, 'Impossible de lancer le casino', 'Unable to start the casino')}</h2>
+            <p>{msg(lang, error)}</p>
             <button type="button" className="btn btn--gold" onClick={() => window.location.reload()}>
-              Recharger la page
+              {L(lang, 'Recharger la page', 'Reload the page')}
             </button>
           </div>
         </div>

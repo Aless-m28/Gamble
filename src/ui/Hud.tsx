@@ -1,13 +1,17 @@
 import { GAME_INFO } from '../config/settings';
 import { zoneName } from '../data/rooms';
-import { formatChips, useWallet } from '../economy/walletStore';
+import { formatChips } from '../economy/walletStore';
+import { useBankBalance } from '../economy/bank';
 import { useGameStore } from '../game/store';
+import { L, msg } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 
 export default function Hud() {
+  const lang = usePolish((s) => s.lang);
   const prompt = useGameStore((s) => s.prompt);
   const isTouch = useGameStore((s) => s.isTouch);
   const room = useGameStore((s) => s.room);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
 
   return (
     <div className="hud">
@@ -22,17 +26,25 @@ export default function Hud() {
           {room && (
             <div className="hud__room" role="status" aria-live="polite">
               <span className="hud__room-pin" aria-hidden="true" />
-              {zoneName(room)}
+              {msg(lang, zoneName(room))}
             </div>
           )}
         </div>
         <div className="hud__topright">
-          <div className="wallet-pill wallet-pill--hud" title="Solde virtuel">
+          <div className="wallet-pill wallet-pill--hud" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
             <span className="wallet-pill__chip" aria-hidden="true" />
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
           </div>
-          <div className="hud__compass" title="Boussole : la flèche indique le nord du casino" aria-label="Boussole">
+          <div
+            className="hud__compass"
+            title={L(
+              lang,
+              'Boussole : la flèche indique le nord du casino',
+              'Compass: the arrow points to the casino’s north',
+            )}
+            aria-label={L(lang, 'Boussole', 'Compass')}
+          >
             <span className="hud__compass-needle" aria-hidden="true">
               <i className="hud__compass-north">N</i>
             </span>
@@ -45,11 +57,11 @@ export default function Hud() {
       {prompt && (
         <div className="hud__prompt" role="status">
           {isTouch ? (
-            <span className="hud__prompt-label">{prompt.label}</span>
+            <span className="hud__prompt-label">{msg(lang, prompt.label)}</span>
           ) : (
             <>
               <kbd>E</kbd>
-              <span>{prompt.label}</span>
+              <span>{msg(lang, prompt.label)}</span>
             </>
           )}
         </div>
@@ -57,22 +69,25 @@ export default function Hud() {
 
       <div className="hud__bottom">
         {isTouch ? (
-          <p className="hud__hint">Joystick pour marcher · glissez à droite pour regarder</p>
+          <p className="hud__hint">
+            {L(lang, 'Joystick pour marcher · glissez à droite pour regarder', 'Joystick to walk · drag on the right to look around')}
+          </p>
         ) : (
           <p className="hud__hint">
             <kbd>Z</kbd>
             <kbd>Q</kbd>
             <kbd>S</kbd>
-            <kbd>D</kbd> se déplacer · souris regarder · <kbd>E</kbd> interagir · <kbd>Échap</kbd> menu
+            <kbd>D</kbd> {L(lang, 'se déplacer', 'move')} · {L(lang, 'souris', 'mouse')} {L(lang, 'regarder', 'look')} · <kbd>E</kbd>{' '}
+            {L(lang, 'interagir', 'interact')} · <kbd>{L(lang, 'Échap', 'Esc')}</kbd> {L(lang, 'menu', 'menu')}
           </p>
         )}
         <button
           type="button"
           className="hud__pause"
-          aria-label="Ouvrir le menu pause"
+          aria-label={L(lang, 'Ouvrir le menu pause', 'Open the pause menu')}
           onClick={() => useGameStore.getState().setPaused(true)}
         >
-          {isTouch ? 'Pause' : 'Échap'}
+          {isTouch ? 'Pause' : L(lang, 'Échap', 'Esc')}
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { useBankBalance } from '../../economy/bank';
 import { useEffect } from 'react';
 import { audio } from '../../audio';
 import { TABLE_LIST } from '../../data/tables';
@@ -12,51 +13,73 @@ import { LOTTERY_RULES } from '../../games/lottery';
 import { SICBO_RULES } from '../../games/sicbo';
 import { WHEEL_RULES } from '../../games/wheel';
 import { CHALLENGES_RULES } from '../../games/challenges';
+import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import type { TableInfo } from '../../three/scenes/rooms/types';
 import ChallengesPanel from './ChallengesPanel';
 import { HighCardGame, SicBoGame, WheelGame } from './ArcadeGames';
 import { KenoGame, LotteryGame, PrecisionGame } from './ArcadeCasino';
 
-const GAME_LABEL: Record<string, string> = {
-  wheel: 'Roue de la Fortune',
-  highcard: 'High Card',
-  sicbo: 'Sic Bo',
-  keno: 'Keno',
-  lottery: 'Loterie virtuelle',
-  challenge: 'Défi du jour',
-  barstop: 'Arrêt parfait',
-  target: 'Lancer sur cible',
-  roulette: 'Roulette',
-  blackjack: 'Blackjack',
-  baccarat: 'Baccarat',
-  poker: 'Poker Texas Hold’em',
-  craps: 'Craps',
-  precision: 'Mini-jeu de précision',
-};
-
-function rulesFor(kind: ArcadeKind): string {
-  switch (kind) {
+function gameLabel(lang: Lang, game: string): string {
+  switch (game) {
     case 'wheel':
-      return WHEEL_RULES;
+      return L(lang, 'Roue de la Fortune', 'Wheel of Fortune');
     case 'highcard':
-      return HIGH_CARD_RULES;
+      return 'High Card';
     case 'sicbo':
-      return SICBO_RULES;
+      return 'Sic Bo';
     case 'keno':
-      return KENO_RULES;
+      return 'Keno';
     case 'lottery':
-      return LOTTERY_RULES;
+      return L(lang, 'Loterie virtuelle', 'Virtual lottery');
     case 'challenge':
-      return CHALLENGES_RULES;
+      return L(lang, 'Défi du jour', 'Daily challenge');
     case 'barstop':
-      return BARSTOP_RULES;
+      return L(lang, 'Arrêt parfait', 'Perfect stop');
     case 'target':
-      return TARGET_RULES;
+      return L(lang, 'Lancer sur cible', 'Target throw');
+    case 'roulette':
+      return L(lang, 'Roulette', 'Roulette');
+    case 'blackjack':
+      return 'Blackjack';
+    case 'baccarat':
+      return 'Baccarat';
+    case 'poker':
+      return L(lang, 'Poker Texas Hold’em', 'Texas Hold’em Poker');
+    case 'craps':
+      return 'Craps';
+    case 'precision':
+      return L(lang, 'Mini-jeu de précision', 'Precision mini-game');
+    default:
+      return game;
   }
 }
 
-function formatTime(at: number): string {
-  return at ? new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+function rulesFor(kind: ArcadeKind, lang: Lang): string {
+  switch (kind) {
+    case 'wheel':
+      return msg(lang, WHEEL_RULES);
+    case 'highcard':
+      return msg(lang, HIGH_CARD_RULES);
+    case 'sicbo':
+      return msg(lang, SICBO_RULES);
+    case 'keno':
+      return msg(lang, KENO_RULES);
+    case 'lottery':
+      return msg(lang, LOTTERY_RULES);
+    case 'challenge':
+      return msg(lang, CHALLENGES_RULES);
+    case 'barstop':
+      return msg(lang, BARSTOP_RULES);
+    case 'target':
+      return msg(lang, TARGET_RULES);
+  }
+}
+
+function formatTime(lang: Lang, at: number): string {
+  return at
+    ? new Date(at).toLocaleTimeString(lang === 'en' ? 'en-US' : 'fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '—';
 }
 
 /**
@@ -64,6 +87,7 @@ function formatTime(at: number): string {
  * La scène 3D reste derrière ; cet écran gère le jeu, le portefeuille, les règles et l'historique.
  */
 export default function ArcadeOverlay({ info }: { info: TableInfo }) {
+  const lang = usePolish((s) => s.lang);
   const kind = isArcadeKind(info.kind) ? info.kind : null;
   const def = TABLE_LIST.find((t) => t.name === info.title);
   const tableId = def?.id ?? info.kind;
@@ -78,7 +102,7 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
   const hcBusy = useArcadeStore((s) => s.hcBusy);
   const sicboRolling = useArcadeStore((s) => s.sicboRolling);
   const kenoDrawing = useArcadeStore((s) => s.kenoDrawing);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const muted = useWallet((s) => s.muted);
   const historyAll = useWallet((s) => s.tableHistory);
 
@@ -158,25 +182,31 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
       <header className="slot__top table__top">
         <div className="slot__title">
           <p className="slot__eyebrow">{roomName}</p>
-          <h1 className="slot__name">{tableName}</h1>
+          <h1 className="slot__name">{msg(lang, tableName)}</h1>
         </div>
         <div className="slot__actions">
-          <div className="wallet-pill wallet-pill--slot" title="Solde virtuel">
+          <div className="wallet-pill wallet-pill--slot" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
             <span className="wallet-pill__chip" aria-hidden="true" />
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">Royal Chips</span>
           </div>
-          <button type="button" className="slot-icon-btn" onClick={toggleMute} aria-pressed={muted} title={muted ? 'Activer le son' : 'Couper le son'}>
-            {muted ? 'Muet' : 'Son'}
+          <button
+            type="button"
+            className="slot-icon-btn"
+            onClick={toggleMute}
+            aria-pressed={muted}
+            title={muted ? L(lang, 'Activer le son', 'Turn sound on') : L(lang, 'Couper le son', 'Mute sound')}
+          >
+            {muted ? L(lang, 'Muet', 'Muted') : L(lang, 'Son', 'Sound')}
           </button>
           <button type="button" className="slot-icon-btn" onClick={() => openOverlay('rules')}>
-            Règles
+            {L(lang, 'Règles', 'Rules')}
           </button>
           <button type="button" className="slot-icon-btn" onClick={() => openOverlay('history')}>
-            Historique
+            {L(lang, 'Historique', 'History')}
           </button>
           <button type="button" className="slot-icon-btn slot-icon-btn--quit" onClick={quit}>
-            Quitter
+            {L(lang, 'Quitter', 'Leave')}
           </button>
         </div>
       </header>
@@ -188,12 +218,12 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
           role="status"
           aria-live="polite"
         >
-          <strong className="table__banner-title">{banner.title}</strong>
+          <strong className="table__banner-title">{msg(lang, banner.title)}</strong>
           <span className="table__banner-net">
             {banner.net >= 0 ? '+' : '−'}
             {formatChips(Math.abs(banner.net))} RC
           </span>
-          <span className="table__banner-detail">{banner.detail}</span>
+          <span className="table__banner-detail">{msg(lang, banner.detail)}</span>
         </div>
       )}
 
@@ -209,17 +239,17 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
         </div>
       )}
 
-      {notice && kind === 'challenge' && <p className="table-dock__warn ch__notice">{notice}</p>}
+      {notice && kind === 'challenge' && <p className="table-dock__warn ch__notice">{msg(lang, notice)}</p>}
 
       {overlay === 'rules' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="arcade-rules-title">
           <div className="modal__card modal__card--wide slot-modal">
-            <p className="modal__eyebrow">{tableName}</p>
+            <p className="modal__eyebrow">{msg(lang, tableName)}</p>
             <h2 id="arcade-rules-title" className="modal__title">
-              Règles du jeu
+              {L(lang, 'Règles du jeu', 'Game rules')}
             </h2>
             <div className="modal__rule" aria-hidden="true" />
-            <p className="table-rules__text">{rulesFor(kind)}</p>
+            <p className="table-rules__text">{rulesFor(kind, lang)}</p>
             <div className="modal__actions">
               <button
                 type="button"
@@ -229,7 +259,7 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
                   useArcadeStore.getState().closeOverlay();
                 }}
               >
-                Fermer
+                {L(lang, 'Fermer', 'Close')}
               </button>
             </div>
           </div>
@@ -239,26 +269,26 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
       {overlay === 'history' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="arcade-history-title">
           <div className="modal__card modal__card--wide slot-modal">
-            <p className="modal__eyebrow">{tableName} · Vos parties</p>
+            <p className="modal__eyebrow">{L(lang, `${msg(lang, tableName)} · Vos parties`, `${msg(lang, tableName)} · Your rounds`)}</p>
             <h2 id="arcade-history-title" className="modal__title">
-              Historique
+              {L(lang, 'Historique', 'History')}
             </h2>
             <div className="modal__rule" aria-hidden="true" />
             <div className="history-stats">
               <div>
-                <span className="history-stats__label">Parties jouées</span>
+                <span className="history-stats__label">{L(lang, 'Parties jouées', 'Rounds played')}</span>
                 <span className="history-stats__value">{entries.length}</span>
               </div>
               <div>
-                <span className="history-stats__label">Misé</span>
+                <span className="history-stats__label">{L(lang, 'Misé', 'Wagered')}</span>
                 <span className="history-stats__value">{formatChips(totalStaked)}</span>
               </div>
               <div>
-                <span className="history-stats__label">Rendu</span>
+                <span className="history-stats__label">{L(lang, 'Rendu', 'Returned')}</span>
                 <span className="history-stats__value history-stats__value--win">{formatChips(totalReturned)}</span>
               </div>
               <div>
-                <span className="history-stats__label">Résultat net</span>
+                <span className="history-stats__label">{L(lang, 'Résultat net', 'Net result')}</span>
                 <span className={`history-stats__value ${net >= 0 ? 'history-stats__value--win' : 'history-stats__value--lose'}`}>
                   {net >= 0 ? '+' : '−'}
                   {formatChips(Math.abs(net))}
@@ -267,30 +297,34 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
             </div>
             <p className="slot-modal__hint">
               {entries.length > 0
-                ? 'Les 60 dernières parties tous jeux confondus sont conservées dans ce navigateur.'
-                : 'Aucune partie jouée ici pour le moment.'}
+                ? L(
+                    lang,
+                    'Les 60 dernières parties tous jeux confondus sont conservées dans ce navigateur.',
+                    'The last 60 rounds across all games are kept in this browser.',
+                  )
+                : L(lang, 'Aucune partie jouée ici pour le moment.', 'No rounds played here yet.')}
             </p>
             {entries.length > 0 && (
               <div className="history-table-wrap">
                 <table className="history-table">
                   <thead>
                     <tr>
-                      <th scope="col">Heure</th>
-                      <th scope="col">Détail</th>
-                      <th scope="col">Misé</th>
-                      <th scope="col">Rendu</th>
-                      <th scope="col">Net</th>
-                      <th scope="col">Solde</th>
+                      <th scope="col">{L(lang, 'Heure', 'Time')}</th>
+                      <th scope="col">{L(lang, 'Détail', 'Details')}</th>
+                      <th scope="col">{L(lang, 'Misé', 'Wagered')}</th>
+                      <th scope="col">{L(lang, 'Rendu', 'Returned')}</th>
+                      <th scope="col">{L(lang, 'Net', 'Net')}</th>
+                      <th scope="col">{L(lang, 'Solde', 'Balance')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {entries.slice(0, 30).map((entry) => (
                       <tr key={entry.id} className={entry.net > 0 ? 'is-win' : 'is-lose'}>
                         <td>
-                          {formatTime(entry.at)}
-                          <span className="history-table__detail">{GAME_LABEL[entry.game] ?? entry.game}</span>
+                          {formatTime(lang, entry.at)}
+                          <span className="history-table__detail">{gameLabel(lang, entry.game)}</span>
                         </td>
-                        <td className="history-table__detail-cell">{entry.detail}</td>
+                        <td className="history-table__detail-cell">{msg(lang, entry.detail)}</td>
                         <td>{formatChips(entry.staked)}</td>
                         <td>{entry.returned > 0 ? `+${formatChips(entry.returned)}` : '0'}</td>
                         <td>
@@ -313,7 +347,7 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
                   useArcadeStore.getState().closeOverlay();
                 }}
               >
-                Fermer
+                {L(lang, 'Fermer', 'Close')}
               </button>
             </div>
           </div>

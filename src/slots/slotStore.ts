@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
 import { getSlotConfig } from '../data/machines';
-import { useWallet } from '../economy/walletStore';
+import { bank } from '../economy/bank';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import { SLOT_REELS, type SlotMachineConfig } from './types';
@@ -66,7 +66,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
   enterMachine: (id) => {
     const config = getSlotConfig(id);
     if (!config) return false;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const betPerLine = clampBetToConfig(config, wallet.betPerLine);
     const activeLines = clampLines(config, wallet.activeLines);
     if (betPerLine !== wallet.betPerLine || activeLines !== wallet.activeLines) {
@@ -97,7 +97,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     if (!state.machineId || state.phase === 'spinning') return false;
     const config = getSlotConfig(state.machineId);
     if (!config) return false;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const betPerLine = clampBetToConfig(config, wallet.betPerLine);
     const activeLines = clampLines(config, wallet.activeLines);
     const poolBefore = wallet.jackpots[config.id] ?? config.jackpot.seed;
@@ -143,7 +143,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     }
     const outcome = state.outcome;
     const config = getSlotConfig(state.machineId);
-    useWallet.getState().applySpinSettle(outcome, config?.name ?? outcome.machineId);
+    bank().applySpinSettle(outcome, config?.name ?? outcome.machineId);
     set({ stoppedReels: stopped, phase: 'result' });
 
     if (outcome.jackpotHit) {
@@ -166,7 +166,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     if (get().phase === 'spinning') return;
     const config = getSlotConfig(get().machineId);
     if (!config || !config.betSteps.includes(value)) return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     wallet.setBetting(value, clampLines(config, wallet.activeLines));
     audio.click();
   },
@@ -176,7 +176,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const config = getSlotConfig(get().machineId);
     if (!config) return;
     const lines = clampLines(config, value);
-    const wallet = useWallet.getState();
+    const wallet = bank();
     wallet.setBetting(clampBetToConfig(config, wallet.betPerLine), lines);
     audio.click();
   },

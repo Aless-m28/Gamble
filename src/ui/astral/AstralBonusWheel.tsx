@@ -1,6 +1,7 @@
+import { useBankBalance } from '../../economy/bank';
 import { useEffect, useState } from 'react';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import { usePolish } from '../../polish/polishStore';
 import { L } from '../../polish/polish';
 import {
@@ -32,7 +33,7 @@ export default function AstralBonusWheel({ onClose }: { onClose: () => void }) {
   const lang = usePolish((s) => s.lang);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const log = useAstralBonus((s) => s.log);
   const plays = useAstralBonus((s) => s.plays);
   const bestWin = useAstralBonus((s) => s.bestWin);

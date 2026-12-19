@@ -1,6 +1,8 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
+import { L } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 
 const JOYSTICK_RADIUS = 54;
 
@@ -11,6 +13,7 @@ const JOYSTICK_RADIUS = 54;
 export default function TouchControls() {
   const input = getCurrentGame()?.input;
   const prompt = useGameStore((s) => s.prompt);
+  const lang = usePolish((s) => s.lang);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const joyPointer = useRef<number | null>(null);
   const joyOrigin = useRef({ x: 0, y: 0 });
@@ -85,7 +88,7 @@ export default function TouchControls() {
         onPointerMove={onJoyMove}
         onPointerUp={onJoyUp}
         onPointerCancel={onJoyUp}
-        aria-label="Joystick de déplacement"
+        aria-label={L(lang, 'Joystick de déplacement', 'Movement joystick')}
         role="application"
       >
         <div className="touch__joystick-ring" />
@@ -98,7 +101,7 @@ export default function TouchControls() {
       <button
         type="button"
         className="touch__pause"
-        aria-label="Menu pause"
+        aria-label={L(lang, 'Menu pause', 'Pause menu')}
         onPointerDown={(e) => {
           e.stopPropagation();
           useGameStore.getState().setPaused(true);
@@ -118,7 +121,7 @@ export default function TouchControls() {
           }}
         >
           <span className="touch__interact-icon">✦</span>
-          <span className="touch__interact-label">Interagir</span>
+          <span className="touch__interact-label">{L(lang, 'Interagir', 'Interact')}</span>
         </button>
       )}
     </div>

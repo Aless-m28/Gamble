@@ -1,5 +1,6 @@
+import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import {
   activeHand,
   canDouble,
@@ -9,6 +10,8 @@ import {
   type Card,
 } from '../../games/blackjack';
 import { BLACKJACK_CHIPS, useTableStore } from '../../games/tableStore';
+import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 
 const CHIP_STYLES: Record<number, string> = {
   10: 'chip--blue',
@@ -20,15 +23,24 @@ const CHIP_STYLES: Record<number, string> = {
 };
 
 export function PlayingCard({ card, hidden = false, delay = 0 }: { card: Card; hidden?: boolean; delay?: number }) {
+  const lang = usePolish((s) => s.lang);
   const red = card.suit === '♥' || card.suit === '♦';
   if (hidden) {
-    return <span className="pcard pcard--back" aria-label="Carte cachée" />;
+    return <span className="pcard pcard--back" aria-label={L(lang, 'Carte cachée', 'Hole card')} />;
   }
+  const suitName =
+    card.suit === '♥'
+      ? L(lang, 'cœur', 'hearts')
+      : card.suit === '♦'
+        ? L(lang, 'carreau', 'diamonds')
+        : card.suit === '♠'
+          ? L(lang, 'pique', 'spades')
+          : L(lang, 'trèfle', 'clubs');
   return (
     <span
       className={`pcard${red ? ' is-red' : ''}`}
       style={delay > 0 ? { animationDelay: `${delay}ms` } : undefined}
-      aria-label={`${card.rank} de ${card.suit === '♥' ? 'cœur' : card.suit === '♦' ? 'carreau' : card.suit === '♠' ? 'pique' : 'trèfle'}`}
+      aria-label={L(lang, `${card.rank} de ${suitName}`, `${card.rank} of ${suitName}`)}
     >
       <span className="pcard__rank">{card.rank}</span>
       <span className="pcard__suit">{card.suit}</span>
@@ -36,21 +48,22 @@ export function PlayingCard({ card, hidden = false, delay = 0 }: { card: Card; h
   );
 }
 
-function resultLabel(hand: BlackjackHand): { text: string; cls: string } | null {
+function resultLabel(lang: Lang, hand: BlackjackHand): { text: string; cls: string } | null {
   if (!hand.result) return null;
   if (hand.result === 'blackjack') return { text: 'Blackjack 3:2', cls: 'is-win' };
-  if (hand.result === 'win') return { text: 'Gagné', cls: 'is-win' };
-  if (hand.result === 'push') return { text: 'Égalité', cls: 'is-push' };
-  return { text: 'Perdu', cls: 'is-lose' };
+  if (hand.result === 'win') return { text: L(lang, 'Gagné', 'Win'), cls: 'is-win' };
+  if (hand.result === 'push') return { text: L(lang, 'Égalité', 'Push'), cls: 'is-push' };
+  return { text: L(lang, 'Perdu', 'Lost'), cls: 'is-lose' };
 }
 
 /** Blackjack complet : sabot 6 jeux, assurance, tirer/rester/doubler/séparer, croupier 16/17. */
 export default function BlackjackGame() {
+  const lang = usePolish((s) => s.lang);
   const bet = useTableStore((s) => s.bjBet);
   const round = useTableStore((s) => s.bjRound);
   const notice = useTableStore((s) => s.notice);
   const chip = useTableStore((s) => s.chip);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
 
   const phase = round?.phase ?? 'idle';
   const active = round ? activeHand(round) : null;
@@ -79,11 +92,13 @@ export default function BlackjackGame() {
       <div className="bj__felt" aria-live="polite">
         {round ? (
           <>
-            <section className="bj__side" aria-label="Main du croupier">
+            <section className="bj__side" aria-label={L(lang, 'Main du croupier', 'Dealer’s hand')}>
               <header className="bj__side-head">
-                <h2 className="bj__side-title">Croupier</h2>
+                <h2 className="bj__side-title">{L(lang, 'Croupier', 'Dealer')}</h2>
                 <span className="bj__total">
-                  {showDealerTotal && dealerTotal ? `${dealerTotal.total}${dealerTotal.soft ? ' souple' : ''}` : '?'}
+                  {showDealerTotal && dealerTotal
+                    ? `${dealerTotal.total}${dealerTotal.soft ? L(lang, ' souple', ' soft') : ''}`
+                    : '?'}
                 </span>
               </header>
               <div className="bj__cards">
@@ -93,21 +108,21 @@ export default function BlackjackGame() {
               </div>
             </section>
 
-            <section className="bj__hands" aria-label="Vos mains">
+            <section className="bj__hands" aria-label={L(lang, 'Vos mains', 'Your hands')}>
               {round.hands.map((hand, h) => {
                 const v = handValue(hand.cards);
-                const res = resultLabel(hand);
+                const res = resultLabel(lang, hand);
                 const isActive = phase === 'player' && h === activeIdx;
                 return (
                   <div key={`hand-${h}`} className={`bj__hand${isActive ? ' is-active' : ''}${res ? ` ${res.cls}` : ''}`}>
                     <div className="bj__hand-head">
                       <span className="bj__hand-title">
-                        {round.hands.length > 1 ? `Main ${h + 1}` : 'Votre main'}
-                        {isActive && <span className="bj__turn"> · à vous</span>}
+                        {round.hands.length > 1 ? L(lang, `Main ${h + 1}`, `Hand ${h + 1}`) : L(lang, 'Votre main', 'Your hand')}
+                        {isActive && <span className="bj__turn"> · {L(lang, 'à vous', 'your turn')}</span>}
                       </span>
                       <span className="bj__total">
                         {v.total}
-                        {v.soft ? ' souple' : ''}
+                        {v.soft ? L(lang, ' souple', ' soft') : ''}
                         {hand.doubled ? ' · ×2' : ''}
                       </span>
                     </div>
@@ -127,16 +142,24 @@ export default function BlackjackGame() {
 
             {round.insuranceBet > 0 && (
               <p className="bj__insurance-note">
-                Assurance : {formatChips(round.insuranceBet)} RC —{' '}
-                {round.insuranceResult === 'win' ? 'gagnée (payée 2:1)' : round.insuranceResult === 'lose' ? 'perdue' : 'en jeu'}
+                {L(lang, 'Assurance :', 'Insurance:')} {formatChips(round.insuranceBet)} RC —{' '}
+                {round.insuranceResult === 'win'
+                  ? L(lang, 'gagnée (payée 2:1)', 'won (pays 2:1)')
+                  : round.insuranceResult === 'lose'
+                    ? L(lang, 'perdue', 'lost')
+                    : L(lang, 'en jeu', 'in play')}
               </p>
             )}
           </>
         ) : (
           <div className="bj__welcome">
-            <p className="bj__welcome-title">Bienvenue à la table de blackjack</p>
+            <p className="bj__welcome-title">{L(lang, 'Bienvenue à la table de blackjack', 'Welcome to the blackjack table')}</p>
             <p className="bj__welcome-text">
-              Choisissez votre mise, puis touchez « Distribuer ». Le croupier tire à 16 et reste à 17. Blackjack naturel payé 3:2.
+              {L(
+                lang,
+                'Choisissez votre mise, puis touchez « Distribuer ». Le croupier tire à 16 et reste à 17. Blackjack naturel payé 3:2.',
+                'Choose your bet, then tap “Deal”. The dealer hits on 16 and stands on 17. A natural blackjack pays 3:2.',
+              )}
             </p>
           </div>
         )}
@@ -145,15 +168,18 @@ export default function BlackjackGame() {
       <footer className="table-dock">
         {notice && (
           <p className="slot__notice" role="alert">
-            {notice}
+            {msg(lang, notice)}
           </p>
         )}
 
         {phase === 'insurance' && round && (
-          <div className="bj__insurance" role="alertdialog" aria-label="Assurance">
+          <div className="bj__insurance" role="alertdialog" aria-label={L(lang, 'Assurance', 'Insurance')}>
             <p>
-              Le croupier montre un <strong>As</strong>. Prendre l’assurance ({formatChips(round.initialBet / 2)} RC, payée 2:1 si le
-              croupier a un blackjack) ?
+              {L(
+                lang,
+                `Le croupier montre un As. Prendre l’assurance (${formatChips(round.initialBet / 2)} RC, payée 2:1 si le croupier a un blackjack) ?`,
+                `The dealer shows an Ace. Take insurance (${formatChips(round.initialBet / 2)} RC, pays 2:1 if the dealer has blackjack)?`,
+              )}
             </p>
             <div className="bj__insurance-actions">
               <button
@@ -165,7 +191,7 @@ export default function BlackjackGame() {
                   useTableStore.getState().takeInsurance(true);
                 }}
               >
-                Prendre l’assurance
+                {L(lang, 'Prendre l’assurance', 'Take insurance')}
               </button>
               <button
                 type="button"
@@ -175,7 +201,7 @@ export default function BlackjackGame() {
                   useTableStore.getState().takeInsurance(false);
                 }}
               >
-                Non merci
+                {L(lang, 'Non merci', 'No thanks')}
               </button>
             </div>
           </div>
@@ -184,33 +210,61 @@ export default function BlackjackGame() {
         {phase === 'player' && round && active && (
           <>
             <p className="bj__rules-line">
-              {round.hands.length > 1 ? `Main ${activeIdx + 1} sur ${round.hands.length} · ` : ''}Mise {formatChips(active.bet)} RC · Touchez une
-              main pour la jouer.
+              {round.hands.length > 1 ? L(lang, `Main ${activeIdx + 1} sur ${round.hands.length} · `, `Hand ${activeIdx + 1} of ${round.hands.length} · `) : ''}
+              {L(
+                lang,
+                `Mise ${formatChips(active.bet)} RC · Touchez une main pour la jouer.`,
+                `Bet ${formatChips(active.bet)} RC · Tap a hand to play it.`,
+              )}
             </p>
             <div className="table-dock__actions">
               <button type="button" className="table-btn table-btn--primary" onClick={() => useTableStore.getState().bjHit()}>
-                Tirer
+                {L(lang, 'Tirer', 'Hit')}
               </button>
               <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjStand()}>
-                Rester
+                {L(lang, 'Rester', 'Stand')}
               </button>
-              <button type="button" className="table-btn" disabled={!canDoubleNow} title={!canDoubleNow ? 'Double réservé aux mains de deux cartes (solde compris)' : 'Doubler la mise et tirer une carte'} onClick={() => useTableStore.getState().bjDouble()}>
-                Doubler
+              <button
+                type="button"
+                className="table-btn"
+                disabled={!canDoubleNow}
+                title={
+                  !canDoubleNow
+                    ? L(lang, 'Double réservé aux mains de deux cartes (solde compris)', 'Double is only for two-card hands (balance permitting)')
+                    : L(lang, 'Doubler la mise et tirer une carte', 'Double the bet and draw one card')
+                }
+                onClick={() => useTableStore.getState().bjDouble()}
+              >
+                {L(lang, 'Doubler', 'Double')}
               </button>
-              <button type="button" className="table-btn" disabled={!canSplitNow} title={!canSplitNow ? 'Split réservé à deux cartes de même valeur (4 mains max)' : 'Séparer en deux mains'} onClick={() => useTableStore.getState().bjSplit()}>
-                Séparer
+              <button
+                type="button"
+                className="table-btn"
+                disabled={!canSplitNow}
+                title={
+                  !canSplitNow
+                    ? L(lang, 'Split réservé à deux cartes de même valeur (4 mains max)', 'Split is only for two cards of equal value (4 hands max)')
+                    : L(lang, 'Séparer en deux mains', 'Split into two hands')
+                }
+                onClick={() => useTableStore.getState().bjSplit()}
+              >
+                {L(lang, 'Séparer', 'Split')}
               </button>
             </div>
           </>
         )}
 
-        {busy && <p className="bj__rules-line bj__rules-line--center">Le croupier joue…</p>}
+        {busy && <p className="bj__rules-line bj__rules-line--center">{L(lang, 'Le croupier joue…', 'Dealer is playing…')}</p>}
 
         {(phase === 'idle' || phase === 'settled') && (
           <>
             {phase === 'settled' && round && (
               <p className="bj__rules-line bj__rules-line--center">
-                Main terminée · Misé {formatChips(round.totalStaked)} RC · Rendu {formatChips(round.totalReturned)} RC
+                {L(
+                  lang,
+                  `Main terminée · Misé ${formatChips(round.totalStaked)} RC · Rendu ${formatChips(round.totalReturned)} RC`,
+                  `Hand over · Bet ${formatChips(round.totalStaked)} RC · Returned ${formatChips(round.totalReturned)} RC`,
+                )}
               </p>
             )}
             <div className="table-dock__row">
@@ -219,25 +273,25 @@ export default function BlackjackGame() {
                   type="button"
                   className="table-btn table-btn--small"
                   disabled={bet <= 10 || bet > balance}
-                  aria-label="Baisser la mise"
+                  aria-label={L(lang, 'Baisser la mise', 'Decrease bet')}
                   onClick={() => useTableStore.getState().setBjBet(Math.max(10, bet - 10))}
                 >
                   −
                 </button>
                 <span className="bj__bet-value">
-                  Mise <strong>{formatChips(bet)} RC</strong>
+                  {L(lang, 'Mise', 'Bet')} <strong>{formatChips(bet)} RC</strong>
                 </span>
                 <button
                   type="button"
                   className="table-btn table-btn--small"
                   disabled={bet >= 500 || bet + 10 > balance}
-                  aria-label="Augmenter la mise"
+                  aria-label={L(lang, 'Augmenter la mise', 'Increase bet')}
                   onClick={() => useTableStore.getState().setBjBet(Math.min(500, bet + 10))}
                 >
                   +
                 </button>
               </div>
-              <div className="table-dock__chips" role="group" aria-label="Valeur du jeton">
+              <div className="table-dock__chips" role="group" aria-label={L(lang, 'Valeur du jeton', 'Chip value')}>
                 {BLACKJACK_CHIPS.map((c) => (
                   <button
                     key={c}
@@ -258,27 +312,22 @@ export default function BlackjackGame() {
               {phase === 'settled' ? (
                 <>
                   <button type="button" className="table-btn table-btn--primary" disabled={balance < bet} onClick={replay}>
-                    Rejouer · {formatChips(bet)} RC
+                    {L(lang, `Rejouer · ${formatChips(bet)} RC`, `Play again · ${formatChips(bet)} RC`)}
                   </button>
                   <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjClearRound()}>
-                    Changer la mise
+                    {L(lang, 'Changer la mise', 'Change bet')}
                   </button>
                 </>
               ) : (
                 <>
                   <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjRepeatBet()}>
-                    Répéter
+                    {L(lang, 'Répéter', 'Repeat')}
                   </button>
                   <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjMaxBet()}>
-                    Mise max
+                    {L(lang, 'Mise max', 'Max bet')}
                   </button>
-                  <button
-                    type="button"
-                    className="table-btn table-btn--primary"
-                    disabled={bet > balance}
-                    onClick={deal}
-                  >
-                    Distribuer · {formatChips(bet)} RC
+                  <button type="button" className="table-btn table-btn--primary" disabled={bet > balance} onClick={deal}>
+                    {L(lang, `Distribuer · ${formatChips(bet)} RC`, `Deal · ${formatChips(bet)} RC`)}
                   </button>
                 </>
               )}

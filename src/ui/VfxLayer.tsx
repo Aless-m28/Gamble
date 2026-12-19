@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { buildBurst, flashFor, floatLabel } from '../vfx/particles';
 import { useVfx } from '../vfx/vfxStore';
+import { msg } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 
 function isMobile(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -38,9 +40,11 @@ export default function VfxLayer() {
 }
 
 function VfxEventView({ kind, amount, eventKey }: { kind: Parameters<typeof buildBurst>[0]; amount?: number; eventKey: number }) {
+  const lang = usePolish((s) => s.lang);
   const mobile = useMemo(() => isMobile(), []);
   const particles = useMemo(() => buildBurst(kind, { mobile, seed: eventKey * 2654435761 }), [kind, mobile, eventKey]);
-  const label = floatLabel(kind, amount);
+  const rawLabel = floatLabel(kind, amount);
+  const label = rawLabel ? msg(lang, rawLabel) : null;
   const flash = flashFor(kind);
   return (
     <div className={`vfx-event vfx-event--${kind}`}>

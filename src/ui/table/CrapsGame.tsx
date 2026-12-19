@@ -1,7 +1,10 @@
+import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import { crapsAtRisk, type CrapsBetKind } from '../../games/craps';
 import { CRAPS_CHIPS, useTableStore } from '../../games/tableStore';
+import { L, msg } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 
 const CHIP_STYLES: Record<number, string> = {
   10: 'chip--blue',
@@ -21,6 +24,7 @@ const PIPS: Record<number, number[]> = {
 };
 
 function DieFace({ value, rolling = false }: { value: number; rolling?: boolean }) {
+  const lang = usePolish((s) => s.lang);
   if (rolling || value < 1 || value > 6) {
     return (
       <span className={`cr-die cr-die--rolling${rolling ? ' is-rolling' : ''}`} aria-hidden="true">
@@ -30,7 +34,7 @@ function DieFace({ value, rolling = false }: { value: number; rolling?: boolean 
   }
   const pips = PIPS[value] ?? [4];
   return (
-    <span className="cr-die" role="img" aria-label={`Dé : ${value}`}>
+    <span className="cr-die" role="img" aria-label={L(lang, `Dé : ${value}`, `Die: ${value}`)}>
       {Array.from({ length: 9 }).map((_, i) => (
         <span key={i} className={`cr-die__cell${pips.includes(i) ? ' is-on' : ''}`} />
       ))}
@@ -49,13 +53,14 @@ interface SpotProps {
 }
 
 function BetSpot({ kind, label, pay, amount, disabled, tone = 'pass', onPlace }: SpotProps) {
+  const lang = usePolish((s) => s.lang);
   return (
     <button
       type="button"
       className={`cr-spot cr-spot--${tone}${amount > 0 ? ' has-bet' : ''}`}
       onClick={() => onPlace(kind)}
       disabled={disabled}
-      aria-label={`${label} — ${pay}${amount > 0 ? ` — ${amount} en jeu` : ''}`}
+      aria-label={`${label} — ${pay}${amount > 0 ? L(lang, ` — ${amount} en jeu`, ` — ${amount} at stake`) : ''}`}
     >
       <span className="cr-spot__label">{label}</span>
       <span className="cr-spot__pay">{pay}</span>
@@ -66,6 +71,7 @@ function BetSpot({ kind, label, pay, amount, disabled, tone = 'pass', onPlace }:
 
 /** Craps 3D : dés animés, come-out / point, Pass, Don't Pass, Come, Don't Come, Odds et Place 6/8. */
 export default function CrapsGame() {
+  const lang = usePolish((s) => s.lang);
   const chip = useTableStore((s) => s.chip);
   const phase = useTableStore((s) => s.crapsPhase);
   const point = useTableStore((s) => s.crapsPoint);
@@ -73,12 +79,12 @@ export default function CrapsGame() {
   const roll = useTableStore((s) => s.crapsRoll);
   const history = useTableStore((s) => s.crapsHistory);
   const notice = useTableStore((s) => s.notice);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
 
   const rolling = phase === 'rolling';
   const atRisk = crapsAtRisk(bets);
   const showDice = roll && !rolling;
-  const pointLabel = point === null ? 'Come-out' : `Point : ${point}`;
+  const pointLabel = point === null ? 'Come-out' : L(lang, `Point : ${point}`, `Point: ${point}`);
   const oddsPassAllowed = point !== null && bets.pass > 0 && !rolling;
   const oddsDontAllowed = point !== null && bets.dontPass > 0 && !rolling;
 
@@ -113,33 +119,58 @@ export default function CrapsGame() {
           <DieFace value={showDice ? roll.dice[1] : 0} rolling={rolling} />
         </div>
         <div className="cr__info">
-          <p className="cr__phase">{rolling ? 'Les dés roulent…' : pointLabel}</p>
+          <p className="cr__phase">{rolling ? L(lang, 'Les dés roulent…', 'Dice are rolling…') : pointLabel}</p>
           {showDice ? (
             <>
               <p className="cr__total">
-                {roll.dice[0]} + {roll.dice[1]} = <strong>{roll.total}</strong> · {roll.events.join(' · ')}
+                {roll.dice[0]} + {roll.dice[1]} = <strong>{roll.total}</strong> · {roll.events.map((e) => msg(lang, e)).join(' · ')}
               </p>
               {lastLines.length > 0 && (
                 <p className="cr__lines">
                   {lastLines.map((l, i) => (
                     <span key={`${i}-${l.key}`} className={`cr-line cr-line--${l.result}`}>
-                      {l.label} {l.result === 'win' ? `+${l.returned - l.bet}` : l.result === 'push' ? 'annulé' : `−${l.bet}`}
+                      {l.label}{' '}
+                      {l.result === 'win'
+                        ? `+${l.returned - l.bet}`
+                        : l.result === 'push'
+                          ? L(lang, 'annulé', 'pushed')
+                          : `−${l.bet}`}
                     </span>
                   ))}
                 </p>
               )}
             </>
           ) : (
-            <p className="cr__total">{rolling ? 'Résultat imminent…' : 'Placez vos mises puis lancez les dés.'}</p>
+            <p className="cr__total">
+              {rolling
+                ? L(lang, 'Résultat imminent…', 'Result coming up…')
+                : L(lang, 'Placez vos mises puis lancez les dés.', 'Place your bets, then roll the dice.')}
+            </p>
           )}
         </div>
       </div>
 
-      <div className="cr__board" aria-label="Tapis de mises du craps">
+      <div className="cr__board" aria-label={L(lang, 'Tapis de mises du craps', 'Craps betting layout')}>
         <BetSpot kind="pass" label="Pass Line" pay="1:1" amount={bets.pass} disabled={rolling} tone="pass" onPlace={place} />
-        <BetSpot kind="dontPass" label="Don’t Pass" pay="1:1 · 12 annule" amount={bets.dontPass} disabled={rolling} tone="dont" onPlace={place} />
+        <BetSpot
+          kind="dontPass"
+          label="Don’t Pass"
+          pay={L(lang, '1:1 · 12 annule', '1:1 · 12 pushes')}
+          amount={bets.dontPass}
+          disabled={rolling}
+          tone="dont"
+          onPlace={place}
+        />
         <BetSpot kind="come" label="Come" pay="1:1" amount={bets.come} disabled={rolling} tone="come" onPlace={place} />
-        <BetSpot kind="dontCome" label="Don’t Come" pay="1:1 · 12 annule" amount={bets.dontCome} disabled={rolling} tone="dont" onPlace={place} />
+        <BetSpot
+          kind="dontCome"
+          label="Don’t Come"
+          pay={L(lang, '1:1 · 12 annule', '1:1 · 12 pushes')}
+          amount={bets.dontCome}
+          disabled={rolling}
+          tone="dont"
+          onPlace={place}
+        />
         <BetSpot
           kind="oddsPass"
           label="Odds Pass"
@@ -179,7 +210,7 @@ export default function CrapsGame() {
 
       <div className="table-dock cr__dock">
         <div className="table-dock__row">
-          <div className="table-dock__chips" role="group" aria-label="Jetons">
+          <div className="table-dock__chips" role="group" aria-label={L(lang, 'Jetons', 'Chips')}>
             {CRAPS_CHIPS.map((value) => (
               <button
                 key={value}
@@ -194,26 +225,27 @@ export default function CrapsGame() {
             ))}
           </div>
           <p className="table-dock__total">
-            En jeu : <strong>{formatChips(atRisk)} RC</strong> <span className="cr__balance">· Solde {formatChips(balance)} RC</span>
+            {L(lang, 'En jeu :', 'At stake:')} <strong>{formatChips(atRisk)} RC</strong>{' '}
+            <span className="cr__balance">· {L(lang, 'Solde', 'Balance')} {formatChips(balance)} RC</span>
           </p>
           <div className="table-dock__actions">
             <button type="button" className="table-btn" onClick={clear} disabled={rolling || atRisk === 0}>
-              Effacer
+              {L(lang, 'Effacer', 'Clear')}
             </button>
             <button type="button" className="table-btn table-btn--primary" onClick={doRoll} disabled={rolling}>
-              {rolling ? 'Lancer en cours…' : 'Lancer les dés'}
+              {rolling ? L(lang, 'Lancer en cours…', 'Rolling…') : L(lang, 'Lancer les dés', 'Roll the dice')}
             </button>
           </div>
         </div>
-        {notice && <p className="table-dock__warn cr__notice">{notice}</p>}
+        {notice && <p className="table-dock__warn cr__notice">{msg(lang, notice)}</p>}
         {history.length > 0 && (
-          <ul className="cr__history" aria-label="Historique des lancers">
+          <ul className="cr__history" aria-label={L(lang, 'Historique des lancers', 'Roll history')}>
             {history.slice(0, 6).map((h, i) => (
               <li key={`${h.id}-${i}`} className={h.net > 0 ? 'is-win' : h.net < 0 ? 'is-lose' : ''}>
                 <span className="cr__history-dice">
                   {h.dice[0]}·{h.dice[1]}
                 </span>
-                <span className="cr__history-text">{h.events.join(' · ')}</span>
+                <span className="cr__history-text">{h.events.map((e) => msg(lang, e)).join(' · ')}</span>
                 {h.returned > 0 || h.staked > 0 ? (
                   <span className="cr__history-net">
                     {h.net > 0 ? '+' : h.net < 0 ? '−' : ''}

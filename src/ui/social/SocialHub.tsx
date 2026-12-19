@@ -9,17 +9,27 @@ import {
   type BoardRange, type ReplayGame, type ReplayRecord, type TableInvite,
 } from '../../games/social/social';
 import { useSocial } from '../../games/social/socialStore';
+import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 
 type Tab = 'friends' | 'invites' | 'chat' | 'spectators' | 'boards' | 'replay' | 'stage';
-const TABS: Array<{ id: Tab; icon: string; label: string }> = [
-  { id: 'friends', icon: '👥', label: 'Amis' },
-  { id: 'invites', icon: '✉️', label: 'Invitations' },
-  { id: 'chat', icon: '💬', label: 'Chat & émotes' },
-  { id: 'spectators', icon: '👁️', label: 'Spectateurs' },
-  { id: 'boards', icon: '🏆', label: 'Classements' },
-  { id: 'replay', icon: '🎬', label: 'Replay' },
-  { id: 'stage', icon: '✨', label: 'Objets 3D' },
+const TABS: Array<{ id: Tab; icon: string; fr: string; en: string }> = [
+  { id: 'friends', icon: '👥', fr: 'Amis', en: 'Friends' },
+  { id: 'invites', icon: '✉️', fr: 'Invitations', en: 'Invites' },
+  { id: 'chat', icon: '💬', fr: 'Chat & émotes', en: 'Chat & emotes' },
+  { id: 'spectators', icon: '👁️', fr: 'Spectateurs', en: 'Spectators' },
+  { id: 'boards', icon: '🏆', fr: 'Classements', en: 'Leaderboards' },
+  { id: 'replay', icon: '🎬', fr: 'Replay', en: 'Replays' },
+  { id: 'stage', icon: '✨', fr: 'Objets 3D', en: '3D items' },
 ];
+function roomOptionLabel(lang: Lang, value: string): string {
+  if (value === 'toutes') return L(lang, 'Toutes', 'All');
+  return msg(lang, value);
+}
+function gameOptionLabel(lang: Lang, value: string): string {
+  if (value === 'tous') return L(lang, 'Tous', 'All');
+  return msg(lang, value);
+}
 
 function fmtTime(at: number): string {
   const d = new Date(at);
@@ -28,6 +38,7 @@ function fmtTime(at: number): string {
 
 /** Mini scène Three.js réelle : tapis (feutrine), personnage, bulle d'émote et effet lié au joueur. */
 function Meta3DStage({ felt, effect, emote, name }: { felt: string; effect: string; emote: string; name: string }) {
+  const lang = usePolish((s) => s.lang);
   const host = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = host.current;
@@ -110,10 +121,11 @@ function Meta3DStage({ felt, effect, emote, name }: { felt: string; effect: stri
     loop();
     return () => { disposed = true; cancelAnimationFrame(raf); renderer.dispose(); el.innerHTML = ''; };
   }, [felt, effect, emote, name]);
-  return <div className="social-stage" ref={host} role="img" aria-label={`Scène 3D : tapis ${felt}, émote ${emote}, effet ${effect}`} />;
+  return <div className="social-stage" ref={host} role="img" aria-label={L(lang, `Scène 3D : tapis ${felt}, émote ${emote}, effet ${effect}`, `3D stage: felt ${felt}, emote ${emote}, effect ${effect}`)} />;
 }
 
 export default function SocialHub({ onClose }: { onClose: () => void }) {
+  const lang = usePolish((s) => s.lang);
   const s = useSocial();
   const profile = useProfile((p) => p.profile);
   const showcase = useProfile((p) => p.profile.equipped);
@@ -122,7 +134,7 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
   const [friendInput, setFriendInput] = useState('');
   const [chatInput, setChatInput] = useState('');
   const [inviteGame, setInviteGame] = useState<TableInvite['game']>('poker');
-  const [specName, setSpecName] = useState('Invité');
+  const [specName, setSpecName] = useState(() => (usePolish.getState().lang === 'en' ? 'Guest' : 'Invité'));
   const [roomFilter, setRoomFilter] = useState('toutes');
   const [gameFilter, setGameFilter] = useState('tous');
   const [range, setRange] = useState<BoardRange>('week');
@@ -163,12 +175,12 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
 
   const makeShotReplay = () => {
     const steps = replayShot.game === 'roulette'
-      ? [{ label: 'Mise placée', detail: `${replayShot.game} · mise 50 RC` }, { label: 'Lancer de bille', detail: 'La roue tourne…' }, { label: 'Résultat', detail: 'Numéro 17 · rouge', pot: 50, win: replayShot.win }]
+      ? [{ label: L(lang, 'Mise placée', 'Bet placed'), detail: L(lang, `${replayShot.game} · mise 50 RC`, `${replayShot.game} · 50 RC bet`) }, { label: L(lang, 'Lancer de bille', 'Ball spin'), detail: L(lang, 'La roue tourne…', 'The wheel spins…') }, { label: L(lang, 'Résultat', 'Result'), detail: L(lang, 'Numéro 17 · rouge', 'Number 17 · red'), pot: 50, win: replayShot.win }]
       : replayShot.game === 'blackjack'
-        ? [{ label: 'Mise', detail: 'Mise 50 RC' }, { label: 'Distribution', detail: 'Joueur : 10 + 8 = 18 · Croupier : 7 visible' }, { label: 'Décision', detail: 'Le joueur reste' }, { label: 'Résultat', detail: 'Croupier saute (24) — joueur gagne', pot: 50, win: replayShot.win }]
+        ? [{ label: L(lang, 'Mise', 'Bet'), detail: L(lang, 'Mise 50 RC', '50 RC bet') }, { label: L(lang, 'Distribution', 'Deal'), detail: L(lang, 'Joueur : 10 + 8 = 18 · Croupier : 7 visible', 'Player: 10 + 8 = 18 · Dealer: 7 showing') }, { label: L(lang, 'Décision', 'Decision'), detail: L(lang, 'Le joueur reste', 'Player stands') }, { label: L(lang, 'Résultat', 'Result'), detail: L(lang, 'Croupier saute (24) — joueur gagne', 'Dealer busts (24) — player wins'), pot: 50, win: replayShot.win }]
         : replayShot.game === 'poker'
-          ? [{ label: 'Blinds', detail: 'Petite blind 10 · Grosse blind 20' }, { label: 'Préflop', detail: 'Mise 40 · suivi par 2 joueurs' }, { label: 'Flop', detail: 'A♠ K♦ 7♣' }, { label: 'Rivière', detail: 'Le joueur mise 100, adversaire se couche' }, { label: 'Résultat', detail: 'Gain du pot', pot: 180, win: replayShot.win }]
-          : [{ label: 'Lancer de dés', detail: '7 sorti au premier lancer' }, { label: 'Deuxième lancer', detail: 'Point établi : 5' }, { label: 'Résultat', detail: '5 refait avant 7', pot: 50, win: replayShot.win }];
+          ? [{ label: 'Blinds', detail: L(lang, 'Petite blind 10 · Grosse blind 20', 'Small blind 10 · Big blind 20') }, { label: L(lang, 'Préflop', 'Preflop'), detail: L(lang, 'Mise 40 · suivi par 2 joueurs', 'Bet 40 · called by 2 players') }, { label: 'Flop', detail: 'A♠ K♦ 7♣' }, { label: L(lang, 'Rivière', 'River'), detail: L(lang, 'Le joueur mise 100, adversaire se couche', 'Player bets 100, opponent folds') }, { label: L(lang, 'Résultat', 'Result'), detail: L(lang, 'Gain du pot', 'Pot won'), pot: 180, win: replayShot.win }]
+          : [{ label: L(lang, 'Lancer de dés', 'Dice roll'), detail: L(lang, '7 sorti au premier lancer', '7 rolled on the first throw') }, { label: L(lang, 'Deuxième lancer', 'Second roll'), detail: L(lang, 'Point établi : 5', 'Point established: 5') }, { label: L(lang, 'Résultat', 'Result'), detail: L(lang, '5 refait avant 7', '5 repeated before 7'), pot: 50, win: replayShot.win }];
     const rp = s.recordReplay(replayShot.game, 50, replayShot.win, steps);
     setActiveReplay(rp.id); setRIdx(0); setRPlay(false); audio.chip();
   };
@@ -176,14 +188,14 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
   const shareReplay = (rp: ReplayRecord) => {
     const code = replayCode(rp);
     void navigator.clipboard?.writeText(code).catch(() => undefined);
-    setReplayNotice(`Code de replay copié : ${code}`);
+    setReplayNotice(L(lang, `Code de replay copié : ${code}`, `Replay code copied: ${code}`));
   };
   const loadReplayByCode = () => {
     const code = replayCodeInput.trim().toUpperCase();
-    if (!isReplayCode(code)) { setReplayNotice('Code de replay invalide.'); return; }
+    if (!isReplayCode(code)) { setReplayNotice(L(lang, 'Code de replay invalide.', 'Invalid replay code.')); return; }
     const found = s.replays.find((r) => replayCode(r) === code);
-    if (found) { setActiveReplay(found.id); setRIdx(0); setRPlay(false); setReplayNotice('Replay chargé.'); }
-    else setReplayNotice(`Code valide (${code.split(':')[0]}) mais ce coup n’est pas dans votre historique local : seul le joueur qui l’a enregistré peut le rejouer.`);
+    if (found) { setActiveReplay(found.id); setRIdx(0); setRPlay(false); setReplayNotice(L(lang, 'Replay chargé.', 'Replay loaded.')); }
+    else setReplayNotice(L(lang, `Code valide (${code.split(':')[0]}) mais ce coup n’est pas dans votre historique local : seul le joueur qui l’a enregistré peut le rejouer.`, `Valid code (${code.split(':')[0]}) but this hand is not in your local history: only the player who recorded it can replay it.`));
   };
 
   const rows = s.boardRows(roomFilter, gameFilter, range);
@@ -193,60 +205,60 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
       <div className="modal__card modal__card--wide bonus-card social-card">
         <div className="bonus-head">
           <div>
-            <p className="modal__eyebrow">Royale Casino · Phase bonus 10 · {friendCodeFor(profile.name)}</p>
-            <h2 id="social-title" className="modal__title">Social</h2>
+            <p className="modal__eyebrow">Royale Casino · {L(lang, 'Phase bonus 10', 'Bonus phase 10')} · {friendCodeFor(profile.name)}</p>
+            <h2 id="social-title" className="modal__title">{L(lang, 'Social', 'Social')}</h2>
           </div>
           <div className="bonus-head__right">
-            <span className="bonus-wallet">💰 {balance.toLocaleString('fr-FR')} RC</span>
-            <button type="button" className="prog-close" aria-label="Fermer le social" onClick={onClose}>✕</button>
+            <span className="bonus-wallet">💰 {balance.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC</span>
+            <button type="button" className="prog-close" aria-label={L(lang, 'Fermer le social', 'Close social')} onClick={onClose}>✕</button>
           </div>
         </div>
-        <div className="bonus-tabs" role="tablist" aria-label="Social">
+        <div className="bonus-tabs" role="tablist" aria-label={L(lang, 'Social', 'Social')}>
           {TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`bonus-tab${tab === t.id ? ' is-active' : ''}`}
               onClick={() => { audio.unlock(); audio.click(); setTab(t.id); }}>
-              <span aria-hidden="true">{t.icon}</span> {t.label}
+              <span aria-hidden="true">{t.icon}</span> {L(lang, t.fr, t.en)}
               {t.id === 'invites' && pendingInvites.length > 0 ? ` (${pendingInvites.length})` : ''}
             </button>
           ))}
         </div>
         <div className="bonus-body social-body">
-          {s.lastNotice && <p className="bonus-notice" role="status" onClick={s.clearNotice}>{s.lastNotice}</p>}
+          {s.lastNotice && <p className="bonus-notice" role="status" onClick={s.clearNotice}>{msg(lang, s.lastNotice)}</p>}
 
           {tab === 'friends' && (
             <div className="social-friends">
               <div className="social-row">
-                <input value={friendInput} onChange={(e) => setFriendInput(e.target.value)} placeholder="Pseudo ou code d’ami (ex. ABC234)" aria-label="Pseudo ou code d’ami" />
-                <button type="button" className="btn btn--gold btn--sm" onClick={() => { const r = s.addFriend(/^[A-Za-z0-9]{6}$/.test(friendInput.trim()) ? { code: friendInput } : { name: friendInput }); if (r.ok) setFriendInput(''); }}>➕ Ajouter</button>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={s.simulateIncoming}>📨 Simuler une demande (démo solo)</button>
+                <input value={friendInput} onChange={(e) => setFriendInput(e.target.value)} placeholder={L(lang, 'Pseudo ou code d’ami (ex. ABC234)', 'Nickname or friend code (e.g. ABC234)')} aria-label={L(lang, 'Pseudo ou code d’ami', 'Nickname or friend code')} />
+                <button type="button" className="btn btn--gold btn--sm" onClick={() => { const r = s.addFriend(/^[A-Za-z0-9]{6}$/.test(friendInput.trim()) ? { code: friendInput } : { name: friendInput }); if (r.ok) setFriendInput(''); }}>➕ {L(lang, 'Ajouter', 'Add')}</button>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={s.simulateIncoming}>📨 {L(lang, 'Simuler une demande (démo solo)', 'Simulate a request (solo demo)')}</button>
               </div>
-              <p className="meta-small">Votre code d’ami : <b className="social-code">{friendCodeFor(profile.name)}</b> — partagez-le pour recevoir des demandes. En solo, les demandes reçues se simulent localement ; en ligne, elles passent par le serveur.</p>
-              <h4>Demandes ({s.friends.requests.length})</h4>
-              {s.friends.requests.length === 0 && <p className="meta-small">Aucune demande en attente.</p>}
+              <p className="meta-small">{L(lang, 'Votre code d’ami :', 'Your friend code:')} <b className="social-code">{friendCodeFor(profile.name)}</b> — {L(lang, 'partagez-le pour recevoir des demandes. En solo, les demandes reçues se simulent localement ; en ligne, elles passent par le serveur.', 'share it to receive requests. Solo, incoming requests are simulated locally; online, they go through the server.')}</p>
+              <h4>{L(lang, 'Demandes', 'Requests')} ({s.friends.requests.length})</h4>
+              {s.friends.requests.length === 0 && <p className="meta-small">{L(lang, 'Aucune demande en attente.', 'No pending requests.')}</p>}
               {s.friends.requests.map((r) => (
                 <div key={r.id} className="social-item">
-                  <div><b>{r.fromName}</b> <small>{r.direction === 'sent' ? 'envoyée' : 'reçue'} · {r.fromCode} · {fmtTime(r.at)}</small></div>
+                  <div><b>{r.fromName}</b> <small>{r.direction === 'sent' ? L(lang, 'envoyée', 'sent') : L(lang, 'reçue', 'received')} · {r.fromCode} · {fmtTime(r.at)}</small></div>
                   <div className="social-actions">
-                    {r.direction === 'received' && <button type="button" className="btn btn--gold btn--sm" onClick={() => s.acceptRequest(r.id)}>Accepter</button>}
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.refuseRequest(r.id)}>{r.direction === 'sent' ? 'Annuler' : 'Refuser'}</button>
+                    {r.direction === 'received' && <button type="button" className="btn btn--gold btn--sm" onClick={() => s.acceptRequest(r.id)}>{L(lang, 'Accepter', 'Accept')}</button>}
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.refuseRequest(r.id)}>{r.direction === 'sent' ? L(lang, 'Annuler', 'Cancel') : L(lang, 'Refuser', 'Decline')}</button>
                   </div>
                 </div>
               ))}
-              <h4>Mes amis ({s.friends.friends.length})</h4>
-              {s.friends.friends.length === 0 && <p className="meta-small">Aucun ami pour l’instant. Ajoutez un pseudo ou un code, puis simulez une demande pour tester en solo.</p>}
+              <h4>{L(lang, 'Mes amis', 'My friends')} ({s.friends.friends.length})</h4>
+              {s.friends.friends.length === 0 && <p className="meta-small">{L(lang, 'Aucun ami pour l’instant. Ajoutez un pseudo ou un code, puis simulez une demande pour tester en solo.', 'No friends yet. Add a nickname or code, then simulate a request to test solo.')}</p>}
               {s.friends.friends.map((f) => (
                 <div key={f.id} className="social-item">
                   <div>
                     <b>{f.name}</b> <span className={`social-dot is-${f.status}`} aria-hidden="true" />
-                    <small>{presenceLabel(f)} · {f.code}</small>
+                    <small>{msg(lang, presenceLabel(f))} · {f.code}</small>
                   </div>
                   <div className="social-actions">
-                    <button type="button" className="btn btn--ghost btn--sm" disabled={f.status !== 'room'} onClick={() => s.joinFriendRoom(f.id)}>🚪 Rejoindre la salle</button>
-                    <select value={inviteGame} onChange={(e) => setInviteGame(e.target.value as TableInvite['game'])} aria-label="Jeu de l’invitation">
-                      <option value="poker">Poker privé</option><option value="blackjack">Blackjack</option><option value="roulette">Roulette</option>
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={f.status !== 'room'} onClick={() => s.joinFriendRoom(f.id)}>🚪 {L(lang, 'Rejoindre la salle', 'Join room')}</button>
+                    <select value={inviteGame} onChange={(e) => setInviteGame(e.target.value as TableInvite['game'])} aria-label={L(lang, 'Jeu de l’invitation', 'Invite game')}>
+                      <option value="poker">{L(lang, 'Poker privé', 'Private poker')}</option><option value="blackjack">Blackjack</option><option value="roulette">Roulette</option>
                     </select>
-                    <button type="button" className="btn btn--gold btn--sm" onClick={() => s.inviteFriend(f.id, inviteGame)}>✉️ Inviter à une table</button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.removeFriend(f.id)}>Supprimer</button>
+                    <button type="button" className="btn btn--gold btn--sm" onClick={() => s.inviteFriend(f.id, inviteGame)}>✉️ {L(lang, 'Inviter à une table', 'Invite to a table')}</button>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.removeFriend(f.id)}>{L(lang, 'Supprimer', 'Remove')}</button>
                   </div>
                 </div>
               ))}
@@ -255,51 +267,51 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
 
           {tab === 'invites' && (
             <div className="social-invites">
-              <h4>Invitations à une table privée ({s.invites.length})</h4>
-              {s.invites.length === 0 && <p className="meta-small">Aucune invitation. Invitez un ami depuis l’onglet Amis : un code de table privée est créé (même principe que le poker privé par code).</p>}
+              <h4>{L(lang, 'Invitations à une table privée', 'Private table invites')} ({s.invites.length})</h4>
+              {s.invites.length === 0 && <p className="meta-small">{L(lang, 'Aucune invitation. Invitez un ami depuis l’onglet Amis : un code de table privée est créé (même principe que le poker privé par code).', 'No invites. Invite a friend from the Friends tab: a private table code is created (same idea as private poker by code).')}</p>}
               {s.invites.map((inv) => (
                 <div key={inv.id} className="social-item">
                   <div>
-                    <b>{inv.game === 'poker' ? '♠️ Poker privé' : inv.game === 'blackjack' ? '🃏 Blackjack' : '🔴 Roulette'}</b>
-                    <small>{inv.fromName} → {inv.toName} · code table <b className="social-code">{inv.tableCode}</b> · {inv.status === 'pending' ? 'en attente' : inv.status === 'accepted' ? 'acceptée' : 'refusée'}</small>
+                    <b>{inv.game === 'poker' ? L(lang, '♠️ Poker privé', '♠️ Private poker') : inv.game === 'blackjack' ? '🃏 Blackjack' : '🔴 Roulette'}</b>
+                    <small>{inv.fromName} → {inv.toName} · {L(lang, 'code table', 'table code')} <b className="social-code">{inv.tableCode}</b> · {inv.status === 'pending' ? L(lang, 'en attente', 'pending') : inv.status === 'accepted' ? L(lang, 'acceptée', 'accepted') : L(lang, 'refusée', 'declined')}</small>
                   </div>
                   <div className="social-actions">
                     {inv.status === 'pending' && <>
-                      <button type="button" className="btn btn--gold btn--sm" onClick={() => { const r = s.answerInvite(inv.id, true); if (r.ok) setTab('friends'); }}>Accepter</button>
-                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.answerInvite(inv.id, false)}>Refuser</button>
+                      <button type="button" className="btn btn--gold btn--sm" onClick={() => { const r = s.answerInvite(inv.id, true); if (r.ok) setTab('friends'); }}>{L(lang, 'Accepter', 'Accept')}</button>
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.answerInvite(inv.id, false)}>{L(lang, 'Refuser', 'Decline')}</button>
                     </>}
-                    {inv.status === 'accepted' && <button type="button" className="btn btn--ghost btn--sm" onClick={() => { void navigator.clipboard?.writeText(inv.tableCode).catch(() => undefined); }}>Copier le code</button>}
+                    {inv.status === 'accepted' && <button type="button" className="btn btn--ghost btn--sm" onClick={() => { void navigator.clipboard?.writeText(inv.tableCode).catch(() => undefined); }}>{L(lang, 'Copier le code', 'Copy code')}</button>}
                   </div>
                 </div>
               ))}
-              <p className="meta-small">Pour rejoindre : ouvrez la carte du casino → salon Poker → <b>Table privée (code d’invitation)</b> → collez le code. En ligne, l’invitation arrive aussi par Socket.IO ; en solo, elle reste dans cette liste.</p>
+              <p className="meta-small">{L(lang, 'Pour rejoindre : ouvrez la carte du casino → salon Poker →', 'To join: open the casino map → Poker room →')} <b>{L(lang, 'Table privée (code d’invitation)', 'Private table (invite code)')}</b> → {L(lang, 'collez le code. En ligne, l’invitation arrive aussi par Socket.IO ; en solo, elle reste dans cette liste.', 'paste the code. Online, the invite also arrives via Socket.IO; solo, it stays in this list.')}</p>
             </div>
           )}
 
           {tab === 'chat' && (
             <div className="social-chat">
               <div className="social-chat__log" aria-live="polite">
-                {s.chat.length === 0 && <p className="meta-small">Aucun message. Essayez /amis, /inviter Zoé ou /table poker.</p>}
+                {s.chat.length === 0 && <p className="meta-small">{L(lang, 'Aucun message. Essayez /amis, /inviter Zoé ou /table poker.', 'No messages. Try /amis, /inviter Zoé or /table poker.')}</p>}
                 {s.chat.slice(-30).map((m) => (
                   <p key={m.id}><b>{m.from}</b> <small>{fmtTime(m.at)}</small> {m.text}</p>
                 ))}
               </div>
               <div className="social-row">
-                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') runChat(); }} maxLength={160} placeholder="Message ou commande : /amis, /inviter <pseudo>, /table poker" aria-label="Message de salon" />
-                <button type="button" className="btn btn--gold btn--sm" onClick={runChat}>Envoyer</button>
+                <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') runChat(); }} maxLength={160} placeholder={L(lang, 'Message ou commande : /amis, /inviter <pseudo>, /table poker', 'Message or command: /amis, /inviter <pseudo>, /table poker')} aria-label={L(lang, 'Message de salon', 'Room message')} />
+                <button type="button" className="btn btn--gold btn--sm" onClick={runChat}>{L(lang, 'Envoyer', 'Send')}</button>
               </div>
               <div className="social-emotes">
-                <small>Roue d’émotes</small>
+                <small>{L(lang, 'Roue d’émotes', 'Emote wheel')}</small>
                 <div className="social-emotes__row">
-                  {EMOTE_WHEEL.map((e) => <button key={e} type="button" className="social-emote" onClick={() => { s.react(e); s.sendMessage(e); }} aria-label={`Émote ${e}`}>{e}</button>)}
+                  {EMOTE_WHEEL.map((e) => <button key={e} type="button" className="social-emote" onClick={() => { s.react(e); s.sendMessage(e); }} aria-label={L(lang, `Émote ${e}`, `Emote ${e}`)}>{e}</button>)}
                 </div>
-                <small>Réactions rapides (emoji flottant)</small>
+                <small>{L(lang, 'Réactions rapides (emoji flottant)', 'Quick reactions (floating emoji)')}</small>
                 <div className="social-emotes__row">
                   {QUICK_REACTIONS.map((e) => <button key={e} type="button" className="social-emote is-quick" onClick={() => s.react(e)}>{e}</button>)}
                 </div>
               </div>
-              <p className="meta-small">Commandes : {SLASH_COMMANDS.map((c) => `${c.cmd} (${c.help})`).join(' · ')}</p>
-              <p className="meta-small">Anti-spam : 1 message toutes les 0,9 s, doublons refusés 8 s, liens interdits. En ligne : chat par salle (serveur) et chat de table.</p>
+              <p className="meta-small">{L(lang, 'Commandes :', 'Commands:')} {SLASH_COMMANDS.map((c) => `${c.cmd} (${msg(lang, c.help)})`).join(' · ')}</p>
+              <p className="meta-small">{L(lang, 'Anti-spam : 1 message toutes les 0,9 s, doublons refusés 8 s, liens interdits. En ligne : chat par salle (serveur) et chat de table.', 'Anti-spam: 1 message every 0.9 s, duplicates rejected for 8 s, links forbidden. Online: per-room chat (server) and table chat.')}</p>
               <div className="social-float" aria-hidden="true">
                 {s.reactions.map((r) => <span key={r.id} className="social-float__emoji" style={{ left: `${r.x}%` }}>{r.emoji}</span>)}
               </div>
@@ -308,22 +320,22 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
 
           {tab === 'spectators' && (
             <div className="social-spec">
-              <h4>Mode spectateur · table en direct</h4>
-              <p className="meta-small">Le spectateur voit toutes les cartes (aucune carte cachée), reçoit les mises à jour en direct et peut quitter à tout moment. Liste des spectateurs de la table ci-dessous.</p>
+              <h4>{L(lang, 'Mode spectateur · table en direct', 'Spectator mode · live table')}</h4>
+              <p className="meta-small">{L(lang, 'Le spectateur voit toutes les cartes (aucune carte cachée), reçoit les mises à jour en direct et peut quitter à tout moment. Liste des spectateurs de la table ci-dessous.', 'A spectator sees every card (none hidden), gets live updates and can leave at any time. The table’s spectators are listed below.')}</p>
               <div className="social-row">
-                <input value={specName} onChange={(e) => setSpecName(e.target.value)} placeholder="Pseudo du spectateur" aria-label="Pseudo du spectateur" />
-                <button type="button" className="btn btn--gold btn--sm" onClick={() => s.addSpectatorLocal(specName)}>👁️ Rejoindre comme spectateur</button>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.leaveSpectator()}>Quitter la table</button>
+                <input value={specName} onChange={(e) => setSpecName(e.target.value)} placeholder={L(lang, 'Pseudo du spectateur', 'Spectator nickname')} aria-label={L(lang, 'Pseudo du spectateur', 'Spectator nickname')} />
+                <button type="button" className="btn btn--gold btn--sm" onClick={() => s.addSpectatorLocal(specName)}>👁️ {L(lang, 'Rejoindre comme spectateur', 'Join as spectator')}</button>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.leaveSpectator()}>{L(lang, 'Quitter la table', 'Leave table')}</button>
               </div>
               <div className="social-table">
-                <div className="social-table__felt">♠️ Table en direct · {s.spectators.length} spectateur(s)</div>
+                <div className="social-table__felt">♠️ {L(lang, 'Table en direct', 'Live table')} · {s.spectators.length} {L(lang, 'spectateur(s)', 'spectator(s)')}</div>
                 <ul>
-                  {s.spectators.length === 0 && <li className="meta-small">Personne ne regarde cette table.</li>}
+                  {s.spectators.length === 0 && <li className="meta-small">{L(lang, 'Personne ne regarde cette table.', 'Nobody is watching this table.')}</li>}
                   {s.spectators.map((sp) => (
-                    <li key={sp.id}><b>{sp.name}</b> <small>depuis {fmtTime(sp.since)}</small> <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.leaveSpectator(sp.id)}>Retirer</button></li>
+                    <li key={sp.id}><b>{sp.name}</b> <small>{L(lang, 'depuis', 'since')} {fmtTime(sp.since)}</small> <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.leaveSpectator(sp.id)}>{L(lang, 'Retirer', 'Remove')}</button></li>
                   ))}
                 </ul>
-                <p className="meta-small">En ligne : événements `table:spectate` / `table:unspectate` et diffusion `table:spectators` (serveur autoritaire).</p>
+                <p className="meta-small">{L(lang, 'En ligne : événements `table:spectate` / `table:unspectate` et diffusion `table:spectators` (serveur autoritaire).', 'Online: `table:spectate` / `table:unspectate` events and `table:spectators` broadcast (server-authoritative).')}</p>
               </div>
             </div>
           )}
@@ -331,63 +343,63 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
           {tab === 'boards' && (
             <div className="social-boards">
               <div className="social-row">
-                <label>Salle <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)} aria-label="Salle">{BOARD_ROOM_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
-                <label>Jeu <select value={gameFilter} onChange={(e) => setGameFilter(e.target.value)} aria-label="Jeu">{BOARD_GAME_OPTIONS.map((g) => <option key={g} value={g}>{g}</option>)}</select></label>
-                <label>Période <select value={range} onChange={(e) => setRange(e.target.value as BoardRange)} aria-label="Période"><option value="day">Jour</option><option value="week">Semaine</option><option value="season">Saison</option></select></label>
+                <label>{L(lang, 'Salle', 'Room')} <select value={roomFilter} onChange={(e) => setRoomFilter(e.target.value)} aria-label={L(lang, 'Salle', 'Room')}>{BOARD_ROOM_OPTIONS.map((r) => <option key={r} value={r}>{roomOptionLabel(lang, r)}</option>)}</select></label>
+                <label>{L(lang, 'Jeu', 'Game')} <select value={gameFilter} onChange={(e) => setGameFilter(e.target.value)} aria-label={L(lang, 'Jeu', 'Game')}>{BOARD_GAME_OPTIONS.map((g) => <option key={g} value={g}>{gameOptionLabel(lang, g)}</option>)}</select></label>
+                <label>{L(lang, 'Période', 'Period')} <select value={range} onChange={(e) => setRange(e.target.value as BoardRange)} aria-label={L(lang, 'Période', 'Period')}><option value="day">{L(lang, 'Jour', 'Day')}</option><option value="week">{L(lang, 'Semaine', 'Week')}</option><option value="season">{L(lang, 'Saison', 'Season')}</option></select></label>
               </div>
               <table className="social-board">
-                <thead><tr><th>#</th><th>Joueur</th><th>Gains nets RC</th><th>Parties</th><th>Gagnées</th></tr></thead>
+                <thead><tr><th>#</th><th>{L(lang, 'Joueur', 'Player')}</th><th>{L(lang, 'Gains nets RC', 'Net RC winnings')}</th><th>{L(lang, 'Parties', 'Rounds')}</th><th>{L(lang, 'Gagnées', 'Won')}</th></tr></thead>
                 <tbody>
-                  {rows.map((r) => <tr key={r.name} className={r.name === profile.name ? 'is-me' : ''}><td>{r.rank}</td><td>{r.name}</td><td>{r.score.toLocaleString('fr-FR')}</td><td>{r.games}</td><td>{r.win}</td></tr>)}
-                  {rows.length === 0 && <tr><td colSpan={5} className="meta-small">Aucune partie sur cette période pour ce filtre.</td></tr>}
+                  {rows.map((r) => <tr key={r.name} className={r.name === profile.name ? 'is-me' : ''}><td>{r.rank}</td><td>{r.name}</td><td>{r.score.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')}</td><td>{r.games}</td><td>{r.win}</td></tr>)}
+                  {rows.length === 0 && <tr><td colSpan={5} className="meta-small">{L(lang, 'Aucune partie sur cette période pour ce filtre.', 'No rounds in this period for this filter.')}</td></tr>}
                 </tbody>
               </table>
-              <p className="meta-small">Classements par salle et par jeu (jour / semaine / saison), calculés depuis l’historique local ; en ligne, `social:board` agrège les résultats validés par le serveur.</p>
+              <p className="meta-small">{L(lang, 'Classements par salle et par jeu (jour / semaine / saison), calculés depuis l’historique local ; en ligne, `social:board` agrège les résultats validés par le serveur.', 'Leaderboards by room and game (day / week / season), computed from local history; online, `social:board` aggregates server-validated results.')}</p>
             </div>
           )}
 
           {tab === 'replay' && (
             <div className="social-replay">
               <div className="social-row">
-                <label>Jeu <select value={replayShot.game} onChange={(e) => setReplayShot((v) => ({ ...v, game: e.target.value as ReplayGame }))} aria-label="Jeu du replay"><option value="roulette">Roulette</option><option value="blackjack">Blackjack</option><option value="poker">Poker</option><option value="craps">Craps</option></select></label>
-                <label>Gain RC <input type="number" min={0} max={9999} value={replayShot.win} onChange={(e) => setReplayShot((v) => ({ ...v, win: Math.max(0, Math.min(9999, Number(e.target.value) || 0)) }))} aria-label="Gain du coup" /></label>
-                <button type="button" className="btn btn--gold btn--sm" onClick={makeShotReplay}>🎬 Enregistrer un coup (exemple)</button>
+                <label>{L(lang, 'Jeu', 'Game')} <select value={replayShot.game} onChange={(e) => setReplayShot((v) => ({ ...v, game: e.target.value as ReplayGame }))} aria-label={L(lang, 'Jeu du replay', 'Replay game')}><option value="roulette">Roulette</option><option value="blackjack">Blackjack</option><option value="poker">Poker</option><option value="craps">Craps</option></select></label>
+                <label>{L(lang, 'Gain RC', 'RC win')} <input type="number" min={0} max={9999} value={replayShot.win} onChange={(e) => setReplayShot((v) => ({ ...v, win: Math.max(0, Math.min(9999, Number(e.target.value) || 0)) }))} aria-label={L(lang, 'Gain du coup', 'Hand winnings')} /></label>
+                <button type="button" className="btn btn--gold btn--sm" onClick={makeShotReplay}>🎬 {L(lang, 'Enregistrer un coup (exemple)', 'Record a hand (sample)')}</button>
               </div>
-              <p className="meta-small">Les coups des tables (roulette, blackjack, poker, craps) sont enregistrés étape par étape. Codes de replay partageables : jeu, date, mise, gain, nombre d’étapes, joueur et somme de contrôle.</p>
+              <p className="meta-small">{L(lang, 'Les coups des tables (roulette, blackjack, poker, craps) sont enregistrés étape par étape. Codes de replay partageables : jeu, date, mise, gain, nombre d’étapes, joueur et somme de contrôle.', 'Table hands (roulette, blackjack, poker, craps) are recorded step by step. Shareable replay codes: game, date, bet, win, step count, player and checksum.')}</p>
               {replayNotice && <p className="bonus-notice" role="status" onClick={() => setReplayNotice(null)}>{replayNotice}</p>}
               <div className="social-row">
-                <input value={replayCodeInput} onChange={(e) => setReplayCodeInput(e.target.value)} placeholder="Coller un code de replay" aria-label="Code de replay" />
-                <button type="button" className="btn btn--ghost btn--sm" onClick={loadReplayByCode}>Charger</button>
+                <input value={replayCodeInput} onChange={(e) => setReplayCodeInput(e.target.value)} placeholder={L(lang, 'Coller un code de replay', 'Paste a replay code')} aria-label={L(lang, 'Code de replay', 'Replay code')} />
+                <button type="button" className="btn btn--ghost btn--sm" onClick={loadReplayByCode}>{L(lang, 'Charger', 'Load')}</button>
               </div>
-              <h4>Mes replays ({s.replays.length})</h4>
-              {s.replays.length === 0 && <p className="meta-small">Aucun replay enregistré. Utilisez le bouton ci-dessus pour créer un coup de démonstration, ou jouez une partie en ligne.</p>}
+              <h4>{L(lang, 'Mes replays', 'My replays')} ({s.replays.length})</h4>
+              {s.replays.length === 0 && <p className="meta-small">{L(lang, 'Aucun replay enregistré. Utilisez le bouton ci-dessus pour créer un coup de démonstration, ou jouez une partie en ligne.', 'No replays saved. Use the button above to create a sample hand, or play an online game.')}</p>}
               {s.replays.slice().reverse().map((rp) => (
                 <div key={rp.id} className={`social-item${activeReplay === rp.id ? ' is-active' : ''}`}>
-                  <div><b>{rp.game === 'roulette' ? '🔴' : rp.game === 'blackjack' ? '🃏' : rp.game === 'poker' ? '♠️' : '🎲'} {rp.player}</b> <small>{new Date(rp.at).toLocaleString('fr-FR')} · mise {rp.bet} RC · gain {rp.win} RC · {rp.steps.length} étapes</small></div>
+                  <div><b>{rp.game === 'roulette' ? '🔴' : rp.game === 'blackjack' ? '🃏' : rp.game === 'poker' ? '♠️' : '🎲'} {rp.player}</b> <small>{new Date(rp.at).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} · {L(lang, 'mise', 'bet')} {rp.bet} RC · {L(lang, 'gain', 'win')} {rp.win} RC · {rp.steps.length} {L(lang, 'étapes', 'steps')}</small></div>
                   <div className="social-actions">
-                    <button type="button" className="btn btn--gold btn--sm" onClick={() => { setActiveReplay(rp.id); setRIdx(0); setRPlay(false); }}>▶ Revoir</button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => shareReplay(rp)}>🔗 Copier le code</button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.deleteReplay(rp.id)}>Supprimer</button>
+                    <button type="button" className="btn btn--gold btn--sm" onClick={() => { setActiveReplay(rp.id); setRIdx(0); setRPlay(false); }}>▶ {L(lang, 'Revoir', 'Watch')}</button>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => shareReplay(rp)}>🔗 {L(lang, 'Copier le code', 'Copy code')}</button>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => s.deleteReplay(rp.id)}>{L(lang, 'Supprimer', 'Delete')}</button>
                   </div>
                 </div>
               ))}
               {replay && (
                 <div className="social-player">
                   <div className="social-player__head">
-                    <b>Replay {replay.game} — {replay.player}</b>
-                    <span>Étape {rIdx + 1}/{replay.steps.length}</span>
+                    <b>{L(lang, 'Replay', 'Replay')} {replay.game} — {replay.player}</b>
+                    <span>{L(lang, 'Étape', 'Step')} {rIdx + 1}/{replay.steps.length}</span>
                   </div>
                   <div className="social-player__bar"><span style={{ width: `${((rIdx + 1) / replay.steps.length) * 100}%` }} /></div>
                   <div className="social-player__step">
-                    <b>{stepAt(replay, rIdx)?.label}</b>
-                    <p>{stepAt(replay, rIdx)?.detail}</p>
-                    {stepAt(replay, rIdx)?.win !== undefined && <small>Gain : {stepAt(replay, rIdx)?.win} RC</small>}
+                    <b>{msg(lang, stepAt(replay, rIdx)?.label ?? '')}</b>
+                    <p>{msg(lang, stepAt(replay, rIdx)?.detail ?? '')}</p>
+                    {stepAt(replay, rIdx)?.win !== undefined && <small>{L(lang, 'Gain :', 'Win:')} {stepAt(replay, rIdx)?.win} RC</small>}
                   </div>
                   <div className="social-row">
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRIdx((i) => nextStepIndex(i, replay.steps.length, -1))}>◀ Précédent</button>
-                    <button type="button" className="btn btn--gold btn--sm" onClick={() => { if (rIdx >= replay.steps.length - 1) setRIdx(0); setRPlay((p) => !p); }}>{rPlay ? '⏸ Pause' : '▶ Lecture'}</button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRIdx((i) => nextStepIndex(i, replay.steps.length, 1))}>Suivant ▶</button>
-                    <label>Vitesse <select value={rSpeed} onChange={(e) => setRSpeed(Number(e.target.value))} aria-label="Vitesse de lecture">{REPLAY_SPEEDS.map((v) => <option key={v} value={v}>×{v}</option>)}</select></label>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRIdx((i) => nextStepIndex(i, replay.steps.length, -1))}>◀ {L(lang, 'Précédent', 'Previous')}</button>
+                    <button type="button" className="btn btn--gold btn--sm" onClick={() => { if (rIdx >= replay.steps.length - 1) setRIdx(0); setRPlay((p) => !p); }}>{rPlay ? L(lang, '⏸ Pause', '⏸ Pause') : L(lang, '▶ Lecture', '▶ Play')}</button>
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setRIdx((i) => nextStepIndex(i, replay.steps.length, 1))}>{L(lang, 'Suivant', 'Next')} ▶</button>
+                    <label>{L(lang, 'Vitesse', 'Speed')} <select value={rSpeed} onChange={(e) => setRSpeed(Number(e.target.value))} aria-label={L(lang, 'Vitesse de lecture', 'Playback speed')}>{REPLAY_SPEEDS.map((v) => <option key={v} value={v}>×{v}</option>)}</select></label>
                   </div>
                 </div>
               )}
@@ -396,20 +408,20 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
 
           {tab === 'stage' && (
             <div className="social-stagewrap">
-              <h4>Objets méta visibles en 3D (scène Three.js réelle)</h4>
-              <p className="meta-small">Le tapis équipé colore la feutrine des tables 3D (salles Blackjack, Poker, Roulette et table de démonstration). L’émote s’affiche en bulle au-dessus du personnage et l’effet (or, royal, tempête, Tempête du Kraken) entoure le joueur. En Phase 14, le tapis Nébuleuse, l’émote Comète (☄️) et l’effet Tempête du Kraken s’affichent aussi dans les salles Salon Astral et Taverne du Pirate quand ils sont équipés.</p>
+              <h4>{L(lang, 'Objets méta visibles en 3D (scène Three.js réelle)', 'Meta items visible in 3D (real Three.js scene)')}</h4>
+              <p className="meta-small">{L(lang, 'Le tapis équipé colore la feutrine des tables 3D (salles Blackjack, Poker, Roulette et table de démonstration). L’émote s’affiche en bulle au-dessus du personnage et l’effet (or, royal, tempête, Tempête du Kraken) entoure le joueur. En Phase 14, le tapis Nébuleuse, l’émote Comète (☄️) et l’effet Tempête du Kraken s’affichent aussi dans les salles Salon Astral et Taverne du Pirate quand ils sont équipés.', 'The equipped felt colours the 3D tables (Blackjack, Poker, Roulette rooms and the demo table). The emote shows in a bubble above the character and the effect (gold, royal, tempest, Kraken Tempest) surrounds the player. Since Phase 14, the Nebula felt, Comet emote (☄️) and Kraken Tempest effect also appear in the Astral Lounge and Pirate Tavern rooms when equipped.')}</p>
               <Meta3DStage key={stageTick} felt={stageFelt} effect={stageEffect} emote={stageEmote} name={profile.name} />
               <div className="social-row">
-                <label>Tapis <select value={stageFelt} onChange={(e) => setStageFelt(e.target.value)} aria-label="Tapis 3D">
-                  <option value="#0f5a38">Vert classique</option><option value="#4a1224">Bordeaux royal</option><option value="#10224a">Bleu nuit</option><option value="#2a2214">Or et noir</option>
-                  <option value="#0d3a66">Tapis Océan</option><option value="#7a2c4a">Tapis Crépuscule</option><option value="#1e1a52">Tapis Galaxie</option><option value="#0f6a4a">Tapis Émeraude</option>
-                  <option value="#241a5e">Tapis Nébuleuse (Saison 2)</option>
+                <label>{L(lang, 'Tapis', 'Felt')} <select value={stageFelt} onChange={(e) => setStageFelt(e.target.value)} aria-label={L(lang, 'Tapis 3D', '3D felt')}>
+                  <option value="#0f5a38">{L(lang, 'Vert classique', 'Classic green')}</option><option value="#4a1224">{L(lang, 'Bordeaux royal', 'Royal burgundy')}</option><option value="#10224a">{L(lang, 'Bleu nuit', 'Midnight blue')}</option><option value="#2a2214">{L(lang, 'Or et noir', 'Gold and black')}</option>
+                  <option value="#0d3a66">{L(lang, 'Tapis Océan', 'Ocean felt')}</option><option value="#7a2c4a">{L(lang, 'Tapis Crépuscule', 'Twilight felt')}</option><option value="#1e1a52">{L(lang, 'Tapis Galaxie', 'Galaxy felt')}</option><option value="#0f6a4a">{L(lang, 'Tapis Émeraude', 'Emerald felt')}</option>
+                  <option value="#241a5e">{L(lang, 'Tapis Nébuleuse (Saison 2)', 'Nebula felt (Season 2)')}</option>
                 </select></label>
-                <label>Émote <select value={stageEmote} onChange={(e) => setStageEmote(e.target.value)} aria-label="Émote 3D">{['😀', '😂', '😮', '😎', '🤑', '👏', '🔥', '🍀', '☄️'].map((e) => <option key={e} value={e}>{e}</option>)}</select></label>
-                <label>Effet <select value={stageEffect} onChange={(e) => setStageEffect(e.target.value)} aria-label="Effet 3D"><option value="none">Aucun</option><option value="gold">Pluie d’or</option><option value="royal">Éclat royal</option><option value="tempest">Tempête</option><option value="kraken">Tempête du Kraken (Saison 2)</option></select></label>
-                <button type="button" className="btn btn--gold btn--sm" onClick={() => { s.react(stageEmote); setStageTick((t) => t + 1); }}>Tester en 3D</button>
+                <label>{L(lang, 'Émote', 'Emote')} <select value={stageEmote} onChange={(e) => setStageEmote(e.target.value)} aria-label={L(lang, 'Émote 3D', '3D emote')}>{['😀', '😂', '😮', '😎', '🤑', '👏', '🔥', '🍀', '☄️'].map((e) => <option key={e} value={e}>{e}</option>)}</select></label>
+                <label>{L(lang, 'Effet', 'Effect')} <select value={stageEffect} onChange={(e) => setStageEffect(e.target.value)} aria-label={L(lang, 'Effet 3D', '3D effect')}><option value="none">{L(lang, 'Aucun', 'None')}</option><option value="gold">{L(lang, 'Pluie d’or', 'Golden rain')}</option><option value="royal">{L(lang, 'Éclat royal', 'Royal glow')}</option><option value="tempest">{L(lang, 'Tempête', 'Tempest')}</option><option value="kraken">{L(lang, 'Tempête du Kraken (Saison 2)', 'Kraken Tempest (Season 2)')}</option></select></label>
+                <button type="button" className="btn btn--gold btn--sm" onClick={() => { s.react(stageEmote); setStageTick((t) => t + 1); }}>{L(lang, 'Tester en 3D', 'Preview in 3D')}</button>
               </div>
-              <p className="meta-small">Équipement actuel : tapis « {showcase.table} », titre « {showcase.title} ». Les objets achetés dans Saison & Pass s’équipent depuis la vitrine ; la feutrine 3D lit le tapis équipé au chargement des salles.</p>
+              <p className="meta-small">{L(lang, 'Équipement actuel : tapis', 'Current gear: felt')} « {msg(lang, showcase.table)} », {L(lang, 'titre', 'title')} « {msg(lang, showcase.title)} ». {L(lang, 'Les objets achetés dans Saison & Pass s’équipent depuis la vitrine ; la feutrine 3D lit le tapis équipé au chargement des salles.', 'Items bought in Season & Pass are equipped from the showcase; the 3D felt reads the equipped felt when rooms load.')}</p>
             </div>
           )}
         </div>

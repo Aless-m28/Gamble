@@ -1,6 +1,7 @@
+import { useBankBalance } from '../../economy/bank';
 import { useEffect, useState } from 'react';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import { usePolish } from '../../polish/polishStore';
 import { L } from '../../polish/polish';
 import { ASTRAL_CASCADE_CONFIG } from '../../data/machines/astralCascade';
@@ -15,7 +16,7 @@ export default function AstralCascadeGame({ onClose }: { onClose: () => void }) 
   const lang = usePolish((s) => s.lang);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const log = useAstralCascade((s) => s.log);
   const plays = useAstralCascade((s) => s.plays);
   const bestCascade = useAstralCascade((s) => s.bestCascade);

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { bank, isDemoActive } from '../economy/bank';
 import { useWallet } from '../economy/walletStore';
 import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
@@ -121,14 +122,16 @@ export const useProfile = create<ProfileState>((set, get) => ({
   toasts: [],
 
   recordGame: (input) => {
+    // En mode démo : aucune progression réelle, aucun succès, aucune récompense.
+    if (isDemoActive()) return;
     const state = get();
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const res = applyGame(state.profile, { ...input, balance: wallet.balance }, input.at ?? Date.now());
     set({ profile: res.profile });
     persist(res.profile);
     if (res.reward > 0) {
       const label = res.unlocked.length === 1 ? achieveRewardLabel(res.unlocked[0]?.name ?? 'Succès') : 'Récompenses de succès';
-      useWallet.getState().creditChips(res.reward, label, 'reward');
+      bank().creditChips(res.reward, label, 'reward');
     }
     for (const ach of res.unlocked) {
       get().pushToast({ kind: 'achievement', icon: ach.icon, text: `Succès débloqué : ${ach.name} (+${ach.xp} XP${ach.reward ? `, +${ach.reward} RC` : ''})` });
@@ -147,7 +150,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
     if (!res.ok) return { ok: false, error: res.error };
     set({ profile: res.profile });
     persist(res.profile);
-    useWallet.getState().creditChips(res.rc + res.bonusReward, `Récompense quotidienne (jour ${res.day})`, 'reward');
+    bank().creditChips(res.rc + res.bonusReward, `Récompense quotidienne (jour ${res.day})`, 'reward');
     get().pushToast({ kind: 'reward', icon: '🎁', text: `Récompense quotidienne : +${res.rc} RC · série de ${res.streak} jour${res.streak > 1 ? 's' : ''}` });
     for (const ach of res.unlocked) get().pushToast({ kind: 'achievement', icon: ach.icon, text: `Succès débloqué : ${ach.name}` });
     return { ok: true, rc: res.rc + res.bonusReward, xp: res.xp, day: res.day, streak: res.streak };
@@ -159,29 +162,29 @@ export const useProfile = create<ProfileState>((set, get) => ({
     if (!res.ok) return { ok: false, error: res.error };
     set({ profile: res.profile });
     persist(res.profile);
-    useWallet.getState().creditChips(res.reward, 'Récompense de mission', 'reward');
+    bank().creditChips(res.reward, 'Récompense de mission', 'reward');
     get().pushToast({ kind: 'reward', icon: '📜', text: `Mission réclamée : +${res.reward} RC` });
     return { ok: true, rc: res.reward };
   },
 
   claimSafety: () => {
     const state = get();
-    const res = claimSafetyNet(state.profile, useWallet.getState().balance);
+    const res = claimSafetyNet(state.profile, bank().balance);
     if (!res.ok) return { ok: false, error: res.error };
     set({ profile: res.profile });
     persist(res.profile);
-    useWallet.getState().creditChips(res.rc, 'Filet de sécurité quotidien', 'safety');
+    bank().creditChips(res.rc, 'Filet de sécurité quotidien', 'safety');
     get().pushToast({ kind: 'reward', icon: '🛟', text: `Filet de sécurité : +${res.rc} RC pour continuer à jouer` });
     return { ok: true, rc: res.rc };
   },
 
   buyLocal: (itemId) => {
     const state = get();
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const res = buyItem(state.profile, itemId, wallet.balance);
     if (!res.ok) return { ok: false, error: res.error, price: res.price };
     if (!wallet.spendChips(res.price, `Achat : ${res.item?.name ?? itemId}`)) return { ok: false, error: 'Solde insuffisant.' };
-    const equippedRes = res.item ? equipItem(res.profile, itemId, useWallet.getState().balance) : { profile: res.profile };
+    const equippedRes = res.item ? equipItem(res.profile, itemId, bank().balance) : { profile: res.profile };
     const next = equippedRes.profile;
     set({ profile: next });
     persist(next);
@@ -191,7 +194,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
 
   equipLocal: (itemId) => {
     const state = get();
-    const res = equipItem(state.profile, itemId, useWallet.getState().balance);
+    const res = equipItem(state.profile, itemId, bank().balance);
     if (!res.ok) return { ok: false, error: res.error };
     set({ profile: res.profile });
     persist(res.profile);
@@ -319,7 +322,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
     const state = get();
     let profile = state.profile;
     if (!profile.inventory.includes(itemId)) profile = { ...profile, inventory: [...profile.inventory, itemId] };
-    const eq = equipItem(profile, itemId, useWallet.getState().balance);
+    const eq = equipItem(profile, itemId, bank().balance);
     if (eq.ok) profile = eq.profile;
     set({ profile });
     persist(profile);
@@ -329,7 +332,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
 
   applyRemoteEquip: (itemId) => {
     const state = get();
-    const eq = equipItem(state.profile, itemId, useWallet.getState().balance);
+    const eq = equipItem(state.profile, itemId, bank().balance);
     if (!eq.ok) return;
     set({ profile: eq.profile });
     persist(eq.profile);

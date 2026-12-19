@@ -1,3 +1,6 @@
+import { L } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
+
 interface StepperProps {
   label: string;
   value: string;
@@ -11,6 +14,7 @@ interface StepperProps {
 
 /** Sélecteur numérique à deux boutons (− / +), réutilisable (mise, lignes…). */
 export default function Stepper({ label, value, onMinus, onPlus, canMinus, canPlus, disabled, ariaLabel }: StepperProps) {
+  const lang = usePolish((s) => s.lang);
   return (
     <div className="stepper" role="group" aria-label={ariaLabel ?? label}>
       <span className="stepper__label">{label}</span>
@@ -20,7 +24,7 @@ export default function Stepper({ label, value, onMinus, onPlus, canMinus, canPl
           className="stepper__btn"
           onClick={onMinus}
           disabled={disabled || !canMinus}
-          aria-label={`Diminuer ${label}`}
+          aria-label={L(lang, `Diminuer ${label}`, `Decrease ${label}`)}
         >
           −
         </button>
@@ -30,7 +34,7 @@ export default function Stepper({ label, value, onMinus, onPlus, canMinus, canPl
           className="stepper__btn"
           onClick={onPlus}
           disabled={disabled || !canPlus}
-          aria-label={`Augmenter ${label}`}
+          aria-label={L(lang, `Augmenter ${label}`, `Increase ${label}`)}
         >
           +
         </button>

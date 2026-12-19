@@ -1,5 +1,6 @@
+import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import {
   makeRouletteBetKey,
   ROULETTE_PAYOUTS,
@@ -9,6 +10,8 @@ import {
   type RouletteBetType,
 } from '../../games/roulette';
 import { ROULETTE_CHIPS, useTableStore, type RouletteMatMode } from '../../games/tableStore';
+import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 
 const CHIP_STYLES: Record<number, string> = {
   5: 'chip--red',
@@ -23,11 +26,20 @@ const CHIP_STYLES: Record<number, string> = {
   500: 'chip--purple',
 };
 
-const MODES: Array<{ id: RouletteMatMode; label: string }> = [
-  { id: 'straight', label: 'Plein' },
-  { id: 'split', label: 'Cheval' },
-  { id: 'street', label: 'Transversale' },
-  { id: 'corner', label: 'Carré' },
+const MODES: Array<{ id: RouletteMatMode; fr: string; en: string }> = [
+  { id: 'straight', fr: 'Plein', en: 'Straight' },
+  { id: 'split', fr: 'Cheval', en: 'Split' },
+  { id: 'street', fr: 'Transversale', en: 'Street' },
+  { id: 'corner', fr: 'Carré', en: 'Corner' },
+];
+
+const SIMPLE_BETS: Array<{ type: RouletteBetType; fr: string; en: string; ariaFr: string; ariaEn: string; red?: boolean; dark?: boolean }> = [
+  { type: 'low', fr: '1-18', en: '1-18', ariaFr: 'Manque, 1 à 18', ariaEn: 'Low, 1 to 18' },
+  { type: 'even', fr: 'PAIR', en: 'EVEN', ariaFr: 'Pair', ariaEn: 'Even' },
+  { type: 'red', fr: 'ROUGE', en: 'RED', ariaFr: 'Rouge', ariaEn: 'Red', red: true },
+  { type: 'black', fr: 'NOIR', en: 'BLACK', ariaFr: 'Noir', ariaEn: 'Black', dark: true },
+  { type: 'odd', fr: 'IMPAIR', en: 'ODD', ariaFr: 'Impair', ariaEn: 'Odd' },
+  { type: 'high', fr: '19-36', en: '19-36', ariaFr: 'Passe, 19 à 36', ariaEn: 'High, 19 to 36' },
 ];
 
 function numberBetForMode(mode: RouletteMatMode, n: number): { type: RouletteBetType; numbers: number[] } | null {
@@ -56,6 +68,7 @@ function colorClass(n: number): string {
 
 /** Roulette européenne jouable : tapis cliquable, jetons, roue 3D animée, historique. */
 export default function RouletteGame() {
+  const lang = usePolish((s) => s.lang);
   const chip = useTableStore((s) => s.chip);
   const bets = useTableStore((s) => s.rouletteBets);
   const lastBets = useTableStore((s) => s.rouletteLastBets);
@@ -64,7 +77,7 @@ export default function RouletteGame() {
   const result = useTableStore((s) => s.rouletteResult);
   const history = useTableStore((s) => s.rouletteHistory);
   const notice = useTableStore((s) => s.notice);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
 
   const spinning = phase === 'spinning';
   const totalBet = totalRouletteBet(bets);
@@ -83,7 +96,12 @@ export default function RouletteGame() {
   const onNumber = (n: number) => {
     const bet = numberBetForMode(mode, n);
     if (!bet) {
-      useTableStore.setState({ notice: mode === 'corner' ? 'Choisissez un numéro de 1 à 32 pour un carré.' : 'Choisissez un numéro de 1 à 36.' });
+      useTableStore.setState({
+        notice:
+          mode === 'corner'
+            ? L(lang, 'Choisissez un numéro de 1 à 32 pour un carré.', 'Pick a number from 1 to 32 for a corner bet.')
+            : L(lang, 'Choisissez un numéro de 1 à 36.', 'Pick a number from 1 to 36.'),
+      });
       audio.error();
       return;
     }
@@ -95,7 +113,20 @@ export default function RouletteGame() {
     useTableStore.getState().spinRoulette();
   };
 
-  const spinningText = spinning ? 'La bille tourne…' : 'Choisissez une zone et posez vos jetons.';
+  const spinningText = spinning
+    ? L(lang, 'La bille tourne…', 'The ball is spinning…')
+    : L(lang, 'Choisissez une zone et posez vos jetons.', 'Pick a spot and place your chips.');
+
+  const modeHint =
+    mode === 'straight'
+      ? L(lang, 'Plein 35:1 — touchez un numéro.', 'Straight 35:1 — tap a number.')
+      : mode === 'split'
+        ? L(lang, 'Cheval 17:1 — touchez un numéro, la paire voisine est jouée.', 'Split 17:1 — tap a number and the adjacent pair is bet.')
+        : mode === 'street'
+          ? L(lang, 'Transversale 8:1 — les 3 numéros de la colonne.', 'Street 8:1 — the 3 numbers in the row.')
+          : L(lang, 'Carré 8:1 — le bloc de 4 numéros autour du numéro touché.', 'Corner 8:1 — the block of 4 numbers around the tapped number.');
+
+  const colorLabel = (n: number) => colorLabelFor(lang, n);
 
   return (
     <div className="table-stage">
@@ -104,18 +135,21 @@ export default function RouletteGame() {
           <div className="roulette__result">
             <span className={`roulette__result-ball ${colorClass(result.result)}`}>{result.result}</span>
             <span className="roulette__result-text">
-              {roletteColorLabel(result.result)} · {result.totalReturned > 0 ? `+${formatChips(result.totalReturned)} RC rendus` : 'aucun gain'}
+              {colorLabel(result.result)} ·{' '}
+              {result.totalReturned > 0
+                ? L(lang, `+${formatChips(result.totalReturned)} RC rendus`, `+${formatChips(result.totalReturned)} RC returned`)
+                : L(lang, 'aucun gain', 'no win')}
             </span>
           </div>
         ) : (
-          <p className="roulette__hint">{phase === 'spinning' ? 'La bille tourne…' : spinningText}</p>
+          <p className="roulette__hint">{spinning ? L(lang, 'La bille tourne…', 'The ball is spinning…') : spinningText}</p>
         )}
-        <div className="roulette__history" aria-label="Derniers tirages">
+        <div className="roulette__history" aria-label={L(lang, 'Derniers tirages', 'Latest numbers')}>
           {history.length === 0 ? (
-            <span className="roulette__history-empty">Derniers tirages : —</span>
+            <span className="roulette__history-empty">{L(lang, 'Derniers tirages : —', 'Latest numbers: —')}</span>
           ) : (
             <>
-              <span className="roulette__history-label">Derniers tirages</span>
+              <span className="roulette__history-label">{L(lang, 'Derniers tirages', 'Latest numbers')}</span>
               {history.slice(0, 12).map((n, i) => (
                 <span key={`${n}-${i}`} className={`roulette__history-num ${colorClass(n)}`}>
                   {n}
@@ -126,8 +160,8 @@ export default function RouletteGame() {
         </div>
       </div>
 
-      <section className="roulette__panel" aria-label="Tapis de roulette">
-        <div className="roulette__modes" role="group" aria-label="Type de mise sur les numéros">
+      <section className="roulette__panel" aria-label={L(lang, 'Tapis de roulette', 'Roulette layout')}>
+        <div className="roulette__modes" role="group" aria-label={L(lang, 'Type de mise sur les numéros', 'Number bet type')}>
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -140,18 +174,10 @@ export default function RouletteGame() {
                 useTableStore.getState().setRouletteMode(m.id);
               }}
             >
-              {m.label}
+              {L(lang, m.fr, m.en)}
             </button>
           ))}
-          <span className="roulette__modes-hint">
-            {mode === 'straight'
-              ? 'Plein 35:1 — touchez un numéro.'
-              : mode === 'split'
-                ? 'Cheval 17:1 — touchez un numéro, la paire voisine est jouée.'
-                : mode === 'street'
-                  ? 'Transversale 8:1 — les 3 numéros de la colonne.'
-                  : 'Carré 8:1 — le bloc de 4 numéros autour du numéro touché.'}
-          </span>
+          <span className="roulette__modes-hint">{modeHint}</span>
         </div>
 
         <div className="roulette__board-scroll">
@@ -161,7 +187,7 @@ export default function RouletteGame() {
               className={`rk rk--zero ${amountOn('straight', [0]) > 0 ? 'has-chip' : ''}`}
               disabled={spinning}
               onClick={() => onNumber(0)}
-              aria-label="Numéro 0, plein 35 contre 1"
+              aria-label={L(lang, 'Numéro 0, plein 35 contre 1', 'Number 0, straight 35 to 1')}
             >
               <span className="rk__num">0</span>
               {amountOn('straight', [0]) > 0 && <span className="rk__chip">{formatChips(amountOn('straight', [0]))}</span>}
@@ -178,7 +204,7 @@ export default function RouletteGame() {
                     className={`rk rk--num ${colorClass(n)}${amount > 0 ? ' has-chip' : ''}`}
                     disabled={spinning}
                     onClick={() => onNumber(n)}
-                    aria-label={`Numéro ${n} ${roletteColorLabel(n)}`}
+                    aria-label={L(lang, `Numéro ${n} ${colorLabel(n)}`, `Number ${n} ${colorLabel(n)}`)}
                   >
                     <span className="rk__num">{n}</span>
                     {amount > 0 && <span className="rk__chip">{formatChips(amount)}</span>}
@@ -198,9 +224,9 @@ export default function RouletteGame() {
                     className={`rk rk--outside rk--column${amount > 0 ? ' has-chip' : ''}`}
                     disabled={spinning}
                     onClick={() => place('column', nums)}
-                    aria-label={`Colonne ${c}, 2 contre 1`}
+                    aria-label={L(lang, `Colonne ${c}, 2 contre 1`, `Column ${c}, 2 to 1`)}
                   >
-                    <span className="rk__num">Col. {c}</span>
+                    <span className="rk__num">{L(lang, `Col. ${c}`, `Col. ${c}`)}</span>
                     <span className="rk__pay">2:1</span>
                     {amount > 0 && <span className="rk__chip">{formatChips(amount)}</span>}
                   </button>
@@ -219,9 +245,15 @@ export default function RouletteGame() {
                     className={`rk rk--outside rk--dozen${amount > 0 ? ' has-chip' : ''}`}
                     disabled={spinning}
                     onClick={() => place('dozen', nums)}
-                    aria-label={`${d === 1 ? '1re' : d === 2 ? '2e' : '3e'} douzaine, 2 contre 1`}
+                    aria-label={
+                      lang === 'en'
+                        ? `${d === 1 ? '1st' : d === 2 ? '2nd' : '3rd'} dozen, 2 to 1`
+                        : `${d === 1 ? '1re' : d === 2 ? '2e' : '3e'} douzaine, 2 contre 1`
+                    }
                   >
-                    <span className="rk__num">{d === 1 ? '1re 12' : d === 2 ? '2e 12' : '3e 12'}</span>
+                    <span className="rk__num">
+                      {lang === 'en' ? `${d === 1 ? '1st' : d === 2 ? '2nd' : '3rd'} 12` : `${d === 1 ? '1re' : d === 2 ? '2e' : '3e'} 12`}
+                    </span>
                     <span className="rk__pay">2:1</span>
                     {amount > 0 && <span className="rk__chip">{formatChips(amount)}</span>}
                   </button>
@@ -230,16 +262,7 @@ export default function RouletteGame() {
             </div>
 
             <div className="roulette__simples">
-              {(
-                [
-                  { type: 'low', label: '1-18', aria: 'Manque, 1 à 18' },
-                  { type: 'even', label: 'PAIR', aria: 'Pair' },
-                  { type: 'red', label: 'ROUGE', aria: 'Rouge', red: true },
-                  { type: 'black', label: 'NOIR', aria: 'Noir', dark: true },
-                  { type: 'odd', label: 'IMPAIR', aria: 'Impair' },
-                  { type: 'high', label: '19-36', aria: 'Passe, 19 à 36' },
-                ] as Array<{ type: RouletteBetType; label: string; aria: string; red?: boolean; dark?: boolean }>
-              ).map((s) => {
+              {SIMPLE_BETS.map((s) => {
                 const nums = rouletteBetNumbers(s.type);
                 const amount = amountOn(s.type, nums);
                 return (
@@ -249,9 +272,13 @@ export default function RouletteGame() {
                     className={`rk rk--outside rk--simple${s.red ? ' is-red' : ''}${s.dark ? ' is-black' : ''}${amount > 0 ? ' has-chip' : ''}`}
                     disabled={spinning}
                     onClick={() => place(s.type, nums)}
-                    aria-label={`${s.aria}, ${ROULETTE_PAYOUTS[s.type]} contre 1`}
+                    aria-label={
+                      lang === 'en'
+                        ? `${s.ariaEn}, ${ROULETTE_PAYOUTS[s.type]} to 1`
+                        : `${s.ariaFr}, ${ROULETTE_PAYOUTS[s.type]} contre 1`
+                    }
                   >
-                    <span className="rk__num">{s.label}</span>
+                    <span className="rk__num">{L(lang, s.fr, s.en)}</span>
                     {amount > 0 && <span className="rk__chip">{formatChips(amount)}</span>}
                   </button>
                 );
@@ -264,11 +291,11 @@ export default function RouletteGame() {
       <footer className="table-dock">
         {notice && (
           <p className="slot__notice" role="alert">
-            {notice}
+            {msg(lang, notice)}
           </p>
         )}
         <div className="table-dock__row">
-          <div className="table-dock__chips" role="group" aria-label="Valeur du jeton">
+          <div className="table-dock__chips" role="group" aria-label={L(lang, 'Valeur du jeton', 'Chip value')}>
             {ROULETTE_CHIPS.map((c) => (
               <button
                 key={c}
@@ -286,31 +313,47 @@ export default function RouletteGame() {
             ))}
           </div>
           <p className="table-dock__total">
-            Mise totale : <strong>{formatChips(totalBet)} RC</strong>
-            {totalBet > balance && <span className="table-dock__warn"> · solde insuffisant</span>}
+            {L(lang, 'Mise totale :', 'Total bet:')} <strong>{formatChips(totalBet)} RC</strong>
+            {totalBet > balance && <span className="table-dock__warn"> · {L(lang, 'solde insuffisant', 'insufficient balance')}</span>}
           </p>
         </div>
         <div className="table-dock__actions">
-          <button type="button" className="table-btn" disabled={spinning || bets.length === 0} onClick={() => useTableStore.getState().undoRouletteBet()}>
-            Annuler
+          <button
+            type="button"
+            className="table-btn"
+            disabled={spinning || bets.length === 0}
+            onClick={() => useTableStore.getState().undoRouletteBet()}
+          >
+            {L(lang, 'Annuler', 'Undo')}
           </button>
-          <button type="button" className="table-btn" disabled={spinning || bets.length === 0} onClick={() => useTableStore.getState().clearRouletteBets()}>
-            Effacer
+          <button
+            type="button"
+            className="table-btn"
+            disabled={spinning || bets.length === 0}
+            onClick={() => useTableStore.getState().clearRouletteBets()}
+          >
+            {L(lang, 'Effacer', 'Clear')}
           </button>
           <button type="button" className="table-btn" disabled={spinning} onClick={() => useTableStore.getState().maxRouletteChip()}>
-            Mise max
+            {L(lang, 'Mise max', 'Max bet')}
           </button>
           <button
             type="button"
             className="table-btn"
             disabled={spinning || lastBets.length === 0 || bets.length > 0}
-            title={bets.length > 0 ? 'Effacez le tapis pour répéter la mise précédente' : 'Reprendre les mises du dernier tour'}
+            title={
+              bets.length > 0
+                ? L(lang, 'Effacez le tapis pour répéter la mise précédente', 'Clear the layout to repeat the previous bet')
+                : L(lang, 'Reprendre les mises du dernier tour', 'Repeat the last round’s bets')
+            }
             onClick={() => useTableStore.getState().repeatRouletteBets()}
           >
-            Répéter
+            {L(lang, 'Répéter', 'Repeat')}
           </button>
           <button type="button" className="table-btn table-btn--primary" disabled={!canSpin} onClick={onSpin}>
-            {spinning ? 'La bille tourne…' : `Lancer la bille · ${formatChips(totalBet)} RC`}
+            {spinning
+              ? L(lang, 'La bille tourne…', 'The ball is spinning…')
+              : L(lang, `Lancer la bille · ${formatChips(totalBet)} RC`, `Spin the ball · ${formatChips(totalBet)} RC`)}
           </button>
         </div>
       </footer>
@@ -318,7 +361,8 @@ export default function RouletteGame() {
   );
 }
 
-function roletteColorLabel(n: number): string {
+function colorLabelFor(lang: Lang, n: number): string {
   const c = rouletteColor(n);
-  return c === 'green' ? 'Zéro vert' : c === 'red' ? 'Rouge' : 'Noir';
+  if (c === 'green') return L(lang, 'Zéro vert', 'Green zero');
+  return c === 'red' ? L(lang, 'Rouge', 'Red') : L(lang, 'Noir', 'Black');
 }

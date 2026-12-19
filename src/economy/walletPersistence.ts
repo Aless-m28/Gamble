@@ -25,6 +25,8 @@ export interface SpinHistoryEntry {
   /** Variation nette du solde sur ce tour (gain − mise). */
   net: number;
   balanceAfter: number;
+  /** Entrée du mode démo (historique séparé, jamais le vrai portefeuille). */
+  demo?: boolean;
 }
 
 /** Partie terminée à un jeu de table (roulette, blackjack, baccarat). */
@@ -59,6 +61,8 @@ export interface TableHistoryEntry {
   /** Variation nette du solde (returned − staked). */
   net: number;
   balanceAfter: number;
+  /** Entrée du mode démo (historique séparé). */
+  demo?: boolean;
 }
 
 /** Mouvement hors jeu : bonus, récompense, achat boutique, filet de sécurité. */
@@ -69,6 +73,8 @@ export interface LedgerEntry {
   kind: 'bonus' | 'reward' | 'purchase' | 'safety';
   /** Montant signé (positif = crédit, négatif = débit). */
   amount: number;
+  /** Entrée du mode démo (journal séparé). */
+  demo?: boolean;
 }
 
 export interface WalletSnapshot {

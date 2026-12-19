@@ -1,22 +1,26 @@
+import { useBankBalance } from '../../economy/bank';
 import { useEffect, useState } from 'react';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import { useArcadeStore } from '../../games/arcadeStore';
 import { KENO_PAYTABLE, kenoMultiplier } from '../../games/keno';
 import { LOTTERY_PRICE, lotteryDrawId, lotteryDrawNumbers, lotteryNextDrawAt, LOTTERY_INTERVAL_MS } from '../../games/lottery';
 import { BARSTOP_ZONES, TARGET_ZONES, oscillate } from '../../games/precision';
+import { L, msg } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import { ChipRow } from './ArcadeGames';
 
 // ============================================================ KENO
 
 export function KenoGame() {
+  const lang = usePolish((s) => s.lang);
   const picks = useArcadeStore((s) => s.kenoPicks);
   const bet = useArcadeStore((s) => s.chip);
   const drawing = useArcadeStore((s) => s.kenoDrawing);
   const draw = useArcadeStore((s) => s.kenoDraw);
   const last = useArcadeStore((s) => s.kenoLast);
   const notice = useArcadeStore((s) => s.notice);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const [payTable, setPayTable] = useState<number | null>(null);
 
   const spotsCount = picks.length || 1;
@@ -33,7 +37,7 @@ export function KenoGame() {
     <div className="table-stage kn">
       <div className="kn__wrap">
         <div className="kn__left">
-          <div className="kn__grid" role="group" aria-label="Grille de 80 numéros">
+          <div className="kn__grid" role="group" aria-label={L(lang, 'Grille de 80 numéros', '80-number grid')}>
             {Array.from({ length: 80 }, (_, i) => i + 1).map((n) => {
               const picked = picks.includes(n) || (drawing && (last?.picks ?? []).includes(n));
               const drawn = drawVisible.includes(n);
@@ -46,7 +50,11 @@ export function KenoGame() {
                   onClick={() => toggle(n)}
                   disabled={drawing}
                   aria-pressed={picked}
-                  aria-label={`Numéro ${n}${picked ? ' coché' : ''}${drawn ? ' tiré' : ''}`}
+                  aria-label={L(
+                    lang,
+                    `Numéro ${n}${picked ? ' coché' : ''}${drawn ? ' tiré' : ''}`,
+                    `Number ${n}${picked ? ' picked' : ''}${drawn ? ' drawn' : ''}`,
+                  )}
                 >
                   {n}
                 </button>
@@ -57,9 +65,9 @@ export function KenoGame() {
 
         <div className="kn__right">
           <div className="kn__draw">
-            <span className="kn__draw-title">{drawing ? 'Tirage en cours…' : 'Dernier tirage'}</span>
+            <span className="kn__draw-title">{drawing ? L(lang, 'Tirage en cours…', 'Drawing…') : L(lang, 'Dernier tirage', 'Last draw')}</span>
             <div className="kn__balls" aria-live="polite">
-              {drawVisible.length === 0 && <span className="kn__empty">Aucun tirage pour le moment.</span>}
+              {drawVisible.length === 0 && <span className="kn__empty">{L(lang, 'Aucun tirage pour le moment.', 'No draws yet.')}</span>}
               {drawVisible.map((n, i) => {
                 const hit = last && !drawing && last.picks.includes(n);
                 return (
@@ -71,16 +79,22 @@ export function KenoGame() {
             </div>
             {last && !drawing && (
               <p className="kn__summary">
-                {last.hits} numéro{last.hits > 1 ? 's' : ''} trouvé{last.hits > 1 ? 's' : ''} sur {last.picks.length} coché{last.picks.length > 1 ? 's' : ''} ·{' '}
-                {last.returned > 0 ? `retour ${formatChips(last.returned)} RC` : 'aucun gain'}
+                {L(
+                  lang,
+                  `${last.hits} numéro${last.hits > 1 ? 's' : ''} trouvé${last.hits > 1 ? 's' : ''} sur ${last.picks.length} coché${last.picks.length > 1 ? 's' : ''} · `,
+                  `${last.hits} of ${last.picks.length} picked number${last.picks.length > 1 ? 's' : ''} matched · `,
+                )}
+                {last.returned > 0
+                  ? L(lang, `retour ${formatChips(last.returned)} RC`, `returned ${formatChips(last.returned)} RC`)
+                  : L(lang, 'aucun gain', 'no win')}
               </p>
             )}
           </div>
 
           <div className="kn__pay">
             <div className="kn__pay-head">
-              <span>Table des gains</span>
-              <div className="kn__pay-tabs" role="tablist" aria-label="Nombre de numéros cochés">
+              <span>{L(lang, 'Table des gains', 'Payout table')}</span>
+              <div className="kn__pay-tabs" role="tablist" aria-label={L(lang, 'Nombre de numéros cochés', 'Number of picks')}>
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((s) => (
                   <button key={s} type="button" role="tab" aria-selected={shownTable === s} className={`kn__pay-tab${shownTable === s ? ' is-active' : ''}`} onClick={() => setPayTable(s)}>
                     {s}
@@ -92,15 +106,20 @@ export function KenoGame() {
               {row.map((mult, hits) => (
                 <li key={hits} className={hits === 0 ? 'is-empty' : ''}>
                   <span>
-                    {hits} trouvé{hits > 1 ? 's' : ''}
+                    {L(lang, `${hits} trouvé${hits > 1 ? 's' : ''}`, `${hits} match${hits > 1 ? 'es' : ''}`)}
                   </span>
                   <strong>{mult > 0 ? `×${formatChips(mult)}` : '—'}</strong>
                 </li>
               ))}
             </ul>
             <p className="kn__pay-note">
-              Retour pour {spotsCount} numéro{spotsCount > 1 ? 's' : ''} coché{spotsCount > 1 ? 's' : ''} :{' '}
-              {kenoMultiplier(spotsCount, spotsCount) > 0 ? `max ×${formatChips(kenoMultiplier(spotsCount, spotsCount))}` : '—'} · les multiplicateurs incluent la mise.
+              {L(
+                lang,
+                `Retour pour ${spotsCount} numéro${spotsCount > 1 ? 's' : ''} coché${spotsCount > 1 ? 's' : ''} : `,
+                `Return for ${spotsCount} pick${spotsCount > 1 ? 's' : ''}: `,
+              )}
+              {kenoMultiplier(spotsCount, spotsCount) > 0 ? `max ×${formatChips(kenoMultiplier(spotsCount, spotsCount))}` : '—'} ·{' '}
+              {L(lang, 'les multiplicateurs incluent la mise.', 'multipliers include the stake.')}
             </p>
           </div>
         </div>
@@ -110,19 +129,24 @@ export function KenoGame() {
         <div className="table-dock__row">
           <ChipRow disabled={drawing} />
           <p className="table-dock__total">
-            {picks.length} / 10 numéro{picks.length > 1 ? 's' : ''} coché{picks.length > 1 ? 's' : ''} · Mise <strong>{formatChips(bet)} RC</strong>{' '}
-            <span className="cr__balance">· Solde {formatChips(balance)} RC</span>
+            {L(
+              lang,
+              `${picks.length} / 10 numéro${picks.length > 1 ? 's' : ''} coché${picks.length > 1 ? 's' : ''} · Mise `,
+              `${picks.length} / 10 number${picks.length > 1 ? 's' : ''} picked · Bet `,
+            )}{' '}
+            <strong>{formatChips(bet)} RC</strong>{' '}
+            <span className="cr__balance">· {L(lang, 'Solde', 'Balance')} {formatChips(balance)} RC</span>
           </p>
           <div className="table-dock__actions">
             <button type="button" className="table-btn" onClick={() => { audio.unlock(); useArcadeStore.getState().clearKenoPicks(); }} disabled={drawing || picks.length === 0}>
-              Effacer
+              {L(lang, 'Effacer', 'Clear')}
             </button>
             <button type="button" className="table-btn table-btn--primary" onClick={() => { audio.unlock(); useArcadeStore.getState().playKeno(); }} disabled={drawing}>
-              {drawing ? 'Tirage en cours…' : 'Lancer le tirage'}
+              {drawing ? L(lang, 'Tirage en cours…', 'Drawing…') : L(lang, 'Lancer le tirage', 'Start draw')}
             </button>
           </div>
         </div>
-        {notice && <p className="table-dock__warn">{notice}</p>}
+        {notice && <p className="table-dock__warn">{msg(lang, notice)}</p>}
       </div>
     </div>
   );
@@ -138,11 +162,12 @@ function clock(ms: number): string {
 }
 
 export function LotteryGame() {
+  const lang = usePolish((s) => s.lang);
   const tickets = useArcadeStore((s) => s.tickets);
   const pick = useArcadeStore((s) => s.lotteryPick);
   const now = useArcadeStore((s) => s.lotteryNow);
   const notice = useArcadeStore((s) => s.notice);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
 
   useEffect(() => {
     useArcadeStore.getState().tickLottery();
@@ -171,23 +196,40 @@ export function LotteryGame() {
         <div className="lt__left">
           <div className="lt__countdown">
             <div>
-              <span className="lt__label">Prochain tirage · n°{currentDrawId + 1}</span>
+              <span className="lt__label">{L(lang, `Prochain tirage · n°${currentDrawId + 1}`, `Next draw · #${currentDrawId + 1}`)}</span>
               <strong className="lt__clock">{clock(remaining)}</strong>
             </div>
             <div className="lt__bar" aria-hidden="true">
               <span style={{ width: `${progress}%` }} />
             </div>
-            <p className="lt__hint">Tirage toutes les 5 minutes · 5 numéros sur 49 · billet {LOTTERY_PRICE} RC</p>
+            <p className="lt__hint">
+              {L(
+                lang,
+                `Tirage toutes les 5 minutes · 5 numéros sur 49 · billet ${LOTTERY_PRICE} RC`,
+                `Draw every 5 minutes · 5 numbers out of 49 · ticket ${LOTTERY_PRICE} RC`,
+              )}
+            </p>
           </div>
 
           <div className="lt__last">
-            <span className="lt__label">Dernier tirage{lastDrawId >= 0 ? ` · n°${lastDrawId + 1}` : ''}</span>
+            <span className="lt__label">
+              {L(lang, 'Dernier tirage', 'Last draw')}
+              {lastDrawId >= 0 ? L(lang, ` · n°${lastDrawId + 1}`, ` · #${lastDrawId + 1}`) : ''}
+            </span>
             <div className="lt__balls">
-              {lastDraw.length > 0 ? lastDraw.map((n) => <span key={n} className="kn__ball is-hit">{n}</span>) : <span className="kn__empty">Le premier tirage arrive bientôt.</span>}
+              {lastDraw.length > 0 ? (
+                lastDraw.map((n) => (
+                  <span key={n} className="kn__ball is-hit">
+                    {n}
+                  </span>
+                ))
+              ) : (
+                <span className="kn__empty">{L(lang, 'Le premier tirage arrive bientôt.', 'The first draw is coming soon.')}</span>
+              )}
             </div>
           </div>
 
-          <div className="lt__grid" role="group" aria-label="Choisir 5 numéros entre 1 et 49">
+          <div className="lt__grid" role="group" aria-label={L(lang, 'Choisir 5 numéros entre 1 et 49', 'Pick 5 numbers from 1 to 49')}>
             {Array.from({ length: 49 }, (_, i) => i + 1).map((n) => (
               <button key={n} type="button" className={`lt__num${pick.includes(n) ? ' is-picked' : ''}`} onClick={() => toggle(n)} aria-pressed={pick.includes(n)}>
                 {n}
@@ -197,56 +239,64 @@ export function LotteryGame() {
 
           <div className="lt__actions">
             <button type="button" className="table-btn" onClick={() => { audio.unlock(); useArcadeStore.getState().clearLotteryPick(); }} disabled={pick.length === 0}>
-              Effacer
+              {L(lang, 'Effacer', 'Clear')}
             </button>
             <button type="button" className="table-btn" onClick={() => { audio.unlock(); useArcadeStore.getState().buyLotteryTicket(true); }}>
-              Choix auto · {LOTTERY_PRICE} RC
+              {L(lang, `Choix auto · ${LOTTERY_PRICE} RC`, `Quick pick · ${LOTTERY_PRICE} RC`)}
             </button>
             <button type="button" className="table-btn table-btn--primary" onClick={() => { audio.unlock(); useArcadeStore.getState().buyLotteryTicket(false); }} disabled={pick.length !== 5}>
-              Acheter {pick.length === 5 ? `(${pick.join(' ')})` : `(${pick.length}/5)`} · {LOTTERY_PRICE} RC
+              {L(lang, 'Acheter', 'Buy')} {pick.length === 5 ? `(${pick.join(' ')})` : `(${pick.length}/5)`} · {LOTTERY_PRICE} RC
             </button>
           </div>
-          {notice && <p className="table-dock__warn">{notice}</p>}
+          {notice && <p className="table-dock__warn">{msg(lang, notice)}</p>}
           <p className="table-dock__total">
-            Solde <strong>{formatChips(balance)} RC</strong> · {pending.length} billet{pending.length > 1 ? 's' : ''} en attente
+            {L(lang, 'Solde', 'Balance')} <strong>{formatChips(balance)} RC</strong> · {pending.length} {L(lang, `billet${pending.length > 1 ? 's' : ''} en attente`, `pending ticket${pending.length > 1 ? 's' : ''}`)}
           </p>
         </div>
 
         <div className="lt__right">
-          <h3 className="lt__h3">Mes billets en attente</h3>
+          <h3 className="lt__h3">{L(lang, 'Mes billets en attente', 'My pending tickets')}</h3>
           {pending.length === 0 ? (
-            <p className="kn__empty">Aucun billet en attente. Choisissez 5 numéros ou utilisez le choix auto.</p>
+            <p className="kn__empty">
+              {L(lang, 'Aucun billet en attente. Choisissez 5 numéros ou utilisez le choix auto.', 'No pending tickets. Pick 5 numbers or use quick pick.')}
+            </p>
           ) : (
             <ul className="lt__tickets">
               {pending.map((t) => (
                 <li key={t.id} className="lt__ticket">
                   <div className="lt__ticket-nums">
                     {t.numbers.map((n) => (
-                      <span key={n} className="lt__num-chip">{n}</span>
+                      <span key={n} className="lt__num-chip">
+                        {n}
+                      </span>
                     ))}
                   </div>
                   <span className="lt__ticket-meta">
-                    Tirage n°{t.drawId + 1} · {t.auto ? 'auto' : 'manuel'} · {clock((t.drawId + 1) * LOTTERY_INTERVAL_MS - at)}
+                    {L(lang, `Tirage n°${t.drawId + 1}`, `Draw #${t.drawId + 1}`)} · {t.auto ? L(lang, 'auto', 'auto') : L(lang, 'manuel', 'manual')} ·{' '}
+                    {clock((t.drawId + 1) * LOTTERY_INTERVAL_MS - at)}
                   </span>
                 </li>
               ))}
             </ul>
           )}
 
-          <h3 className="lt__h3">Historique des billets réglés</h3>
+          <h3 className="lt__h3">{L(lang, 'Historique des billets réglés', 'Settled ticket history')}</h3>
           {done.length === 0 ? (
-            <p className="kn__empty">Aucun billet réglé pour le moment.</p>
+            <p className="kn__empty">{L(lang, 'Aucun billet réglé pour le moment.', 'No settled tickets yet.')}</p>
           ) : (
             <ul className="lt__tickets lt__tickets--done">
               {done.slice(0, 12).map((t) => (
                 <li key={t.id} className={`lt__ticket${t.prize > 0 ? ' is-win' : ''}`}>
                   <div className="lt__ticket-nums">
                     {t.numbers.map((n) => (
-                      <span key={n} className={`lt__num-chip${(t.drawNumbers ?? []).includes(n) ? ' is-hit' : ''}`}>{n}</span>
+                      <span key={n} className={`lt__num-chip${(t.drawNumbers ?? []).includes(n) ? ' is-hit' : ''}`}>
+                        {n}
+                      </span>
                     ))}
                   </div>
                   <span className="lt__ticket-meta">
-                    {t.hits} n° · {t.prize > 0 ? `+${formatChips(t.prize)} RC` : `−${formatChips(t.price)} RC`} · tirage {(t.drawNumbers ?? []).join(' ')}
+                    {t.hits} {L(lang, 'n°', 'no.')} · {t.prize > 0 ? `+${formatChips(t.prize)} RC` : `−${formatChips(t.price)} RC`} · {L(lang, 'tirage', 'draw')}{' '}
+                    {(t.drawNumbers ?? []).join(' ')}
                   </span>
                 </li>
               ))}
@@ -261,6 +311,7 @@ export function LotteryGame() {
 // ============================================================ MINI-JEUX DE PRÉCISION
 
 export function PrecisionGame() {
+  const lang = usePolish((s) => s.lang);
   const kind = useArcadeStore((s) => s.kind);
   const state = useArcadeStore((s) => s.precState);
   const startedAt = useArcadeStore((s) => s.precStartedAt);
@@ -270,7 +321,7 @@ export function PrecisionGame() {
   const best = useArcadeStore((s) => s.precBest);
   const notice = useArcadeStore((s) => s.notice);
   const chip = useArcadeStore((s) => s.chip);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const [cursor, setCursor] = useState(0.5);
   const mode = kind === 'target' ? 'target' : 'barstop';
   const zones = mode === 'target' ? TARGET_ZONES : BARSTOP_ZONES;
@@ -299,9 +350,13 @@ export function PrecisionGame() {
   return (
     <div className="table-stage pr">
       <div className="pr__card">
-        <p className="pr__eyebrow">{mode === 'target' ? 'Lancer sur cible' : 'Arrêt parfait'}</p>
+        <p className="pr__eyebrow">{mode === 'target' ? L(lang, 'Lancer sur cible', 'Target throw') : L(lang, 'Arrêt parfait', 'Perfect stop')}</p>
         <h3 className="pr__title">
-          {state === 'running' ? 'Arrêtez le curseur au bon endroit !' : mode === 'target' ? 'Arrêtez le curseur sur la cible' : 'Arrêtez le curseur au centre'}
+          {state === 'running'
+            ? L(lang, 'Arrêtez le curseur au bon endroit !', 'Stop the cursor in the right place!')
+            : mode === 'target'
+              ? L(lang, 'Arrêtez le curseur sur la cible', 'Stop the cursor on the target')
+              : L(lang, 'Arrêtez le curseur au centre', 'Stop the cursor on the centre')}
         </h3>
 
         <div className={`pr__arena pr__arena--${mode}${state === 'running' ? ' is-running' : ''}`} onClick={state === 'running' ? stop : undefined}>
@@ -321,12 +376,14 @@ export function PrecisionGame() {
         </div>
 
         <p className="pr__verdict" role="status" aria-live="polite">
-          {state === 'idle' && 'Choisissez votre mise puis lancez la partie. Le curseur oscille : cliquez sur STOP au bon moment.'}
-          {state === 'running' && 'Cliquez sur STOP (ou sur la barre) pour figer le curseur.'}
+          {state === 'idle' && L(lang, 'Choisissez votre mise puis lancez la partie. Le curseur oscille : cliquez sur STOP au bon moment.', 'Choose your bet and start the game. The cursor moves back and forth: click STOP at the right moment.')}
+          {state === 'running' && L(lang, 'Cliquez sur STOP (ou sur la barre) pour figer le curseur.', 'Click STOP (or the bar) to freeze the cursor.')}
           {state === 'result' && outcome && (
             <>
-              <strong>{outcome.zone}</strong> · écart {(outcome.distance * 100).toFixed(1)} % ·{' '}
-              {outcome.multiplier > 0 ? `retour ×${outcome.multiplier} (${formatChips(outcome.returned)} RC)` : 'mise perdue'}
+              <strong>{msg(lang, outcome.zone)}</strong> · {L(lang, 'écart', 'offset')} {(outcome.distance * 100).toFixed(1)} % ·{' '}
+              {outcome.multiplier > 0
+                ? L(lang, `retour ×${outcome.multiplier} (${formatChips(outcome.returned)} RC)`, `return ×${outcome.multiplier} (${formatChips(outcome.returned)} RC)`)
+                : L(lang, 'mise perdue', 'stake lost')}
             </>
           )}
         </p>
@@ -334,10 +391,12 @@ export function PrecisionGame() {
         <div className="pr__legend">
           {zones.map((z) => (
             <span key={z.label} className="pr__legend-item">
-              <i className={`pr__dot pr__dot--${z.label.toLowerCase()}`} /> {z.label} ×{z.multiplier}
+              <i className={`pr__dot pr__dot--${z.label.toLowerCase()}`} /> {msg(lang, z.label)} ×{z.multiplier}
             </span>
           ))}
-          <span className="pr__legend-item">Meilleur écart : {bestDist === null ? '—' : `${(bestDist * 100).toFixed(1)} %`}</span>
+          <span className="pr__legend-item">
+            {L(lang, 'Meilleur écart :', 'Best offset:')} {bestDist === null ? '—' : `${(bestDist * 100).toFixed(1)} %`}
+          </span>
         </div>
 
         <div className="pr__actions">
@@ -347,7 +406,7 @@ export function PrecisionGame() {
             </button>
           ) : (
             <button type="button" className="table-btn table-btn--primary" onClick={start}>
-              {state === 'result' ? 'Rejouer' : 'Lancer'} ({formatChips(chip)} RC)
+              {state === 'result' ? L(lang, 'Rejouer', 'Play again') : L(lang, 'Lancer', 'Start')} ({formatChips(chip)} RC)
             </button>
           )}
         </div>
@@ -357,11 +416,11 @@ export function PrecisionGame() {
         <div className="table-dock__row">
           <ChipRow disabled={state === 'running'} />
           <p className="table-dock__total">
-            Mise : <strong>{formatChips(chip)} RC</strong> <span className="cr__balance">· Solde {formatChips(balance)} RC</span>
+            {L(lang, 'Mise :', 'Bet:')} <strong>{formatChips(chip)} RC</strong> <span className="cr__balance">· {L(lang, 'Solde', 'Balance')} {formatChips(balance)} RC</span>
           </p>
         </div>
-        {notice && <p className="table-dock__warn">{notice}</p>}
-        {best.wins > 0 && <p className="pr__wins">Victoires enregistrées : {best.wins}</p>}
+        {notice && <p className="table-dock__warn">{msg(lang, notice)}</p>}
+        {best.wins > 0 && <p className="pr__wins">{L(lang, `Victoires enregistrées : ${best.wins}`, `Recorded wins: ${best.wins}`)}</p>}
       </div>
     </div>
   );

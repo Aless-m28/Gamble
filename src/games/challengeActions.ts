@@ -1,5 +1,5 @@
 import { audio } from '../audio';
-import { useWallet } from '../economy/walletStore';
+import { bank } from '../economy/bank';
 import { dailyChallenge } from './challenges';
 import { useChallengesStore } from './challengeStore';
 
@@ -14,7 +14,7 @@ export function claimDailyChallenge(): number {
     return 0;
   }
   const def = dailyChallenge(Date.now());
-  useWallet.getState().settleTableRound({
+  bank().settleTableRound({
     game: 'challenge',
     tableId: 'daily-challenge',
     tableName: 'Défi du jour',

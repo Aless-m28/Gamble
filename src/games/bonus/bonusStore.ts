@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { audio } from '../../audio';
 import { browserStorage, type StorageLike } from '../../economy/walletPersistence';
-import { useWallet } from '../../economy/walletStore';
+import { bank } from '../../economy/bank';
+import { isDemoActive } from '../../economy/bank';
 import { useOnlineStore } from '../../net/onlineStore';
 import { useProfile } from '../../progression/profileStore';
 import { emitVfx } from '../../vfx/vfxStore';
@@ -262,7 +263,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       const vp = get().videoPoker;
       if (vp.phase === 'held') return;
       audio.unlock();
-      const wallet = useWallet.getState();
+      const wallet = bank();
       if (!wallet.spendChips(vp.bet, 'Poker vidéo — mise')) {
         set({ videoPoker: { ...emptyVp(), bet: vp.bet, notice: 'Solde insuffisant pour cette mise.' } });
         audio.error();
@@ -289,7 +290,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       const label = videoPokerLabel(payout.hand);
       audio.cardFlip();
       if (payout.win > 0) {
-        useWallet.getState().settleTableRound({
+        bank().settleTableRound({
           game: 'videopoker',
           tableId: 'video-poker-jacks',
           tableName: 'Poker vidéo · Jacks or Better',
@@ -338,7 +339,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       if (b.phase === 'drawing') return;
       audio.unlock();
       const bet = b.bet;
-      if (isOnline()) {
+      if (isOnline() && !isDemoActive()) {
         const res = await useOnlineStore.getState().emitAck<{
           ok: boolean;
           error?: string;
@@ -351,7 +352,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
         }>('bingo:play', { bet });
         if (res?.ok && res.ticket && res.drawn) {
           audio.chip();
-          if (typeof res.balance === 'number') useWallet.getState().applyServerBalance(res.balance);
+          if (typeof res.balance === 'number') bank().applyServerBalance(res.balance);
           set({
             bingo: {
               phase: 'drawing',
@@ -373,7 +374,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
           return;
         }
       }
-      if (!useWallet.getState().spendChips(bet, 'Bingo 75 — carton')) {
+      if (!bank().spendChips(bet, 'Bingo 75 — carton')) {
         set({ bingo: { ...emptyBingo(), bet, notice: 'Solde insuffisant pour ce carton.' } });
         audio.error();
         return;
@@ -396,12 +397,12 @@ export const useBonusStore = create<BonusState>((set, get) => {
       }
       const payout = bingoPayout(b.ticket, b.drawn, b.bet);
       // En ligne, le serveur a déjà crédité le solde et calculé le gain.
-      const onlineResult = isOnline() && b.win > 0;
+      const onlineResult = isOnline() && !isDemoActive() && b.win > 0;
       const win = onlineResult ? b.win : payout.win;
       const result = onlineResult && b.result ? b.result : payout.result;
       const multiplier = onlineResult ? b.multiplier : payout.multiplier;
       if (!onlineResult) {
-        useWallet.getState().settleTableRound({
+        bank().settleTableRound({
           game: 'bingo',
           tableId: 'bingo-75',
           tableName: 'Bingo 75 · Salle des machines',
@@ -447,7 +448,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
         set({ tournament: { ...emptyTournament(slotId), notice: 'Machine inconnue.' } });
         return;
       }
-      if (isOnline()) {
+      if (isOnline() && !isDemoActive()) {
         const res = await useOnlineStore.getState().emitAck<{
           ok: boolean;
           error?: string;
@@ -456,7 +457,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
           balance?: number;
         }>('tournament:enter', { slotId, playerName });
         if (res?.ok && res.outcome) {
-          if (typeof res.balance === 'number') useWallet.getState().applyServerBalance(res.balance);
+          if (typeof res.balance === 'number') bank().applyServerBalance(res.balance);
           if (res.outcome.reward > 0) {
             audio.winBig();
             emitVfx(res.outcome.rank === 1 ? 'jackpot' : 'bigwin', { amount: res.outcome.reward });
@@ -485,7 +486,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
           return;
         }
       }
-      if (!useWallet.getState().spendChips(TOURNAMENT_ENTRY_FEE, 'Tournoi de machines — inscription')) {
+      if (!bank().spendChips(TOURNAMENT_ENTRY_FEE, 'Tournoi de machines — inscription')) {
         audio.error();
         set({ tournament: { ...emptyTournament(slotId), notice: `Solde insuffisant : inscription à ${TOURNAMENT_ENTRY_FEE} RC.` } });
         return;
@@ -546,7 +547,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       const playerName = useProfile.getState().profile.name || 'Vous';
       const outcome = settleTournament(playerName, score, t.bots);
       if (outcome.reward > 0) {
-        useWallet.getState().creditChips(outcome.reward, `Récompense du tournoi (rang ${outcome.rank})`, 'reward');
+        bank().creditChips(outcome.reward, `Récompense du tournoi (rang ${outcome.rank})`, 'reward');
         audio.winBig();
       }
       useProfile.getState().recordGame({
@@ -577,7 +578,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       let kind: 'rc' | 'key' = 'rc';
       let amount = 0;
       let label = '';
-      if (isOnline()) {
+      if (isOnline() && !isDemoActive()) {
         const res = await useOnlineStore.getState().emitAck<{
           ok: boolean;
           error?: string;
@@ -591,7 +592,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
           kind = res.prize.kind;
           amount = res.prize.amount;
           label = res.prize.label ?? (kind === 'key' ? 'Clé de coffre' : `${amount} RC`);
-          if (typeof res.balance === 'number') useWallet.getState().applyServerBalance(res.balance);
+          if (typeof res.balance === 'number') bank().applyServerBalance(res.balance);
           if (res.day) persist({ lastWheelDay: res.day });
         } else if (res && !res.ok) {
           audio.error();
@@ -607,7 +608,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
         label = segment.label;
         persist({ lastWheelDay: dayKey() });
       }
-      if (kind === 'rc') useWallet.getState().creditChips(amount, 'Roue de la fortune quotidienne', 'reward');
+      if (kind === 'rc') bank().creditChips(amount, 'Roue de la fortune quotidienne', 'reward');
       else persist({ keys: get().keys + amount });
       persist({ lastWheelDay: get().lastWheelDay ?? dayKey(), bonusPlays: get().bonusPlays + 1 });
       audio.spinStart(1);
@@ -635,14 +636,14 @@ export const useBonusStore = create<BonusState>((set, get) => {
           audio.error();
           return;
         }
-      } else if (!useWallet.getState().spendChips(def.priceRc, `${def.name} — achat`)) {
+      } else if (!bank().spendChips(def.priceRc, `${def.name} — achat`)) {
         set({ chest: { ...get().chest, notice: 'Solde insuffisant pour ce coffre.' } });
         audio.error();
         return;
       }
       const reward = rollChest(tier, createRng(randomSeed()));
       if (payWith === 'key') persist({ keys: get().keys - def.keys });
-      useWallet.getState().creditChips(reward.rc, `${def.name} — trésor`, 'reward');
+      bank().creditChips(reward.rc, `${def.name} — trésor`, 'reward');
       audio.chip();
       window.setTimeout(() => {
         if (reward.cosmetic) {

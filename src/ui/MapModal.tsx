@@ -1,4 +1,6 @@
 import { CORRIDOR, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
+import { L, msg } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 
 interface MapModalProps {
   currentRoom?: RoomZone | null;
@@ -11,26 +13,28 @@ interface MapModalProps {
  * Un clic sur une salle y téléporte le joueur.
  */
 export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps) {
+  const lang = usePolish((s) => s.lang);
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="map-title">
       <div className="modal__card modal__card--map">
-        <p className="modal__eyebrow">Plan du casino</p>
+        <p className="modal__eyebrow">{L(lang, 'Plan du casino', 'Casino map')}</p>
         <h2 id="map-title" className="modal__title">
-          Où aller ?
+          {L(lang, 'Où aller ?', 'Where to?')}
         </h2>
         <div className="modal__rule" aria-hidden="true" />
         <p className="modal__text">
-          Choisissez une salle pour vous y rendre immédiatement. Vous pouvez aussi explorer à pied par
-          l’{CORRIDOR.name.toLowerCase()}.
+          {L(lang,
+            `Choisissez une salle pour vous y rendre immédiatement. Vous pouvez aussi explorer à pied par l’${CORRIDOR.name.toLowerCase()}.`,
+            `Pick a room to go there right away. You can also explore on foot along the ${msg(lang, CORRIDOR.name)}.`)}
         </p>
 
-        <div className="casino-map" role="group" aria-label="Plan des salles">
+        <div className="casino-map" role="group" aria-label={L(lang, 'Plan des salles', 'Room map')}>
           {[0, 1, 2].map((row) => (
             <div className="casino-map__row" key={row}>
               {row === 1 ? (
                 <div className="casino-map__corridor">
-                  <span>{CORRIDOR.name}</span>
-                  <i aria-hidden="true">← couloir central →</i>
+                  <span>{msg(lang, CORRIDOR.name)}</span>
+                  <i aria-hidden="true">{L(lang, '← couloir central →', '← central corridor →')}</i>
                 </div>
               ) : (
                 ROOM_LIST.filter((room) => room.map.row === row)
@@ -47,19 +51,19 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                       onClick={() => onPick(room.id)}
                       aria-current={currentRoom === room.id ? 'true' : undefined}
                     >
-                      <span className="casino-map__room-name">{room.shortName}</span>
-                      <span className="casino-map__room-tag">{room.tagline}</span>
-                      {currentRoom === room.id && <span className="casino-map__you">Vous êtes ici</span>}
+                      <span className="casino-map__room-name">{msg(lang, room.shortName)}</span>
+                      <span className="casino-map__room-tag">{msg(lang, room.tagline)}</span>
+                      {currentRoom === room.id && <span className="casino-map__you">{L(lang, 'Vous êtes ici', 'You are here')}</span>}
                     </button>
                   ))
               )}
             </div>
           ))}
         </div>
-        <p className="modal__note">Voyage instantané : aucune dépense, votre solde et vos machines restent intacts.</p>
+        <p className="modal__note">{L(lang, 'Voyage instantané : aucune dépense, votre solde et vos machines restent intacts.', 'Instant travel: no cost, your balance and machines stay untouched.')}</p>
         <div className="modal__actions">
           <button type="button" className="btn btn--gold" onClick={onClose}>
-            Fermer
+            {L(lang, 'Fermer', 'Close')}
           </button>
         </div>
       </div>

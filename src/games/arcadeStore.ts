@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { audio } from '../audio';
 import { browserStorage } from '../economy/walletPersistence';
-import { useWallet } from '../economy/walletStore';
+import { bank } from '../economy/bank';
 import { createRng, randomSeed, type Rng } from '../slots/rng';
 import { useChallengesStore } from './challengeStore';
 import { cardLabel, dealHighCard, resolveHighCard, type HighCardRound } from './highcard';
@@ -236,7 +236,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
 
   open: (kind, tableId, tableName, roomName) => {
     rng = createRng(randomSeed());
-    const wallet = useWallet.getState();
+    const wallet = bank();
     const chip = Math.min(ARCADE_DEFAULT_BETS, Math.max(1, wallet.balance));
     const baseChip = (ARCADE_CHIPS as readonly number[]).filter((c) => c <= wallet.balance).pop() ?? ARCADE_CHIPS[0];
     set({
@@ -327,7 +327,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     const s = get();
     if (s.kind !== 'wheel' || s.wheelSpinning) return;
     const bets = number !== undefined && key === 'number' ? { ...s.wheelBets, number } : s.wheelBets;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (wheelAtRisk(bets) + s.chip > wallet.balance) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.', wheelBets: bets, wheelNumber: number ?? s.wheelNumber });
       audio.error();
@@ -363,7 +363,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
       audio.error();
       return false;
     }
-    if (!useWallet.getState().stakeChips(staked)) {
+    if (!bank().stakeChips(staked)) {
       set({ notice: 'Solde insuffisant pour cette mise.' });
       audio.error();
       return false;
@@ -380,7 +380,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     if (s.kind !== 'wheel' || !s.wheelSpinning || !s.wheelLast) return;
     const o = s.wheelLast;
     const detail = wheelDetail(o);
-    useWallet.getState().settleTableRound({
+    bank().settleTableRound({
       game: 'wheel',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -411,7 +411,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
   drawHighCard: () => {
     const s = get();
     if (s.kind !== 'highcard' || s.hcBusy) return false;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (wallet.balance < s.chip || !wallet.stakeChips(s.chip)) {
       set({ notice: 'Solde insuffisant pour cette mise.' });
       audio.error();
@@ -430,7 +430,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     if (s.kind !== 'highcard' || !s.hcBusy || !s.hcRound) return;
     const r = s.hcRound;
     const detail = hcDetail(r);
-    useWallet.getState().settleTableRound({
+    bank().settleTableRound({
       game: 'highcard',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -459,7 +459,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
   placeSicboBet: (spot) => {
     const s = get();
     if (s.kind !== 'sicbo' || s.sicboRolling) return;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (sicboAtRisk(s.sicboBets) + s.chip > wallet.balance) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
       audio.error();
@@ -485,7 +485,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
       audio.error();
       return false;
     }
-    if (!useWallet.getState().stakeChips(staked)) {
+    if (!bank().stakeChips(staked)) {
       set({ notice: 'Solde insuffisant pour cette mise.' });
       audio.error();
       return false;
@@ -502,7 +502,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     if (s.kind !== 'sicbo' || !s.sicboRolling || !s.sicboLast) return;
     const o = s.sicboLast;
     const detail = sicboDetail(o);
-    useWallet.getState().settleTableRound({
+    bank().settleTableRound({
       game: 'sicbo',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -559,7 +559,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
       audio.error();
       return false;
     }
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (wallet.balance < s.chip || !wallet.stakeChips(s.chip)) {
       set({ notice: 'Solde insuffisant pour ce ticket.' });
       audio.error();
@@ -579,7 +579,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     const hits = kenoHits(picks, draw);
     const returned = kenoReturn(picks, draw, s.chip);
     const detail = kenoDetail(picks, draw, hits);
-    useWallet.getState().settleTableRound({
+    bank().settleTableRound({
       game: 'keno',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -634,7 +634,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
       audio.error();
       return false;
     }
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (wallet.balance < LOTTERY_PRICE || !wallet.stakeChips(LOTTERY_PRICE)) {
       set({ notice: `Solde insuffisant : un billet coûte ${LOTTERY_PRICE} RC.` });
       audio.error();
@@ -659,7 +659,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     }
     let gained = 0;
     for (const t of resolved) {
-      useWallet.getState().settleTableRound({
+      bank().settleTableRound({
         game: 'lottery',
         tableId: LOTTERY_TABLE_ID,
         tableName: LOTTERY_TABLE_NAME,
@@ -691,7 +691,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     const s = get();
     if (s.kind !== 'barstop' && s.kind !== 'target') return false;
     if (s.precState === 'running') return false;
-    const wallet = useWallet.getState();
+    const wallet = bank();
     if (wallet.balance < s.chip || !wallet.stakeChips(s.chip)) {
       set({ notice: 'Solde insuffisant pour cette partie.' });
       audio.error();
@@ -723,7 +723,7 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
     const outcome = s.kind === 'barstop' ? resolveBarStop(cursor, s.chip) : resolveTargetThrow(cursor, s.precTarget, s.chip);
     const gameName = PRECISION_NAMES[s.kind] ?? 'Précision';
     const detail = `${gameName} · ${outcome.zone} (écart ${(outcome.distance * 100).toFixed(1)} %)`;
-    useWallet.getState().settleTableRound({
+    bank().settleTableRound({
       game: 'precision',
       tableId: s.tableId ?? '',
       tableName: s.tableName,

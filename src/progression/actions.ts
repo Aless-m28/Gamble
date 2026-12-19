@@ -2,7 +2,7 @@
  * Actions de progression : bascule automatique entre le serveur (en ligne, autoritaire)
  * et le moteur local (hors ligne / solo). Le portefeuille reste unifié dans les deux cas.
  */
-import { useWallet } from '../economy/walletStore';
+import { bank } from '../economy/bank';
 import { useOnlineStore } from '../net/onlineStore';
 import { useProfile } from './profileStore';
 
@@ -13,7 +13,7 @@ export function onlineNow(): boolean {
 type Ack = { ok: boolean; error?: string; rc?: number; balance?: number; price?: number; streak?: number; day?: number; credited?: number; duplicate?: boolean; itemId?: string; equipped?: Record<string, string> };
 
 function syncBalance(balance: number | undefined): void {
-  if (typeof balance === 'number' && Number.isFinite(balance)) useWallet.getState().applyServerBalance(balance);
+  if (typeof balance === 'number' && Number.isFinite(balance)) bank().applyServerBalance(balance);
 }
 
 function toastError(error: string | undefined): { ok: false; error: string } {
@@ -115,7 +115,7 @@ export async function fetchLeaderboard(kind: string, game: string | null): Promi
 export function localLeaderboardRows(kind: string, game: string | null): LeaderRow[] {
   const prof = useProfile.getState().profile;
   const srv = useProfile.getState().server;
-  const wallet = useWallet.getState();
+  const wallet = bank();
   // Import tardif pour éviter un cycle d'imports au chargement.
   return localLeaderboard(kind as 'fortune' | 'gains' | 'wins', game, {
     name: prof.name,

@@ -1,8 +1,11 @@
 import { GAME_INFO } from '../config/settings';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
+import { L, msg } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 
 export default function CreditsModal() {
+  const lang = usePolish((s) => s.lang);
   const close = () => {
     const store = useGameStore.getState();
     if (store.screen === 'playing') getCurrentGame()?.closePanelAndResume();
@@ -12,38 +15,38 @@ export default function CreditsModal() {
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="credits-title">
       <div className="modal__card">
-        <p className="modal__eyebrow">À propos</p>
+        <p className="modal__eyebrow">{L(lang, 'À propos', 'About')}</p>
         <h2 id="credits-title" className="modal__title">
-          Crédits
+          {L(lang, 'Crédits', 'Credits')}
         </h2>
         <div className="modal__rule" aria-hidden="true" />
-        <p className="modal__text">{GAME_INFO.creditsBody}</p>
+        <p className="modal__text">{msg(lang, GAME_INFO.creditsBody)}</p>
         <dl className="modal__facts">
           <div>
-            <dt>Monnaie</dt>
-            <dd>{GAME_INFO.currency} (virtuelle)</dd>
+            <dt>{L(lang, 'Monnaie', 'Currency')}</dt>
+            <dd>{GAME_INFO.currency} {L(lang, '(virtuelle)', '(virtual)')}</dd>
           </div>
           <div>
-            <dt>Solde de départ</dt>
-            <dd>{GAME_INFO.startingChips.toLocaleString('fr-FR')} Royal Chips</dd>
+            <dt>{L(lang, 'Solde de départ', 'Starting balance')}</dt>
+            <dd>{GAME_INFO.startingChips.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} Royal Chips</dd>
           </div>
           <div>
             <dt>Technologies</dt>
             <dd>TypeScript · React · Three.js · Vite · Zustand · Vitest</dd>
           </div>
           <div>
-            <dt>Modèles 3D</dt>
-            <dd>Générés par code en meshes et matériaux PBR, exportables en GLB</dd>
+            <dt>{L(lang, 'Modèles 3D', '3D models')}</dt>
+            <dd>{L(lang, 'Générés par code en meshes et matériaux PBR, exportables en GLB', 'Generated in code as meshes and PBR materials, exportable as GLB')}</dd>
           </div>
         </dl>
         <p className="modal__note">
-          Phase 3 — Le casino compte 10 salles historiques reliées par l’Avenue Royale (plus le Salon Astral et la Taverne du Pirate en Phase 13) : hall, salle des machines à sous
-          (10 machines jouables avec jackpot progressif), blackjack, poker, roulette, craps, tournois, salon VIP, bar
-          et espace social. Les jeux de table arrivent à la Phase 4. Aucun achat, aucun gain réel.
+          {L(lang,
+            'Le casino compte 12 salles reliées par l’Avenue Royale : hall, salle des machines à sous (machines jouables avec jackpot progressif), blackjack, poker, roulette, craps, tournois, salon VIP, bar, espace social, Salon Astral et Taverne du Pirate. Aucun achat, aucun gain réel.',
+            'The casino has 12 rooms linked by the Royal Avenue: hall, slot floor (playable machines with progressive jackpots), blackjack, poker, roulette, craps, tournaments, VIP lounge, bar, social lounge, Astral Lounge and Pirate Tavern. No purchases, no real winnings.')}
         </p>
         <div className="modal__actions">
           <button type="button" className="btn btn--gold" onClick={close}>
-            Fermer
+            {L(lang, 'Fermer', 'Close')}
           </button>
         </div>
       </div>

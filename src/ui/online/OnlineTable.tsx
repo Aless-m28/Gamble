@@ -9,7 +9,9 @@ import {
   type RouletteRound,
   type TableState,
 } from '../../net/onlineStore';
-import { AvatarBadge, CardView, ChatBox, GAME_LABEL, LEVEL_LABEL } from './parts';
+import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
+import { AvatarBadge, CardView, ChatBox, gameLabel, levelLabel } from './parts';
 
 const CHIPS = [10, 25, 50, 100, 250, 500];
 
@@ -56,6 +58,7 @@ function CompactChips({ value, onChange, min, max, disabled }: { value: number; 
 }
 
 function SeatStrip({ table }: { table: TableState }) {
+  const lang = usePolish((s) => s.lang);
   const meId = useOnlineStore((s) => s.profile?.id);
   return (
     <div className="online-seats">
@@ -67,12 +70,12 @@ function SeatStrip({ table }: { table: TableState }) {
               {seat.name}
               {seat.isBot ? ' 🤖' : ''}
             </span>
-            {seat.isBot && seat.level && <span className="online-seat__tag">{LEVEL_LABEL[seat.level] ?? seat.level}</span>}
-            {table.game === 'poker' && table.mode === 'sng' && seat.id === meId && <span className="online-seat__tag">vous</span>}
+            {seat.isBot && seat.level && <span className="online-seat__tag">{levelLabel(lang, seat.level)}</span>}
+            {table.game === 'poker' && table.mode === 'sng' && seat.id === meId && <span className="online-seat__tag">{L(lang, 'vous', 'you')}</span>}
           </div>
         ) : (
           <div key={i} className="online-seat online-seat--empty">
-            libre
+            {L(lang, 'libre', 'open')}
           </div>
         ),
       )}
@@ -82,6 +85,7 @@ function SeatStrip({ table }: { table: TableState }) {
 
 // ------------------------------------------------------------------ ROULETTE
 function RouletteView({ table, meId, balance }: { table: TableState; meId: string; balance: number }) {
+  const lang = usePolish((s) => s.lang);
   const round = table.round as RouletteRound | null | undefined;
   const result = round?.result ?? null;
   const myBets = round?.bets?.[meId] ?? [];
@@ -91,24 +95,24 @@ function RouletteView({ table, meId, balance }: { table: TableState; meId: strin
   const act = useOnlineStore((s) => s.action);
   const myPayout = result?.payouts?.[meId];
   const zones: Array<{ label: string; type: string; selector: number; className?: string }> = [
-    { label: 'Rouge', type: 'red', selector: 0, className: 'zone--red' },
-    { label: 'Noir', type: 'black', selector: 0, className: 'zone--black' },
-    { label: 'Pair', type: 'even', selector: 0 },
-    { label: 'Impair', type: 'odd', selector: 0 },
+    { label: L(lang, 'Rouge', 'Red'), type: 'red', selector: 0, className: 'zone--red' },
+    { label: L(lang, 'Noir', 'Black'), type: 'black', selector: 0, className: 'zone--black' },
+    { label: L(lang, 'Pair', 'Even'), type: 'even', selector: 0 },
+    { label: L(lang, 'Impair', 'Odd'), type: 'odd', selector: 0 },
     { label: '1–18', type: 'low', selector: 0 },
     { label: '19–36', type: 'high', selector: 0 },
-    { label: 'Douzaine 1', type: 'dozen', selector: 1 },
-    { label: 'Douzaine 2', type: 'dozen', selector: 2 },
-    { label: 'Douzaine 3', type: 'dozen', selector: 3 },
-    { label: 'Colonne 1', type: 'column', selector: 1 },
-    { label: 'Colonne 2', type: 'column', selector: 2 },
-    { label: 'Colonne 3', type: 'column', selector: 3 },
+    { label: L(lang, 'Douzaine 1', 'Dozen 1'), type: 'dozen', selector: 1 },
+    { label: L(lang, 'Douzaine 2', 'Dozen 2'), type: 'dozen', selector: 2 },
+    { label: L(lang, 'Douzaine 3', 'Dozen 3'), type: 'dozen', selector: 3 },
+    { label: L(lang, 'Colonne 1', 'Column 1'), type: 'column', selector: 1 },
+    { label: L(lang, 'Colonne 2', 'Column 2'), type: 'column', selector: 2 },
+    { label: L(lang, 'Colonne 3', 'Column 3'), type: 'column', selector: 3 },
   ];
   const stake = Math.max(table.minBet, Math.min(table.maxBet, Math.min(amount, balance)));
   return (
     <div className="online-game">
       <p className="online-game__status">
-        {betting ? `Mises ouvertes` : `Résultat`} · {table.name}
+        {betting ? L(lang, 'Mises ouvertes', 'Betting open') : L(lang, 'Résultat', 'Result')} · {table.name}
       </p>
       <CompactChips value={amount} onChange={setAmount} min={table.minBet} max={Math.max(table.minBet, Math.min(table.maxBet, balance))} disabled={!betting} />
       {betting && (
@@ -122,7 +126,7 @@ function RouletteView({ table, meId, balance }: { table: TableState; meId: strin
           <span className="online-plein">
             <input className="online-input online-input--num" type="number" min={0} max={36} value={number} onChange={(e) => setNumber(Math.max(0, Math.min(36, Math.trunc(Number(e.target.value) || 0))))} />
             <button type="button" className="online-zone" onClick={() => void act('roulette:bet', { type: 'straight', selector: number, amount: stake })}>
-              Plein {number}
+              {L(lang, 'Plein', 'Straight')} {number}
               <small>{rc(stake)}</small>
             </button>
           </span>
@@ -130,7 +134,7 @@ function RouletteView({ table, meId, balance }: { table: TableState; meId: strin
       )}
       {myBets.length > 0 && (
         <div className="online-bets">
-          <span>Vos mises :</span>
+          <span>{L(lang, 'Vos mises :', 'Your bets:')}</span>
           {myBets.map((b, i) => (
             <span key={i} className="online-chip online-chip--static">
               {b.type} {b.type === 'straight' ? b.numbers.join(',') : ''} · {rc(b.amount)}
@@ -138,7 +142,7 @@ function RouletteView({ table, meId, balance }: { table: TableState; meId: strin
           ))}
           {betting && (
             <button type="button" className="btn btn--ghost btn--compact" onClick={() => void act('roulette:undo')}>
-              Annuler la dernière
+              {L(lang, 'Annuler la dernière', 'Undo last bet')}
             </button>
           )}
         </div>
@@ -147,8 +151,8 @@ function RouletteView({ table, meId, balance }: { table: TableState; meId: strin
         <div className="online-result">
           <span className={`online-number online-number--${result.color}`}>{result.number}</span>
           <span>
-            {result.color === 'red' ? 'Rouge' : result.color === 'black' ? 'Noir' : 'Zéro'}
-            {myPayout ? ` · vous : ${rc(myPayout.returned ?? 0)} rendus (${(myPayout.net ?? 0) >= 0 ? '+' : ''}${Math.round(myPayout.net ?? 0)} RC)` : ''}
+            {result.color === 'red' ? L(lang, 'Rouge', 'Red') : result.color === 'black' ? L(lang, 'Noir', 'Black') : L(lang, 'Zéro', 'Zero')}
+            {myPayout ? L(lang, ` · vous : ${rc(myPayout.returned ?? 0)} rendus (${(myPayout.net ?? 0) >= 0 ? '+' : ''}${Math.round(myPayout.net ?? 0)} RC)`, ` · you: ${rc(myPayout.returned ?? 0)} returned (${(myPayout.net ?? 0) >= 0 ? '+' : ''}${Math.round(myPayout.net ?? 0)} RC)`) : ''}
           </span>
         </div>
       )}
@@ -167,6 +171,7 @@ function RouletteView({ table, meId, balance }: { table: TableState; meId: strin
 
 // ------------------------------------------------------------------ BACCARAT
 function BaccaratView({ table, meId, balance }: { table: TableState; meId: string; balance: number }) {
+  const lang = usePolish((s) => s.lang);
   const round = table.round as BaccaratRound | null | undefined;
   const result = round?.result ?? null;
   const mine = round?.bets?.[meId];
@@ -174,11 +179,11 @@ function BaccaratView({ table, meId, balance }: { table: TableState; meId: strin
   const betting = table.phase === 'betting';
   const act = useOnlineStore((s) => s.action);
   const stake = Math.max(table.minBet, Math.min(table.maxBet, Math.min(amount, balance)));
-  const labels: Record<string, string> = { player: 'Joueur', banker: 'Banque', tie: 'Égalité' };
+  const labels: Record<string, string> = { player: L(lang, 'Joueur', 'Player'), banker: L(lang, 'Banque', 'Banker'), tie: L(lang, 'Égalité', 'Tie') };
   const myPayout = result?.payouts?.[meId];
   return (
     <div className="online-game">
-      <p className="online-game__status">{betting ? 'Mises ouvertes' : 'Résultat'} · {table.name} · Banque : commission 5 %</p>
+      <p className="online-game__status">{betting ? L(lang, 'Mises ouvertes', 'Betting open') : L(lang, 'Résultat', 'Result')} · {table.name} · {L(lang, 'Banque : commission 5 %', 'Banker: 5% commission')}</p>
       <CompactChips value={amount} onChange={setAmount} min={table.minBet} max={Math.max(table.minBet, Math.min(table.maxBet, balance))} disabled={!betting} />
       {betting && (
         <div className="online-zones online-zones--three">
@@ -192,16 +197,16 @@ function BaccaratView({ table, meId, balance }: { table: TableState; meId: strin
       )}
       {mine && (mine.player > 0 || mine.banker > 0 || mine.tie > 0) && (
         <div className="online-bets">
-          <span>Vos mises :</span>
-          {mine.player > 0 && <span className="online-chip online-chip--static">Joueur · {rc(mine.player)}</span>}
-          {mine.banker > 0 && <span className="online-chip online-chip--static">Banque · {rc(mine.banker)}</span>}
-          {mine.tie > 0 && <span className="online-chip online-chip--static">Égalité · {rc(mine.tie)}</span>}
+          <span>{L(lang, 'Vos mises :', 'Your bets:')}</span>
+          {mine.player > 0 && <span className="online-chip online-chip--static">{L(lang, 'Joueur', 'Player')} · {rc(mine.player)}</span>}
+          {mine.banker > 0 && <span className="online-chip online-chip--static">{L(lang, 'Banque', 'Banker')} · {rc(mine.banker)}</span>}
+          {mine.tie > 0 && <span className="online-chip online-chip--static">{L(lang, 'Égalité', 'Tie')} · {rc(mine.tie)}</span>}
         </div>
       )}
       {result && (
         <div className="online-result online-result--cards">
           <div className="online-hand">
-            <span className="online-hand__label">Joueur · {result.playerTotal}</span>
+            <span className="online-hand__label">{L(lang, 'Joueur', 'Player')} · {result.playerTotal}</span>
             <div className="online-cards">
               {result.player.map((c, i) => (
                 <CardView key={i} card={c} />
@@ -209,7 +214,7 @@ function BaccaratView({ table, meId, balance }: { table: TableState; meId: strin
             </div>
           </div>
           <div className="online-hand">
-            <span className="online-hand__label">Banque · {result.bankerTotal}</span>
+            <span className="online-hand__label">{L(lang, 'Banque', 'Banker')} · {result.bankerTotal}</span>
             <div className="online-cards">
               {result.banker.map((c, i) => (
                 <CardView key={i} card={c} />
@@ -217,8 +222,8 @@ function BaccaratView({ table, meId, balance }: { table: TableState; meId: strin
             </div>
           </div>
           <p className="online-result__text">
-            {result.outcome === 'player' ? 'Le Joueur gagne' : result.outcome === 'banker' ? 'La Banque gagne' : 'Égalité'}
-            {myPayout ? ` · vous : ${rc(myPayout.returned ?? 0)} rendus (${(myPayout.net ?? 0) >= 0 ? '+' : ''}${Math.round(myPayout.net ?? 0)} RC)` : ''}
+            {result.outcome === 'player' ? L(lang, 'Le Joueur gagne', 'Player wins') : result.outcome === 'banker' ? L(lang, 'La Banque gagne', 'Banker wins') : L(lang, 'Égalité', 'Tie')}
+            {myPayout ? L(lang, ` · vous : ${rc(myPayout.returned ?? 0)} rendus (${(myPayout.net ?? 0) >= 0 ? '+' : ''}${Math.round(myPayout.net ?? 0)} RC)`, ` · you: ${rc(myPayout.returned ?? 0)} returned (${(myPayout.net ?? 0) >= 0 ? '+' : ''}${Math.round(myPayout.net ?? 0)} RC)`) : ''}
           </p>
         </div>
       )}
@@ -231,8 +236,16 @@ const CRAPS_EVENTS: Record<string, string> = {
   'pass-win': 'Pass gagne', 'pass-lose': 'Pass perd', 'dont-push': 'Don’t Pass poussé (12)', 'point-etabli': 'Point établi',
   'pass-win-point': 'Point touché : Pass gagne', 'seven-out': 'Sept : Don’t Pass gagne', relance: 'Relance',
 };
+const CRAPS_EVENTS_EN: Record<string, string> = {
+  'pass-win': 'Pass wins', 'pass-lose': 'Pass loses', 'dont-push': 'Don’t Pass pushed (12)', 'point-etabli': 'Point established',
+  'pass-win-point': 'Point hit: Pass wins', 'seven-out': 'Seven: Don’t Pass wins', relance: 'New come-out roll',
+};
+function crapsEvent(lang: Lang, key: string): string {
+  return lang === 'en' ? CRAPS_EVENTS_EN[key] ?? key : CRAPS_EVENTS[key] ?? key;
+}
 
 function CrapsView({ table, meId, balance }: { table: TableState; meId: string; balance: number }) {
+  const lang = usePolish((s) => s.lang);
   const round = table.round as CrapsRound | null | undefined;
   const result = round?.result ?? null;
   const [amount, setAmount] = useState(Math.max(table.minBet, Math.min(50, table.maxBet)));
@@ -245,7 +258,7 @@ function CrapsView({ table, meId, balance }: { table: TableState; meId: string; 
   return (
     <div className="online-game">
       <p className="online-game__status">
-        {betting ? 'Mises ouvertes' : 'Lancer'} · {point ? `Point : ${point}` : 'Come-out'} · {table.name}
+        {betting ? L(lang, 'Mises ouvertes', 'Betting open') : L(lang, 'Lancer', 'Roll')} · {point ? L(lang, `Point : ${point}`, `Point: ${point}`) : 'Come-out'} · {table.name}
       </p>
       <CompactChips value={amount} onChange={setAmount} min={table.minBet} max={Math.max(table.minBet, Math.min(table.maxBet, balance))} disabled={!betting} />
       {betting && (
@@ -262,21 +275,21 @@ function CrapsView({ table, meId, balance }: { table: TableState; meId: string; 
       )}
       {myBets && (myBets.pass > 0 || myBets.dontPass > 0) && (
         <div className="online-bets">
-          <span>En jeu :</span>
+          <span>{L(lang, 'En jeu :', 'In play:')}</span>
           {myBets.pass > 0 && <span className="online-chip online-chip--static">Pass · {rc(myBets.pass)}</span>}
           {myBets.dontPass > 0 && <span className="online-chip online-chip--static">Don’t Pass · {rc(myBets.dontPass)}</span>}
         </div>
       )}
       {result && (
         <div className="online-result">
-          <span className="online-dice" aria-label={`Dés ${result.dice[0]} et ${result.dice[1]}`}>
+          <span className="online-dice" aria-label={L(lang, `Dés ${result.dice[0]} et ${result.dice[1]}`, `Dice ${result.dice[0]} and ${result.dice[1]}`)}>
             {result.dice.map((d, i) => (
               <span key={i} className="online-die">{'⚀⚁⚂⚃⚄⚅'[d - 1]}</span>
             ))}
           </span>
           <span>
-            Total {result.total} · {result.events.map((e) => CRAPS_EVENTS[e] ?? e).join(', ')}
-            {myPayout ? ` · vous : ${rc(myPayout.returned ?? 0)} rendus` : ''}
+            {L(lang, 'Total', 'Total')} {result.total} · {result.events.map((e) => crapsEvent(lang, e)).join(', ')}
+            {myPayout ? L(lang, ` · vous : ${rc(myPayout.returned ?? 0)} rendus`, ` · you: ${rc(myPayout.returned ?? 0)} returned`) : ''}
           </span>
         </div>
       )}
@@ -286,22 +299,23 @@ function CrapsView({ table, meId, balance }: { table: TableState; meId: string; 
 
 // ------------------------------------------------------------------ BLACKJACK
 function BlackjackView({ table, meId, balance }: { table: TableState; meId: string; balance: number }) {
+  const lang = usePolish((s) => s.lang);
   const bj = table.blackjack;
   const [amount, setAmount] = useState(Math.max(table.minBet, Math.min(50, table.maxBet)));
   const act = useOnlineStore((s) => s.action);
   const me = useOnlineStore((s) => s.profile);
-  const nameOf = (id: string) => (id === meId ? 'Vous' : table.seats.find((s) => s?.id === id)?.name ?? 'Joueur');
+  const nameOf = (id: string) => (id === meId ? L(lang, 'Vous', 'You') : table.seats.find((s) => s?.id === id)?.name ?? L(lang, 'Joueur', 'Player'));
   const myHand: BjHand | undefined = bj?.hands?.[meId];
   const betting = table.phase === 'betting';
   const myTurn = table.phase === 'player' && bj?.actor === meId && !!myHand && !myHand.done;
   const dealerTotal = bj && bj.dealer.length > 0 ? handTotal(bj.dealer) : 0;
   const stake = Math.max(table.minBet, Math.min(table.maxBet, Math.min(amount, balance)));
-  const outcomeLabel: Record<string, string> = { win: 'Gagné', lose: 'Perdu', push: 'Égalité', blackjack: 'Blackjack !' };
+  const outcomeLabel: Record<string, string> = { win: L(lang, 'Gagné', 'Win'), lose: L(lang, 'Perdu', 'Loss'), push: L(lang, 'Égalité', 'Push'), blackjack: 'Blackjack !' };
   return (
     <div className="online-game">
-      <p className="online-game__status">{betting ? 'Placez votre mise' : myTurn ? 'À vous de jouer' : 'Manche en cours'} · {table.name}</p>
+      <p className="online-game__status">{betting ? L(lang, 'Placez votre mise', 'Place your bet') : myTurn ? L(lang, 'À vous de jouer', 'Your turn') : L(lang, 'Manche en cours', 'Hand in progress')} · {table.name}</p>
       <div className="online-hand">
-        <span className="online-hand__label">Croupier {bj && bj.dealer.length > 0 ? `· ${dealerTotal}` : ''}</span>
+        <span className="online-hand__label">{L(lang, 'Croupier', 'Dealer')} {bj && bj.dealer.length > 0 ? `· ${dealerTotal}` : ''}</span>
         <div className="online-cards">
           {(bj?.dealer ?? []).map((c, i) => (
             <CardView key={i} card={c} />
@@ -312,7 +326,7 @@ function BlackjackView({ table, meId, balance }: { table: TableState; meId: stri
         <>
           <CompactChips value={amount} onChange={setAmount} min={table.minBet} max={Math.max(table.minBet, Math.min(table.maxBet, balance))} />
           <button type="button" className="btn btn--gold" disabled={!!myHand} onClick={() => void act('bj:bet', { amount: stake })}>
-            {myHand ? `Mise placée : ${rc(myHand.bet)}` : `Miser ${rc(stake)}`}
+            {myHand ? L(lang, `Mise placée : ${rc(myHand.bet)}`, `Bet placed: ${rc(myHand.bet)}`) : L(lang, `Miser ${rc(stake)}`, `Bet ${rc(stake)}`)}
           </button>
         </>
       )}
@@ -320,8 +334,8 @@ function BlackjackView({ table, meId, balance }: { table: TableState; meId: stri
         {Object.entries(bj?.hands ?? {}).map(([id, h]) => (
           <div key={id} className={`online-hand${bj?.actor === id ? ' online-hand--active' : ''}`}>
             <span className="online-hand__label">
-              {id === meId ? `${me?.pseudo ?? 'Vous'} (vous)` : nameOf(id)} · {rc(h.bet)}
-              {h.outcome ? ` · ${outcomeLabel[h.outcome] ?? h.outcome} (${Math.round(h.returned)} RC)` : ''}
+              {id === meId ? L(lang, `${me?.pseudo ?? 'Vous'} (vous)`, `${me?.pseudo ?? 'You'} (you)`) : nameOf(id)} · {rc(h.bet)}
+              {h.outcome ? ` · ${outcomeLabel[h.outcome] ?? msg(lang, h.outcome)} (${Math.round(h.returned)} RC)` : ''}
             </span>
             <div className="online-cards">
               {h.cards.map((c, i) => (
@@ -334,13 +348,13 @@ function BlackjackView({ table, meId, balance }: { table: TableState; meId: stri
       </div>
       {myTurn && (
         <div className="online-actions">
-          <button type="button" className="btn btn--gold" onClick={() => void act('bj:hit')}>Tirer</button>
-          <button type="button" className="btn btn--ghost" onClick={() => void act('bj:stand')}>Rester</button>
-          <button type="button" className="btn btn--ghost" disabled={myHand.cards.length !== 2 || myHand.doubled} onClick={() => void act('bj:double')}>Doubler</button>
+          <button type="button" className="btn btn--gold" onClick={() => void act('bj:hit')}>{L(lang, 'Tirer', 'Hit')}</button>
+          <button type="button" className="btn btn--ghost" onClick={() => void act('bj:stand')}>{L(lang, 'Rester', 'Stand')}</button>
+          <button type="button" className="btn btn--ghost" disabled={myHand.cards.length !== 2 || myHand.doubled} onClick={() => void act('bj:double')}>{L(lang, 'Doubler', 'Double')}</button>
         </div>
       )}
       {table.phase === 'result' && table.blackjack && (
-        <p className="online-muted">Manche terminée. La suivante ouvre les mises automatiquement.</p>
+        <p className="online-muted">{L(lang, 'Manche terminée. La suivante ouvre les mises automatiquement.', 'Hand over. The next hand opens betting automatically.')}</p>
       )}
     </div>
   );
@@ -360,30 +374,32 @@ function handTotal(cards: Array<{ r: string }>): number {
 
 // ------------------------------------------------------------------ POKER
 function PokerSeat({ seat, isActor, isMe, isButton }: { seat: NonNullable<PokerState['seats']>[number]; isActor: boolean; isMe: boolean; isButton: boolean }) {
+  const lang = usePolish((s) => s.lang);
   return (
     <div className={`online-poker-seat${isActor ? ' online-poker-seat--turn' : ''}${seat.folded ? ' online-poker-seat--folded' : ''}`}>
       <div className="online-poker-seat__top">
         <span className="online-poker-seat__name" style={{ color: avatarAccent(seat.isBot ? 'wolf' : 'fox') }}>
           {seat.name}
-          {isMe ? ' (vous)' : ''} {isButton ? '· 🎲 bouton' : ''}
+          {isMe ? L(lang, ' (vous)', ' (you)') : ''} {isButton ? L(lang, '· 🎲 bouton', '· 🎲 button') : ''}
         </span>
         <span className="online-poker-seat__stack">{rc(seat.stack)}</span>
       </div>
       <div className="online-cards">
         {seat.folded
-          ? <span className="online-muted">couché</span>
+          ? <span className="online-muted">{L(lang, 'couché', 'folded')}</span>
           : seat.hole.length > 0
             ? seat.hole.map((c, i) => <CardView key={i} card={c} />)
             : <><CardView hidden /><CardView hidden /></>}
-        {seat.allIn && <span className="online-chip online-chip--static">Tapis</span>}
+        {seat.allIn && <span className="online-chip online-chip--static">{L(lang, 'Tapis', 'All in')}</span>}
       </div>
-      {seat.bet > 0 && <span className="online-poker-seat__bet">Mise : {rc(seat.bet)}</span>}
-      {!seat.connected && <span className="online-seat__tag">déconnecté</span>}
+      {seat.bet > 0 && <span className="online-poker-seat__bet">{L(lang, 'Mise :', 'Bet:')} {rc(seat.bet)}</span>}
+      {!seat.connected && <span className="online-seat__tag">{L(lang, 'déconnecté', 'disconnected')}</span>}
     </div>
   );
 }
 
 function PokerButton({ table, meId }: { table: TableState; meId: string }) {
+  const lang = usePolish((s) => s.lang);
   const poker = table.poker;
   const act = useOnlineStore((s) => s.action);
   const [raiseTo, setRaiseTo] = useState(0);
@@ -402,16 +418,16 @@ function PokerButton({ table, meId }: { table: TableState; meId: string }) {
     <div className="online-poker-actions">
       {me && me.stack === 0 && table.mode === 'cash' && table.phase !== 'countdown' && (
         <button type="button" className="btn btn--ghost" onClick={() => void act('poker:rebuy')}>
-          Racheter {rc(table.buyIn ?? 0)}
+          {L(lang, 'Racheter', 'Rebuy')} {rc(table.buyIn ?? 0)}
         </button>
       )}
       {myTurn && (
         <div className="online-actions">
-          <button type="button" className="btn btn--ghost" onClick={() => void act('poker:fold')}>Se coucher</button>
+          <button type="button" className="btn btn--ghost" onClick={() => void act('poker:fold')}>{L(lang, 'Se coucher', 'Fold')}</button>
           {toCall === 0 ? (
-            <button type="button" className="btn btn--gold" onClick={() => void act('poker:check')}>Parler</button>
+            <button type="button" className="btn btn--gold" onClick={() => void act('poker:check')}>{L(lang, 'Parler', 'Check')}</button>
           ) : (
-            <button type="button" className="btn btn--gold" onClick={() => void act('poker:call')}>Suivre {rc(toCall)}</button>
+            <button type="button" className="btn btn--gold" onClick={() => void act('poker:call')}>{L(lang, 'Suivre', 'Call')} {rc(toCall)}</button>
           )}
           {canRaise && (
             <>
@@ -423,24 +439,24 @@ function PokerButton({ table, meId }: { table: TableState; meId: string }) {
                 step={table.bigBlind ?? 10}
                 value={raiseValue}
                 onChange={(e) => setRaiseTo(Math.max(minRaise, Math.min(maxRaise, Math.trunc(Number(e.target.value) || minRaise))))}
-                aria-label="Montant de la relance"
+                aria-label={L(lang, 'Montant de la relance', 'Raise amount')}
               />
-              <button type="button" className="btn btn--gold" onClick={() => void act('poker:raise', { amount: raiseValue })}>Relancer à {rc(raiseValue)}</button>
+              <button type="button" className="btn btn--gold" onClick={() => void act('poker:raise', { amount: raiseValue })}>{L(lang, 'Relancer à', 'Raise to')} {rc(raiseValue)}</button>
             </>
           )}
-          <button type="button" className="btn btn--ghost" onClick={() => void act('poker:allin')}>Tapis</button>
+          <button type="button" className="btn btn--ghost" onClick={() => void act('poker:allin')}>{L(lang, 'Tapis', 'All in')}</button>
         </div>
       )}
-      {!myTurn && table.phase === 'hand' && <p className="online-muted">En attente du joueur…</p>}
+      {!myTurn && table.phase === 'hand' && <p className="online-muted">{L(lang, 'En attente du joueur…', 'Waiting for a player…')}</p>}
       {result && table.phase === 'handover' && (
         <div className="online-poker-result">
           <strong>
-            {result.type === 'fold' ? 'Victoire par abandon' : 'Abattage'} :{' '}
-            {result.winners.map((id) => (id === meId ? 'vous' : seats.find((s) => s.id === id)?.name ?? 'Joueur')).join(', ')} — pot {rc(result.pot)}
+            {result.type === 'fold' ? L(lang, 'Victoire par abandon', 'Win by fold') : L(lang, 'Abattage', 'Showdown')} :{' '}
+            {result.winners.map((id) => (id === meId ? L(lang, 'vous', 'you') : seats.find((s) => s.id === id)?.name ?? L(lang, 'Joueur', 'Player'))).join(', ')} — {L(lang, 'pot', 'pot')} {rc(result.pot)}
           </strong>
           {result.revealed.map((r) => (
             <span key={r.id} className="online-poker-result__hand">
-              {seats.find((s) => s.id === r.id)?.name ?? 'Joueur'} : {r.hole.map((c) => `${c.r}${c.s}`).join(' ')} — {r.hand}
+              {seats.find((s) => s.id === r.id)?.name ?? L(lang, 'Joueur', 'Player')} : {r.hole.map((c) => `${c.r}${c.s}`).join(' ')} — {msg(lang, r.hand)}
             </span>
           ))}
         </div>
@@ -450,27 +466,28 @@ function PokerButton({ table, meId }: { table: TableState; meId: string }) {
 }
 
 function PokerView({ table, meId }: { table: TableState; meId: string }) {
+  const lang = usePolish((s) => s.lang);
   const poker = table.poker;
-  if (!poker) return <p className="online-muted">En attente de la main…</p>;
+  if (!poker) return <p className="online-muted">{L(lang, 'En attente de la main…', 'Waiting for the hand…')}</p>;
   const seats = poker.seats ?? [];
   const actorId = poker.actor !== null && poker.actor !== undefined ? seats[poker.actor]?.id : null;
   return (
     <div className="online-game">
       <p className="online-game__status">
-        {table.name} · {table.mode === 'sng' ? `Sit & Go · cagnotte ${rc(table.prizePool ?? 0)}` : `Cash game · blinds ${rc(table.smallBlind ?? 0)}/${rc(table.bigBlind ?? 0)}`} · Pot {rc(poker.pot ?? 0)}
-        {poker.currentBet ? ` · à suivre ${rc(poker.currentBet)}` : ''}
-        {table.phase === 'countdown' ? ' · départ dans un instant…' : ''}
+        {table.name} · {table.mode === 'sng' ? L(lang, `Sit & Go · cagnotte ${rc(table.prizePool ?? 0)}`, `Sit & Go · prize pool ${rc(table.prizePool ?? 0)}`) : `Cash game · blinds ${rc(table.smallBlind ?? 0)}/${rc(table.bigBlind ?? 0)}`} · {L(lang, 'Pot', 'Pot')} {rc(poker.pot ?? 0)}
+        {poker.currentBet ? L(lang, ` · à suivre ${rc(poker.currentBet)}`, ` · to call ${rc(poker.currentBet)}`) : ''}
+        {table.phase === 'countdown' ? L(lang, ' · départ dans un instant…', ' · starting shortly…') : ''}
       </p>
       {table.mode === 'sng' && table.phase === 'finished' && (
-        <p className="online-result__text">Tournoi terminé. Merci d’avoir joué !</p>
+        <p className="online-result__text">{L(lang, 'Tournoi terminé. Merci d’avoir joué !', 'Tournament over. Thanks for playing!')}</p>
       )}
       <div className="online-board">
-        <span className="online-hand__label">Tableau</span>
+        <span className="online-hand__label">{L(lang, 'Tableau', 'Board')}</span>
         <div className="online-cards">
           {(poker.community ?? []).map((c, i) => (
             <CardView key={i} card={c} />
           ))}
-          {(poker.community ?? []).length === 0 && <span className="online-muted">Les cartes du tableau arrivent après les mises.</span>}
+          {(poker.community ?? []).length === 0 && <span className="online-muted">{L(lang, 'Les cartes du tableau arrivent après les mises.', 'Board cards are dealt after the betting round.')}</span>}
         </div>
       </div>
       <div className="online-poker-seats">
@@ -485,6 +502,7 @@ function PokerView({ table, meId }: { table: TableState; meId: string }) {
 
 // ------------------------------------------------------------------ TABLE
 export default function OnlineTable() {
+  const lang = usePolish((s) => s.lang);
   const table = useOnlineStore((s) => s.table);
   const receivedAt = useOnlineStore((s) => s.tableReceivedAt);
   const profile = useOnlineStore((s) => s.profile);
@@ -496,18 +514,18 @@ export default function OnlineTable() {
   const leave = () => useOnlineStore.getState().leaveTable();
   const done = table.phase === 'finished';
   return (
-    <div className="online-table" role="dialog" aria-modal="true" aria-label={`Table en ligne : ${GAME_LABEL[table.game] ?? table.game}`}>
+    <div className="online-table" role="dialog" aria-modal="true" aria-label={L(lang, `Table en ligne : ${gameLabel(lang, table.game)}`, `Online table: ${gameLabel(lang, table.game)}`)}>
       <div className="online-table__card">
         <div className="online-table__head">
           <div>
-            <p className="online-eyebrow">Table en ligne</p>
-            <h2 className="online-title">{GAME_LABEL[table.game] ?? table.game}</h2>
+            <p className="online-eyebrow">{L(lang, 'Table en ligne', 'Online table')}</p>
+            <h2 className="online-title">{gameLabel(lang, table.game)}</h2>
           </div>
           <div className="online-table__meta">
             <span className="online-table__balance">{rc(profile.balance)}</span>
             {table.deadline !== null && remaining > 0 && <span className="online-table__timer">{remaining} s</span>}
             <button type="button" className="btn btn--ghost btn--compact" onClick={leave}>
-              {done ? 'Fermer la table' : 'Quitter la table'}
+              {done ? L(lang, 'Fermer la table', 'Close table') : L(lang, 'Quitter la table', 'Leave table')}
             </button>
           </div>
         </div>
@@ -521,7 +539,7 @@ export default function OnlineTable() {
             {table.game === 'poker' && <PokerView table={table} meId={meId} />}
           </div>
           <aside className="online-table__side">
-            <ChatBox title="Chat de table" messages={tableChat} meId={meId} onSend={sendTableChat} />
+            <ChatBox title={L(lang, 'Chat de table', 'Table chat')} messages={tableChat} meId={meId} onSend={sendTableChat} />
           </aside>
         </div>
       </div>

@@ -1,6 +1,7 @@
+import { useBankBalance } from '../../economy/bank';
 import { useState } from 'react';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import { evaluateBest, type Card, type HandValue, type PokerHand, type PokerPlayerState } from '../../games/poker';
 import {
   POKER_SNG_BUY_IN,
@@ -8,14 +9,16 @@ import {
   useTableStore,
   type PokerMode,
 } from '../../games/tableStore';
+import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import { PlayingCard } from './BlackjackGame';
 
-const STYLE_LABEL: Record<string, string> = {
-  humain: 'Vous',
-  prudent: 'Prudent',
-  agressif: 'Agressif',
-  bluffeur: 'Bluffeur',
-  mathematique: 'Mathématique',
+const STYLE_LABEL: Record<string, { fr: string; en: string }> = {
+  humain: { fr: 'Vous', en: 'You' },
+  prudent: { fr: 'Prudent', en: 'Tight' },
+  agressif: { fr: 'Agressif', en: 'Aggressive' },
+  bluffeur: { fr: 'Bluffeur', en: 'Bluffer' },
+  mathematique: { fr: 'Mathématique', en: 'Mathematical' },
 };
 
 const STYLE_ICON: Record<string, string> = {
@@ -25,6 +28,11 @@ const STYLE_ICON: Record<string, string> = {
   bluffeur: '🎭',
   mathematique: '📐',
 };
+
+function styleLabel(lang: Lang, style: string): string {
+  const s = STYLE_LABEL[style];
+  return s ? L(lang, s.fr, s.en) : style;
+}
 
 function bestHandLabel(hand: PokerHand, seat: number): HandValue | null {
   const p = hand.players[seat];
@@ -37,6 +45,7 @@ function bestHandLabel(hand: PokerHand, seat: number): HandValue | null {
 }
 
 function SeatBadge({ player, hand, isButton, isTurn }: { player: PokerPlayerState; hand: PokerHand; isButton: boolean; isTurn: boolean }) {
+  const lang = usePolish((s) => s.lang);
   const showdown = hand.phase === 'complete' && hand.outcome?.showdown;
   const revealed = showdown && hand.outcome?.reveal.includes(player.index);
   const value = revealed ? hand.outcome?.hands[player.index] : undefined;
@@ -53,38 +62,45 @@ function SeatBadge({ player, hand, isButton, isTurn }: { player: PokerPlayerStat
   return (
     <div className={cls}>
       <div className="pk-seat__head">
-        <span className="pk-seat__style" title={STYLE_LABEL[player.style] ?? ''}>
-          {STYLE_ICON[player.style] ?? '♠'} {STYLE_LABEL[player.style] ?? player.style}
+        <span className="pk-seat__style" title={styleLabel(lang, player.style)}>
+          {STYLE_ICON[player.style] ?? '♠'} {styleLabel(lang, player.style)}
         </span>
-        {isButton && <span className="pk-seat__button" title="Bouton (parle en dernier)">D</span>}
+        {isButton && (
+          <span className="pk-seat__button" title={L(lang, 'Bouton (parle en dernier)', 'Button (acts last)')}>
+            D
+          </span>
+        )}
       </div>
       <div className="pk-seat__name">{player.name}</div>
       <div className="pk-seat__cards">
         {player.out ? (
-          <span className="pk-seat__out">Éliminé</span>
+          <span className="pk-seat__out">{L(lang, 'Éliminé', 'Eliminated')}</span>
         ) : player.folded ? (
-          <span className="pk-seat__out">Couché</span>
+          <span className="pk-seat__out">{L(lang, 'Couché', 'Folded')}</span>
         ) : (
-          player.cards.map((card, i) => (
-            <PlayingCard key={i} card={card} hidden={!revealed} />
-          ))
+          player.cards.map((card, i) => <PlayingCard key={i} card={card} hidden={!revealed} />)
         )}
       </div>
       <div className="pk-seat__stack">
-        {formatChips(player.stack)} <span>jetons</span>
+        {formatChips(player.stack)} <span>{L(lang, 'jetons', 'chips')}</span>
       </div>
-      {player.bet > 0 && <div className="pk-seat__bet">Mise {formatChips(player.bet)}</div>}
-      {value && <div className="pk-seat__handname">{value.name}</div>}
-      {player.lastAction && !showdown && <div className="pk-seat__action">{player.lastAction}</div>}
+      {player.bet > 0 && (
+        <div className="pk-seat__bet">
+          {L(lang, 'Mise', 'Bet')} {formatChips(player.bet)}
+        </div>
+      )}
+      {value && <div className="pk-seat__handname">{msg(lang, value.name)}</div>}
+      {player.lastAction && !showdown && <div className="pk-seat__action">{msg(lang, player.lastAction)}</div>}
       {won && <div className="pk-seat__win">+{formatChips(hand.outcome?.winnings[player.index] ?? 0)}</div>}
     </div>
   );
 }
 
 function ModeChoice() {
+  const lang = usePolish((s) => s.lang);
   const mode = useTableStore((s) => s.pokerMode);
   const notice = useTableStore((s) => s.notice);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const choose = (m: PokerMode) => {
     audio.unlock();
     useTableStore.getState().setPokerMode(m);
@@ -96,7 +112,7 @@ function ModeChoice() {
   const sngAffordable = balance >= POKER_SNG_BUY_IN;
   return (
     <div className="table-dock pk__welcome">
-      <p className="pk__welcome-title">Choisissez votre partie</p>
+      <p className="pk__welcome-title">{L(lang, 'Choisissez votre partie', 'Choose your game')}</p>
       <div className="pk__modes">
         <button
           type="button"
@@ -106,7 +122,11 @@ function ModeChoice() {
         >
           <span className="pk-mode__title">Cash game</span>
           <span className="pk-mode__desc">
-            Blindes 10 / 20 · vous jouez avec votre solde ({formatChips(balance)} RC) · les adversaires se recavent à 1 000 jetons.
+            {L(
+              lang,
+              `Blindes 10 / 20 · vous jouez avec votre solde (${formatChips(balance)} RC) · les adversaires se recavent à 1 000 jetons.`,
+              `10 / 20 blinds · you play with your balance (${formatChips(balance)} RC) · opponents reload to 1,000 chips.`,
+            )}
           </span>
         </button>
         <button
@@ -117,34 +137,45 @@ function ModeChoice() {
         >
           <span className="pk-mode__title">Sit &amp; Go</span>
           <span className="pk-mode__desc">
-            Inscription {formatChips(POKER_SNG_BUY_IN)} RC · 1 000 jetons chacun · blindes qui montent toutes les 4 mains · éliminations · récompense {formatChips(POKER_SNG_PRIZE)} RC pour le vainqueur.
+            {L(
+              lang,
+              `Inscription ${formatChips(POKER_SNG_BUY_IN)} RC · 1 000 jetons chacun · blindes qui montent toutes les 4 mains · éliminations · récompense ${formatChips(POKER_SNG_PRIZE)} RC pour le vainqueur.`,
+              `Entry ${formatChips(POKER_SNG_BUY_IN)} RC · 1,000 chips each · blinds rise every 4 hands · eliminations · ${formatChips(POKER_SNG_PRIZE)} RC prize for the winner.`,
+            )}
           </span>
         </button>
       </div>
       <div className="table-dock__row">
         <p className="pk__welcome-note">
-          Texas Hold’em à 5 joueurs : vous contre 4 adversaires aux styles prudent, agressif, bluffeur et mathématique.
-          {mode === 'sng' && !sngAffordable && <span className="table-dock__warn"> Solde insuffisant pour le Sit &amp; Go.</span>}
+          {L(
+            lang,
+            'Texas Hold’em à 5 joueurs : vous contre 4 adversaires aux styles prudent, agressif, bluffeur et mathématique.',
+            'Five-player Texas Hold’em: you against 4 opponents with tight, aggressive, bluffer and mathematical styles.',
+          )}
+          {mode === 'sng' && !sngAffordable && (
+            <span className="table-dock__warn"> {L(lang, 'Solde insuffisant pour le Sit & Go.', 'Not enough balance for Sit & Go.')}</span>
+          )}
         </p>
         <div className="table-dock__actions">
           <button type="button" className="table-btn table-btn--primary" onClick={start}>
-            S’asseoir et distribuer
+            {L(lang, 'S’asseoir et distribuer', 'Sit down and deal')}
           </button>
         </div>
       </div>
-      {notice && <p className="table-dock__warn pk__notice">{notice}</p>}
+      {notice && <p className="table-dock__warn pk__notice">{msg(lang, notice)}</p>}
     </div>
   );
 }
 
 /** Poker Texas Hold'em : mode cash game ou Sit & Go, 4 adversaires gérés par l'ordinateur. */
 export default function PokerGame() {
+  const lang = usePolish((s) => s.lang);
   const hand = useTableStore((s) => s.pokerHand);
   const mode = useTableStore((s) => s.pokerMode);
   const notice = useTableStore((s) => s.notice);
   const sngDone = useTableStore((s) => s.pokerSngDone);
   const sngResult = useTableStore((s) => s.pokerSngResult);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
 
   const [raiseTo, setRaiseTo] = useState(0);
 
@@ -218,13 +249,13 @@ export default function PokerGame() {
         <div className="pk__meta">
           <span className="pk__badge">{mode === 'cash' ? 'Cash game' : 'Sit & Go'}</span>
           <span>
-            Main #{hand.handNumber} · Blindes {hand.smallBlind}/{hand.bigBlind}
+            {L(lang, `Main #${hand.handNumber}`, `Hand #${hand.handNumber}`)} · {L(lang, 'Blindes', 'Blinds')} {hand.smallBlind}/{hand.bigBlind}
           </span>
           <span className="pk__pot">
-            Pot <strong>{formatChips(pot)}</strong>
+            {L(lang, 'Pot', 'Pot')} <strong>{formatChips(pot)}</strong>
           </span>
         </div>
-        <div className="pk__community" aria-label="Cartes communes">
+        <div className="pk__community" aria-label={L(lang, 'Cartes communes', 'Community cards')}>
           {Array.from({ length: 5 }).map((_, i) => {
             const card = hand.community[i];
             return card ? (
@@ -234,8 +265,8 @@ export default function PokerGame() {
             );
           })}
         </div>
-        {actingBot && <p className="pk__turn">Au tour de {actingBot.name}…</p>}
-        {waitingHuman && <p className="pk__turn pk__turn--you">À vous de jouer</p>}
+        {actingBot && <p className="pk__turn">{L(lang, `Au tour de ${actingBot.name}…`, `${actingBot.name}’s turn…`)}</p>}
+        {waitingHuman && <p className="pk__turn pk__turn--you">{L(lang, 'À vous de jouer', 'Your turn to act')}</p>}
         {complete && hand.outcome && (
           <div className="pk__outcome" role="status" aria-live="polite">
             {hand.outcome.showdown
@@ -246,14 +277,26 @@ export default function PokerGame() {
                     const hv = hand.outcome?.hands[Number(idx)];
                     return (
                       <span key={idx}>
-                        {p?.name} remporte le pot avec {hv?.name ?? 'la meilleure main'}
+                        {L(
+                          lang,
+                          `${p?.name} remporte le pot avec ${msg(lang, hv?.name ?? '') || 'la meilleure main'}`,
+                          `${p?.name} wins the pot with ${msg(lang, hv?.name ?? '') || 'the best hand'}`,
+                        )}
                       </span>
                     );
                   })
               : (() => {
                   const winnerIdx = Number(Object.keys(hand.outcome.winnings)[0] ?? -1);
                   const w = hand.players[winnerIdx];
-                  return <span>{w?.name} remporte le pot ({formatChips(pot)} jetons) — tous les autres se sont couchés</span>;
+                  return (
+                    <span>
+                      {L(
+                        lang,
+                        `${w?.name} remporte le pot (${formatChips(pot)} jetons) — tous les autres se sont couchés`,
+                        `${w?.name} wins the pot (${formatChips(pot)} chips) — everyone else folded`,
+                      )}
+                    </span>
+                  );
                 })()}
           </div>
         )}
@@ -263,17 +306,25 @@ export default function PokerGame() {
         {human && (
           <div className="pk__self">
             <div className="pk__self-head">
-              <span className="pk__self-name">{mode === 'sng' ? 'Vous' : 'Vous'}</span>
-              {hand.button === 0 && <span className="pk-seat__button" title="Bouton (parle en dernier)">D</span>}
+              <span className="pk__self-name">{L(lang, 'Vous', 'You')}</span>
+              {hand.button === 0 && (
+                <span className="pk-seat__button" title={L(lang, 'Bouton (parle en dernier)', 'Button (acts last)')}>
+                  D
+                </span>
+              )}
               <span className="pk__self-stack">
-                {mode === 'sng' ? `${formatChips(human.stack)} jetons` : `${formatChips(balance)} RC`}
+                {mode === 'sng' ? `${formatChips(human.stack)} ${L(lang, 'jetons', 'chips')}` : `${formatChips(balance)} RC`}
               </span>
-              {human.bet > 0 && <span className="pk__self-bet">Mise {formatChips(human.bet)}</span>}
-              {myValue && <span className="pk__self-hand">{myValue.name}</span>}
-              {human.folded && <span className="pk__self-folded">Couché</span>}
+              {human.bet > 0 && (
+                <span className="pk__self-bet">
+                  {L(lang, 'Mise', 'Bet')} {formatChips(human.bet)}
+                </span>
+              )}
+              {myValue && <span className="pk__self-hand">{msg(lang, myValue.name)}</span>}
+              {human.folded && <span className="pk__self-folded">{L(lang, 'Couché', 'Folded')}</span>}
             </div>
             {!human.out && (
-              <div className="pk__self-cards" aria-label="Vos cartes">
+              <div className="pk__self-cards" aria-label={L(lang, 'Vos cartes', 'Your cards')}>
                 {human.cards.map((card: Card, i: number) => (
                   <PlayingCard key={i} card={card} delay={i * 80} />
                 ))}
@@ -282,31 +333,33 @@ export default function PokerGame() {
           </div>
         )}
 
-        {notice && <p className="table-dock__warn pk__notice">{notice}</p>}
+        {notice && <p className="table-dock__warn pk__notice">{msg(lang, notice)}</p>}
 
         {legal && (
           <div className="pk__actions">
             <div className="pk__actions-main">
               <button type="button" className="table-btn" onClick={() => act({ type: 'fold' })}>
-                Se coucher
+                {L(lang, 'Se coucher', 'Fold')}
               </button>
               {legal.canCheck ? (
                 <button type="button" className="table-btn" onClick={() => act({ type: 'check' })}>
-                  Parole
+                  {L(lang, 'Parole', 'Check')}
                 </button>
               ) : (
                 <button type="button" className="table-btn" onClick={() => act({ type: 'call' })}>
-                  Suivre {formatChips(legal.callAmount)}
+                  {L(lang, `Suivre ${formatChips(legal.callAmount)}`, `Call ${formatChips(legal.callAmount)}`)}
                 </button>
               )}
               {legal.canRaise && (
                 <button type="button" className="table-btn table-btn--primary" onClick={() => act({ type: 'raise', to: raiseValue })}>
-                  {raiseValue >= legal.maxRaiseTo ? `Tapis ${formatChips(legal.maxRaiseTo)}` : `Relancer à ${formatChips(raiseValue)}`}
+                  {raiseValue >= legal.maxRaiseTo
+                    ? L(lang, `Tapis ${formatChips(legal.maxRaiseTo)}`, `All-in ${formatChips(legal.maxRaiseTo)}`)
+                    : L(lang, `Relancer à ${formatChips(raiseValue)}`, `Raise to ${formatChips(raiseValue)}`)}
                 </button>
               )}
               {legal.canRaise && (
                 <button type="button" className="table-btn" onClick={() => act({ type: 'allin' })} disabled={raiseValue >= legal.maxRaiseTo}>
-                  Tapis
+                  {L(lang, 'Tapis', 'All-in')}
                 </button>
               )}
             </div>
@@ -320,16 +373,16 @@ export default function PokerGame() {
                   step={Math.max(5, Math.min(20, Math.round(hand.bigBlind / 2)))}
                   value={raiseValue}
                   onChange={(e) => setRaiseTo(Number(e.target.value))}
-                  aria-label="Montant de la relance"
+                  aria-label={L(lang, 'Montant de la relance', 'Raise amount')}
                 />
                 <button type="button" className="table-btn table-btn--small pk__quick" onClick={() => quickRaise(0.5)}>
-                  ½ pot
+                  {L(lang, '½ pot', '½ pot')}
                 </button>
                 <button type="button" className="table-btn table-btn--small pk__quick" onClick={() => quickRaise(1)}>
-                  Pot
+                  {L(lang, 'Pot', 'Pot')}
                 </button>
                 <button type="button" className="table-btn table-btn--small pk__quick" onClick={() => setRaiseTo(legal.maxRaiseTo)}>
-                  Tapis
+                  {L(lang, 'Tapis', 'All-in')}
                 </button>
               </div>
             )}
@@ -340,35 +393,37 @@ export default function PokerGame() {
           <div className="pk__next">
             {canStartNext && (
               <button type="button" className="table-btn table-btn--primary" onClick={nextHand}>
-                Main suivante
+                {L(lang, 'Main suivante', 'Next hand')}
               </button>
             )}
             {sngDone && !humanAlive && sngResult === 'lost' && (
               <button type="button" className="table-btn table-btn--primary" onClick={resetSession}>
-                Nouvelle partie
+                {L(lang, 'Nouvelle partie', 'New game')}
               </button>
             )}
             {sngDone && sngResult === 'won' && (
               <button type="button" className="table-btn table-btn--primary" onClick={resetSession}>
-                Rejouer un Sit &amp; Go
+                {L(lang, 'Rejouer un Sit & Go', 'Play another Sit & Go')}
               </button>
             )}
             {complete && !sngDone && !canStartNext && mode === 'cash' && (
-              <span className="table-dock__warn">Solde épuisé : quittez la table pour recharger vos Royal Chips.</span>
+              <span className="table-dock__warn">
+                {L(lang, 'Solde épuisé : quittez la table pour recharger vos Royal Chips.', 'Out of balance: leave the table to top up your Royal Chips.')}
+              </span>
             )}
             {!sngDone && !complete && null}
             {!sngDone && complete && mode === 'sng' && humanAlive && (
               <button type="button" className="table-btn" onClick={resetSession}>
-                Changer de partie
+                {L(lang, 'Changer de partie', 'Change game')}
               </button>
             )}
           </div>
         )}
 
         {logTail.length > 0 && (
-          <ul className="pk__log" aria-label="Journal des coups">
+          <ul className="pk__log" aria-label={L(lang, 'Journal des coups', 'Hand history')}>
             {logTail.map((line, i) => (
-              <li key={`${hand.handNumber}-${hand.log.length - logTail.length + i}`}>{line}</li>
+              <li key={`${hand.handNumber}-${hand.log.length - logTail.length + i}`}>{msg(lang, line)}</li>
             ))}
           </ul>
         )}

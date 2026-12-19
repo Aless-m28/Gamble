@@ -1,6 +1,7 @@
+import { useBankBalance } from '../../economy/bank';
 import { useEffect, useState } from 'react';
 import { audio } from '../../audio';
-import { formatChips, useWallet } from '../../economy/walletStore';
+import { formatChips } from '../../economy/walletStore';
 import { useProfile } from '../../progression/profileStore';
 import { usePolish } from '../../polish/polishStore';
 import { L } from '../../polish/polish';
@@ -28,7 +29,7 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
   const lang = usePolish((s) => s.lang);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const xp = useProfile((s) => s.profile.xp);
   const [tab, setTab] = useState<Tab>(initialGame ? 'games' : initialTab);
   const [game, setGame] = useState<P12GameId>(initialGame ?? 'roulette-fr');

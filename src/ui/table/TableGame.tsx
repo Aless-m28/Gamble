@@ -1,3 +1,4 @@
+import { useBankBalance } from '../../economy/bank';
 import { useEffect, useRef } from 'react';
 import { audio } from '../../audio';
 import { formatChips, useWallet } from '../../economy/walletStore';
@@ -8,6 +9,8 @@ import { POKER_RULES } from '../../games/poker';
 import { ROULETTE_RULES } from '../../games/roulette';
 import { useTableStore, type TableGameKind } from '../../games/tableStore';
 import { useChallengesStore } from '../../games/challengeStore';
+import { L, msg } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import BaccaratGame from './BaccaratGame';
 import BlackjackGame from './BlackjackGame';
 import CrapsGame from './CrapsGame';
@@ -15,7 +18,7 @@ import PokerGame from './PokerGame';
 import RouletteGame from './RouletteGame';
 import TableHistory from './TableHistory';
 
-/** Règles complètes affichées dans la modale « Règles ». */
+/** Règles complètes affichées dans la modale « Règles » (FR). */
 function rulesText(kind: TableGameKind): string {
   if (kind === 'roulette') return ROULETTE_RULES;
   if (kind === 'blackjack') return BLACKJACK_RULES;
@@ -24,11 +27,43 @@ function rulesText(kind: TableGameKind): string {
   return CRAPS_RULES;
 }
 
+/** Règles complètes en anglais (traduction naturelle, pas mot à mot). */
+const RULES_EN: Record<TableGameKind, string> = {
+  roulette:
+    'European roulette with 37 numbers. Straight 35:1, split 17:1, street and corner 8:1, dozen and column 2:1, even-money bets 1:1. ' +
+    'Single-zero rule: zero loses every bet, including red/black, odd/even and low/high (no en prison).',
+  blackjack:
+    'Six-deck shoe. The dealer hits on 16 and stands on 17. A natural blackjack pays 3:2. Insurance pays 2:1. ' +
+    'Double and split are allowed (up to 4 hands, split aces get one card). European no-hole-card rule: without insurance, the dealer checks the hole card only at the end.',
+  baccarat:
+    'Baccarat Punto Banco: Player and Banker each get 2 cards, and a 3rd card follows the fixed drawing table. ' +
+    'Closest to 9 wins. Player 1:1, Banker 0.95:1 (5% commission), Tie 8:1. ' +
+    'On a Tie, Player and Banker bets are returned.',
+  poker:
+    'Texas Hold’em against four computer-controlled opponents (tight, aggressive, bluffer and mathematical styles). ' +
+    'Each player gets two hole cards, then the flop (3 cards), the turn and the river are dealt in the middle. ' +
+    'On each turn: fold, check, call, raise or go all-in. ' +
+    'The best 5-card hand out of 7 wins; kickers break ties and the pot is split on an exact tie. ' +
+    'Cash game: 10/20 blinds, you play with your Royal Chips balance and opponents reload. ' +
+    'Sit & Go: 500 RC entry, 1,000 chips each, blinds go up every 4 hands, eliminations, and 2,000 RC for the winner. ' +
+    'Private tables and multiplayer arrive in Phase 5.',
+  craps:
+    'Two dice, two phases: the come-out roll and then the point. ' +
+    'Pass Line: 7 or 11 on the come-out wins 1:1; 2, 3 or 12 loses; otherwise the total becomes the point, which you win by repeating it before a 7. ' +
+    'Don’t Pass: the opposite (2 or 3 win, 12 pushes, 7 or 11 lose on the come-out). ' +
+    'Come and Don’t Come settle like Pass / Don’t Pass on the next roll, then follow their own number. ' +
+    'Odds Pass (point established only): 2:1 on 4/10, 3:2 on 5/9, 6:5 on 6/8. Odds Don’t: 1:2, 2:3, 5:6. ' +
+    'Place 6 and Place 8 pay 7:6 and lose on a 7. ' +
+    'A 7 during the point phase is a seven-out: all bets are settled and the table returns to the come-out. ' +
+    'Winning bets are collected and credited on every roll.',
+};
+
 /**
  * Écran d'un jeu de table (Phase 4a) : la caméra 3D est braquée sur la table,
  * cette interface affiche le tapis / les mains, les commandes, le résultat et les modales.
  */
 export default function TableGame() {
+  const lang = usePolish((s) => s.lang);
   const kind = useTableStore((s) => s.kind);
   const tableName = useTableStore((s) => s.tableName);
   const roomName = useTableStore((s) => s.roomName);
@@ -36,7 +71,7 @@ export default function TableGame() {
   const banner = useTableStore((s) => s.banner);
   const roundToken = useTableStore((s) => s.roundToken);
 
-  const balance = useWallet((s) => s.balance);
+  const balance = useBankBalance();
   const muted = useWallet((s) => s.muted);
 
   // Roulette : filet de sécurité si le rendu 3D ne rappelle pas la fin du tour.
@@ -131,10 +166,10 @@ export default function TableGame() {
     if (!ok) {
       const message =
         kind === 'poker'
-          ? 'Impossible de quitter pendant une main : attendez la fin du coup.'
+          ? L(lang, 'Impossible de quitter pendant une main : attendez la fin du coup.', 'You can’t leave mid-hand: wait for the hand to finish.')
           : kind === 'craps'
-            ? 'Impossible de quitter : un lancer ou des mises sont en cours.'
-            : 'La partie est en cours : attendez la fin du tour pour quitter.';
+            ? L(lang, 'Impossible de quitter : un lancer ou des mises sont en cours.', 'You can’t leave: a roll or bets are in progress.')
+            : L(lang, 'La partie est en cours : attendez la fin du tour pour quitter.', 'The round is in progress: wait for it to finish to leave.');
       useTableStore.setState({ notice: message });
       audio.error();
     }
@@ -150,27 +185,33 @@ export default function TableGame() {
     <div className={`table table--${kind}`}>
       <header className="slot__top table__top">
         <div className="slot__title">
-          <p className="slot__eyebrow">{roomName}</p>
-          <h1 className="slot__name">{tableName}</h1>
+          <p className="slot__eyebrow">{msg(lang, roomName)}</p>
+          <h1 className="slot__name">{msg(lang, tableName)}</h1>
         </div>
 
         <div className="slot__actions">
-          <div className="wallet-pill wallet-pill--slot" title="Solde virtuel">
+          <div className="wallet-pill wallet-pill--slot" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
             <span className="wallet-pill__chip" aria-hidden="true" />
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">Royal Chips</span>
           </div>
-          <button type="button" className="slot-icon-btn" onClick={toggleMute} aria-pressed={muted} title={muted ? 'Activer le son' : 'Couper le son'}>
-            {muted ? 'Muet' : 'Son'}
+          <button
+            type="button"
+            className="slot-icon-btn"
+            onClick={toggleMute}
+            aria-pressed={muted}
+            title={muted ? L(lang, 'Activer le son', 'Turn sound on') : L(lang, 'Couper le son', 'Mute sound')}
+          >
+            {muted ? L(lang, 'Muet', 'Muted') : L(lang, 'Son', 'Sound')}
           </button>
           <button type="button" className="slot-icon-btn" onClick={() => openOverlay('rules')}>
-            Règles
+            {L(lang, 'Règles', 'Rules')}
           </button>
           <button type="button" className="slot-icon-btn" onClick={() => openOverlay('history')}>
-            Historique
+            {L(lang, 'Historique', 'History')}
           </button>
           <button type="button" className="slot-icon-btn slot-icon-btn--quit" onClick={quit}>
-            Quitter
+            {L(lang, 'Quitter', 'Leave')}
           </button>
         </div>
       </header>
@@ -182,14 +223,14 @@ export default function TableGame() {
           role="status"
           aria-live="polite"
         >
-          <strong className="table__banner-title">{banner.title}</strong>
+          <strong className="table__banner-title">{msg(lang, banner.title)}</strong>
           {!banner.hideNet && (
             <span className="table__banner-net">
               {banner.net >= 0 ? '+' : '−'}
               {formatChips(Math.abs(banner.net))} RC
             </span>
           )}
-          <span className="table__banner-detail">{banner.detail}</span>
+          <span className="table__banner-detail">{msg(lang, banner.detail)}</span>
         </div>
       )}
 
@@ -202,12 +243,12 @@ export default function TableGame() {
       {overlay === 'rules' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="table-rules-title">
           <div className="modal__card modal__card--wide slot-modal">
-            <p className="modal__eyebrow">{tableName}</p>
+            <p className="modal__eyebrow">{msg(lang, tableName)}</p>
             <h2 id="table-rules-title" className="modal__title">
-              Règles du jeu
+              {L(lang, 'Règles du jeu', 'Game rules')}
             </h2>
             <div className="modal__rule" aria-hidden="true" />
-            <p className="table-rules__text">{rulesText(kind)}</p>
+            <p className="table-rules__text">{lang === 'en' ? RULES_EN[kind] : rulesText(kind)}</p>
             <div className="modal__actions">
               <button
                 type="button"
@@ -217,7 +258,7 @@ export default function TableGame() {
                   useTableStore.getState().closeOverlay();
                 }}
               >
-                Fermer
+                {L(lang, 'Fermer', 'Close')}
               </button>
             </div>
           </div>
