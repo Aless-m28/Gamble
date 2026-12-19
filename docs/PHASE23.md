@@ -89,13 +89,15 @@ Dérivés des statistiques déjà présentes (aucun nouveau champ de sauvegarde 
 
 ## 6. Vérification sur le site déployé
 
-- URL : https://aless-m28.github.io/Gamble/
-- Salle mesurée avec `?perf=1` : draw calls, triangles et lumières relevés dans `window.__royalePerf.snapshot()`.
-- Machines jouées : Royal Five (5 rouleaux), Double Bonus, Couronne Expansible et Jackpot Commun (bouton Tourner + Espace), jackpot commun affiché et mis à jour, erreurs console vérifiées.
+- URL vérifiée : https://aless-m28.github.io/Gamble/?perf=1&p23=after (déploiement Pages run **#306**, succès, commit `a85058f` ; asset `assets/index-CxAfT4wO.js`).
+- **Salle mesurée avec `?perf=1`** dans `window.__royalePerf.snapshot()` : **135 draw calls, 69 216 triangles, 115 meshes, 3 lumières** (budget : < 150 draw calls, < 150 000 triangles ; le test statique de la salle mesure 115 meshes / 8 226 triangles hors enveloppe de salle).
+- **4 nouvelles machines jouées sur le site** : Royal Five (5 rouleaux, 10 lignes, RTP 95,0 %), Double Bonus (RTP 93,0 %, déclenchement du bonus doublé observé), Couronne Expansible (RTP 95,0 %), Jackpot Commun (RTP 94,0 %, cagnotte commune affichée à 5 001 puis 5 002 RC après les mises, graine 5 000 et 1 chance sur 5 000).
+- Table des gains et historique ouverts et vérifiés (RTP, règle bonus, 1 tour enregistré dans l'historique).
+- **Aucune erreur console** (console et `pageerror` surveillés pendant les ouvertures de machines, tours, table des gains et historique).
 
 ## 7. Captures
 
-Dans `shots/` (dossier ignoré par git) : `p23-salle.png`, `p23-royal-five.png`, `p23-double-bonus.png`, `p23-expanding-crown.png`, `p23-shared-jackpot.png`, `p23-jackpot.png`.
+Dans `shots/` (dossier ignoré par git) : `p23-salle.png`, `p23-salle-refondue.png`, `p23-royal-five.png`, `p23-double-bonus.png`, `p23-expanding-crown.png`, `p23-shared-jackpot.png`, `p23-jackpot.png`, `p23-history.png`.
 
 ## 8. Limites et non vérifié
 
