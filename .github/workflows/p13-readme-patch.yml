@@ -1,0 +1,23 @@
+name: Patch README Phase 13 (temporaire)
+
+on:
+  push:
+    paths:
+      - '.github/p13-patch.mjs'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node .github/p13-patch.mjs
+      - run: |
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          git add README.md
+          git rm -q .github/p13-patch.mjs .github/workflows/p13-readme-patch.yml
+          git commit -m "docs(phase 13): section README Salles Astral et Pirate"
+          git push origin HEAD:main
