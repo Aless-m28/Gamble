@@ -12,10 +12,137 @@ modèles par matériau pour rester sous 70 draw calls dans la salle.
 
 from __future__ import annotations
 
+import inspect
 import math
 
 import common as c
 import tables as t
+
+
+
+# ============================================================ BASSE DENSITE (budget GLB < 9 Mo)
+_POLY_CAPS = {
+    "box": {"bevel_segments": 1},
+    "cylinder": {"segments": 10, "bevel_segments": 1},
+    "sphere": {"segments": 8, "rings": 5},
+    "torus": {"major_segments": 16, "minor_segments": 4},
+    "lathe": {"segments": 14},
+    "tube": {"segments": 4},
+    "prism": {"bevel_segments": 1},
+}
+
+
+def _capped(name: str):
+    orig = getattr(c, name)
+    sig = inspect.signature(orig)
+
+    def wrapped(*args, **kwargs):
+        bound = sig.bind_partial(*args, **kwargs)
+        for key, cap in _POLY_CAPS[name].items():
+            if key not in sig.parameters:
+                continue
+            if key not in bound.arguments:
+                default = sig.parameters[key].default
+                if isinstance(default, int) and default > cap:
+                    bound.arguments[key] = cap
+            elif bound.arguments[key] is not None and bound.arguments[key] > cap:
+                bound.arguments[key] = cap
+        return orig(*bound.args, **bound.kwargs)
+
+    return wrapped
+
+
+class _LowPoly:
+    def __enter__(self):
+        self.saved = {name: getattr(c, name) for name in _POLY_CAPS}
+        for name in _POLY_CAPS:
+            setattr(c, name, _capped(name))
+        return self
+
+    def __exit__(self, *exc):
+        for name, fn in self.saved.items():
+            setattr(c, name, fn)
+        return False
+
+
+def _chair_low(parent, x, y, z=0.0, rot=0.0, tall=False, fabric="leather", style=0, wood="wood_dark"):
+    """Chaise Prestige simplifiée (assise, dossier, quatre pieds) pour limiter le poids GLB."""
+    g = c.root(f"chair_p20_{x:.2f}_{y:.2f}_{style}")
+    g.parent = parent
+    g.location = (x, y, z)
+    g.rotation_euler = (0, 0, rot)
+    back_h = 0.64 if tall else 0.52
+    c.box("assise_cadre", (0.5, 0.5, 0.045), wood, loc=(0, 0, 0.41), parent=g, bevel=0.02, bevel_segments=1)
+    c.box("assise", (0.46, 0.46, 0.09), fabric, loc=(0, 0.005, 0.47), parent=g, bevel=0.035, bevel_segments=1, smooth=True)
+    c.box("dossier_cadre", (0.5, 0.055, back_h + 0.06), wood, loc=(0, -0.25, 0.55 + back_h / 2), parent=g, bevel=0.02, bevel_segments=1)
+    c.box("dossier", (0.44, 0.08, back_h), fabric, loc=(0, -0.21, 0.55 + back_h / 2), parent=g, bevel=0.035, bevel_segments=1, smooth=True)
+    c.box("dossier_or", (0.5, 0.03, 0.04), "gold", loc=(0, -0.285, 0.56 + back_h), parent=g, bevel=0.01, bevel_segments=1)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            c.cylinder(
+                f"pied_{sx}_{sy}",
+                0.028,
+                0.02,
+                0.4,
+                "gold" if sy > 0 else wood,
+                loc=(sx * 0.19, sy * 0.18, 0.2),
+                parent=g,
+                segments=6,
+                smooth=False,
+            )
+    return g
+
+
+def _chair_ring_low(parent, radius, count, tall=False, fabric="p20_velvet", wood="wood_ebony"):
+    for i in range(count):
+        a = -math.pi * 0.72 + (i / max(1, count - 1)) * math.pi * 1.44
+        cx = math.cos(a) * (radius + 0.62)
+        cy = math.sin(a) * (radius + 0.62)
+        _chair_low(parent, cx, cy + 0.1, 0.0, math.atan2(-cx, -(cy + 0.1)), tall, fabric, i % 2, wood)
+
+
+def _wheel_low(wheel, R):
+    """Roue européenne allégée avec le même contrat animé : Wheel > RotorBody, BallBody."""
+    step = math.tau / 37
+    c.lathe(
+        "cuvette",
+        [(0.0, 0.0), (R * 0.9, 0.0), (R * 1.05, 0.04), (R * 1.08, 0.15), (R * 1.04, 0.2), (R * 0.96, 0.16), (R * 0.92, 0.05), (0.0, 0.035)],
+        "wood_dark",
+        parent=wheel,
+        segments=18,
+    )
+    rotor = c.root("Rotor")
+    rotor.parent = wheel
+    rotor.location = (0, 0, 0.02)
+    c.lathe("rotor_plateau", [(0.0, 0.0), (R * 0.9, 0.0), (R * 0.88, 0.02), (R * 0.4, 0.025), (0.0, 0.03)], "wood_dark", parent=rotor, segments=18)
+    c.torus("rotor_bord", R * 0.88, 0.016, "gold", parent=rotor, major_segments=18, minor_segments=3)
+    rr = R * 0.78
+    for i in range(37):
+        number = t.ROULETTE_ORDER[i]
+        a = math.pi / 2 - (i + 0.5) * step
+        mat = "wheel_green" if number == 0 else ("wheel_red" if number in t.ROULETTE_REDS else "wheel_black")
+        c.box(f"case_{i}", (0.07, 0.04, 0.022), mat, loc=(math.cos(a) * rr, math.sin(a) * rr, 0.036), rot=(0, 0, a), parent=rotor)
+    c.lathe("rotor_moyeu", [(0.0, 0.0), (R * 0.36, 0.0), (R * 0.28, 0.03), (R * 0.15, 0.05), (0.0, 0.06)], "gold", parent=rotor, segments=12)
+    c.lathe(
+        "tourelle",
+        [(0.0, 0.04), (0.13, 0.04), (0.07, 0.1), (0.075, 0.22), (0.095, 0.3), (0.05, 0.36), (0.07, 0.44), (0.045, 0.48), (0.0, 0.48)],
+        "gold",
+        parent=wheel,
+        segments=12,
+    )
+    for i in range(4):
+        a = i * math.pi / 2 + math.pi / 4
+        c.box(f"tourelle_bras_{i}", (0.2, 0.03, 0.024), "gold_bright", loc=(math.cos(a) * 0.2, math.sin(a) * 0.2, 0.44), rot=(0, 0, a), parent=wheel)
+    c.sphere("tourelle_boule", 0.065, "gold_bright", loc=(0, 0, 0.53), parent=wheel, segments=8, rings=5)
+    ball = c.root("Ball")
+    ball.parent = wheel
+    a0 = math.pi / 2 - 0.5 * step
+    ball.location = (math.cos(a0) * rr, math.sin(a0) * rr, 0.236)
+    c.sphere("bille", 0.042, "wheel_ball", loc=(0, 0, 0), parent=ball, segments=8, rings=5)
+    c.join_children(rotor, "RotorBody")
+    c.join_children(ball, "BallBody")
+    c.join_children(wheel, "WheelBody")
+    return rotor, ball, wheel
 
 
 def _mats() -> None:
@@ -102,14 +229,14 @@ def build_prestige_roulette_table() -> None:
     wheel.parent = root
     wheel.location = (wx, 0, 0.92)
     R = 0.56
-    t._roulette_wheel(wheel, R)
+    _wheel_low(wheel, R)
     c.prism("repere_roue", [(-0.04, 0.0), (0.0, -0.1), (0.04, 0.0), (0.0, 0.035)], 0.03, "gold_bright", loc=(wx, -R * 1.12, 0.92 + 0.185), rot=(math.pi / 2, 0, 0), parent=root, bevel=0.008)
     c.torus("repere_anneau", 0.085, 0.014, "gold", loc=(wx, -R * 1.15, 0.92 + 0.2), rot=(math.pi / 2, 0, 0), parent=root, major_segments=16, minor_segments=6)
 
     # Deux chaises de prestige côté joueur.
-    t._chair(root, -0.6, d / 2 + 0.42, 0.0, math.pi, False, "p20_velvet", 0, "wood_ebony")
-    t._chair(root, 0.75, d / 2 + 0.42, 0.0, math.pi, False, "p20_velvet", 1, "wood_ebony")
-    c.export("prestige_roulette_table", "public/models", uv=True)
+    _chair_low(root, -0.6, d / 2 + 0.42, 0.0, math.pi, False, "p20_velvet", 0, "wood_ebony")
+    _chair_low(root, 0.75, d / 2 + 0.42, 0.0, math.pi, False, "p20_velvet", 1, "wood_ebony")
+    c.export("prestige_roulette_table", "public/models", uv=False)
 
 
 def _prestige_felt(kind: str) -> None:
@@ -165,9 +292,9 @@ def _prestige_felt(kind: str) -> None:
     t._cup_and_ashtray(root, 0.55, -radius + 0.3, 0.923, "marble_black")
 
     # Chaises de prestige autour de la table + tabouret du croupier.
-    t._chair_ring(root, radius, 7 if kind == "poker" else 5, False, fabric, (0, 1), "wood_ebony")
+    _chair_ring_low(root, radius, 5 if kind == "poker" else 4, False, fabric, "wood_ebony")
     c.lathe("tabouret_croupier", [(0.0, 0.0), (0.2, 0.0), (0.22, 0.02), (0.055, 0.055), (0.045, 0.56), (0.24, 0.6), (0.25, 0.66), (0.0, 0.68)], "gold", loc=(0.9, -radius - 0.12, 0.0), parent=root, segments=16)
-    c.export(f"prestige_{kind}_table", "public/models", uv=True)
+    c.export(f"prestige_{kind}_table", "public/models", uv=False)
 
 
 def build_prestige_blackjack_table() -> None:
@@ -260,7 +387,7 @@ def build_prestige_lounge() -> None:
         c.lathe("volute", [(0.0, 0.0), (0.14, 0.0), (0.16, 0.05), (0.11, 0.12), (0.05, 0.13), (0.0, 0.12)], "gold", loc=(sx * 1.14, 0.36, 0.82), rot=(math.pi / 2, 0, 0), parent=root, segments=14)
         c.sphere("coussin", 0.28, "p20_cushion", loc=(sx * 0.74, -0.28, 0.86), parent=root, segments=12, rings=8, scale=(1, 0.45, 1))
         c.torus("coussin_or", 0.29, 0.013, "gold", loc=(sx * 0.74, -0.28, 0.86), rot=(math.pi / 2, 0, 0), parent=root, major_segments=18, minor_segments=4)
-    c.export("prestige_lounge", "public/models", uv=True)
+    c.export("prestige_lounge", "public/models", uv=False)
 
 
 def build_prestige_carpet() -> None:
@@ -317,11 +444,12 @@ def build_prestige_wall_ornament() -> None:
 
 
 def build_all() -> None:
-    build_prestige_roulette_table()
-    build_prestige_blackjack_table()
-    build_prestige_poker_table()
-    build_prestige_chandelier()
-    build_prestige_column()
-    build_prestige_lounge()
-    build_prestige_carpet()
-    build_prestige_wall_ornament()
+    with _LowPoly():
+        build_prestige_roulette_table()
+        build_prestige_blackjack_table()
+        build_prestige_poker_table()
+        build_prestige_chandelier()
+        build_prestige_column()
+        build_prestige_lounge()
+        build_prestige_carpet()
+        build_prestige_wall_ornament()
