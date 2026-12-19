@@ -32,6 +32,14 @@ export interface Interactable {
   anchorOffset: THREE.Vector3;
 }
 
+/** Temps de construction mesurés (ms) pour le diagnostic et les tests de chargement. */
+export interface BuildTimings {
+  shellMs: number;
+  roomsMs: Record<string, number>;
+  finalizeMs: number;
+  totalMs: number;
+}
+
 export interface HallBuild {
   root: THREE.Group;
   obstacles: AABB[];
@@ -43,6 +51,10 @@ export interface HallBuild {
   shadowLight: THREE.SpotLight | null;
   /** Nombre de maillages par zone après fusion statique (diagnostic). */
   meshCounts: Record<string, number>;
+  /** Temps de construction de la scène (ms). */
+  timings: BuildTimings;
+  /** Nombre de constructions de chaque salle (doit valoir 1 : cache). */
+  roomBuildCounts: Record<string, number>;
   /** Applique les options de qualité sans reconstruire la scène. */
   setQuality: (runtime: QualityRuntime) => void;
   update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;
