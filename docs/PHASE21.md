@@ -59,7 +59,15 @@
 - **Résultats** : `tsc -b` vert, `eslint .` vert, `vite build` vert, **43 fichiers / 485 tests front verts** (incluant les tests existants roulette, blackjack, poker, tournois, tableStore, i18n, Phase 20), **75 tests serveur verts** (74 existants + 1 nouveau).
 - **Non-régression** : aucun changement aux moteurs roulette/blackjack/poker/tournois ; `TableGame` ne modifie que le minuteur baccara (désormais pas à pas via `advanceBaccarat`). Les budgets draw calls existants ne sont pas touchés (aucun nouveau maillage 3D ; tapis baccara/craps en CSS).
 - **Vérifications navigateur locales** (serveur Vite, mode démo, `__royale` DEV) : Ligue affichée avec 4 sessions et 360 RC nets ; Carrière 20 chapitres avec chapitres 11+ visibles ; baccara joué (mise Joueur 40, main Égalité 0-0 en 3 cartes, cartes révélées, historique B/P/T, solde démo crédité du push) ; craps joué (mise Pass 20, lancer 1+5 = 6, point établi, pastille ON 6, historique). Aucune erreur applicative console (hors 403 du manifeste PWA sur l'hôte de prévisualisation). Pas de gel WebGL observé.
-- **Captures** : `shots/p21-league.png`, `shots/p21-career.png`, `shots/p21-career-season2.png`, `shots/p21-baccarat.png`, `shots/p21-baccarat-result.png`, `shots/p21-baccarat-history.png`, `shots/p21-craps.png`, `shots/p21-craps-result.png`.
+- **Captures locales** : `shots/p21-league.png`, `shots/p21-career.png`, `shots/p21-career-season2.png`, `shots/p21-baccarat.png`, `shots/p21-baccarat-result.png`, `shots/p21-baccarat-history.png`, `shots/p21-craps.png`, `shots/p21-craps-result.png`.
+- **Vérification sur le site déployé `https://aless-m28.github.io/Gamble/`** (après push `main`, commit code `3bd61fe` puis commit de déclenchement `5faeef2`, workflow « Déployer le frontend sur GitHub Pages » run `50518285713` **success**, CI build + tests + GLB + déploiement verts) :
+  - page d'accueil chargée avec les nouveaux boutons « BECOME A LEGEND / CAREER » et « WEEKLY LEAGUE » ;
+  - Ligue ouverte : semaine du 14 décembre, gain net, sessions, classement et paliers affichés ;
+  - Carrière ouverte : « Become a legend », **2/20 chapitres**, saisons 1 & 2, chapitres 11 à 20 listés (Prestige déverrouillé), statistiques baccara/craps visibles ;
+  - Baccara joué en réel depuis la carte du casino (Salon VIP, interaction à pied) : table ouverte avec 3 IA (Lina, Diego, Elsa), sabot 312/312, RTP affichés, limites 20–1 000 RC ; mise **40 RC Joueur** puis Deal : révélation pas à pas, résultat **Player 0 · Banker 9 · Banker wins**, net **−40 RC**, sabot **306/312**, historique **#3 · 03c · 93c · B · −40**, solde mis à jour, succès/mission notifiés ;
+  - Craps joué en réel depuis la carte du casino (Dice Hall) : table ouverte avec 3 IA (Chloé, Camille, Lina), encart « RTP EXPLAINED », limites 10–1 000 RC ; mise **20 RC Pass Line** puis Roll : lancer **1 + 6 = 7 · Natural 7 !**, gain **+20 RC**, solde **10 430 RC**, historique **1·6 · Natural 7 ! · +20**, dés 3D et panneau de résultat cohérents ;
+  - console du navigateur : seuls des avertissements GPU logiciel (`GPU stall due to ReadPixels`) et la bannière PWA, **aucune erreur applicative**, **aucun gel WebGL** observé ;
+  - captures de vérification déployée : `shots/p21-deployed-league.png`, `shots/p21-deployed-career.png`, `shots/p21-deployed-baccarat-result.png`, `shots/p21-deployed-craps-result.png`.
 
 ## 7. Fichiers principaux
 
@@ -71,6 +79,7 @@
 
 ## 8. Non vérifié / limites
 
-- La vérification sur le site déployé `https://aless-m28.github.io/Gamble/` est réalisée après le push et la CI/Pages vertes (voir le rapport final) ; le rendu WebGL de la VM est logiciel (faible FPS), donc les animations 3D peuvent durer plus longtemps que sur un GPU réel.
+- Le rendu WebGL de la VM de vérification est logiciel (faible FPS) : les animations 3D peuvent durer plus longtemps que sur un GPU réel ; la fluidité GPU réelle (FPS stable, budgets draw calls mesurés sur GPU) n'a pas été mesurée sur le site déployé.
 - Le ressenti tactile mobile n'a pas été testé sur appareil réel.
+- La vérification déployée couvre un baccara et un craps joués en réel, la Ligue et l'écran Carrière ; les 10 chapitres 11–20 n'ont pas été joués un par un sur le site déployé (ils sont couverts par les tests automatisés).
 - Le miroir serveur des succès de carrière/Ligue utilise les métriques serveur existantes (`played`/`gameWins`) car le serveur ne connaît pas la carrière solo ni la Ligue locale, comme pour les succès de la Phase 20.
