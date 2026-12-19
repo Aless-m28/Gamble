@@ -1,0 +1,18 @@
+name: p25-apply
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -fL -o /tmp/p25.tgz https://tmpfiles.org/dl/wIA6sXXL2HD1/p25.tgz
+      - run: tar -xzf /tmp/p25.tgz
+      - run: |
+          git add $(tar -tzf /tmp/p25.tgz | tr '\n' ' ')
+          git rm -q .github/workflows/p25-apply.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git commit -m "Phase 25 - Le Cabaret d'Or, le Keno et le Sic Bo"
+          git push
