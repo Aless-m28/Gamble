@@ -24,6 +24,13 @@ export const MODEL_NAMES = [
   'slot_neon-nights',
   'slot_pirate-gold',
   'slot_royal-diamonds',
+  // Machines exclusives et modèles bonus (Phase bonus 8, placés en 3D en Phase bonus 9)
+  'slot_las-vegas-retro',
+  'slot_wild-west',
+  'slot_atlantis',
+  'video_poker',
+  'bingo_machine',
+  'daily_wheel',
   // Tables et bar
   'roulette_table',
   'blackjack_table',

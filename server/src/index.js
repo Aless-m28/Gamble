@@ -14,6 +14,10 @@ import { TABLE_GAMES } from './table.js';
 import { BOT_PROFILES } from './bots.js';
 import { TOURNAMENT_ENTRY_FEE, dayKey, playBingo, playTournament, spinDailyWheel } from './bonus.js';
 import {
+  claimPass, buyPremiumPass, buyMetaItem, equipMetaItem, setShowcaseBio, claimQuestStep, claimJackpotBonus,
+  claimAlbumCompletion, craftCommonCard, noteBonusActivity, ensureMeta, seasonAt, passXpFor, passTierFor,
+} from './meta.js';
+import {
   ensureProg, publicProg, recordGame, claimDaily, claimMission, claimSafety, buyItem, equipItem,
   claimOffline, mirrorCosmetics, leaderboard, missionDef,
 } from './progression.js';
@@ -456,6 +460,8 @@ export function createCasinoServer(options = {}) {
       if (!res.ok) return fail(res.error);
       if (manager.bank.get(playerId) < bet) return fail('Solde insuffisant.');
       manager.bank.add(playerId, res.win - bet);
+      const userB = manager.store.getUser(playerId);
+      if (userB) noteBonusActivity(userB, 'bingo');
       const balance = manager.bank.get(playerId);
       if (typeof ack === 'function') ack({ ok: true, ticket: res.ticket, drawn: res.drawn, result: res.result, multiplier: res.multiplier, win: res.win, balance });
       emitProfile(playerId);
@@ -473,6 +479,8 @@ export function createCasinoServer(options = {}) {
       const res = playTournament({ slotId: payload?.slotId, playerName: payload?.playerName || user?.pseudo || 'Joueur', rng: manager.rng });
       if (!res.ok) return fail(res.error);
       manager.bank.add(playerId, res.outcome.reward - TOURNAMENT_ENTRY_FEE);
+      const userT = manager.store.getUser(playerId);
+      if (userT) noteBonusActivity(userT, 'tournament');
       const balance = manager.bank.get(playerId);
       if (typeof manager.onResult === 'function') {
         try {
@@ -498,6 +506,8 @@ export function createCasinoServer(options = {}) {
       const res = spinDailyWheel(manager.rng);
       wheelDays.set(playerId, today);
       if (res.prize.kind === 'rc') manager.bank.add(playerId, res.prize.amount);
+      const userW = manager.store.getUser(playerId);
+      if (userW) noteBonusActivity(userW, 'wheel');
       const balance = manager.bank.get(playerId);
       if (typeof ack === 'function') ack({ ok: true, index: res.index, prize: res.prize, balance, day: today });
       emitProfile(playerId);
@@ -586,6 +596,41 @@ export function createCasinoServer(options = {}) {
       if (res.credited > 0) notice(user.id, `Gains hors ligne synchronisés : +${res.credited} RC`);
       return res;
     }));
+
+    // ---- Phase bonus 9 : saison, battle pass, événements live, boutique, album, vitrine (autoritaire)
+    socket.on('meta:pass-claim', progEvent('meta:pass-claim', (user, payload) => {
+      const track = payload?.track === 'premium' ? 'premium' : 'free';
+      return claimPass(user, Number(payload?.tier), track, manager.rng);
+    }));
+
+    socket.on('meta:premium', progEvent('meta:premium', (user) => buyPremiumPass(user)));
+
+    socket.on('meta:shop-buy', progEvent('meta:shop-buy', (user, payload, now) => buyMetaItem(user, String(payload?.itemId ?? ''), now)));
+
+    socket.on('meta:equip', progEvent('meta:equip', (user, payload) => equipMetaItem(user, String(payload?.itemId ?? ''))));
+
+    socket.on('meta:bio', progEvent('meta:bio', (user, payload) => setShowcaseBio(user, payload?.bio)));
+
+    socket.on('meta:quest-claim', progEvent('meta:quest-claim', (user, payload) => claimQuestStep(user, String(payload?.stepId ?? ''))));
+
+    socket.on('meta:jackpot-bonus', progEvent('meta:jackpot-bonus', (user, _payload, now) => claimJackpotBonus(user, now)));
+
+    socket.on('meta:album-claim', progEvent('meta:album-claim', (user, payload) => claimAlbumCompletion(user, String(payload?.key ?? ''))));
+
+    socket.on('meta:card-craft', progEvent('meta:card-craft', (user, payload) => craftCommonCard(user, String(payload?.cardId ?? ''))));
+
+    socket.on('meta:state', (_payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const meta = ensureMeta(user);
+      const state = {
+        ok: true, season: seasonAt(nowMs()) ?? seasonAt(SEASON_START), seasonId: 's1', passXp: passXpFor(user), tier: passTierFor(user),
+        premium: meta.premium, owned: meta.owned, fragments: meta.fragments, cards: meta.cards, showcase: meta.showcase,
+        claimedFree: meta.claimedFree, claimedPremium: meta.claimedPremium, albumClaimed: meta.albumClaimed, questClaimed: meta.quest.claimed ?? [],
+      };
+      if (typeof ack === 'function') ack(state);
+    });
 
     socket.on('prog:mirror', (payload = {}, ack) => {
       if (!requireAuth()) return;
@@ -689,6 +734,7 @@ export function createCasinoServer(options = {}) {
 }
 
 // Démarrage direct (node src/index.js)
+const SEASON_START = Date.UTC(2026, 10, 1);
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) {
   const port = Number(process.env.PORT ?? 8787);

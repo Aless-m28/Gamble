@@ -21,6 +21,9 @@ import {
 import { getSlotConfig } from '../../data/machines';
 import { useSlotStore } from '../../slots/slotStore';
 import { useGameStore } from '../../game/store';
+import BonusStage from '../../three/BonusStage';
+import { activeEvents, EVENT_QUEST_STEPS, formatCountdown, questStepState } from '../../games/meta/liveEvents';
+import { useMeta } from '../../games/meta/metaStore';
 
 type Tab = 'vp' | 'bingo' | 'slots' | 'tournament' | 'wheel' | 'chests';
 
@@ -44,7 +47,7 @@ function formatMs(ms: number): string {
 }
 
 /** Hub des activités bonus (Phase 8) : poker vidéo, bingo, machines exclusives, tournoi, roue, coffres. */
-export default function BonusHub({ onClose }: { onClose: () => void }) {
+export default function BonusHub({ onClose, onOpenMeta }: { onClose: () => void; onOpenMeta?: () => void }) {
   const [tab, setTab] = useState<Tab>('vp');
   const balance = useWallet((s) => s.balance);
   return (
@@ -52,7 +55,7 @@ export default function BonusHub({ onClose }: { onClose: () => void }) {
       <div className="modal__card modal__card--wide bonus-card">
         <div className="bonus-head">
           <div>
-            <p className="modal__eyebrow">Royale Casino · Phase bonus 8</p>
+            <p className="modal__eyebrow">Royale Casino · Activités bonus</p>
             <h2 id="bonus-title" className="modal__title">
               Activités bonus
             </h2>
@@ -64,6 +67,7 @@ export default function BonusHub({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </div>
+        <EventBanner onOpenMeta={onOpenMeta} />
         <div className="bonus-tabs" role="tablist" aria-label="Activités bonus">
           {TABS.map((t) => (
             <button
@@ -91,6 +95,41 @@ export default function BonusHub({ onClose }: { onClose: () => void }) {
           {tab === 'chests' && <ChestsPanel />}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Bandeau événements live
+function EventBanner({ onOpenMeta }: { onOpenMeta?: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  const counters = useMeta((s) => s.quest.counters);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const events = activeEvents(now);
+  const quest = EVENT_QUEST_STEPS.map((st) => ({ def: st, state: questStepState(st, counters) }));
+  const questDone = quest.filter((q) => q.state.done).length;
+  if (events.length === 0) return null;
+  return (
+    <div className="event-banner" role="status" aria-label="Événements live actifs">
+      <div className="event-banner__list">
+        {events.map(({ def, window }) => (
+          <span key={def.id} className="event-banner__item" style={{ borderColor: def.accent }}>
+            <b>{def.icon} {def.name}</b>
+            <em>{formatCountdown(window.msLeft)}</em>
+          </span>
+        ))}
+      </div>
+      <div className="event-banner__quest">
+        <span>🗺️ Quête : {questDone}/{quest.length}</span>
+        <div className="event-banner__bar"><span style={{ width: `${(questDone / quest.length) * 100}%` }} /></div>
+      </div>
+      {onOpenMeta && (
+        <button type="button" className="btn btn--ghost event-banner__btn" onClick={onOpenMeta}>
+          🎫 Pass & Événements
+        </button>
+      )}
     </div>
   );
 }
@@ -140,6 +179,8 @@ function VideoPokerPanel() {
         </p>
       )}
 
+      <div className="bp__layout">
+      <BonusStage model="video_poker" height={168} accent="#5b9dff" pulse={vp.phase === 'done' ? vp.win + 1 : vp.phase === 'held' ? 2 : 0} label="Machine de poker vidéo · scène 3D" />
       <div className="bp__table" role="group" aria-label="Main de poker vidéo">
         {Array.from({ length: 5 }, (_, i) => {
           const card = vp.hand[i];
@@ -174,6 +215,7 @@ function VideoPokerPanel() {
             <span>{vp.win > 0 ? `+${formatChips(vp.win)} RC (×${vp.multiplier})` : 'Aucun gain'}</span>
           </div>
         )}
+      </div>
       </div>
 
       <div className="bonus-actions">
@@ -267,6 +309,7 @@ function BingoPanel() {
         </p>
       )}
 
+      <BonusStage model="bingo_machine" height={170} accent="#ff6f9c" pulse={b.revealed} label="Machine à boules de bingo · scène 3D" />
       <div className="bg__stage">
         <div className={`bg__machine${b.phase === 'drawing' ? ' is-running' : ''}`} aria-hidden="true">
           <div className="bg__glass">
@@ -587,6 +630,7 @@ function WheelPanel() {
           {wheel.notice}
         </p>
       )}
+      <BonusStage model="daily_wheel" height={190} accent="#ffd45e" angle={(target * Math.PI) / 180} pulse={wheel.segmentIndex !== null ? wheel.segmentIndex + 1 : 0} label="Roue de la fortune · scène 3D" />
       <div className="bw__stage">
         <div className="bw__pointer" aria-hidden="true">
           ▼

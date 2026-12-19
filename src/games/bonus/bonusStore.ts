@@ -59,6 +59,7 @@ export interface BonusPersisted {
   bestTournamentRank: number | null;
   bingoWins: number;
   videoPokerWins: number;
+  bonusPlays: number;
 }
 
 export const DEFAULT_BONUS: BonusPersisted = {
@@ -70,6 +71,7 @@ export const DEFAULT_BONUS: BonusPersisted = {
   bestTournamentRank: null,
   bingoWins: 0,
   videoPokerWins: 0,
+  bonusPlays: 0,
 };
 
 export function sanitizeBonus(raw: unknown): BonusPersisted {
@@ -85,6 +87,7 @@ export function sanitizeBonus(raw: unknown): BonusPersisted {
     bestTournamentRank: typeof r.bestTournamentRank === 'number' && r.bestTournamentRank >= 1 && r.bestTournamentRank <= 6 ? Math.floor(r.bestTournamentRank) : null,
     bingoWins: int(r.bingoWins, 0),
     videoPokerWins: int(r.videoPokerWins, 0),
+    bonusPlays: int(r.bonusPlays, 0),
   };
 }
 
@@ -236,6 +239,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       bestTournamentRank: s.bestTournamentRank,
       bingoWins: s.bingoWins,
       videoPokerWins: s.videoPokerWins,
+      bonusPlays: s.bonusPlays,
     });
   };
 
@@ -311,7 +315,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
         detail: label,
         source: 'solo',
       });
-      if (payout.win > 0) persist({ videoPokerWins: get().videoPokerWins + 1 });
+      persist({ videoPokerWins: payout.win > 0 ? get().videoPokerWins + 1 : get().videoPokerWins, bonusPlays: get().bonusPlays + 1 });
       set({
         videoPoker: {
           ...vp,
@@ -425,9 +429,10 @@ export const useBonusStore = create<BonusState>((set, get) => {
           audio.winSmall();
           emitVfx('win', { amount: win - b.bet });
         }
-        persist({ bingoWins: get().bingoWins + 1 });
+        persist({ bingoWins: get().bingoWins + 1, bonusPlays: get().bonusPlays + 1 });
       } else {
         audio.lose();
+        persist({ bonusPlays: get().bonusPlays + 1 });
       }
       set({ bingo: { ...b, revealed: b.drawn.length, phase: 'done', result, multiplier, win } });
     },
@@ -458,7 +463,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
           } else audio.lose();
           const played = get().tournamentsPlayed + 1;
           const best = get().bestTournamentRank === null ? res.outcome.rank : Math.min(get().bestTournamentRank!, res.outcome.rank);
-          persist({ tournamentsPlayed: played, bestTournamentRank: best });
+          persist({ tournamentsPlayed: played, bestTournamentRank: best, bonusPlays: get().bonusPlays + 1 });
           set({
             tournament: {
               phase: 'done',
@@ -554,7 +559,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       });
       const played = get().tournamentsPlayed + 1;
       const best = get().bestTournamentRank === null ? outcome.rank : Math.min(get().bestTournamentRank!, outcome.rank);
-      persist({ tournamentsPlayed: played, bestTournamentRank: best });
+      persist({ tournamentsPlayed: played, bestTournamentRank: best, bonusPlays: get().bonusPlays + 1 });
       set({ tournament: { ...t, spinsLeft: 0, score, lastWin: win, lastJackpot: jackpot, outcome, phase: 'done' } });
     },
 
@@ -604,7 +609,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       }
       if (kind === 'rc') useWallet.getState().creditChips(amount, 'Roue de la fortune quotidienne', 'reward');
       else persist({ keys: get().keys + amount });
-      persist({ lastWheelDay: get().lastWheelDay ?? dayKey() });
+      persist({ lastWheelDay: get().lastWheelDay ?? dayKey(), bonusPlays: get().bonusPlays + 1 });
       audio.spinStart(1);
       window.setTimeout(() => {
         audio.reelStop(0);
@@ -649,7 +654,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
         }
       }, 450);
       const cosmetics = reward.cosmetic && !get().cosmetics.includes(reward.cosmetic) ? [...get().cosmetics, reward.cosmetic] : get().cosmetics;
-      persist({ cosmetics, chestsOpened: get().chestsOpened + 1 });
+      persist({ cosmetics, chestsOpened: get().chestsOpened + 1, bonusPlays: get().bonusPlays + 1 });
       useProfile.getState().recordGame({
         game: 'chest',
         label: def.name,

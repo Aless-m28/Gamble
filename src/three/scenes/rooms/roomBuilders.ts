@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BUILDING, ROOM_LIST, getRoom, type RoomDef, type RoomId } from '../../../data/rooms';
 import { getSlotConfig } from '../../../data/machines';
-import { SLOT_ROOM_PLACEMENTS } from '../../../data/machines/placements';
+import { ALL_SLOT_ROOM_PLACEMENTS } from '../../../data/machines/placements';
 import { tablesInRoom } from '../../../data/tables';
 import { createChandelier } from '../../models/Chandelier';
 import { createReceptionDesk, createSofa, createStanchionPair } from '../../models/Furniture';
@@ -195,8 +195,8 @@ function buildSlotsRoom(kit: SceneKit, room: RoomDef): void {
   addPlanter(kit, -21.2, -26.0, 5);
   addPlanter(kit, -39.0, -10.6, 6);
 
-  // Les 10 machines de la spécification, chacune avec sa configuration propre.
-  for (const placement of SLOT_ROOM_PLACEMENTS) {
+  // Les 10 machines de la spécification + les 3 machines exclusives du bonus 8 (Phase bonus 9).
+  for (const placement of ALL_SLOT_ROOM_PLACEMENTS) {
     const config = getSlotConfig(placement.id);
     if (!config) continue;
     const machine = new SlotMachine(

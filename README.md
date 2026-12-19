@@ -261,6 +261,24 @@ Sept activités supplémentaires, toutes 100 % virtuelles (Royal Chips), sans bo
 - 6 nouveaux GLB (3 machines à sous, machine de poker vidéo, machine à boules de bingo, roue quotidienne) : 40 → 46 GLB générés par la CI.
 - Bundle : voir le poids du build ci-dessus (Phase 7 : JS ≈ 1,51 Mo / gzip ≈ 420 ko, CSS ≈ 135 ko / gzip ≈ 27 ko après la Phase bonus 8).
 
+## Phase bonus 9 — Événements live, saisons, battle pass, boutique, album, profil
+
+Toute la phase fonctionne en solo local (stockage navigateur) et sa logique autoritaire est prête côté serveur (`server/src/meta.js`, événements Socket.IO `meta:*`) pour quand le serveur sera hébergé. Aucun argent réel : le pass premium s'achète uniquement en **Royal Chips virtuels (1 500 RC)**.
+
+| Nouveauté | Détails | Logique pure | Serveur |
+| --- | --- | --- | --- |
+| **Saison 1 « Néon Royal »** | Dates 01/11/2026 → 01/03/2027, thème néon, récompenses gratuites et premium, compte à rebours, remise de saison −20 % | `src/games/meta/season.ts` | `meta:state` |
+| **Battle pass cosmétique** | 30 paliers × 150 XP, pistes gratuite et premium, 12 objets exclusifs (skin de jetons Prisme, bannière Galaxie, dos Cosmos, cadres Aurore/Inferno, émotes, tapis Galaxie, effet Tempête, titres), XP gagnée par toutes les activités (slots, tables, bonus, missions, succès) | `src/games/meta/battlePass.ts` | `meta:pass-claim`, `meta:premium` |
+| **Événements live** | Week-end double XP (sam–dim, ×2), Heures du jackpot (18h–22h, ×1,5 + 80 RC/jour), Quête du directeur en 5 étapes (parties, victoires, tours de slots, activité bonus, coffre) ; bandeau + compte à rebours dans le hub, récompenses réelles | `src/games/meta/liveEvents.ts` | `meta:quest-claim`, `meta:jackpot-bonus` |
+| **Boutique étendue** | 20 objets achetables + 2 gratuits + 12 objets de pass (dont 11 exclusifs), 8 rayons (jetons, bannières, dos de cartes, cadres, titres, tapis, émotes, effets), remise de saison, filtres (rayon, possédés, pass, prix max), tri (prix, nom, nouveautés), aperçu avant achat | `src/games/meta/shop.ts` | `meta:shop-buy`, `meta:equip` |
+| **Album de cartes** | 24 cartes en 4 raretés (10 communes, 7 rares, 5 épiques, 2 légendaires), gagnées en jouant (1 toutes les 4 parties, 1 par coffre, 1 par roue, 1 toutes les 3 activités bonus, tournois), doublons convertis en fragments, échange 40 fragments → carte commune, 5 récompenses de complétion | `src/games/meta/album.ts` | `meta:album-claim`, `meta:card-craft`, `album:roll` |
+| **Profil enrichi** | Vitrine (bannière, titre, cadre, skin de jetons, objet épinglé, devise), niveau de compte (profil + serveur + pass), 8 statistiques, équipement depuis la collection | `src/games/meta/profile.ts` | `meta:bio`, `meta:equip` |
+| **Correction Phase 8** | Les 3 machines exclusives (Las Vegas Retro, Wild West, Atlantide) sont placées dans la salle des machines (13 machines, `BONUS_SLOT_ROOM_PLACEMENTS`) ; les GLB `video_poker.glb`, `bingo_machine.glb`, `daily_wheel.glb` sont chargés dans de vraies scènes Three.js (`BonusStage.tsx`) dans le hub bonus, avec repli procédural | `src/three/BonusStage.tsx`, `src/data/machines/placements.ts` | — |
+
+- **Application en jeu** : les skins de jetons et dos de cartes modifient le portefeuille et les cartes du poker vidéo (`data-coin`, `data-cardback`), les bannières/objets épinglés/titres/cadres s'affichent dans la vitrine et le hub ; les meubles et récompenses passent par le portefeuille et le profil existants (XP, succès, missions, historique).
+- **Sauvegarde** : `royale-casino:v2:meta` (pass, objets, vitrine, album, quête, bonus jackpot, compteurs vus), assainie au chargement.
+- **Tests** : 29 tests front Phase bonus 9 (`src/games/meta/__tests__/meta.test.ts`) et 6 tests serveur (`server/test/meta.test.js`).
+
 ## Structure du projet
 
 ```

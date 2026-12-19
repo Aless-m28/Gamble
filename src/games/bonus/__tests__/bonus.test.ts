@@ -342,6 +342,7 @@ describe('sauvegarde de l’inventaire bonus', () => {
       bestTournamentRank: null,
       bingoWins: 0,
       videoPokerWins: 0,
+      bonusPlays: 0,
     });
     const storage = memoryStorage();
     expect(loadBonus(null)).toEqual({ ...DEFAULT_BONUS, cosmetics: [] });

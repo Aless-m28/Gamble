@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GAME_INFO } from '../config/settings';
 import { formatChips, useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
@@ -6,6 +6,8 @@ import { useGameStore } from '../game/store';
 import { isCoarsePointer } from '../game/input/InputManager';
 import AudioPanel from './AudioPanel';
 import BonusHub from './bonus/BonusHub';
+import MetaHub from './meta/MetaHub';
+import { useMeta } from '../games/meta/metaStore';
 import ChallengesPanel from './arcade/ChallengesPanel';
 
 interface MainMenuProps {
@@ -19,6 +21,20 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const [showChallenges, setShowChallenges] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
   const [showBonus, setShowBonus] = useState(false);
+  const [showMeta, setShowMeta] = useState(false);
+  const showcase = useMeta((s) => s.showcase);
+  const syncMeta = useMeta((s) => s.syncProgress);
+  const passTier = useMeta((s) => s.pass.xp);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.coin = showcase.coin || 'coin-gold';
+    root.dataset.cardback = showcase.cardBack || 'back-classic';
+    root.dataset.banner = showcase.banner || '';
+  }, [showcase.coin, showcase.cardBack, showcase.banner]);
+  useEffect(() => {
+    const id = window.setTimeout(() => syncMeta(), 0);
+    return () => window.clearTimeout(id);
+  }, [syncMeta]);
 
   const play = () => {
     if (!ready) return;
@@ -95,6 +111,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <button type="button" className="btn btn--gold menu__bonus-btn" onClick={() => setShowBonus(true)}>
             🎁 Activités bonus
           </button>
+          <button type="button" className="btn btn--ghost menu__meta-btn" onClick={() => setShowMeta(true)}>
+            🎫 Pass & Événements {Math.floor(passTier / 150) > 0 ? `· palier ${Math.floor(passTier / 150)}` : ''}
+          </button>
           <button type="button" className="btn btn--ghost" onClick={() => setShowAudio(true)}>
             🔊 Son
           </button>
@@ -119,7 +138,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
         )}
       </main>
 
-      {showBonus && <BonusHub onClose={() => setShowBonus(false)} />}
+      {showBonus && <BonusHub onClose={() => setShowBonus(false)} onOpenMeta={() => { setShowBonus(false); setShowMeta(true); }} />}
+
+      {showMeta && <MetaHub onClose={() => setShowMeta(false)} />}
 
       {showAudio && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-audio-title">

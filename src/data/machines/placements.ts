@@ -29,4 +29,17 @@ export const SLOT_ROOM_PLACEMENTS: readonly SlotRoomPlacement[] = [
   { id: 'mythic-legends', position: [-22.4, -4.5], rotationY: Math.PI, row: 'south' },
 ];
 
+/**
+ * Phase bonus 9 : les 3 machines exclusives (Las Vegas Retro, Wild West, Atlantide)
+ * sont désormais placées dans la salle des machines, sur une rangée dédiée face au sud.
+ */
+export const BONUS_SLOT_ROOM_PLACEMENTS: readonly SlotRoomPlacement[] = [
+  { id: 'las-vegas-retro', position: [-33.6, -20.5], rotationY: 0, row: 'north' },
+  { id: 'wild-west', position: [-30.0, -20.5], rotationY: 0, row: 'north' },
+  { id: 'atlantis', position: [-26.4, -20.5], rotationY: 0, row: 'north' },
+];
+
+/** Toutes les machines présentes dans la salle : les 10 de la spécification + les 3 exclusives. */
+export const ALL_SLOT_ROOM_PLACEMENTS: readonly SlotRoomPlacement[] = [...SLOT_ROOM_PLACEMENTS, ...BONUS_SLOT_ROOM_PLACEMENTS];
+
 export const SLOT_ROOM_ID: RoomId = 'slots';
