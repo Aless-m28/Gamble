@@ -206,8 +206,9 @@ export function createSignTexture(options: {
   ctx.fillRect(0, 0, width, height);
 
   if (options.border) {
-    ctx.strokeStyle = 'rgba(212,175,55,0.9)';
-    ctx.lineWidth = Math.max(4, height * 0.02);
+    // Filet discret et épais (pas de ligne d'un pixel qui scintille).
+    ctx.strokeStyle = 'rgba(212,175,55,0.55)';
+    ctx.lineWidth = Math.max(6, height * 0.025);
     ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, width - ctx.lineWidth * 2, height - ctx.lineWidth * 2);
   }
 
@@ -226,7 +227,7 @@ export function createSignTexture(options: {
   }
   fontSize = fitted;
   ctx.shadowColor = options.color ?? '#f5d47a';
-  ctx.shadowBlur = fontSize * 0.35;
+  ctx.shadowBlur = fontSize * 0.12;
   ctx.fillStyle = options.color ?? '#f5d47a';
   const totalMain = mainLines.length * fontSize * 0.92;
   const startY = options.sub ? height * 0.44 - totalMain / 2 + fontSize * 0.46 : height / 2 - totalMain / 2 + fontSize * 0.46;
@@ -235,8 +236,8 @@ export function createSignTexture(options: {
   });
 
   if (options.sub) {
-    const subSize = Math.floor(height * 0.13);
-    ctx.shadowBlur = subSize * 0.3;
+    const subSize = Math.floor(height * 0.135);
+    ctx.shadowBlur = subSize * 0.1;
     ctx.shadowColor = options.subColor ?? '#e8c66a';
     ctx.fillStyle = options.subColor ?? '#e8c66a';
     ctx.font = `600 ${subSize}px ${family}`;

@@ -24,8 +24,8 @@ export interface ParticleSpec {
   shape: VfxShape;
 }
 
-/** Plafond dur : jamais plus de 36 particules DOM simultanées, même en jackpot. */
-export const MAX_PARTICLES = 36;
+/** Plafond dur (Phase 22 : moins de bruit visuel) : 24 particules DOM simultanées, même en jackpot. */
+export const MAX_PARTICLES = 24;
 /** Nombre maximum d'événements VFX gardés en mémoire (les plus anciens sont recyclés). */
 export const MAX_VFX_EVENTS = 6;
 /** Durée d'affichage d'un événement (ms). */
@@ -42,11 +42,11 @@ function nextSeed(seed: number): number {
 
 function countFor(kind: VfxBurstKind, mobile: boolean): number {
   switch (kind) {
-    case 'jackpot': return mobile ? 18 : 36;
-    case 'bigwin': return mobile ? 12 : 22;
-    case 'achievement': return mobile ? 8 : 14;
-    case 'level': return mobile ? 6 : 12;
-    case 'win': return mobile ? 4 : 8;
+    case 'jackpot': return mobile ? 12 : 24;
+    case 'bigwin': return mobile ? 9 : 15;
+    case 'achievement': return mobile ? 6 : 10;
+    case 'level': return mobile ? 5 : 8;
+    case 'win': return mobile ? 3 : 6;
     case 'chip': return 3;
     default: return 0;
   }

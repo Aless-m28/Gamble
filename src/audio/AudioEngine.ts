@@ -179,10 +179,10 @@ export class AudioEngine {
     src.stop(start + duration + 0.03);
   }
 
-  /** Petit clic d'interface (changement de mise, bouton). */
+  /** Clic d'interface adouci (Phase 22) : plus grave, plus court, moins fort. */
   click(): void {
     if (!this.ready) return;
-    this.tone({ freq: 880, duration: 0.06, type: 'triangle', gain: 0.09, slideTo: 660 });
+    this.tone({ freq: 620, duration: 0.055, type: 'sine', gain: 0.055, slideTo: 520 });
   }
 
   /** Signal sonore doux quand une action est refusée (solde insuffisant). */

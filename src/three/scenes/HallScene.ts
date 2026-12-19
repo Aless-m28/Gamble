@@ -12,15 +12,15 @@ import { buildRoom } from './rooms/roomBuilders';
 import { buildShell } from './rooms/shell';
 import { mergeStaticMeshes } from './staticMerge';
 import { RoomBuildCache } from './roomCache';
-import type { BuildTimings, HallBuild, Interactable } from './rooms/types';
+import type { BuildTimings, HallBuild, Interactable, VisualStats } from './rooms/types';
 
-export type { BuildTimings, HallBuild, Interactable, TableInfo } from './rooms/types';
+export type { BuildTimings, HallBuild, Interactable, TableInfo, VisualStats } from './rooms/types';
 export { getZoneAt };
 
 interface RoomGroup {
   id: string;
   group: THREE.Group;
-  lights: THREE.PointLight[];
+  lights: Array<THREE.PointLight | THREE.SpotLight>;
 }
 
 /** Demi-largeur (m) de la fenêtre de salles visibles autour du joueur dans le couloir. */
@@ -170,6 +170,29 @@ class HallAssemblerImpl implements HallAssembler {
     };
     const meshCounts: Record<string, number> = { shell: countMeshes(this.shellGroup!) };
     for (const r of this.roomGroups) meshCounts[r.id] = countMeshes(r.group);
+    const collectVisualStats = (obj: THREE.Object3D): VisualStats => {
+      let meshes = 0;
+      let triangles = 0;
+      let lights = 0;
+      const mats = new Set<THREE.Material>();
+      obj.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if ((o as THREE.Light).isLight) lights += 1;
+        if (!m.isMesh) return;
+        meshes += 1;
+        const geo = m.geometry as THREE.BufferGeometry | undefined;
+        if (geo) {
+          const count = geo.index ? geo.index.count : (geo.getAttribute('position')?.count ?? 0);
+          triangles += Math.floor(count / 3);
+        }
+        const mat = m.material;
+        if (Array.isArray(mat)) for (const x of mat) mats.add(x);
+        else if (mat) mats.add(mat);
+      });
+      return { meshes, triangles, lights, materials: mats.size };
+    };
+    const visualStats: Record<string, VisualStats> = { shell: collectVisualStats(this.shellGroup!) };
+    for (const r of this.roomGroups) visualStats[r.id] = collectVisualStats(r.group);
 
     const shadowLight = (this.root.getObjectByName('HallShadowSpot') as THREE.SpotLight | null) ?? null;
 
@@ -317,6 +340,7 @@ class HallAssemblerImpl implements HallAssembler {
       roulettes: this.roulettes,
       shadowLight,
       meshCounts,
+      visualStats,
       timings,
       roomBuildCounts,
       setQuality,

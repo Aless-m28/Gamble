@@ -12,6 +12,7 @@ import { createRenderer } from '../three/core/Renderer';
 import { MaterialLibrary } from '../three/materials/MaterialLibrary';
 import type { SlotMachine } from '../three/models/SlotMachine';
 import { createHallAssembler, type BuildTimings, type HallBuild, type Interactable } from '../three/scenes/HallScene';
+import { roomFog } from '../three/scenes/rooms/artDirection';
 import { TableCameraRig, tableCameraKindFor } from './camera/tableCamera';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
@@ -121,7 +122,8 @@ export class Game {
     this.scene.background = new THREE.Color(0x050508);
     this.scene.fog = new THREE.FogExp2(0x07060a, 0.011);
 
-    this.camera = new THREE.PerspectiveCamera(HALL_FOV, window.innerWidth / window.innerHeight, 0.08, 100);
+    // Plan rapproché un peu plus lointain : moins de z-fighting sur les lignes fines.
+    this.camera = new THREE.PerspectiveCamera(HALL_FOV, window.innerWidth / window.innerHeight, 0.14, 88);
 
     // Environnement PBR (HDRI procédural) pour reflets et lumière indirecte.
     this.environment = createCasinoEnvironment(this.renderer);
@@ -354,12 +356,12 @@ export class Game {
       // Ambiance sonore propre à la salle (hall, machines, tables, bar, VIP…).
       audio.setAmbience(zone ?? 'corridor');
       // Brume et fond propres aux salles thématiques (Phase 13 : Astral, Taverne).
-      const def = zone && zone !== 'corridor' ? getRoom(zone) : null;
-      const fog = def?.fog;
-      this.scene.background = new THREE.Color(fog ? fog.color : 0x050508);
+      // Phase 22 : une brume légère propre à chaque salle (palette unifiée).
+      const fog = zone && zone !== 'corridor' ? roomFog(zone) : { color: 0x060508, density: 0.008 };
+      this.scene.background = new THREE.Color(fog.color);
       if (this.scene.fog instanceof THREE.FogExp2) {
-        this.scene.fog.color.set(fog ? fog.color : '#07060a');
-        this.scene.fog.density = fog ? fog.density : 0.011;
+        this.scene.fog.color.setHex(fog.color);
+        this.scene.fog.density = fog.density;
       }
     }
     // Présence en ligne : envoie la position (au plus 8 fois par seconde) à la salle courante.
@@ -740,6 +742,25 @@ export class Game {
       }
     });
     return out;
+  }
+
+  /** Budget visuel par zone (Phase 22) : maillages, triangles, lumières, matériaux. */
+  getVisualStats(): Record<string, { meshes: number; triangles: number; lights: number; materials: number }> {
+    return this.hall.visualStats;
+  }
+
+  /** Compteurs de la dernière image rendue (draw calls, triangles, programmes). */
+  getRenderStats(): { calls: number; triangles: number; lines: number; points: number; programs: number; geometries: number; textures: number } {
+    const info = this.renderer.info;
+    return {
+      calls: info.render.calls,
+      triangles: info.render.triangles,
+      lines: info.render.lines,
+      points: info.render.points,
+      programs: info.programs?.length ?? 0,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+    };
   }
 
   /** Nombre de constructions par salle : 1 pour chacune (cache). */

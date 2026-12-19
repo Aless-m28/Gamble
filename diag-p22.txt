@@ -1,13 +1,0 @@
-+ curl -fL https://tmpfiles.org/dl/1797705774.7153ae3d04878db5/wFAbsmTduUvV/p22-code.tar.xz -o /tmp/p22.tar.xz
-  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current
-                                 Dload  Upload  Total   Spent   Left   Speed
-  0      0   0      0   0      0      0      0                              0100    442   0    442   0      0   2496      0                              0100    442   0    442   0      0   2494      0                              0
-  0      0   0      0   0      0      0      0                              0100   2809   0   2809   0      0   8345      0                              0100   2809   0   2809   0      0   8343      0                              0100   2809   0   2809   0      0   8341      0                              0
-+ ls -la /tmp/p22.tar.xz
--rw-r--r-- 1 runner runner 2809 Dec 19 18:43 /tmp/p22.tar.xz
-+ sha256sum /tmp/p22.tar.xz
-9d6aecce7a0a4f1e8833401c48d145a4bbce560ebb5e20b50e1abae7a03abef0  /tmp/p22.tar.xz
-+ echo '0d13cb7b2575e53f313f6250d8349bcd6ce857e4931bae8d9fffee46400c1341  /tmp/p22.tar.xz'
-+ sha256sum -c -
-/tmp/p22.tar.xz: FAILED
-sha256sum: WARNING: 1 computed checksum did NOT match

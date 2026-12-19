@@ -1,0 +1,217 @@
+/* ============================================================
+   Phase 22 — Direction artistique minimaliste
+   HUD calme et lisible, qui s'efface quand on ne joue pas ;
+   transitions douces entre menus et salles ; moins de cadres.
+   ============================================================ */
+
+/* ---------- HUD en jeu : typographie plus grande, moins de cadres ---------- */
+.hud__top,
+.hud__bottom {
+  transition: opacity 0.55s ease, transform 0.55s ease;
+}
+
+.hud--quiet .hud__top {
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+}
+
+.hud--quiet .hud__bottom {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.hud--quiet .hud__crosshair {
+  opacity: 0.3;
+}
+
+.hud__crosshair {
+  opacity: 0.78;
+  transition: opacity 0.5s ease;
+}
+
+.brand--small {
+  gap: 0.5rem;
+  letter-spacing: 0.2em;
+  font-size: 1rem;
+  color: rgba(244, 238, 226, 0.9);
+}
+
+.brand--small .brand__mark {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--gold);
+  font-size: 1.2rem;
+}
+
+.hud__room {
+  margin-top: 0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: rgba(244, 238, 226, 0.86);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.hud__room-pin {
+  width: 5px;
+  height: 5px;
+  margin-right: 0.55rem;
+  box-shadow: none;
+  opacity: 0.85;
+}
+
+.wallet-pill--hud {
+  gap: 0.5rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.5rem;
+  border: 0;
+  background: rgba(7, 6, 10, 0.38);
+  box-shadow: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.wallet-pill--hud .wallet-pill__value {
+  font-size: 1.12rem;
+  letter-spacing: 0.02em;
+}
+
+.wallet-pill--hud .wallet-pill__unit {
+  font-size: 0.64rem;
+  opacity: 0.66;
+}
+
+.wallet-pill--hud .wallet-pill__chip {
+  width: 1.35rem;
+  height: 1.35rem;
+  box-shadow: none;
+}
+
+.hud__compass {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.62;
+}
+
+.hud__prompt {
+  gap: 0.7rem;
+  padding: 0.72rem 1.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(7, 6, 10, 0.72);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+  font-size: 1.02rem;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.hud__prompt kbd {
+  min-width: 1.9rem;
+  padding: 0.16rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.9rem;
+}
+
+.hud__hint {
+  font-size: 0.88rem;
+  letter-spacing: 0.02em;
+  color: rgba(244, 238, 226, 0.72);
+}
+
+.hud__hint kbd {
+  min-width: 1.55rem;
+  border: 0;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+  opacity: 0.78;
+}
+
+.hud__pause {
+  min-height: 40px;
+  padding: 0.5rem 1.0rem;
+  border: 0;
+  background: rgba(7, 6, 10, 0.42);
+  box-shadow: none;
+  color: rgba(244, 238, 226, 0.86);
+  font-size: 0.82rem;
+  letter-spacing: 0.18em;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.hud__pause:hover {
+  border: 0;
+  background: rgba(212, 175, 55, 0.16);
+  color: var(--cream);
+}
+
+/* ---------- Transitions douces salles / menus ---------- */
+.room-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+  background: #06050a;
+  animation: p22-veil 0.55s ease-out both;
+}
+
+@keyframes p22-veil {
+  from { opacity: 0.92; }
+  to { opacity: 0; }
+}
+
+.modal {
+  animation: p22-fade 0.32s ease both;
+}
+
+.modal__card,
+.pause__card,
+.pause-card,
+.menu__sheet {
+  animation: p22-rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes p22-fade {
+  from { opacity: 0; }
+}
+
+@keyframes p22-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+/* Cartes de jeu en table : moins de bordures, texte plus lisible */
+.table-topbar,
+.table-hud__bar {
+  letter-spacing: 0.03em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-veil,
+  .modal,
+  .modal__card,
+  .pause__card,
+  .pause-card,
+  .menu__sheet {
+    animation: none;
+  }
+  .hud__top,
+  .hud__bottom {
+    transition: none;
+  }
+}

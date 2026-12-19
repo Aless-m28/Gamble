@@ -235,6 +235,10 @@ describe('Phase 20 — succès et décor Prestige', () => {
         if (lights.length < 2) lights.push(args);
         return null;
       },
+      spotLight: (...args: unknown[]) => {
+        if (lights.length < 2) lights.push(args);
+        return null;
+      },
       obstacleAt: (x: number, z: number, hx: number, hz: number) => obstacles.push({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz }),
       sign: () => undefined,
       board: () => undefined,
@@ -244,6 +248,7 @@ describe('Phase 20 — succès et décor Prestige', () => {
       door: { x: 47, side: 'south' },
     });
     expect(lights.length).toBe(2);
-    expect(obstacles.length).toBeGreaterThanOrEqual(8);
+    // Phase 22 : décor minimaliste — 4 colonnes + 2 banquettes = 6 collisions.
+    expect(obstacles.length).toBeGreaterThanOrEqual(6);
   });
 });

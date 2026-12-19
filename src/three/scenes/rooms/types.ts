@@ -40,6 +40,13 @@ export interface BuildTimings {
   totalMs: number;
 }
 
+export interface VisualStats {
+  meshes: number;
+  triangles: number;
+  lights: number;
+  materials: number;
+}
+
 export interface HallBuild {
   root: THREE.Group;
   obstacles: AABB[];
@@ -51,6 +58,8 @@ export interface HallBuild {
   shadowLight: THREE.SpotLight | null;
   /** Nombre de maillages par zone après fusion statique (diagnostic). */
   meshCounts: Record<string, number>;
+  /** Budget visuel par zone (Phase 22) : maillages, triangles, lumières, matériaux. */
+  visualStats: Record<string, VisualStats>;
   /** Temps de construction de la scène (ms). */
   timings: BuildTimings;
   /** Nombre de constructions de chaque salle (doit valoir 1 : cache). */

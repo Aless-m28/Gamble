@@ -244,12 +244,12 @@ export function createBoardTexture(options: {
   grad.addColorStop(1, 'rgba(0,0,0,0.35)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
-  // Lignes de balayage LED.
-  ctx.fillStyle = 'rgba(0,0,0,0.14)';
-  for (let y = 0; y < height; y += 4) ctx.fillRect(0, y, width, 1);
+  // Phase 22 : fond uni (plus de balayage LED ni de bruit visuel), filet épais discret.
   ctx.strokeStyle = accent;
-  ctx.lineWidth = Math.max(3, height * 0.015);
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = Math.max(6, height * 0.02);
   ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, width - ctx.lineWidth * 2, height - ctx.lineWidth * 2);
+  ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const titleSize = Math.floor(height * 0.15);
@@ -258,7 +258,7 @@ export function createBoardTexture(options: {
   const fit = Math.min(titleSize, Math.floor((titleSize * width * 0.86) / widest));
   ctx.font = `700 ${fit}px Georgia, serif`;
   ctx.shadowColor = accent;
-  ctx.shadowBlur = fit * 0.35;
+  ctx.shadowBlur = fit * 0.12;
   ctx.fillStyle = accent;
   ctx.fillText(options.title, width / 2, height * 0.19);
   ctx.shadowBlur = 0;
@@ -266,8 +266,8 @@ export function createBoardTexture(options: {
   const top = height * 0.34;
   const avail = height * 0.6;
   const lineH = Math.min(height * 0.15, avail / Math.max(1, lines.length));
-  const fs = Math.floor(lineH * 0.62);
-  ctx.font = `600 ${fs}px 'Segoe UI', Helvetica, Arial, sans-serif`;
+  const fs = Math.floor(lineH * 0.68);
+  ctx.font = `600 ${fs}px Georgia, 'Times New Roman', serif`;
   lines.forEach((line, i) => {
     const y = top + lineH * i + lineH * 0.42;
     ctx.fillStyle = i === (options.highlight ?? -1) ? '#ffffff' : '#cfe6ff';

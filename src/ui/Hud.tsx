@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { GAME_INFO } from '../config/settings';
 import { zoneName } from '../data/rooms';
 import { formatChips } from '../economy/walletStore';
@@ -12,9 +13,27 @@ export default function Hud() {
   const isTouch = useGameStore((s) => s.isTouch);
   const room = useGameStore((s) => s.room);
   const balance = useBankBalance();
+  // Phase 22 : le HUD s'efface quand le joueur ne fait rien, revient au moindre geste
+  // ou dès qu'une interaction est possible. Le centre reste toujours lisible.
+  const [quiet, setQuiet] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(() => {
+    const wake = () => {
+      setQuiet(false);
+      if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setQuiet(true), 3600);
+    };
+    wake();
+    const events: Array<keyof WindowEventMap> = ['keydown', 'mousemove', 'pointerdown', 'wheel', 'touchstart'];
+    for (const ev of events) window.addEventListener(ev, wake, { passive: true });
+    return () => {
+      for (const ev of events) window.removeEventListener(ev, wake);
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    };
+  }, []);
 
   return (
-    <div className="hud">
+    <div className={`hud${quiet && !prompt ? ' hud--quiet' : ''}`}>
       <div className="hud__top">
         <div className="hud__topleft">
           <div className="brand brand--small">
@@ -53,6 +72,7 @@ export default function Hud() {
       </div>
 
       {!isTouch && <div className="hud__crosshair" aria-hidden="true" />}
+
 
       {prompt && (
         <div className="hud__prompt" role="status">

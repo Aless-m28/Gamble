@@ -44,8 +44,8 @@ export class SceneKit {
   corridorLights: THREE.PointLight[] = [];
   /** Reflets au sol : affichés uniquement dans leur zone (économie de rendu). */
   reflectorsByZone: Array<{ zones: string[]; object: THREE.Object3D }> = [];
-  /** PointLights de la zone (activées uniquement quand la zone est visible). */
-  readonly lights: THREE.PointLight[] = [];
+  /** Lumières de la zone (points et projecteurs coniques, activées uniquement quand la zone est visible). */
+  readonly lights: Array<THREE.PointLight | THREE.SpotLight> = [];
   readonly lightBudget: number;
 
   constructor(options: KitOptions) {
@@ -208,7 +208,7 @@ export class SceneKit {
         background: opts.background ?? '#08060a',
         color: opts.color ?? '#ffd77a',
         subColor: opts.subColor ?? '#f2e2b8',
-        border: true,
+        border: opts.frame !== false,
       }),
     );
     const mat = this.track(
@@ -216,9 +216,9 @@ export class SceneKit {
         map: tex,
         emissiveMap: tex,
         emissive: 0xffffff,
-        emissiveIntensity: opts.emissive ?? 0.9,
-        roughness: 0.4,
-        metalness: 0.1,
+        emissiveIntensity: opts.emissive ?? 0.72,
+        roughness: 0.5,
+        metalness: 0.08,
       }),
     );
     this.plane(w, h, mat, pos[0], pos[1], pos[2], 0, rotY);
@@ -259,9 +259,9 @@ export class SceneKit {
         map: tex,
         emissiveMap: tex,
         emissive: 0xffffff,
-        emissiveIntensity: opts.emissive ?? 1.05,
-        roughness: 0.35,
-        metalness: 0.1,
+        emissiveIntensity: opts.emissive ?? 0.78,
+        roughness: 0.5,
+        metalness: 0.08,
       }),
     );
     this.plane(w, h, mat, pos[0], pos[1], pos[2], 0, rotY);
@@ -296,6 +296,40 @@ export class SceneKit {
     const light = new THREE.PointLight(color, intensity, distance, opts.decay ?? 1.8);
     light.position.set(x, y, z);
     this.root.add(light);
+    this.lights.push(light);
+    return light;
+  }
+
+  /**
+   * Projecteur conique doux (Phase 22) : lumière clé dirigée vers le sol, avec
+   * pénombre large pour des transitions douces et de vrais contrastes.
+   * Compte dans le même budget de 2 lumières par salle.
+   */
+  spotLight(
+    color: number,
+    intensity: number,
+    distance: number,
+    x: number,
+    y: number,
+    z: number,
+    targetX: number,
+    targetZ: number,
+    opts: { angle?: number; penumbra?: number; decay?: number } = {},
+  ): THREE.SpotLight | null {
+    if (this.lights.length >= this.lightBudget) return null;
+    const light = new THREE.SpotLight(
+      color,
+      intensity,
+      distance,
+      opts.angle ?? 0.62,
+      opts.penumbra ?? 0.86,
+      opts.decay ?? 1.7,
+    );
+    light.position.set(x, y, z);
+    light.target.position.set(targetX, 0, targetZ);
+    light.castShadow = false;
+    this.root.add(light);
+    this.root.add(light.target);
     this.lights.push(light);
     return light;
   }

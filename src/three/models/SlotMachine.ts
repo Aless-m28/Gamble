@@ -202,6 +202,29 @@ export class SlotMachine {
     const capGeo = new THREE.CircleGeometry(REEL_RADIUS * 0.99, 28);
     const ringGeo = new THREE.TorusGeometry(REEL_RADIUS * 0.99, 0.012, 10, 32);
     this.disposables.push(tileGeo, drumGeo, capGeo, ringGeo);
+    // Phase 22 : parties fixes de chaque rouleau fusionnées par matière.
+    // 1 maillage sombre (tambour + 2 flasques) + 1 maillage doré (2 anneaux)
+    // au lieu de 5 : -3 draw calls par rouleau, soit -117 par salle des machines.
+    const mergeParts = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry | null => {
+      const merged = parts.length > 0 ? mergeGeometries(parts, false) : null;
+      for (const p of parts) p.dispose();
+      if (merged) this.disposables.push(merged);
+      return merged;
+    };
+    const darkParts: THREE.BufferGeometry[] = [drumGeo.clone()];
+    const goldParts: THREE.BufferGeometry[] = [];
+    for (const sy of [-1, 1]) {
+      const cap = capGeo.clone();
+      cap.rotateX(sy === 1 ? -Math.PI / 2 : Math.PI / 2);
+      cap.translate(0, sy * (REEL_WIDTH / 2 - 0.002), 0);
+      darkParts.push(cap);
+      const ring = ringGeo.clone();
+      ring.rotateX(Math.PI / 2);
+      ring.translate(0, sy * (REEL_WIDTH / 2 - 0.004), 0);
+      goldParts.push(ring);
+    }
+    const darkReelGeo = mergeParts(darkParts);
+    const goldReelGeo = mergeParts(goldParts);
 
     for (let r = 0; r < 3; r++) {
       const strip = config.strips[r] ?? [];
@@ -217,18 +240,8 @@ export class SlotMachine {
       const spinner = new THREE.Group();
       axisGroup.add(spinner);
 
-      const drum = new THREE.Mesh(drumGeo, dark);
-      spinner.add(drum);
-      for (const sy of [-1, 1]) {
-        const cap = new THREE.Mesh(capGeo, dark);
-        cap.rotation.x = sy === 1 ? -Math.PI / 2 : Math.PI / 2;
-        cap.position.y = sy * (REEL_WIDTH / 2 - 0.002);
-        spinner.add(cap);
-        const ring = new THREE.Mesh(ringGeo, gold);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = sy * (REEL_WIDTH / 2 - 0.004);
-        spinner.add(ring);
-      }
+      if (darkReelGeo) spinner.add(new THREE.Mesh(darkReelGeo, dark));
+      if (goldReelGeo) spinner.add(new THREE.Mesh(goldReelGeo, gold));
       // Toutes les tuiles du rouleau sont fusionnées en un seul maillage :
       // leurs UV pointent vers la colonne du symbole dans l'atlas.
       const pieces: THREE.BufferGeometry[] = [];

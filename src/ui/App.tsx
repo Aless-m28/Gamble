@@ -168,6 +168,8 @@ export default function App() {
               buildTimings: () => instance.getBuildTimings(),
               roomDebug: (id: RoomId) => instance.getRoomDebug(id),
               roomBuildCounts: () => instance.getRoomBuildCounts(),
+              visualStats: () => instance.getVisualStats(),
+              renderStats: () => instance.getRenderStats(),
               camera: () => instance.getCameraState(),
               holdem: () => useHoldemStore.getState(),
               startHoldem: () => useHoldemStore.getState().start(),
@@ -276,6 +278,8 @@ export default function App() {
           <button type="button" className="btn btn--gold" onClick={() => usePolish.getState().leaveDemo()}>{L(lang, 'Passer en compte complet', 'Switch to full account')}</button>
         </div>
       )}
+
+      <div key={`${screen}-${room ?? 'none'}`} className="room-veil" aria-hidden="true" />
 
       <CasinoLifeTicker visible={!error && (screen === 'menu' || room === 'hall' || room === 'bar')} />
 

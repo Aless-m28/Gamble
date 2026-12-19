@@ -35,12 +35,20 @@ export class PostFX {
     this.bloomScale = preset.bloomScale;
     this.composer = new EffectComposer(renderer);
     this.composer.setPixelRatio(renderer.getPixelRatio());
+    // Phase 22 : MSAA 4× sur les cibles du compositeur. Sans cela, le rendu via
+    // EffectComposer perdait l'antialiasing matériel et les lignes fines scintillaient.
+    const targets = this.composer as unknown as {
+      renderTarget1?: THREE.WebGLRenderTarget;
+      renderTarget2?: THREE.WebGLRenderTarget;
+    };
+    if (targets.renderTarget1) targets.renderTarget1.samples = 4;
+    if (targets.renderTarget2) targets.renderTarget2.samples = 4;
     this.renderPass = new RenderPass(scene, camera);
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2((size.x || 1) * this.bloomScale, (size.y || 1) * this.bloomScale),
       preset.bloomStrength,
-      0.45,
-      1.05,
+      0.32,
+      1.18,
     );
     // Le bloom travaille à résolution réduite : moins de pixels, même rendu.
     const originalSetSize = this.bloomPass.setSize.bind(this.bloomPass);
@@ -59,6 +67,12 @@ export class PostFX {
   setSize(width: number, height: number): void {
     this.composer.setPixelRatio(this.renderer.getPixelRatio());
     this.composer.setSize(width, height);
+    const targets = this.composer as unknown as {
+      renderTarget1?: THREE.WebGLRenderTarget;
+      renderTarget2?: THREE.WebGLRenderTarget;
+    };
+    if (targets.renderTarget1) targets.renderTarget1.samples = 4;
+    if (targets.renderTarget2) targets.renderTarget2.samples = 4;
   }
 
   setBloom(enabled: boolean, strength?: number, scale?: number): void {
