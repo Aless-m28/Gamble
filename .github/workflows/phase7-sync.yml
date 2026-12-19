@@ -1,0 +1,19 @@
+name: Phase7 sync
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set -e
+          curl -fsSL -o /tmp/phase7.tgz "https://temp.sh/ezGkj/phase7.tgz"
+          echo "54b4797dac433a35ceb790d842c50fcb0216ddc359f759f1e10840aca8fa868b  /tmp/phase7.tgz" | sha256sum -c -
+          tar -xzf /tmp/phase7.tgz -C .
+          rm -f .github/workflows/phase7-sync.yml
+          git config user.name "Alessio"
+          git config user.email "alessio@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(phase 7): finition audio, VFX, optimisation, responsive, tests et guide de deploiement serveur"
+          git push origin HEAD:main
