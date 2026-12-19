@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { RoomDef } from '../../../data/rooms';
 import { playableKind, tablePromptLabel, type TableDef } from '../../../data/tables';
 import { createPlanter } from '../../models/Furniture';
-import { instantiateModel } from '../../assets/ModelLibrary';
+import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary';
 import type { SceneKit } from './kit';
 import { addP12Table, type P12RoomStyle } from './p12Decor';
 import { p12GameOf } from '../../../data/tables';
@@ -11,7 +11,7 @@ import { addCrapsTable, addFeltsTable, addFountain, addRouletteTable } from './p
 /** Statue dorée sur socle (décor). */
 export function addStatue(kit: SceneKit, x: number, z: number, rotY = 0, accent = '#d4a53a'): void {
   const g = kit.group(x, 0, z, rotY);
-  const glbStatue = instantiateModel('statue');
+  const glbStatue = instantiateVariant('statue', `${x},${z}`);
   if (glbStatue) {
     g.add(glbStatue);
     kit.obstacleAt(x, z, 0.55, 0.55);
@@ -38,7 +38,7 @@ export function addStatue(kit: SceneKit, x: number, z: number, rotY = 0, accent 
 
 /** Jardinière (réutilise le modèle du hall) + collision. */
 export function addPlanter(kit: SceneKit, x: number, z: number, seed = 1): void {
-  const glbPlanter = instantiateModel('planter');
+  const glbPlanter = instantiateVariant('planter', seed);
   if (glbPlanter) {
     glbPlanter.position.set(x, 0, z);
     glbPlanter.rotation.y = seed * 1.37;
@@ -91,7 +91,7 @@ export function addBench(kit: SceneKit, x: number, z: number, rotY: number, leng
 
 /** Suspension conique au-dessus d'une table (abat-jour + ampoule). */
 export function addPendant(kit: SceneKit, x: number, z: number, y: number, accentMat: THREE.Material, radius = 0.42): void {
-  const glbLamp = instantiateModel('pendant_lamp');
+  const glbLamp = instantiateVariant('pendant_lamp', `${x},${z}`);
   if (glbLamp) {
     glbLamp.scale.setScalar(radius / 0.42);
     glbLamp.position.set(x, y, z);
@@ -164,7 +164,7 @@ export function addStage(
 /** Stands et bornes des jeux Phase 4c (primitives légères, matériaux existants). */
 function addArcadeKiosk(kit: SceneKit, x: number, z: number, rotY: number, kind: string): void {
   if (kind === 'wheel') {
-    const glbWheel = instantiateModel('prize_wheel');
+    const glbWheel = instantiateVariant('prize_wheel', `${x},${z}`);
     if (glbWheel) {
       const g = kit.group(x, 0, z, rotY);
       g.add(glbWheel);

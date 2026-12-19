@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
-import { instantiateModel } from '../assets/ModelLibrary';
+import { instantiateVariant } from '../assets/ModelLibrary';
 
 interface ChandelierOptions {
   tiers?: number;
@@ -24,7 +24,7 @@ export function createChandelier(
   const disposables: Array<{ dispose(): void }> = [];
 
   // Modèle Blender (lustre à trois couronnes) mis à l'échelle du rayon demandé.
-  const glb = instantiateModel('chandelier');
+  const glb = instantiateVariant('chandelier', options.tiers ?? 3);
   if (glb) {
     glb.scale.setScalar(topRadius / 1.7);
     group.add(glb);

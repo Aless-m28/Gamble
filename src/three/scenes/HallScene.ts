@@ -261,8 +261,8 @@ class HallAssemblerImpl implements HallAssembler {
         if (tableGames.handlesRoulette(r.tableId)) continue;
         r.rotor.rotation.y += dt * r.speed * (i % 2 === 0 ? 1 : -1);
         const a = elapsed * (1.7 + i * 0.2);
-        r.ball.position.x = Math.cos(a) * 0.4;
-        r.ball.position.z = Math.sin(a) * 0.4;
+        const orbit = (r.radius ?? 0.56) * 0.9;
+        r.ball.position.set(Math.cos(a) * orbit, 0.24, Math.sin(a) * orbit);
       }
       tableGames.update(dt);
       // Animations propres aux salles (Phase 13 : roue astrale, rouleaux en cascade, dés du Kraken).

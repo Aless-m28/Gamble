@@ -8,7 +8,7 @@ import {
   createRouletteMatTexture,
   createRouletteWheelTexture,
 } from '../../materials/roomTextures';
-import { instantiateModel } from '../../assets/ModelLibrary';
+import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary';
 import { tableFelt3D } from '../../../games/social/social';
 import type { SceneKit } from './kit';
 import {
@@ -32,7 +32,7 @@ export function addFeltsTable(
   const g = kit.group(x, 0, z, rotY);
   if (tableId) g.userData.tableId = tableId;
   // Table complète fabriquée avec Blender (pied, feutre, bordure, chaises).
-  const glbTable = instantiateModel(`${kind}_table` as 'blackjack_table' | 'poker_table' | 'baccarat_table');
+  const glbTable = instantiateVariant(`${kind}_table` as 'blackjack_table' | 'poker_table' | 'baccarat_table', tableId ?? `${x},${z}`);
   if (glbTable) g.add(glbTable);
   const isPoker = kind === 'poker';
   const isBaccarat = kind === 'baccarat';
@@ -129,6 +129,25 @@ export function addFeltsTable(
   kit.obstacleAt(x, z + radius + 0.45, radius * 0.75, 0.35);
 }
 
+/**
+ * Récupère les nœuds animés de la roue (Wheel > Rotor, Ball) et les marque
+ * `dynamic` pour que `mergeStaticMeshes` ne les fusionne pas dans le décor :
+ * sans ce marquage, le rotor et la bille sont retirés de l'arbre et
+ * l'animation de la roulette devient invisible.
+ */
+export function rouletteWheelRefs(
+  glbRoulette: THREE.Object3D,
+  fallback: THREE.Group,
+): { wheel: THREE.Group; rotor: THREE.Object3D; ball: THREE.Object3D } {
+  const wheel = (glbRoulette.getObjectByName('Wheel') ?? fallback) as THREE.Group;
+  wheel.userData.dynamic = true;
+  const rotor = glbRoulette.getObjectByName('Rotor') ?? wheel;
+  const ball = glbRoulette.getObjectByName('Ball') ?? wheel;
+  rotor.userData.dynamic = true;
+  ball.userData.dynamic = true;
+  return { wheel, rotor, ball };
+}
+
 /** Table de roulette européenne avec roue et tapis 3D. */
 export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: number, big = false, tableId?: string): RouletteSpin {
   const g = kit.group(x, 0, z, rotY);
@@ -136,7 +155,7 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   const w = big ? 4.0 : 3.5;
   const d = big ? 2.5 : 2.2;
   // Table et roue fabriquées avec Blender : nœuds animés Wheel > Rotor, Ball.
-  const glbRoulette = instantiateModel('roulette_table');
+  const glbRoulette = instantiateVariant('roulette_table', tableId ?? `${x},${z}`);
   if (glbRoulette) {
     g.add(glbRoulette);
     const matTexG = kit.track(createRouletteMatTexture());
@@ -151,9 +170,7 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
     addChipStack(kit, g, -1.25, 0.912, 0.2, 4, 5);
     kit.obstacleAt(x, z, w / 2 + 0.08, d / 2 + 0.08);
     kit.obstacleAt(x, z + d / 2 + 0.38, w * 0.34, 0.32);
-    const wheel = (glbRoulette.getObjectByName('Wheel') ?? g) as THREE.Group;
-    const rotor = glbRoulette.getObjectByName('Rotor') ?? wheel;
-    const ball = glbRoulette.getObjectByName('Ball') ?? wheel;
+    const { wheel, rotor, ball } = rouletteWheelRefs(glbRoulette, g);
     return { rotor, ball, speed: big ? 1.4 : 1.0, tableId, group: g, wheel, radius: 0.56 };
   }
   // Piètement et caisse.
@@ -221,7 +238,7 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
   if (tableId) g.userData.tableId = tableId;
   const w = 4.4;
   const d = 2.0;
-  const glbCraps = instantiateModel('craps_table');
+  const glbCraps = instantiateVariant('craps_table', tableId ?? `${x},${z}`);
   if (glbCraps) {
     g.add(glbCraps);
     const matTexC = kit.track(createCrapsMatTexture());

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createCardTexture } from '../../materials/roomTextures';
-import { instantiateModel, tintCharacter } from '../../assets/ModelLibrary';
+import { instantiateModel, instantiateVariant, tintCharacter } from '../../assets/ModelLibrary';
 import type { SceneKit } from './kit';
 
 /** Roue de roulette animée (retournée aux salles pour l'animation). */
@@ -87,7 +87,7 @@ export function addChair(
 
 /** Tabouret de bar. */
 export function addStool(kit: SceneKit, parent: THREE.Object3D, x: number, z: number, seatMat?: THREE.Material): void {
-  const glbStool = instantiateModel('bar_stool');
+  const glbStool = instantiateVariant('bar_stool', `${Math.round(x * 10)},${Math.round(z * 10)}`);
   if (glbStool) {
     glbStool.position.set(x, 0, z);
     glbStool.rotation.y = (x * 1.7 + z * 0.9) % 6.28;

@@ -15,7 +15,7 @@ import numpy as np
 
 import common
 
-TEX_DIR = "/tmp/royale_blender_tex"
+TEX_DIR = f"/tmp/royale_blender_tex_{os.getuid()}"
 
 
 def _fbm(size: int, seed: int, octaves: int = 5, base: int = 4) -> np.ndarray:
@@ -52,7 +52,7 @@ def _fbm(size: int, seed: int, octaves: int = 5, base: int = 4) -> np.ndarray:
 def _save(name: str, arr: np.ndarray) -> str:
     """Enregistre un tableau (h, w, 3) sRGB 0..1 en PNG via Blender."""
     os.makedirs(TEX_DIR, exist_ok=True)
-    path = os.path.join(TEX_DIR, f"{name}.png")
+    path = os.path.join(TEX_DIR, f"{name}.jpg")
     h, w, _ = arr.shape
     rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:, :, :3] = np.clip(arr, 0.0, 1.0)
@@ -62,7 +62,12 @@ def _save(name: str, arr: np.ndarray) -> str:
     img = bpy.data.images.new(name, width=w, height=h, alpha=False)
     img.pixels.foreach_set(rgba.ravel())
     img.filepath_raw = path
-    img.file_format = "PNG"
+    img.file_format = "JPEG"
+    try:
+        bpy.context.scene.render.image_settings.file_format = "JPEG"
+        bpy.context.scene.render.image_settings.quality = 88
+    except Exception:
+        pass
     img.save()
     bpy.data.images.remove(img)
     common.IMAGES[name] = path

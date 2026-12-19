@@ -402,15 +402,315 @@ def build_reception_desk():
     c.export("reception_desk", "public/models", uv=True)
 
 
+def _extra_mats():
+    c.material("bronze", "#8a5a2c", metallic=0.95, roughness=0.32)
+    c.material("silver", "#c9d2de", metallic=1.0, roughness=0.16)
+    c.material("emerald", "#0f5a3a", metallic=0.15, roughness=0.35, coat=0.7)
+    c.material("shade_emerald", "#145a3c", metallic=0.35, roughness=0.38, coat=0.4)
+    c.material("shade_cream", "#e8dcc0", metallic=0.1, roughness=0.6)
+    c.material("rust", "#4a2c18", metallic=0.3, roughness=0.6, tex="wood")
+    c.material("wall_wood", "#5a3418", metallic=0.0, roughness=0.5, tex="wood")
+    c.material("wall_wood_dark", "#2e180c", metallic=0.0, roughness=0.6, tex="wood")
+    c.material("poster_red", "#8a1424", roughness=0.6)
+    c.material("poster_cream", "#efe3c8", roughness=0.7)
+    c.material("poster_blue", "#163a6a", roughness=0.6)
+    c.material("poster_gold", "#c99a3a", metallic=0.8, roughness=0.25)
+    c.material("poster_ink", "#1a1210", roughness=0.7)
+    c.material("flower", "#c93a5a", roughness=0.65)
+
+
+def build_chandelier_b():
+    """Variante de lustre : fer forgé et bronze à deux couronnes, chaîne de maillons, ampoules nues."""
+    c.reset()
+    root = c.root("chandelier_b")
+    _mats()
+    _extra_mats()
+    metal, metal2 = "bronze", "silver"
+    # Rosace de plafond et chaîne à maillons alternés.
+    c.lathe("rosace", [(0.0, 3.22), (0.3, 3.2), (0.34, 3.12), (0.2, 3.06), (0.0, 3.04)], metal, parent=root, segments=22)
+    c.torus("rosace_or", 0.3, 0.022, metal2, loc=(0, 0, 3.16), parent=root, major_segments=22, minor_segments=5)
+    for k in range(7):
+        c.torus(f"chaine_{k}", 0.065, 0.017, metal, loc=(0, 0, 2.95 - k * 0.085), rot=(math.pi / 2 if k % 2 else 0, 0, 0), parent=root, major_segments=14, minor_segments=5)
+    c.lathe("tige", [(0.0, 0.3), (0.07, 0.34), (0.035, 0.6), (0.05, 1.4), (0.03, 2.3), (0.09, 2.48), (0.06, 2.56), (0.0, 2.6)], metal, parent=root, segments=14)
+    c.lathe("pointe", [(0.0, 0.24), (0.08, 0.3), (0.16, 0.1), (0.12, 0.0), (0.13, -0.2), (0.07, -0.4), (0.0, -0.48)], metal, parent=root, segments=16, subsurf=1)
+    c.sphere("pendentif", 0.09, "crystal", loc=(0, 0, -0.55), parent=root, segments=10, rings=6, scale=(1, 1, 1.5))
+    for t, (radius, z, nb) in enumerate(((1.55, 0.9, 10), (0.95, 0.15, 7))):
+        c.torus(f"couronne_{t}", radius, 0.035, metal, loc=(0, 0, z), parent=root, major_segments=32, minor_segments=6)
+        c.torus(f"couronne_fil_{t}", radius, 0.012, metal2, loc=(0, 0, z - 0.045), parent=root, major_segments=28, minor_segments=4)
+        for s in range(nb):
+            a = (s / nb) * math.tau + t * 0.3
+            cx, cy = math.cos(a) * radius, math.sin(a) * radius
+            # Bras en S (tube) depuis la tige jusqu'à la coupelle.
+            c.tube(f"bras_{t}_{s}", [(math.cos(a) * 0.09, math.sin(a) * 0.09, z + 0.34 - t * 0.2), (math.cos(a) * radius * 0.55, math.sin(a) * radius * 0.55, z + 0.22 - t * 0.1), (cx, cy, z + 0.06)], 0.022, metal, parent=root, segments=6)
+            c.lathe(f"coupelle_{t}_{s}", [(0.0, 0.0), (0.085, 0.0), (0.1, 0.035), (0.04, 0.06), (0.0, 0.07)], metal2, loc=(cx, cy, z + 0.06), parent=root, segments=12)
+            c.cylinder(f"douille_{t}_{s}", 0.03, 0.035, 0.09, metal, loc=(cx, cy, z + 0.16), parent=root, segments=10)
+            c.sphere(f"ampoule_{t}_{s}", 0.07, "warm_glow", loc=(cx, cy, z + 0.28), parent=root, segments=10, rings=6, scale=(1, 1, 1.3))
+            c.torus(f"goutte_{t}_{s}", 0.035, 0.012, "crystal", loc=(cx, cy, z - 0.12), parent=root, major_segments=10, minor_segments=4)
+            c.sphere(f"goutte_bas_{t}_{s}", 0.045, "crystal", loc=(cx, cy, z - 0.24), parent=root, segments=6, rings=4, scale=(0.8, 0.8, 1.8))
+    c.sphere("coupelle", 0.24, "crystal", loc=(0, 0, -0.85), parent=root, segments=16, rings=10, scale=(1, 1, 0.8))
+    c.export("chandelier_b", "public/models", uv=False)
+
+
+def build_statue_b():
+    """Variante de statue : femme voilée en bronze sur socle de marbre blanc, portant une balance."""
+    c.reset()
+    root = c.root("statue_b")
+    _mats()
+    _extra_mats()
+    c.box("socle_bas", (1.0, 1.0, 0.14), "marble_white", loc=(0, 0, 0.07), parent=root, bevel=0.03, bevel_segments=3)
+    c.box("socle", (0.82, 0.82, 0.6), "marble_white", loc=(0, 0, 0.44), parent=root, bevel=0.04, bevel_segments=3)
+    c.box("socle_plaque", (0.84, 0.84, 0.06), "gold", loc=(0, 0, 0.77), parent=root, bevel=0.02, bevel_segments=2)
+    c.box("plaque", (0.46, 0.03, 0.18), "bronze", loc=(0, 0.42, 0.44), parent=root, bevel=0.02)
+    # Robe longue en bronze (lathe) et plis ondulés.
+    c.lathe("robe", [(0.0, 0.8), (0.4, 0.8), (0.37, 0.92), (0.28, 1.25), (0.22, 1.55), (0.17, 1.74), (0.0, 1.74)], "bronze", parent=root, segments=24, subsurf=1)
+    for k in range(8):
+        a = (k / 8) * math.tau
+        c.tube(f"pli_{k}", [(math.cos(a) * 0.36, math.sin(a) * 0.36, 0.84), (math.cos(a + 0.2) * 0.24, math.sin(a + 0.2) * 0.24, 1.3), (math.cos(a + 0.35) * 0.17, math.sin(a + 0.35) * 0.17, 1.66)], 0.024, "bronze", parent=root, segments=6)
+    c.torus("ceinture", 0.19, 0.032, "gold", loc=(0, 0, 1.68), parent=root, major_segments=22, minor_segments=6)
+    c.sphere("buste", 0.2, "bronze", loc=(0, 0, 1.84), parent=root, segments=20, rings=12, scale=(1.15, 0.8, 1.05))
+    c.sphere("voile", 0.21, "bronze", loc=(0, -0.05, 2.05), parent=root, segments=20, rings=12, scale=(1, 0.9, 1.25))
+    c.sphere("tete", 0.14, "bronze", loc=(0, 0.02, 2.16), parent=root, segments=18, rings=10, scale=(0.95, 1, 1.12))
+    c.torus("diademe", 0.15, 0.022, "gold", loc=(0, 0, 2.24), rot=(0.15, 0, 0), parent=root, major_segments=20, minor_segments=5)
+    c.sphere("diademe_gemme", 0.045, "crystal", loc=(0, 0.15, 2.34), parent=root, segments=10, rings=6)
+    # Bras gauche levé tenant la balance.
+    c.tube("bras_g", [(-0.2, 0, 1.94), (-0.36, -0.02, 2.14), (-0.46, -0.05, 2.42)], 0.05, "bronze", parent=root, segments=8)
+    c.sphere("main_g", 0.06, "bronze", loc=(-0.48, -0.05, 2.48), parent=root, segments=12, rings=8)
+    c.tube("balance_fléau", [(-0.82, -0.05, 2.5), (-0.48, -0.05, 2.56), (-0.14, -0.05, 2.5)], 0.022, "gold", parent=root, segments=8)
+    for k, bx in enumerate((-0.82, -0.14)):
+        c.tube(f"balance_ch_{k}", [(bx, -0.05, 2.5), (bx - 0.1, -0.05, 2.24), (bx + 0.1, -0.05, 2.24)], 0.012, "gold", parent=root, segments=6)
+        c.lathe(f"balance_plateau_{k}", [(0.0, 0.0), (0.13, 0.02), (0.16, 0.06), (0.15, 0.065), (0.0, 0.03)], "gold_bright", loc=(bx, -0.05, 2.2), parent=root, segments=16)
+    # Bras droit tendant un rameau.
+    c.tube("bras_d", [(0.2, 0, 1.94), (0.38, -0.04, 1.88), (0.5, -0.12, 1.86)], 0.05, "bronze", parent=root, segments=8)
+    c.sphere("main_d", 0.06, "bronze", loc=(0.54, -0.14, 1.86), parent=root, segments=12, rings=8)
+    for k in range(6):
+        a = -0.5 + k * 0.38
+        c.sphere(f"feuille_{k}", 0.055, "gold", loc=(0.58 + math.cos(a) * 0.1, -0.14 + math.sin(a) * 0.05, 1.9 + k * 0.065), parent=root, segments=8, rings=6, scale=(1.6, 0.6, 0.7))
+    c.export("statue_b", "public/models", uv=False)
+
+
+def build_pendant_lamp_b():
+    """Variante de suspension : dôme émeraude, chaîne à maillons, perles de cristal et rosace."""
+    c.reset()
+    root = c.root("pendant_lamp_b")
+    _mats()
+    _extra_mats()
+    c.lathe("rosace", [(0.0, 3.6), (0.16, 3.58), (0.18, 3.52), (0.08, 3.46), (0.0, 3.44)], "bronze", parent=root, segments=18)
+    c.torus("rosace_or", 0.15, 0.018, "gold", loc=(0, 0, 3.56), parent=root, major_segments=18, minor_segments=5)
+    for k in range(9):
+        c.torus(f"chaine_{k}", 0.045, 0.012, "bronze", loc=(0, 0, 3.36 - k * 0.075), rot=(math.pi / 2 if k % 2 else 0, 0, 0), parent=root, major_segments=12, minor_segments=4)
+    c.cylinder("tige", 0.011, 0.011, 2.4, "dark_metal", loc=(0, 0, 3.4 - 1.2), parent=root, segments=8)
+    c.lathe("douille", [(0.0, 0.2), (0.07, 0.22), (0.055, 0.3), (0.04, 0.36), (0.0, 0.38)], "gold", parent=root, segments=14)
+    # Dôme émeraude + liseré doré + bord godronné.
+    c.lathe("abat_jour", [(0.05, 0.3), (0.14, 0.26), (0.34, 0.06), (0.46, -0.16), (0.48, -0.22), (0.44, -0.2), (0.32, 0.02), (0.12, 0.2), (0.05, 0.24)], "shade_emerald", parent=root, segments=26, bevel=0.01, subsurf=1)
+    c.torus("abat_jour_or", 0.47, 0.022, "gold", loc=(0, 0, -0.21), parent=root, major_segments=26, minor_segments=6)
+    c.torus("abat_jour_haut", 0.13, 0.016, "gold", loc=(0, 0, 0.255), parent=root, major_segments=18, minor_segments=5)
+    c.sphere("ampoule", 0.11, "lamp_glow", loc=(0, 0, -0.1), parent=root, segments=14, rings=8, scale=(1, 1, 1.2))
+    c.sphere("diffuseur", 0.07, "warm_glow", loc=(0, 0, -0.22), parent=root, segments=10, rings=6)
+    for k in range(6):
+        a = k * math.tau / 6
+        c.sphere(f"perle_{k}", 0.035, "crystal", loc=(math.cos(a) * 0.42, math.sin(a) * 0.42, -0.32), parent=root, segments=6, rings=4, scale=(0.8, 0.8, 1.8))
+        c.tube(f"perle_fil_{k}", [(math.cos(a) * 0.44, math.sin(a) * 0.44, -0.2), (math.cos(a) * 0.42, math.sin(a) * 0.42, -0.28)], 0.007, "gold", parent=root, segments=5)
+    c.lathe("pointe", [(0.0, -0.28), (0.04, -0.32), (0.055, -0.4), (0.02, -0.48), (0.0, -0.5)], "gold_bright", parent=root, segments=12)
+    c.export("pendant_lamp_b", "public/models", uv=False)
+
+
+def build_column_b():
+    """Variante de colonne : marbre blanc, base et chapiteau dorés, fût lisse à bagues."""
+    c.reset()
+    root = c.root("column_b")
+    _mats()
+    _extra_mats()
+    c.box("base", (1.0, 1.0, 0.22), "marble_white", loc=(0, 0, 0.11), parent=root, bevel=0.05, bevel_segments=3)
+    c.lathe("base_moulure", [(0.34, 0.22), (0.5, 0.26), (0.54, 0.4), (0.45, 0.46), (0.41, 0.5)], "gold", parent=root, segments=22, bevel=0.012)
+    c.lathe("fut", [(0.41, 0.5), (0.4, 1.2), (0.37, 2.5), (0.35, 3.8), (0.36, 4.3), (0.44, 4.4)], "marble_white", parent=root, segments=24, subsurf=1)
+    for z, r in ((0.62, 0.42), (2.3, 0.385), (4.22, 0.4)):
+        c.torus(f"bague_{z}", r, 0.035, "gold", loc=(0, 0, z), parent=root, major_segments=24, minor_segments=6)
+    c.lathe("chapiteau", [(0.36, 4.4), (0.46, 4.52), (0.6, 4.7), (0.68, 4.84), (0.68, 4.94)], "gold", parent=root, segments=22, bevel=0.018, subsurf=1)
+    for sx in (-1, 1):
+        c.torus(f"volute_{sx}", 0.12, 0.035, "gold_bright", loc=(sx * 0.58, -0.32, 4.82), rot=(math.pi / 2, 0, 0), parent=root, major_segments=18, minor_segments=6)
+    c.box("abaque", (1.0, 1.0, 0.12), "marble_white", loc=(0, 0, 4.98), parent=root, bevel=0.03, bevel_segments=3)
+    c.box("abaque_or", (0.94, 0.94, 0.025), "gold", loc=(0, 0, 5.05), parent=root, bevel=0.012)
+    c.export("column_b", "public/models", uv=False)
+
+
+def build_planter_b():
+    """Variante de jardinière : bac de marbre blanc mouluré, topiaire à trois sphères et fleurs."""
+    c.reset()
+    root = c.root("planter_b")
+    _mats()
+    _extra_mats()
+    c.lathe("bac", [(0.0, 0.0), (0.48, 0.0), (0.52, 0.06), (0.5, 0.16), (0.44, 0.56), (0.56, 0.6), (0.58, 0.68), (0.5, 0.72), (0.0, 0.72)], "marble_white", parent=root, segments=8, smooth=False, bevel=0.03)
+    c.torus("bac_or", 0.55, 0.028, "gold", loc=(0, 0, 0.64), parent=root, rot=(0, 0, math.pi / 8), major_segments=8, minor_segments=6, smooth=False)
+    c.cylinder("terre", 0.46, 0.46, 0.04, "soil", loc=(0, 0, 0.72), parent=root, segments=16, smooth=False)
+    c.tube("tronc", [(0, 0, 0.72), (0.03, 0.02, 1.2), (-0.02, 0.03, 1.65)], 0.06, "wood_dark", parent=root, segments=8)
+    for k, (r, z) in enumerate(((0.3, 1.42), (0.22, 1.86), (0.13, 2.2))):
+        c.sphere(f"boucle_{k}", r, "foliage" if k % 2 == 0 else "foliage_dark", loc=(0, 0, z), parent=root, segments=14, rings=9)
+    for k in range(8):
+        a = k * math.tau / 8 + 0.2
+        c.sphere(f"fleur_{k}", 0.05, "flower", loc=(math.cos(a) * 0.29, math.sin(a) * 0.29, 1.46 + (k % 2) * 0.08), parent=root, segments=8, rings=6)
+        c.sphere(f"fleur_coeur_{k}", 0.025, "gold_bright", loc=(math.cos(a) * 0.33, math.sin(a) * 0.33, 1.48 + (k % 2) * 0.08), parent=root, segments=6, rings=4)
+    for k in range(4):
+        a = k * math.pi / 2 + 0.6
+        c.tube(f"liane_{k}", [(math.cos(a) * 0.1, math.sin(a) * 0.1, 1.7), (math.cos(a) * 0.3, math.sin(a) * 0.3, 1.3), (math.cos(a) * 0.42, math.sin(a) * 0.42, 0.76)], 0.022, "foliage_dark", parent=root, segments=6)
+    c.export("planter_b", "public/models", uv=True)
+
+
+def _wall_mats():
+    _mats()
+    _extra_mats()
+
+
+def build_wall_panel_a():
+    """Panneau mural mouluré (2,0 × 1,1 × ~0,1 m), origine bas-centre, face avant -Y."""
+    c.reset()
+    root = c.root("wall_panel_a")
+    _wall_mats()
+    for sx in (-1, 1):
+        c.box(f"montant_{sx}", (0.11, 0.08, 1.1), "wall_wood_dark", loc=(sx * 0.945, 0, 0.55), parent=root, bevel=0.02, bevel_segments=2)
+    for z in (0.055, 1.045):
+        c.box(f"traverse_{z}", (2.0, 0.08, 0.11), "wall_wood_dark", loc=(0, 0, z), parent=root, bevel=0.02, bevel_segments=2)
+    c.box("fond", (1.8, 0.035, 0.9), "wall_wood", loc=(0, -0.02, 0.55), parent=root, bevel=0.01)
+    c.box("champ", (1.56, 0.045, 0.66), "wall_wood", loc=(0, -0.045, 0.55), parent=root, bevel=0.035, bevel_segments=3, smooth=True)
+    for sy, z in ((-0.072, 0.9), (-0.072, 0.2)):
+        c.box("filet", (1.42, 0.015, 0.025), "gold", loc=(0, sy, z), parent=root, bevel=0.006)
+    for sx in (-1, 1):
+        c.box("filet_v", (0.025, 0.015, 0.68), "gold", loc=(sx * 0.72, -0.072, 0.55), parent=root, bevel=0.006)
+    c.torus("rosace", 0.16, 0.02, "gold", loc=(0, -0.08, 0.55), rot=(math.pi / 2, 0, 0), parent=root, major_segments=20, minor_segments=5)
+    c.sphere("rosace_coeur", 0.07, "gold_bright", loc=(0, -0.085, 0.55), parent=root, segments=10, rings=6, scale=(1, 0.4, 1))
+    c.export("wall_panel_a", "public/models", uv=False)
+
+
+def build_wall_panel_b():
+    """Variante de panneau mural : deux champs verticaux, moulures dorées, style haussmannien."""
+    c.reset()
+    root = c.root("wall_panel_b")
+    _wall_mats()
+    c.box("fond", (2.0, 0.05, 1.1), "wall_wood_dark", loc=(0, 0, 0.55), parent=root, bevel=0.02, bevel_segments=2)
+    for sx in (-1, 1):
+        x = sx * 0.48
+        c.box(f"champ_{sx}", (0.74, 0.06, 0.82), "wall_wood", loc=(x, -0.035, 0.55), parent=root, bevel=0.035, bevel_segments=3, smooth=True)
+        c.box(f"champ_interieur_{sx}", (0.58, 0.03, 0.64), "wall_wood_dark", loc=(x, -0.075, 0.55), parent=root, bevel=0.02, bevel_segments=2)
+        c.box(f"champ_filet_h_{sx}", (0.62, 0.018, 0.025), "gold", loc=(x, -0.095, 0.89), parent=root, bevel=0.006)
+        c.box(f"champ_filet_b_{sx}", (0.62, 0.018, 0.025), "gold", loc=(x, -0.095, 0.21), parent=root, bevel=0.006)
+        c.box(f"champ_filet_v_{sx}", (0.025, 0.018, 0.68), "gold", loc=(x + 0.29, -0.095, 0.55), parent=root, bevel=0.006)
+    c.box("moulure_centre", (0.07, 0.09, 1.04), "wall_wood_dark", loc=(0, -0.03, 0.55), parent=root, bevel=0.025, bevel_segments=2)
+    c.torus("medaillon", 0.1, 0.018, "gold", loc=(0, -0.09, 0.55), rot=(math.pi / 2, 0, 0), parent=root, major_segments=18, minor_segments=5)
+    for z in (0.06, 1.04):
+        c.box(f"corniche_{z}", (2.0, 0.1, 0.08), "gold", loc=(0, -0.02, z), parent=root, bevel=0.02, bevel_segments=2)
+    c.export("wall_panel_b", "public/models", uv=False)
+
+
+def build_wall_panel_c():
+    """Variante de panneau mural : cadre chantourné en losange, bois clair et perles dorées."""
+    c.reset()
+    root = c.root("wall_panel_c")
+    _wall_mats()
+    c.box("fond", (2.0, 0.045, 1.1), "wall_wood", loc=(0, 0, 0.55), parent=root, bevel=0.018, bevel_segments=2)
+    for z in (0.05, 1.05):
+        c.box(f"traverse_{z}", (2.0, 0.07, 0.09), "wall_wood_dark", loc=(0, -0.015, z), parent=root, bevel=0.02, bevel_segments=2)
+    c.prism("losange", [(0.0, 0.36), (0.52, 0.0), (0.0, -0.36), (-0.52, 0.0)], 0.05, "wall_wood_dark", loc=(0, -0.05, 0.55), rot=(math.radians(90), 0, 0), parent=root, bevel=0.022, bevel_segments=2)
+    c.prism("losange_champ", [(0.0, 0.28), (0.4, 0.0), (0.0, -0.28), (-0.4, 0.0)], 0.03, "wall_wood", loc=(0, -0.08, 0.55), rot=(math.radians(90), 0, 0), parent=root, bevel=0.018, bevel_segments=2)
+    for i, (tx, tz) in enumerate(((0.68, 0.55), (-0.68, 0.55), (0.68, 0.26), (-0.68, 0.26), (0.68, 0.84), (-0.68, 0.84))):
+        c.torus(f"perle_{i}", 0.075, 0.016, "gold", loc=(tx, -0.03, tz), rot=(math.pi / 2, 0, 0), parent=root, major_segments=16, minor_segments=5)
+    c.sphere("bouton_centre", 0.085, "gold_bright", loc=(0, -0.1, 0.55), parent=root, segments=12, rings=8, scale=(1, 0.45, 1))
+    c.export("wall_panel_c", "public/models", uv=False)
+
+
+def _poster(suffix, bg, accent, title, subtitle, variant):
+    c.reset()
+    root = c.root(f"wall_poster{suffix}")
+    _wall_mats()
+    c.box("cadre", (0.7, 0.05, 1.0), "gold", loc=(0, 0, 0.5), parent=root, bevel=0.025, bevel_segments=3)
+    c.box("cadre_int", (0.62, 0.06, 0.92), "wall_wood_dark", loc=(0, -0.01, 0.5), parent=root, bevel=0.012)
+    c.box("affiche", (0.56, 0.02, 0.86), bg, loc=(0, -0.045, 0.5), parent=root, bevel=0.004)
+    c.box("bandeau", (0.56, 0.022, 0.2), accent, loc=(0, -0.05, 0.14), parent=root, bevel=0.004)
+    c.text_mesh("titre", title, "poster_cream", 0.105, loc=(0, -0.06, 0.66), parent=root, extrude=0.008)
+    c.text_mesh("sous_titre", subtitle, accent, 0.07, loc=(0, -0.06, 0.52), parent=root, extrude=0.006)
+    if variant == 0:
+        # Cartes à jouer en éventail.
+        for k in range(3):
+            a = -0.45 + k * 0.45
+            c.box(f"carte_{k}", (0.14, 0.012, 0.2), "poster_cream", loc=(math.sin(a) * 0.08, -0.062, 0.32), rot=(0, a, 0), parent=root, bevel=0.012, bevel_segments=2)
+            c.sphere(f"carte_pip_{k}", 0.03, "poster_red" if k != 1 else "poster_ink", loc=(math.sin(a) * 0.08, -0.07, 0.32), parent=root, segments=8, rings=6, scale=(1, 0.35, 1))
+    elif variant == 1:
+        # Roue de la fortune stylisée.
+        c.torus("roue", 0.14, 0.02, "poster_gold", loc=(0, -0.06, 0.3), rot=(math.pi / 2, 0, 0), parent=root, major_segments=24, minor_segments=5)
+        for k in range(8):
+            a = k * math.pi / 4
+            c.box(f"roue_rayon_{k}", (0.025, 0.015, 0.26), "poster_gold", loc=(0, -0.065, 0.3), rot=(0, a, 0), parent=root)
+        c.sphere("roue_moyeu", 0.045, "poster_red", loc=(0, -0.075, 0.3), parent=root, segments=10, rings=6, scale=(1, 0.4, 1))
+    else:
+        # Étoiles et as de pique.
+        for k, (sx, sz, sc) in enumerate(((-0.16, 0.3, 0.08), (0.16, 0.34, 0.06), (0.0, 0.24, 0.1))):
+            c.prism(f"etoile_{k}", [(0, 0.5), (0.15, 0.15), (0.5, 0.1), (0.22, -0.12), (0.3, -0.5), (0, -0.28), (-0.3, -0.5), (-0.22, -0.12), (-0.5, 0.1), (-0.15, 0.15)], sc, "poster_gold", loc=(sx, -0.062, sz), rot=(math.radians(90), 0, 0), parent=root)
+        c.prism("pique", [(0.0, 0.18), (0.12, 0.0), (0.0, -0.06), (0.04, -0.14), (-0.04, -0.14), (0.0, -0.06), (-0.12, 0.0)], 0.014, "poster_ink", loc=(0.16, -0.07, 0.38), rot=(math.radians(90), 0, 0), parent=root)
+    for sx in (-1, 1):
+        for sz in (0.06, 0.94):
+            c.sphere(f"clou_{sx}_{sz}", 0.022, "gold_bright", loc=(sx * 0.32, -0.04, sz), parent=root, segments=8, rings=6)
+    c.export(f"wall_poster{suffix}", "public/models", uv=False)
+
+
+def build_wall_poster_a():
+    _poster("_a", "poster_red", "poster_gold", "ROYALE", "CASINO", 0)
+
+
+def build_wall_poster_b():
+    _poster("_b", "poster_blue", "poster_gold", "JACKPOT", "NIGHTS", 1)
+
+
+def build_wall_poster_c():
+    _poster("_c", "poster_ink", "poster_cream", "LUCKY", "777", 2)
+
+
+def build_molding_crown():
+    """Moulure de corniche (2,0 m le long de X, origine extrémité gauche / bas, face -Y)."""
+    c.reset()
+    root = c.root("molding_crown")
+    _wall_mats()
+    c.box("fond", (2.0, 0.06, 0.1), "wall_wood_dark", loc=(1.0, 0, 0.05), parent=root, bevel=0.015, bevel_segments=2)
+    c.box("cove", (2.0, 0.11, 0.07), "wall_wood_dark", loc=(1.0, -0.035, 0.11), parent=root, bevel=0.045, bevel_segments=3, smooth=True)
+    c.box("corniche", (2.0, 0.16, 0.045), "wall_wood", loc=(1.0, -0.055, 0.175), parent=root, bevel=0.02, bevel_segments=2)
+    c.tube("filet_or", [(0, -0.085, 0.085), (2.0, -0.085, 0.085)], 0.014, "gold", parent=root, segments=6)
+    c.box("denture", (2.0, 0.035, 0.03), "gold", loc=(1.0, -0.09, 0.025), parent=root, bevel=0.012)
+    c.export("molding_crown", "public/models", uv=False)
+
+
+def build_baseboard():
+    """Plinthe (2,0 m le long de X, 0,18 m de haut, origine extrémité gauche / bas, face -Y)."""
+    c.reset()
+    root = c.root("baseboard")
+    _wall_mats()
+    c.box("plinthe", (2.0, 0.045, 0.17), "wall_wood_dark", loc=(1.0, 0, 0.085), parent=root, bevel=0.018, bevel_segments=3)
+    c.box("champ", (1.9, 0.02, 0.1), "wall_wood", loc=(1.0, -0.03, 0.085), parent=root, bevel=0.02, bevel_segments=2, smooth=True)
+    c.box("chapeau", (2.0, 0.065, 0.03), "wall_wood", loc=(1.0, -0.01, 0.175), parent=root, bevel=0.015, bevel_segments=2)
+    c.box("quart_de_rond", (2.0, 0.04, 0.03), "wall_wood_dark", loc=(1.0, -0.03, 0.025), parent=root, bevel=0.02, bevel_segments=3, smooth=True)
+    for x in (0.05, 1.95):
+        c.sphere(f"clou_{x}", 0.016, "gold", loc=(x, -0.025, 0.14), parent=root, segments=6, rings=4)
+    c.export("baseboard", "public/models", uv=False)
+
+
 def build_all():
     build_chandelier()
+    build_chandelier_b()
     build_statue()
+    build_statue_b()
     build_fountain()
     build_vitrine()
     build_planter()
+    build_planter_b()
     build_column()
+    build_column_b()
     build_entrance_arch()
     build_sofa()
     build_armchair()
     build_pendant_lamp()
+    build_pendant_lamp_b()
     build_reception_desk()
+    build_wall_panel_a()
+    build_wall_panel_b()
+    build_wall_panel_c()
+    build_wall_poster_a()
+    build_wall_poster_b()
+    build_wall_poster_c()
+    build_molding_crown()
+    build_baseboard()

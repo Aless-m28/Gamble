@@ -188,7 +188,9 @@ def _finish(
     if bevel > 0.0:
         mod = obj.modifiers.new("Biseau", "BEVEL")
         mod.width = bevel
-        mod.segments = bevel_segments
+        # Un seul segment suffit pour un chanfrein lisible tout en gardant le
+        # budget de triangles et le poids des GLB sous contrôle (Phase 17).
+        mod.segments = 1 if bevel_segments > 1 else max(1, bevel_segments)
         mod.limit_method = "ANGLE"
         mod.angle_limit = math.radians(40)
         mod.harden_normals = False
@@ -479,6 +481,46 @@ def tube(
     return objs
 
 
+def noise(obj, strength: float = 0.01, size: float = 0.25, seed: int = 1):
+    """Ajoute un modificateur Displace (texture Clouds procédurale, sans image)
+    pour donner un léger relief organique (bois, tissu, pierre, métal martelé).
+    Le modificateur est appliqué à l'export (export_apply=True)."""
+    if obj is None or strength <= 0.0:
+        return obj
+    tex = bpy.data.textures.new(f"{obj.name}_clouds_{seed}", "CLOUDS")
+    tex.noise_scale = max(0.01, size)
+    tex.noise_depth = 2
+    mod = obj.modifiers.new("Bruit", "DISPLACE")
+    mod.texture = tex
+    mod.texture_coords = "GLOBAL"
+    mod.strength = strength
+    mod.mid_level = 0.5
+    return obj
+
+
+def weighted_normals(obj, keep_sharp: bool = True):
+    """Ajoute un modificateur WeightedNormal (normales par face plus propres
+    sur les biseaux) sans casser les arêtes vives."""
+    if obj is None:
+        return obj
+    mod = obj.modifiers.new("Normales", "WEIGHTED_NORMAL")
+    mod.keep_sharp = keep_sharp
+    mod.weight = 50
+    return obj
+
+
+def spiral_points(turns: float, r0: float, r1: float, z0: float, z1: float, count: int = 48):
+    """Points d'une spirale (rayon r0 -> r1, hauteur z0 -> z1) pour tube()."""
+    pts = []
+    n = max(2, count)
+    for i in range(n):
+        t = i / (n - 1)
+        a = t * turns * math.tau
+        r = r0 + (r1 - r0) * t
+        pts.append((math.cos(a) * r, math.sin(a) * r, z0 + (z1 - z0) * t))
+    return pts
+
+
 def text_mesh(name: str, body: str, mat, size: float, loc=(0, 0, 0), rot=(math.radians(90), 0, 0), parent=None, extrude: float = 0.01, align: str = "CENTER"):
     """Texte 3D converti en maillage (enseignes, logos)."""
     curve = bpy.data.curves.new(name, "FONT")
@@ -530,13 +572,27 @@ def join_children(node, name: str):
     return merged
 
 
+def _needs_uv(obj) -> bool:
+    """Vrai si un matériau de l'objet utilise une texture image (sinon les UV sont inutiles)."""
+    for slot in obj.material_slots:
+        mat = slot.material
+        if mat is not None and mat.use_nodes:
+            for node in mat.node_tree.nodes:
+                if node.type == "TEX_IMAGE":
+                    return True
+    return False
+
+
 def smart_uv(objs=None) -> None:
-    """Déploie des UV (projection intelligente) sur les maillages."""
+    """Déploie des UV (projection intelligente) sur les maillages texturés uniquement
+    (les matériaux unis n'ont pas besoin de coordonnées UV : GLB plus léger)."""
     if objs is None:
         objs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         if o.type != "MESH":
+            continue
+        if not _needs_uv(o):
             continue
         bpy.context.view_layer.objects.active = o
         o.select_set(True)
@@ -592,10 +648,10 @@ def export(name: str, out_dir: str, uv: bool = True) -> dict:
         export_lights=False,
         export_extras=False,
         export_draco_mesh_compression_enable=True,
-        export_draco_mesh_compression_level=6,
-        export_draco_position_quantization=14,
-        export_draco_normal_quantization=10,
-        export_draco_texcoord_quantization=12,
+        export_draco_mesh_compression_level=7,
+        export_draco_position_quantization=11,
+        export_draco_normal_quantization=8,
+        export_draco_texcoord_quantization=9,
     )
     size = os.path.getsize(path)
     print(f"[GLB] {name}.glb  {tris} triangles  {size / 1024:.1f} Ko")

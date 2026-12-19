@@ -49,7 +49,9 @@ def _materials(t):
     c.material(p + "mask", "#040406", metallic=0.1, roughness=0.9)
     c.material(p + "bulb", "#fff0c8", emission="#ffe2a0", strength=5.0, roughness=0.25)
     c.material(p + "emblem", glow, metallic=0.7, roughness=0.18, emission=glow, strength=1.6)
-    return {k: p + k for k in ("body", "panel", "accent", "glow", "gold", "chrome", "dark", "mask", "bulb", "emblem")}
+    c.material(p + "glass", "#bfe6ff", metallic=0.0, roughness=0.04, alpha=0.24)
+    c.material(p + "brass", "#c99a3a", metallic=1.0, roughness=0.28)
+    return {k: p + k for k in ("body", "panel", "accent", "glow", "gold", "chrome", "dark", "mask", "bulb", "emblem", "glass", "brass")}
 
 
 def _bulbs_row(M, root, y, z, count, span, r=0.026):
@@ -175,9 +177,29 @@ def build(theme) -> None:
     c.box("plinthe", (0.96, 0.8, 0.06), M["dark"], loc=(0, 0, 0.14), parent=root, bevel=0.015)
     c.box("plinthe_neon", (0.86, 0.03, 0.03), M["glow"], loc=(0, -0.43, 0.06), parent=root, bevel=0.008)
 
-    # ---- Armoire laquée.
-    c.box("armoire", (0.98, 0.78, 1.0), M["body"], loc=(0, 0, 0.64), parent=root, bevel=0.07, bevel_segments=4, subsurf=0, smooth=True)
+    # ---- Armoire laquée au corps bombé : flancs galbés, pilastres tournés, moulures.
+    c.box("armoire", (0.98, 0.78, 1.0), M["body"], loc=(0, 0, 0.64), parent=root, bevel=0.075, bevel_segments=4, subsurf=0, smooth=True)
+    for sx in (-1, 1):
+        # Flanc renflé (demi-coque bombée) pour casser la ligne droite de la caisse.
+        c.sphere(f"flanc_bombe_{sx}", 0.5, M["body"], loc=(sx * 0.47, 0.02, 0.66), parent=root, segments=18, rings=10, scale=(0.22, 0.82, 1.08))
+        # Pilastres tournés aux angles avant, chapiteaux et bases dorés.
+        c.lathe(f"pilastre_{sx}", [(0.0, 0.0), (0.06, 0.0), (0.075, 0.05), (0.055, 0.12), (0.065, 0.35), (0.05, 0.5), (0.065, 0.62), (0.055, 0.78), (0.08, 0.84), (0.07, 0.88), (0.0, 0.9)], M["panel"], loc=(sx * 0.42, -0.4, 0.17), parent=root, segments=12)
+        c.torus(f"pilastre_bague_{sx}", 0.075, 0.018, M["gold"], loc=(sx * 0.42, -0.4, 0.42), parent=root, major_segments=14, minor_segments=4)
+        c.torus(f"pilastre_bague2_{sx}", 0.075, 0.018, M["gold"], loc=(sx * 0.42, -0.4, 0.82), parent=root, major_segments=14, minor_segments=4)
+        c.sphere(f"pilastre_chapiteau_{sx}", 0.07, M["gold"], loc=(sx * 0.42, -0.4, 1.09), parent=root, segments=10, rings=6, scale=(1.1, 1.1, 0.7))
+        # Grille d'aération chromée sur le flanc (lamelles).
+        for k in range(4):
+            c.box(f"grille_flanc_{sx}_{k}", (0.03, 0.34, 0.024), M["chrome"], loc=(sx * 0.585, 0.02, 0.36 + k * 0.05), parent=root, bevel=0.008)
+        # Petite vitre de flanc encadrée d'or.
+        c.box(f"vitre_flanc_{sx}", (0.02, 0.3, 0.22), M["glass"], loc=(sx * 0.595, 0.02, 0.78), parent=root, bevel=0.03, bevel_segments=2)
+        for sy in (-1, 1):
+            c.box(f"vitre_flanc_montant_{sx}_{sy}", (0.03, 0.03, 0.26), M["gold"], loc=(sx * 0.6, 0.02 + sy * 0.165, 0.78), parent=root, bevel=0.008)
+        for dz in (-0.13, 0.13):
+            c.box(f"vitre_flanc_traverse_{sx}_{dz}", (0.03, 0.36, 0.03), M["gold"], loc=(sx * 0.6, 0.02, 0.78 + dz), parent=root, bevel=0.008)
     c.box("porte", (0.82, 0.06, 0.64), M["body"], loc=(0, -0.385, 0.56), parent=root, bevel=0.025, bevel_segments=3, smooth=True)
+    # Moulure basse ceinturant l'armoire.
+    c.box("moulure_basse", (1.14, 0.92, 0.06), M["panel"], loc=(0, 0, 0.2), parent=root, bevel=0.035, bevel_segments=3, smooth=True)
+    c.box("moulure_basse_or", (1.16, 0.94, 0.022), M["gold"], loc=(0, 0, 0.235), parent=root, bevel=0.01)
     # Bandes latérales lumineuses et néons de flanc.
     for sx in (-1, 1):
         c.box("bande_laterale", (0.026, 0.86, 1.02), M["accent"], loc=(sx * 0.495, 0, 0.64), parent=root, bevel=0.01)
@@ -207,19 +229,33 @@ def build(theme) -> None:
     c.box("toit_niche", (1.04, 0.58, 0.16), M["body"], loc=(0, -0.06, 2.07), parent=root, bevel=0.045, bevel_segments=3, smooth=True)
     for sx in (-1, 1):
         c.box("flanc_niche", (0.06, 0.46, 0.72), M["body"], loc=(sx * 0.5, -0.14, 1.62), parent=root, bevel=0.02, bevel_segments=2, smooth=True)
-    # Ampoules LED autour de la fenêtre.
+    # Ampoules LED autour de la fenêtre (deux rangées + colonnes latérales).
     _bulbs_row(M, root, -0.44, 1.99, 9, 0.94)
     _bulbs_row(M, root, -0.44, 1.21, 9, 0.94)
+    for sx in (-1, 1):
+        for k in range(7):
+            c.sphere(f"ampoule_col_{sx}_{k}", 0.022, M["bulb"], loc=(sx * 0.475, -0.435, 1.32 + k * 0.095), parent=root, segments=8, rings=6)
+    # Barillets chromés (grille de haut-parleur) au-dessus du bandeau.
+    for k in range(5):
+        c.box(f"grille_bandeau_{k}", (0.5, 0.025, 0.018), M["chrome"], loc=(0, -0.385, 2.09 + k * 0.022), parent=root, bevel=0.006)
 
-    # ---- Bandeau supérieur, couronne et emblème.
-    c.box("bandeau", (1.06, 0.52, 0.5), M["body"], loc=(0, -0.1, 2.26), parent=root, bevel=0.055, bevel_segments=4, smooth=True)
+    # ---- Bandeau supérieur bombé, couronne étagée et emblème.
+    c.box("bandeau", (1.06, 0.52, 0.5), M["body"], loc=(0, -0.1, 2.26), parent=root, bevel=0.08, bevel_segments=5, smooth=True, subsurf=1)
     c.box("bandeau_plaque", (0.96, 0.03, 0.38), M["panel"], loc=(0, -0.362, 2.26), parent=root, bevel=0.012)
     for z in (2.47, 2.05):
         c.box("bandeau_liseré", (1.0, 0.025, 0.026), M["gold"], loc=(0, -0.375, z), parent=root, bevel=0.008)
-    c.box("couronne", (1.12, 0.56, 0.07), M["gold"], loc=(0, -0.1, 2.52), parent=root, bevel=0.028, bevel_segments=3)
     for sx in (-1, 1):
-        c.sphere("boulet", 0.06, M["gold"], loc=(sx * 0.52, -0.1, 2.59), parent=root, segments=16, rings=10)
-        c.sphere("boulet_neon", 0.03, M["bulb"], loc=(sx * 0.52, -0.16, 2.59), parent=root, segments=10, rings=6)
+        c.box(f"bandeau_vitre_{sx}", (0.014, 0.014, 0.3), M["glass"], loc=(sx * 0.3, -0.37, 2.26), parent=root)
+        c.torus(f"bandeau_vitre_or_{sx}", 0.12, 0.014, M["gold"], loc=(sx * 0.3, -0.385, 2.26), rot=(math.pi / 2, 0, 0), parent=root, major_segments=16, minor_segments=4)
+    # Couronne en trois gradins : laque, or, laque, avec fronton en doucine.
+    c.box("couronne", (1.12, 0.56, 0.07), M["gold"], loc=(0, -0.1, 2.52), parent=root, bevel=0.032, bevel_segments=3)
+    c.box("couronne_2", (0.98, 0.48, 0.06), M["panel"], loc=(0, -0.1, 2.58), parent=root, bevel=0.03, bevel_segments=3, smooth=True)
+    c.box("couronne_3", (0.82, 0.4, 0.05), M["gold"], loc=(0, -0.1, 2.63), parent=root, bevel=0.028, bevel_segments=3)
+    c.prism("fronton", [(-0.36, 0.0), (0.36, 0.0), (0.28, 0.09), (0.0, 0.17), (-0.28, 0.09)], 0.36, M["body"], loc=(0, -0.1, 2.67), rot=(math.radians(90), 0, 0), parent=root, bevel=0.03, bevel_segments=3, smooth=True)
+    for sx in (-1, 1):
+        c.sphere("boulet", 0.06, M["gold"], loc=(sx * 0.52, -0.1, 2.6), parent=root, segments=14, rings=8)
+        c.sphere("boulet_neon", 0.03, M["bulb"], loc=(sx * 0.52, -0.16, 2.6), parent=root, segments=8, rings=6)
+        c.lathe(f"finial_{sx}", [(0.0, 2.63), (0.035, 2.66), (0.05, 2.74), (0.025, 2.82), (0.0, 2.86)], M["gold_bright" if "gold_bright" in M else "gold"], loc=(sx * 0.34, -0.1, 0), parent=root, segments=10)
     _emblem(M, root, motif)
 
     # ---- Pupitre de commandes.
@@ -231,9 +267,22 @@ def build(theme) -> None:
     for i in range(3):
         c.cylinder(f"bouton_{i}", 0.036, 0.032, 0.04, M["gold"], loc=(-0.34 + i * 0.1, -0.47, 1.27), parent=root, segments=16, bevel=0.01)
         c.sphere(f"bouton_gemme_{i}", 0.022, M["glow"], loc=(-0.34 + i * 0.1, -0.47, 1.295), parent=root, segments=10, rings=6)
-    # Fente à pièces et bac de sortie.
+    # Fente à pièces, trappe et bac de sortie.
     c.box("bac", (0.5, 0.07, 0.09), M["gold"], loc=(0, -0.42, 0.92), parent=root, bevel=0.025, bevel_segments=3)
     c.box("bac_creux", (0.4, 0.05, 0.045), M["dark"], loc=(0, -0.45, 0.935), parent=root, bevel=0.01)
+    c.box("bac_rebord", (0.44, 0.02, 0.018), M["chrome"], loc=(0, -0.475, 0.962), parent=root, bevel=0.007)
+    c.box("fente_plaque", (0.18, 0.03, 0.11), M["brass"], loc=(0.3, -0.43, 1.1), parent=root, bevel=0.02, bevel_segments=2)
+    c.box("fente", (0.095, 0.03, 0.018), M["mask"], loc=(0.3, -0.45, 1.11), parent=root, bevel=0.006)
+    c.torus("fente_anneau", 0.07, 0.012, M["gold"], loc=(0.3, -0.44, 1.1), rot=(math.pi / 2, 0, 0), parent=root, major_segments=16, minor_segments=4)
+    # Rondelles dorées autour des boutons du pupitre.
+    for i in range(3):
+        c.torus(f"bouton_bague_{i}", 0.048, 0.012, M["brass"], loc=(-0.34 + i * 0.1, -0.47, 1.265), parent=root, major_segments=14, minor_segments=4)
+    c.torus("bouton_spin_bague", 0.098, 0.016, M["gold"], loc=(0.34, -0.47, 1.26), parent=root, major_segments=20, minor_segments=5)
+    for sx in (-1, 1):
+        # Haut-parleurs latéraux du pupitre (grille à lamelles).
+        for k in range(3):
+            c.box(f"pupitre_grille_{sx}_{k}", (0.12, 0.02, 0.016), M["chrome"], loc=(sx * 0.48, -0.6, 1.2 + k * 0.026), parent=root, bevel=0.005)
+        c.sphere(f"pupitre_vis_{sx}", 0.018, M["gold"], loc=(sx * 0.5, -0.605, 1.235), parent=root, segments=8, rings=6)
 
     # ---- Levier.
     c.cylinder("levier_base", 0.07, 0.08, 0.09, M["gold"], loc=(0.55, -0.1, 1.42), rot=(math.pi / 2, 0, 0), parent=root, segments=20, bevel=0.015)

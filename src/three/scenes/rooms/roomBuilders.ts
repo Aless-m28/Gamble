@@ -6,7 +6,7 @@ import { tablesInRoom } from '../../../data/tables';
 import { createChandelier } from '../../models/Chandelier';
 import { createReceptionDesk, createSofa, createStanchionPair } from '../../models/Furniture';
 import { SlotMachine } from '../../models/SlotMachine';
-import { instantiateModel } from '../../assets/ModelLibrary';
+import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary';
 import type { SceneKit } from './kit';
 import {
   addBench,
@@ -93,7 +93,7 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   for (const z of [8, 14]) {
     for (const sx of [-1, 1]) {
       const x = sx * 5.2;
-      const colGlb = instantiateModel('column');
+      const colGlb = instantiateVariant('column', `${x},${z}`);
       if (colGlb) {
         colGlb.position.set(x, 0, z);
         colGlb.scale.set(0.72, (H - 0.9) / 5.0, 0.72);
@@ -450,7 +450,7 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
     kit.obstacleAt(39.5, 12, 0.5, 5.35);
     // Verres à cocktail posés sur le comptoir.
     for (const [gx, gz] of [[34.35, 9.1], [34.3, 10.9], [34.4, 12.6], [34.3, 14.2], [34.4, 15.6]] as const) {
-      const glass = instantiateModel('glass', false);
+      const glass = instantiateVariant('glass', gz, false);
       if (glass) {
         glass.position.set(gx, 1.18, gz);
         glass.rotation.y = gx * 2.1 + gz;

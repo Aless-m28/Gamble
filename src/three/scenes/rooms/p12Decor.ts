@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { instantiateModel } from '../../assets/ModelLibrary';
+import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary';
 import type { P12GameId } from '../../../games/p12/games';
 import { astralCosmetics3D } from '../../../games/p12/astralCosmetics';
 import { tablesInRoom } from '../../../data/tables';
@@ -118,7 +118,7 @@ export function addP12Table(kit: SceneKit, x: number, z: number, rotY: number, g
     kit.obstacleAt(x, z, 1.18, 1.18);
   } else {
     const m = pirateMats(kit);
-    const glb = instantiateModel('pirate_table');
+    const glb = instantiateVariant('pirate_table', `${x},${z}`);
     if (glb) {
       glb.scale.setScalar(1.05);
       g.add(glb);
@@ -504,7 +504,7 @@ export function buildPirateDecor(kit: SceneKit, room: { bounds: { minX: number; 
     [b.minX + 1.3, -21.8, 0.96],
   ];
   for (const [bx, bz, sc] of barrelPositions) {
-    const barrel = instantiateModel('pirate_barrel');
+    const barrel = instantiateVariant('pirate_barrel', `${bx},${bz}`);
     if (barrel) {
       barrel.position.set(bx, 0, bz);
       barrel.scale.setScalar(sc);
@@ -524,7 +524,7 @@ export function buildPirateDecor(kit: SceneKit, room: { bounds: { minX: number; 
     [b.maxX - 2.3, -24.0, 0],
   ];
   for (const [cxx, czz, ry] of cannons) {
-    const cannon = instantiateModel('pirate_cannon');
+    const cannon = instantiateVariant('pirate_cannon', `${cxx},${czz}`);
     if (cannon) {
       cannon.position.set(cxx, 0, czz);
       cannon.rotation.y = ry;

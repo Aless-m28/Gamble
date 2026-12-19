@@ -12,8 +12,10 @@ export interface MergeStats {
  * Fusionne les maillages statiques d'un groupe par matériau (1 draw call par
  * matériau au lieu d'un par objet). Sont exclus :
  * - les sous-arbres marqués `userData.dynamic = true` (rouleaux, roues, eau, reflets…) ;
- * - les matériaux transparents (verre, cristal, eau) et les matériaux multiples ;
+ * - les matériaux multiples (tableaux de matériaux) ;
  * - les InstancedMesh et les Reflector.
+ * Phase 17 : les maillages transparents d'un même matériau (verre, cristal)
+ * sont aussi fusionnés, sinon chaque vitre ou cristal reste un draw call.
  * Les géométries fusionnées sont ajoutées à `geosOut` pour être libérées avec la scène.
  */
 export function mergeStaticMeshes(root: THREE.Object3D, geosOut: THREE.BufferGeometry[]): MergeStats {
@@ -39,7 +41,7 @@ export function mergeStaticMeshes(root: THREE.Object3D, geosOut: THREE.BufferGeo
     ) {
       const mat = mesh.material as THREE.Material;
       const geo = mesh.geometry as THREE.BufferGeometry;
-      if (!mat.transparent && geo && geo.attributes.position && !mesh.userData.keepSeparate) {
+      if (geo && geo.attributes.position && !mesh.userData.keepSeparate) {
         before += 1;
         const g: THREE.BufferGeometry = geo.index ? geo.toNonIndexed() : geo.clone();
         for (const name of Object.keys(g.attributes)) {

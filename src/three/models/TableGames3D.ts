@@ -47,7 +47,33 @@ interface RouletteAnim {
   targetRotor: number;
   resultIndex: number;
   ballStart: number;
+  /** Fraction du tour où la bille quitte la piste et tombe dans sa case. */
+  kLand: number;
+  /** Nombre de tours de spirale de la bille avant la chute. */
+  ballTurns: number;
+  /** Décalage angulaire et rayon de la bille au moment de la chute. */
+  landOffset: number;
+  landRadius: number;
   onDone: (() => void) | null;
+}
+
+/** Repère de la roue : la bille tourne dans le sens inverse du rotor. */
+const ROULETTE_TWO_PI = Math.PI * 2;
+/** Le pointeur (case gagnante) est côté joueur, à +Z dans le repère local de Wheel. */
+const ROULETTE_MARKER_ANGLE = Math.PI / 2;
+/** Rayon relatif des cases du rotor (identique au modèle Blender et au repli). */
+export const ROULETTE_POCKET_RATIO = 0.78;
+/** Hauteur (repère local de Wheel) du centre de la bille posée dans une case. */
+export const ROULETTE_POCKET_Y = 0.236;
+
+/** Angle local Three.js (autour de +Y) du centre de la case d'index `index` du rotor. */
+export function roulettePocketAngle(index: number): number {
+  const step = ROULETTE_TWO_PI / ROULETTE_WHEEL_ORDER.length;
+  return -Math.PI / 2 + (index + 0.5) * step;
+}
+
+function wrapAngle(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
 const TABLE_TOP = 0.925;
@@ -392,19 +418,20 @@ export class TableGames3D {
   }
 
   /** Lance la roulette : la bille tourne, ralentit et se pose dans la case du numéro sorti. */
-  spinRoulette(resultNumber: number, duration: number, onDone: () => void): void {
-    if (!this.activeTableId || this.activeKind !== 'roulette') return;
+  spinRoulette(resultNumber: number, duration: number, onDone: () => void): boolean {
+    if (!this.activeTableId || this.activeKind !== 'roulette') return false;
     const ref = this.roulettes.find((r) => r.tableId === this.activeTableId);
-    if (!ref || !ref.wheel) return;
-    const index = Math.max(0, ROULETTE_WHEEL_ORDER.indexOf(resultNumber));
-    const step = (Math.PI * 2) / ROULETTE_WHEEL_ORDER.length;
-    const alpha = -Math.PI / 2 + (index + 0.5) * step;
-    const marker = Math.PI / 2;
-    const startRotor = ref.rotor.rotation.y;
-    const targetRotorBase = -marker - alpha;
-    let delta = (targetRotorBase - startRotor) % (Math.PI * 2);
-    if (delta > 0) delta -= Math.PI * 2;
-    const targetRotor = startRotor + delta - 8 * Math.PI * 2;
+    if (!ref || !ref.wheel) return false;
+    const index = ROULETTE_WHEEL_ORDER.indexOf(resultNumber);
+    if (index < 0) return false;
+    const rotor = ref.rotor;
+    const startRotor = rotor.rotation.y;
+    // Rotation locale de la roue pour amener la case du numéro tiré sous le pointeur.
+    // La rotation autour de +Y retire l'angle : angle monde = angle local - rotation.
+    const base = roulettePocketAngle(index) - ROULETTE_MARKER_ANGLE;
+    const targetRotor = base + ROULETTE_TWO_PI * (Math.floor((startRotor - base) / ROULETTE_TWO_PI) - 8);
+    const bp = ref.ball.position;
+    const ballStart = Math.abs(bp.x) + Math.abs(bp.z) > 1e-4 ? Math.atan2(bp.z, bp.x) : -Math.PI / 2;
     this.roulette = {
       ref,
       spinning: true,
@@ -413,9 +440,14 @@ export class TableGames3D {
       startRotor,
       targetRotor,
       resultIndex: index,
-      ballStart: Math.atan2(ref.ball.position.z, ref.ball.position.x) || 0,
+      ballStart,
+      kLand: 0.66,
+      ballTurns: 8.5,
+      landOffset: 0,
+      landRadius: 0,
       onDone,
     };
+    return true;
   }
 
   /** Met à jour les cartes visibles du blackjack (croupier, mains du joueur, carte cachée). */
@@ -687,24 +719,38 @@ export class TableGames3D {
       const anim = this.roulette;
       anim.t += dt / anim.duration;
       const k = Math.min(1, anim.t);
-      const rotorEase = easeOutCubic(k);
-      ref.rotor.rotation.y = anim.startRotor + (anim.targetRotor - anim.startRotor) * rotorEase;
-      const step = (Math.PI * 2) / ROULETTE_WHEEL_ORDER.length;
-      const alpha = -Math.PI / 2 + (anim.resultIndex + 0.5) * step;
-      const pocketAngle = -(alpha + ref.rotor.rotation.y);
-      const pocketRadius = R * 0.82;
-      const pocket = new THREE.Vector3(Math.cos(pocketAngle) * pocketRadius, 0.205, Math.sin(pocketAngle) * pocketRadius);
-      if (k < 0.68) {
-        const u = k / 0.68;
-        const orbitAngle = anim.ballStart + u * Math.PI * 17;
-        const orbitRadius = R * (1.02 - 0.18 * u);
-        ref.ball.position.set(Math.cos(orbitAngle) * orbitRadius, 0.235, Math.sin(orbitAngle) * orbitRadius);
+      // Le rotor ralentit progressivement (décélération forte en fin de tour).
+      const rotorEase = 1 - Math.pow(1 - k, 4);
+      const rotorRot = anim.startRotor + (anim.targetRotor - anim.startRotor) * rotorEase;
+      ref.rotor.rotation.y = rotorRot;
+      // La case gagnante est à l'angle local fixe ; sa position monde suit le rotor.
+      const pocketLocal = roulettePocketAngle(anim.resultIndex);
+      const pocketWorld = pocketLocal - rotorRot;
+      const pocketR = R * ROULETTE_POCKET_RATIO;
+      if (k < anim.kLand) {
+        // Spirale : la bille tourne en sens inverse du rotor, de plus en plus lentement,
+        // et descend de la piste vers le centre de la roue.
+        const u = k / anim.kLand;
+        const slow = 1 - Math.pow(1 - u, 2.2);
+        const angle = anim.ballStart + slow * anim.ballTurns * ROULETTE_TWO_PI;
+        const radius = R * (0.98 - 0.12 * easeInOut(u));
+        ref.ball.position.set(Math.cos(angle) * radius, 0.242 - 0.006 * u, Math.sin(angle) * radius);
+        const rotorAtLand = anim.startRotor + (anim.targetRotor - anim.startRotor) * (1 - Math.pow(1 - anim.kLand, 4));
+        anim.landOffset = wrapAngle(angle - (pocketLocal - rotorAtLand));
+        anim.landRadius = radius;
       } else {
-        const s = (k - 0.68) / 0.32;
-        ref.ball.position.lerpVectors(ref.ball.position, pocket, Math.min(1, s * 0.35 + 0.1));
-        ref.ball.position.y = 0.205 + Math.abs(Math.sin(s * Math.PI * 2)) * 0.035 * (1 - s);
+        // Chute dans la case : la bille rejoint l'angle de la case (qui ralentit encore),
+        // rebondit légèrement sur les cloisons puis s'immobilise dessus.
+        const s = Math.min(1, (k - anim.kLand) / (1 - anim.kLand));
+        const ease = easeInOut(s);
+        const angle = pocketWorld + anim.landOffset * (1 - ease);
+        const radius = anim.landRadius + (pocketR - anim.landRadius) * easeOutCubic(s);
+        const bounce = Math.abs(Math.sin(s * Math.PI * 2.5)) * 0.028 * (1 - s);
+        const y = ROULETTE_POCKET_Y + bounce + 0.006 * (1 - ease);
+        ref.ball.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
         if (k >= 1) {
-          ref.ball.position.copy(pocket);
+          const restAngle = pocketLocal - anim.targetRotor;
+          ref.ball.position.set(Math.cos(restAngle) * pocketR, ROULETTE_POCKET_Y, Math.sin(restAngle) * pocketR);
           ref.rotor.rotation.y = anim.targetRotor;
           anim.spinning = false;
           const cb = anim.onDone;
@@ -714,11 +760,13 @@ export class TableGames3D {
       }
       return;
     }
+    // Après un tour, la bille reste posée dans sa case tant qu'on n'a pas quitté la table.
+    if (this.roulette && !this.roulette.spinning) return;
     // Roulette au repos en jeu : la roue tourne doucement, la bille orbite.
     this.rouletteIdle += dt;
     ref.rotor.rotation.y -= dt * 0.35;
     const a = this.rouletteIdle * 1.3;
-    ref.ball.position.set(Math.cos(a) * R * 0.88, 0.225, Math.sin(a) * R * 0.88);
+    ref.ball.position.set(Math.cos(a) * R * 0.9, 0.24, Math.sin(a) * R * 0.9);
   }
 
   /** Oublie l'état de roulette après un tour (la bille reste dans sa case jusqu'à la sortie). */

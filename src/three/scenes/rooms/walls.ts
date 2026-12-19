@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BUILDING, type RoomDef } from '../../../data/rooms';
+import { instantiateVariant, type ModelName } from '../../assets/ModelLibrary';
 import type { SceneKit } from './kit';
 
 export interface WallScheme {
@@ -105,4 +106,82 @@ export function decorateWalls(kit: SceneKit, room: RoomDef, scheme: WallScheme):
   // Mur ouest (x minimal) et mur est (x maximal).
   face(false, xMin, zMin, zMax, 1, false);
   face(false, xMax, zMin, zMax, -1, false);
+
+  // Phase 17 : détails muraux Blender (plinthes, corniches, lambris moulurés,
+  // affiches encadrées). Les pièces sont fusionnées par matériau avec la salle.
+  // Salon Astral : plinthes et corniches seulement pour rester sous 70 draw calls.
+  const detailed = room.id !== 'astral';
+  const posterHeights = upperBottom + 0.34;
+  const panelHeights = Math.max(upperBottom + 0.08, 1.55);
+  const addPiece = (
+    model: ModelName,
+    seed: string,
+    rotY: number,
+    px: number,
+    py: number,
+    pz: number,
+  ) => {
+    const m = instantiateVariant(model, seed, false);
+    if (!m) return;
+    m.position.set(px, py, pz);
+    m.rotation.y = rotY;
+    kit.add(m);
+  };
+  const dressWall = (alongX: boolean, fixed: number, dir: number, a: number, c: number, doorGap: boolean) => {
+    const rotY = alongX ? (dir > 0 ? 0 : Math.PI) : dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const segments: Array<[number, number]> = doorGap
+      ? [
+          [a, room.door.x - gap],
+          [room.door.x + gap, c],
+        ]
+      : [[a, c]];
+    let wallIndex = 0;
+    for (const [s0, s1] of segments) {
+      const len = s1 - s0;
+      if (len <= 0.6) {
+        wallIndex += 1;
+        continue;
+      }
+      // Point de départ et coordonnée du mur pour la pièce (origine à gauche).
+      const startS = dir > 0 ? s0 : s1;
+      const pointAt = (off: number, y: number): [number, number, number] => {
+        const u = startS + (dir > 0 ? off : -off);
+        return alongX ? [u, y, fixed + dir * 0.082] : [fixed + dir * 0.082, y, u];
+      };
+      const placeAlong = (model: ModelName, seed: string, off: number, y: number) => {
+        const [px, py, pz] = pointAt(off, y);
+        addPiece(model, seed, rotY, px, py, pz);
+      };
+      // Plinthes (2 m) et corniches (2 m) sur toute la longueur du segment.
+      // Salon Astral : pas de détail mural pour rester sous 70 draw calls.
+      const pieces = room.id === 'astral' ? 0 : Math.floor(len / 2.0);
+      for (let k = 0; k < pieces; k++) {
+        const off = k * 2.0;
+        placeAlong('baseboard', `${room.id}-b-${alongX}-${fixed}-${s0}-${k}`, off, 0);
+        placeAlong('molding_crown', `${room.id}-c-${alongX}-${fixed}-${s0}-${k}`, off, H - 0.3);
+      }
+      // Panneaux moulurés et affiches sur le haut du mur.
+      if (detailed && len >= 3.2) {
+        const panelW = 2.0;
+        const span = len - 2.2;
+        const count = Math.max(1, Math.floor(span / 2.6) + 1);
+        for (let k = 0; k < count; k++) {
+          const off = count === 1 ? Math.min(len - panelW - 0.2, (len - panelW) / 2) : 0.5 + (k * (len - panelW - 0.8)) / (count - 1);
+          const seed = `${room.id}-${alongX}-${fixed}-${s0}-${k}`;
+          const isPoster = (k + wallIndex) % 3 === 1;
+          if (isPoster) {
+            placeAlong('wall_poster_c', seed, off + 0.65, posterHeights);
+          } else {
+            const panel = (k % 3 === 0 ? 'wall_panel_a' : k % 3 === 1 ? 'wall_panel_b' : 'wall_panel_c') as ModelName;
+            placeAlong(panel, seed, off, panelHeights);
+          }
+        }
+      }
+      wallIndex += 1;
+    }
+  };
+  dressWall(true, zMin, 1, xMin, xMax, room.door.side === 'south');
+  dressWall(true, zMax, -1, xMin, xMax, room.door.side === 'north');
+  dressWall(false, xMin, 1, zMin, zMax, false);
+  dressWall(false, xMax, -1, zMin, zMax, false);
 }

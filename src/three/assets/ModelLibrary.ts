@@ -31,16 +31,24 @@ export const MODEL_NAMES = [
   'video_poker',
   'bingo_machine',
   'daily_wheel',
-  // Tables et bar
+  // Tables et bar (Phase 17 : variantes `_b` des modèles détaillés)
   'roulette_table',
+  'roulette_table_b',
   'blackjack_table',
+  'blackjack_table_b',
   'poker_table',
+  'poker_table_b',
   'baccarat_table',
+  'baccarat_table_b',
   'craps_table',
+  'craps_table_b',
   'bar_counter',
   'bar_stool',
+  'bar_stool_b',
   'bottle',
+  'bottle_b',
   'glass',
+  'glass_b',
   // Objets de jeu
   'chips_red',
   'chips_blue',
@@ -50,30 +58,52 @@ export const MODEL_NAMES = [
   'card',
   'craps_puck',
   'prize_wheel',
-  // Décor
+  'prize_wheel_b',
+  // Décor (Phase 17 : variantes et pièces murales)
   'chandelier',
+  'chandelier_b',
   'statue',
+  'statue_b',
   'fountain',
   'vitrine',
   'planter',
+  'planter_b',
   'column',
+  'column_b',
   'entrance_arch',
   'sofa',
   'armchair',
   'pendant_lamp',
+  'pendant_lamp_b',
   'reception_desk',
+  'wall_panel_a',
+  'wall_panel_b',
+  'wall_panel_c',
+  'wall_poster_a',
+  'wall_poster_b',
+  'wall_poster_c',
+  'molding_crown',
+  'baseboard',
   // Personnages
   'patron',
   'croupier',
   // Phase 13 : Salon Astral et Taverne du Pirate (tools/blender/p12.py)
   'astral_holo_table',
+  'astral_holo_table_b',
   'astral_pod',
+  'astral_pod_b',
   'astral_lamp',
+  'astral_lamp_b',
   'astral_cascade_slot',
+  'astral_cascade_slot_b',
   'astral_bonus_wheel',
+  'astral_bonus_wheel_b',
   'pirate_table',
+  'pirate_table_b',
   'pirate_barrel',
+  'pirate_barrel_b',
   'pirate_cannon',
+  'pirate_cannon_b',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];
@@ -151,6 +181,23 @@ export function instantiateModel(name: ModelName, shadows = true): THREE.Group |
     });
   }
   return clone;
+}
+
+/**
+ * Renvoie un clone d'une variante du modèle : `base`, `base_b` puis `base_c`
+ * selon les fichiers chargés. `seed` (position, identifiant…) choisit la
+ * variante de façon déterministe pour éviter de répéter le même modèle.
+ */
+export function instantiateVariant(base: ModelName, seed: number | string = 0, shadows = true): THREE.Group | null {
+  const candidates = [base, `${base}_b`, `${base}_c`].filter((n) => templates.has(n));
+  if (candidates.length === 0) return null;
+  const s = String(seed);
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  // Les chaînes courtes ("1", "2") doivent alterner : mélange supplémentaire.
+  h = (h ^ (h >>> 16)) * 0x45d9f3b;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return instantiateModel(candidates[h % candidates.length] as ModelName, shadows);
 }
 
 /** Nombre de modèles chargés (diagnostic). */
