@@ -1,0 +1,21 @@
+name: Apply phase 16 patch
+on:
+  push:
+    paths: ['.github/p16-apply.flag']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Apply patch
+        run: |
+          cat .github/p16-data/*.txt | base64 -d > /tmp/p16.tgz
+          tar -xzf /tmp/p16.tgz -C .
+          rm -rf .github/p16-data .github/p16-apply.flag .github/workflows/p16-apply.yml
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          git add -A
+          git commit -m "Phase 16 - Mode demo et traductions"
+          git push origin HEAD:main
