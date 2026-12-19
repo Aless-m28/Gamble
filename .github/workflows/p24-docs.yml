@@ -1,0 +1,25 @@
+name: p24-docs
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Apply Phase 24 docs
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 3 -o /tmp/p24docs.tgz 'https://tmpfiles.org/dl/1797717349.82fb29712b7e9e3c/wHAzsmt1mSvc/p24docs.tgz'
+          tar -xzf /tmp/p24docs.tgz -C .
+          git rm .github/workflows/p24-docs.yml
+          git config user.name 'Freebuff'
+          git config user.email 'noreply@freebuff.com'
+          git add -A
+          git commit -m 'Phase 24 - Documentation, mesures deployees et captures'
+          git push origin HEAD:main
