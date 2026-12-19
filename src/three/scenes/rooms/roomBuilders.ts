@@ -19,6 +19,7 @@ import {
   placeTable,
 } from './props';
 import { decorateWalls } from './walls';
+import { buildAstralDecor, buildPirateDecor } from './p12Decor';
 
 const H = BUILDING.roomHeight;
 
@@ -33,6 +34,8 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   vip: buildVipRoom,
   bar: buildBarRoom,
   social: buildSocialRoom,
+  astral: buildAstralRoom,
+  taverne: buildPirateRoom,
 };
 
 /** Construit la salle demandée (murs décorés, tables, mobilier, lumières, enseignes). */
@@ -156,7 +159,7 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   kit.board('BONNE CHANCE', ['10 000 ROYAL CHIPS OFFERTS', 'Jeu de divertissement · aucune valeur réelle'], 4.6, 1.95, [-15.74, 4.35, 12], Math.PI / 2, {
     accent: '#ffd77a',
   });
-  kit.board('PLAN DU CASINO', ['10 salles à explorer', 'Échap → Plan du casino pour voyager'], 4.6, 1.95, [15.74, 4.35, 12], -Math.PI / 2, {
+  kit.board('PLAN DU CASINO', ['12 salles à explorer', 'Échap → Plan du casino pour voyager'], 4.6, 1.95, [15.74, 4.35, 12], -Math.PI / 2, {
     accent: '#ffd77a',
   });
 }
@@ -620,6 +623,25 @@ function buildSocialRoom(kit: SceneKit, room: RoomDef): void {
   kit.pointLight(0xffd9b0, 6.4, 28, -28, 5.0, 12);
   kit.pointLight(0xffd9b0, 3.8, 16, -34.3, 4.4, 9.0);
   kit.pointLight(0xffd9b0, 3.8, 16, -21.7, 4.4, 17.5, { onlyHigh: true });
+}
+
+// ============================================================ SALON ASTRAL (Phase 13)
+function buildAstralRoom(kit: SceneKit, room: RoomDef): void {
+  // Coque : lambris laqué violet nuit, panneaux sombres, liseré #8f7bff.
+  decorateWalls(kit, room, { wainscot: 'lacquer', tint: 0x1a1440, upper: 0x0a0c26, accent: '#8f7bff', accentGlow: 0.95 });
+  // Sol : bandes de laque spatiale entre les tables.
+  const deckMat = kit.mat({ color: 0x12143a, roughness: 0.22, metalness: 0.5, envMapIntensity: 1.1 });
+  for (const x of [room.bounds.minX + 5, room.bounds.maxX - 5]) {
+    kit.box(0.9, 0.02, 17.5, deckMat, x, 0.028, -15.5, { cast: false });
+  }
+  buildAstralDecor(kit, room);
+}
+
+// ============================================================ TAVERNE DU PIRATE (Phase 13)
+function buildPirateRoom(kit: SceneKit, room: RoomDef): void {
+  // Coque : lambris de bois sombre, murs brun-rouge, liseré #ffb25e.
+  decorateWalls(kit, room, { wainscot: 'wood', tint: 0x6a3e1e, upper: 0x1a0f08, accent: '#ffb25e', accentGlow: 0.72 });
+  buildPirateDecor(kit, room);
 }
 
 /** Liste des salles dans l'ordre de construction. */
