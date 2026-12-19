@@ -45,10 +45,12 @@ beforeEach(() => {
 
 describe('Phase 20 — carrière solo « Devenir un habitué »', () => {
   it('propose 10 chapitres scénarisés avec le personnel, objectifs variés et récompenses', () => {
-    expect(CAREER_CHAPTERS.length).toBeGreaterThanOrEqual(8);
+    expect(CAREER_CHAPTERS.length).toBeGreaterThanOrEqual(20);
     expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(CAREER_CHAPTERS.length);
     const speakers = new Set(CAREER_CHAPTERS.map((c) => c.speaker));
-    expect(speakers).toEqual(new Set(['physionomiste', 'croupier', 'patron']));
+    expect(speakers).toEqual(new Set(['physionomiste', 'croupier', 'patron', 'banquier', 'croupiere', 'directeur', 'legende']));
+    const season1 = CAREER_CHAPTERS.filter((c) => c.number <= 10);
+    expect(season1).toHaveLength(10);
     for (const c of CAREER_CHAPTERS) {
       expect(c.titleFr.length).toBeGreaterThan(2);
       expect(c.titleEn.length).toBeGreaterThan(2);
@@ -61,9 +63,9 @@ describe('Phase 20 — carrière solo « Devenir un habitué »', () => {
     }
     const metrics = new Set(CAREER_CHAPTERS.map((c) => c.objective.metric));
     expect(metrics.size).toBeGreaterThanOrEqual(7);
-    const total = CAREER_CHAPTERS.reduce((sum, c) => sum + c.reward.rc, 0);
+    const total = season1.reduce((sum, c) => sum + c.reward.rc, 0);
     expect(total).toBe(3850);
-    expect(CAREER_CHAPTERS.filter((c) => c.reward.itemId).length).toBeGreaterThanOrEqual(3);
+    expect(CAREER_CHAPTERS.filter((c) => c.reward.itemId).length).toBeGreaterThanOrEqual(7);
   });
 
   it('débloque la Salle Prestige au niveau 5 OU après 2 chapitres', () => {

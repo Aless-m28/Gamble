@@ -2,14 +2,28 @@ import type { Rng } from '../slots/rng';
 import type { Card } from './blackjack';
 
 /**
- * Baccarat Punto Banco — logique pure (Phase 4a).
- * Sabot de 8 jeux. Le Joueur et le Banquier reçoivent 2 cartes ; une troisième
- * carte est tirée selon la table de tirage fixe (aucune décision de jeu).
+ * Baccarat Punto Banco — logique pure (Phase 4a, sabot 6 jeux et pas-à-pas Phase 21).
+ * Sabot de 6 jeux (312 cartes), remélangé quand il reste moins de 52 cartes.
+ * Le Joueur et le Banquier reçoivent 2 cartes ; une troisième carte est tirée
+ * selon la table de tirage fixe (aucune décision de jeu).
  * Paiements : Joueur 1:1, Banquier 0,95:1 (commission de 5 %), Égalité 8:1.
  */
 
-export const BACCARAT_DECKS = 8;
-export const BACCARAT_RESHUFFLE_AT = 40;
+export const BACCARAT_DECKS = 6;
+export const BACCARAT_RESHUFFLE_AT = 52;
+
+/** RTP théoriques affichés (en %) pour un sabot de 6 jeux, commission 5 % comprise. */
+export const BACCARAT_RTP = {
+  player: 98.76,
+  banker: 98.94,
+  tie: 85.64,
+} as const;
+
+/** Explication du RTP affichée dans l’interface et les règles. */
+export const BACCARAT_RTP_INFO = {
+  fr: 'RTP théoriques sur 6 jeux : Joueur 98,76 %, Banque 98,94 % (commission de 5 % sur les gains), Égalité 85,64 % (paiement 8:1). En cas d’égalité, les mises Joueur et Banque sont rendues.',
+  en: 'Theoretical RTP on 6 decks: Player 98.76%, Banker 98.94% (5% commission on winnings), Tie 85.64% (8:1 payout). On a tie, Player and Banker bets are returned.',
+} as const;
 
 const RANKS: readonly Card['rank'][] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SUITS: readonly Card['suit'][] = ['♠', '♥', '♦', '♣'];
@@ -183,7 +197,41 @@ export function shouldReshuffleBaccarat(shoe: readonly Card[]): boolean {
   return shoe.length < BACCARAT_RESHUFFLE_AT;
 }
 
+/** Étapes de distribution du croupier : Joueur, Banque, Joueur, Banque puis 3e cartes éventuelles. */
+export type BaccaratDealStep = 'player' | 'banker';
+
+export function baccaratDealSteps(round: BaccaratRoundResult): BaccaratDealStep[] {
+  const steps: BaccaratDealStep[] = ['player', 'banker', 'player', 'banker'];
+  if (round.player.length >= 3) steps.push('player');
+  if (round.banker.length >= 3) steps.push('banker');
+  return steps;
+}
+
+export interface BaccaratReveal {
+  playerCards: number;
+  bankerCards: number;
+  /** Nombre d’étapes déjà révélées. */
+  step: number;
+  totalSteps: number;
+  done: boolean;
+}
+
+/** Cartes visibles après `step` étapes de distribution (0 = aucune carte retournée). */
+export function baccaratReveal(round: BaccaratRoundResult, step: number): BaccaratReveal {
+  const steps = baccaratDealSteps(round);
+  const safe = Math.max(0, Math.min(steps.length, Math.floor(step)));
+  let playerCards = 0;
+  let bankerCards = 0;
+  for (let i = 0; i < safe; i++) {
+    if (steps[i] === 'player') playerCards += 1;
+    else bankerCards += 1;
+  }
+  return { playerCards, bankerCards, step: safe, totalSteps: steps.length, done: safe >= steps.length };
+}
+
 export const BACCARAT_RULES =
-  'Baccarat Punto Banco : le Joueur et le Banquier reçoivent 2 cartes, la 3e suit la table de tirage fixe. ' +
-  'Le plus proche de 9 gagne. Joueur 1:1, Banque 0,95:1 (commission 5 %), Égalité 8:1. ' +
+  'Baccarat Punto Banco : sabot de 6 jeux (312 cartes), remélangé quand il reste moins de 52 cartes. ' +
+  'Le Joueur et le Banquier reçoivent 2 cartes. Le Joueur tire à 5 ou moins et s’arrête à 6 ou 7 ; ' +
+  'le Banquier tire à 5 ou moins, s’arrête à 6 ou 7 (et à 3 si la 3e carte du Joueur est un 8, etc. selon la table de tirage fixe). ' +
+  'Le plus proche de 9 gagne. Joueur 1:1 (RTP 98,76 %), Banque 0,95:1 avec commission de 5 % (RTP 98,94 %), Égalité 8:1 (RTP 85,64 %). ' +
   'En cas d’Égalité, les mises Joueur et Banque sont rendues.';

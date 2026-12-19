@@ -144,7 +144,10 @@ export default function MainMenu({ ready }: MainMenuProps) {
             ))}
           </div>
           <button type="button" className="btn btn--gold menu__career-btn" onClick={() => useGameStore.getState().openPanel('career')}>
-            {L(lang, '🎬 Carrière · Devenir un habitué', '🎬 Career · Become a regular')}
+            {L(lang, '🎬 Carrière · Devenir une légende', '🎬 Career · Become a legend')}
+          </button>
+          <button type="button" className="btn btn--gold p21-menu-league-btn" onClick={() => useGameStore.getState().openPanel('league')}>
+            {L(lang, '🏆 Ligue hebdomadaire', '🏆 Weekly League')}
           </button>
           <button type="button" className="btn btn--gold menu__bonus-btn" onClick={() => setShowBonus(true)}>
             {tr('menu.bonus')}

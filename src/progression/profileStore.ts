@@ -21,6 +21,7 @@ import {
   type ProfileData,
 } from './engine';
 import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catalog';
+import { useLeagueStore } from '../games/phase21/leagueStore';
 
 export const PROFILE_STORAGE_KEY = 'royale-casino:v2:profile';
 /** Profil du mode démo : stats, XP, succès et historique séparés du compte réel. */
@@ -160,7 +161,17 @@ export const useProfile = create<ProfileState>((set, get) => ({
     const state = get();
     const demo = isDemoActive();
     const base = demo ? state.demoProfile : state.profile;
-    const res = applyGame(base, { ...input, balance: demo ? bankBalance() : bank().balance }, input.at ?? Date.now());
+    const now = input.at ?? Date.now();
+    // Phase 21 — chaque partie réglée alimente la Ligue hebdomadaire locale
+    // avant la vérification des succès (pour débloquer les succès de ligue aussitôt).
+    useLeagueStore.getState().recordSession({
+      game: String(input.game),
+      label: input.label,
+      net: (Number(input.win) || 0) - (Number(input.bet) || 0),
+      staked: Number(input.bet) || 0,
+      at: now,
+    });
+    const res = applyGame(base, { ...input, balance: demo ? bankBalance() : bank().balance }, now);
     set(profilePatch(res.profile));
     persist(res.profile, demo);
     if (res.reward > 0) {

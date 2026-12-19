@@ -7,6 +7,7 @@ import { bank, type TableRoundInput } from '../economy/bank';
 import { useCareerStore } from './phase20/careerStore';
 import { createRng, randomSeed, type Rng } from '../slots/rng';
 import {
+  baccaratDealSteps,
   baccaratPayouts,
   bankerDraws,
   createBaccaratShoe,
@@ -125,13 +126,15 @@ export function tableLimitsFor(kind: TableGameKind, now?: number, tableId?: stri
 }
 
 /** Règle une manche sur le bon solde (démo ou réel) et alimente la carrière. */
-function settleAndTrack(round: TableRoundInput): void {
+function settleAndTrack(round: TableRoundInput, tags?: { bankerBetWon?: boolean; naturalWin?: boolean }): void {
   bank().settleTableRound(round);
   useCareerStore.getState().recordTableRound({
     kind: round.game,
     tableId: round.tableId,
     net: round.returned - round.staked,
     staked: round.staked,
+    bankerBetWon: tags?.bankerBetWon,
+    naturalWin: tags?.naturalWin,
   });
 }
 
@@ -144,6 +147,21 @@ export interface TableResultBanner {
   net: number;
   /** Masque le montant RC (Sit & Go : les jetons de tournoi ne sont pas du solde). */
   hideNet?: boolean;
+}
+
+/** Phase 21 — historique d’une main de baccara (B/P/T en colonnes). */
+export interface BaccaratHandRecord {
+  id: number;
+  at: number;
+  outcome: 'player' | 'banker' | 'tie';
+  playerTotal: number;
+  bankerTotal: number;
+  natural: boolean;
+  playerCards: number;
+  bankerCards: number;
+  staked: number;
+  returned: number;
+  net: number;
 }
 
 export interface CrapsRollRecord {
@@ -193,6 +211,10 @@ interface TableSessionState {
   baPayouts: BaccaratPayouts | null;
   baDealToken: number;
   baPendingStake: number;
+  /** Phase 21 — croupier pas à pas, historique B/P/T et sabot visible. */
+  baStep: number;
+  baHistory: BaccaratHandRecord[];
+  baShoeSerial: number;
 
   // --- Poker
   pokerMode: PokerMode;
@@ -256,6 +278,8 @@ interface TableSessionState {
   baMaxBet: (side: keyof BaccaratBets) => void;
   repeatBaccaratBets: () => void;
   dealBaccarat: (forcedShoe?: Card[]) => boolean;
+  /** Avance d’une étape de distribution ; règle la main après la dernière carte. */
+  advanceBaccarat: () => void;
   finishBaccarat: () => void;
 
   // Poker
@@ -371,6 +395,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   baPayouts: null,
   baDealToken: 0,
   baPendingStake: 0,
+  baStep: 0,
+  baHistory: [],
+  baShoeSerial: 0,
 
   pokerMode: 'cash',
   pokerHand: null,
@@ -425,10 +452,14 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       bjBusy: false,
       baBetting: baccaratEmptyBets(),
       baLastBets: baccaratEmptyBets(),
+      baShoe: [],
       baPhase: 'betting',
       baRound: null,
       baPayouts: null,
       baPendingStake: 0,
+      baStep: 0,
+      baHistory: [],
+      baShoeSerial: 0,
       pokerMode: 'cash',
       pokerHand: null,
       pokerStacks: [Math.max(0, wallet.balance), POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK, POKER_BOT_STACK],
@@ -993,8 +1024,12 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       return false;
     }
     let shoe = s.baShoe;
+    let reshuffled = false;
     if (forcedShoe) shoe = [...forcedShoe];
-    else if (shouldReshuffleBaccarat(shoe)) shoe = createBaccaratShoe(rng);
+    else if (shouldReshuffleBaccarat(shoe)) {
+      shoe = createBaccaratShoe(rng);
+      reshuffled = true;
+    }
     const deal = playBaccarat(shoe);
     const payouts = baccaratPayouts(s.baBetting, deal.round.outcome);
     set({
@@ -1004,7 +1039,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       baPhase: 'dealing',
       baPendingStake: totalBet,
       baDealToken: s.baDealToken + 1,
-      notice: null,
+      baStep: 0,
+      baShoeSerial: s.baShoeSerial + (reshuffled ? 1 : 0),
+      notice: reshuffled && s.baShoeSerial > 0 ? 'Nouveau sabot de 6 jeux mélangé.' : null,
       banner: null,
       roundToken: s.roundToken + 1,
     });
@@ -1015,25 +1052,58 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     return true;
   },
 
+  advanceBaccarat: () => {
+    const s = get();
+    if (s.kind !== 'baccarat' || s.baPhase !== 'dealing' || !s.baRound) return;
+    const total = baccaratDealSteps(s.baRound).length;
+    if (s.baStep >= total) {
+      get().finishBaccarat();
+      return;
+    }
+    set({ baStep: s.baStep + 1 });
+    audio.cardFlip();
+  },
+
   finishBaccarat: () => {
     const s = get();
     if (s.kind !== 'baccarat' || s.baPhase !== 'dealing' || !s.baRound || !s.baPayouts) return;
     const round = s.baRound;
     const payouts = s.baPayouts;
-    settleAndTrack({
-      game: 'baccarat',
-      tableId: s.tableId ?? '',
-      tableName: s.tableName,
-      detail: baccaratDetail(round),
-      staked: s.baPendingStake,
-      returned: payouts.totalReturned,
-    });
     const net = payouts.totalReturned - s.baPendingStake;
+    settleAndTrack(
+      {
+        game: 'baccarat',
+        tableId: s.tableId ?? '',
+        tableName: s.tableName,
+        detail: baccaratDetail(round),
+        staked: s.baPendingStake,
+        returned: payouts.totalReturned,
+      },
+      {
+        bankerBetWon: s.baBetting.banker > 0 && round.outcome === 'banker',
+        naturalWin: round.natural && net > 0,
+      },
+    );
     if (net > 0) audio.winSmall();
     else if (net === 0) audio.chip();
     else audio.lose();
+    const record: BaccaratHandRecord = {
+      id: s.roundToken + 1,
+      at: Date.now(),
+      outcome: round.outcome,
+      playerTotal: round.playerTotal,
+      bankerTotal: round.bankerTotal,
+      natural: round.natural,
+      playerCards: round.player.length,
+      bankerCards: round.banker.length,
+      staked: s.baPendingStake,
+      returned: payouts.totalReturned,
+      net,
+    };
     set({
       baPhase: 'result',
+      baStep: baccaratDealSteps(round).length,
+      baHistory: [record, ...s.baHistory].slice(0, 30),
       baLastBets: { ...s.baBetting },
       baBetting: baccaratEmptyBets(),
       banner: {

@@ -65,6 +65,9 @@ export const SHOP_ITEMS = [
   { id: 'emote-comet', category: 'emote', value: 'comet', price: 0, seasonOnly: true },
   { id: 'effect-kraken', category: 'victory', value: 'kraken', price: 0, seasonOnly: true },
   { id: 'table-nebula', category: 'table', value: 'nebula', price: 0, seasonOnly: true },
+  // Phase 21 : cosmétiques de la Saison 2 « Devenir une légende » (récompenses de carrière).
+  { id: 'frame-legende', category: 'frame', value: 'legend', price: 0, seasonOnly: true },
+  { id: 'emote-legende', category: 'emote', value: 'legend', price: 0, seasonOnly: true },
 ]);
 
 export const CATEGORY_SLOT = { avatar: 'avatar', color: 'color', frame: 'frame', title: 'title', emote: 'emote', victory: 'victory', table: 'table' };
@@ -78,6 +81,7 @@ export const TITLES = [
   { id: 'title-icone', label: 'Icône du casino', unlock: { kind: 'level', level: 20 } },
   { id: 'title-millionnaire', label: 'Millionnaire virtuel', unlock: { kind: 'achievement', id: 'ach-wealth-25000' } },
   { id: 'title-jackpot', label: 'Élu du Jackpot', unlock: { kind: 'achievement', id: 'ach-jackpot' } },
+  { id: 'title-legende', label: 'Légende du Royale', unlock: { kind: 'achievement', id: 'ach-career-legende' } },
 ];
 
 export function shopItem(id) {
@@ -122,6 +126,16 @@ const ACH_RAW = [
   ['ach-career-habituel', 'Habitué du Royale', '🏅', 180, 500, 'played', 10], ['ach-career-replay', 'Deuxième séance', '🔁', 50, 100, 'played', 1],
   ['ach-prestige-enter', 'Les portes dorées', '🚪', 60, 150, 'played', 1], ['ach-prestige-roulette', 'Premiers pas au Prestige', '🎩', 80, 200, 'played', 3],
   ['ach-prestige-highroller', 'Gros miseur du Prestige', '💎', 100, 250, 'maxBet', 500], ['ach-prestige-regular', 'Habitué du Prestige', '👑', 120, 300, 'played', 10],
+  // Phase 21 — baccara, craps, saison 2 et Ligue hebdomadaire.
+  ['ach-baccarat-punto', 'Punto Banco', '🃏', 90, 200, 'gameWins', 10, 'baccarat'],
+  ['ach-baccarat-banquier', 'La banque gagne', '🏦', 100, 250, 'gameWins', 5, 'baccarat'],
+  ['ach-baccarat-naturel', 'Neuf naturel', '9️⃣', 80, 200, 'gameWins', 1, 'baccarat'],
+  ['ach-craps-point', 'Point fait', '🎲', 90, 200, 'gameWins', 5, 'craps'],
+  ['ach-craps-gagnant', 'Beau tapis au craps', '💵', 100, 250, 'gameWins', 7, 'craps'],
+  ['ach-career-legende', 'Devenir une légende', '🏆', 250, 1000, 'played', 20],
+  ['ach-league-first', 'Premier tour de piste', '🏁', 60, 100, 'played', 1],
+  ['ach-league-300', 'Semaine dorée', '🌟', 120, 300, 'played', 1],
+  ['ach-league-palier', 'Marche du podium', '🏅', 100, 250, 'played', 1],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 

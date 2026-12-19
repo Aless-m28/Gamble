@@ -17,6 +17,7 @@ export type PanelId =
   | 'credits' | 'pause' | 'map' | 'online'
   | 'profile' | 'wallet' | 'leaderboard' | 'missions' | 'achievements' | 'shop'
   | 'career'
+  | 'league'
   | null;
 
 export interface InteractionPrompt {

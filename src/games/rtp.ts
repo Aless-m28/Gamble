@@ -19,16 +19,16 @@ export const GAME_RTP: Readonly<Record<string, RtpInfo>> = {
     en: 'RTP ≈ 99.5% with optimal basic strategy (≈ 97.1% with the simple strategy used by the tests). Natural blackjack 3:2, insurance 2:1.',
   },
   baccarat: {
-    fr: 'RTP ≈ 98,8 % sur Joueur, ≈ 98,7 % sur Banque (commission 5 %), ≈ 86 % sur Égalité ; les mises Joueur et Banque sont rendues en cas d’égalité.',
-    en: 'RTP ≈ 98.8% on Player, ≈ 98.7% on Banker (5% commission), ≈ 86% on Tie; Player and Banker bets push on a tie.',
+    fr: 'RTP affichés sur 6 jeux : Joueur 98,76 %, Banque 98,94 % (commission 5 %), Égalité 85,64 % (paiement 8:1) ; les mises Joueur et Banque sont rendues en cas d’égalité.',
+    en: 'Displayed RTP on 6 decks: Player 98.76%, Banker 98.94% (5% commission), Tie 85.64% (8:1 payout); Player and Banker bets push on a tie.',
   },
   poker: {
     fr: 'Cash game sans marge du casino (RTP 100 % hors choix des joueurs). Sit & Go : 5 inscriptions de 500 RC pour 2 000 RC de prix, soit un retour moyen de 80 % pour un joueur moyen.',
     en: 'Cash game with no house edge (100% RTP before player choices). Sit & Go: five 500 RC entries for a 2,000 RC prize, an average 80% return for an average player.',
   },
   craps: {
-    fr: 'RTP Pass Line / Don’t Pass ≈ 98,6 %, Odds Pass / Don’t 100 %, Place 6 / Place 8 ≈ 98,5 %.',
-    en: 'RTP Pass Line / Don’t Pass ≈ 98.6%, Odds Pass / Don’t 100%, Place 6 / Place 8 ≈ 98.5%.',
+    fr: 'RTP Pass Line 98,59 % (7/11 au come-out gagne 1:1, 2/3/12 perd, le point doit être répété avant un 7), Don’t Pass 98,64 % (12 annule), Odds 100 % (cotes réelles), Place 6/8 98,48 %. Dés équilibrés, résultat honnête.',
+    en: 'RTP Pass Line 98.59% (7/11 on the come-out wins 1:1, 2/3/12 loses, the point must repeat before a 7), Don’t Pass 98.64% (12 pushes), Odds 100% (true odds), Place 6/8 98.48%. Fair dice, honest result.',
   },
   wheel: {
     fr: 'Rue de 38 secteurs équiprobables (0 et 00 inclus) : RTP 94,7 % sur toutes les mises.',
@@ -110,10 +110,11 @@ export function rtpLine(key: string, lang: 'fr' | 'en'): string {
 /** RTP numérique de référence (fraction de la mise) pour les tests et l’affichage. */
 export const GAME_RTP_VALUES: Readonly<Record<string, number>> = {
   roulette: 36 / 37,
-  baccaratPlayer: 0.99,
-  baccaratBanker: 0.989,
-  baccaratTie: 0.86,
+  baccaratPlayer: 0.9876,
+  baccaratBanker: 0.9894,
+  baccaratTie: 0.8564,
   crapsPass: 0.9859,
+  crapsDontPass: 0.9864,
   crapsOdds: 1,
   wheel: 36 / 38,
   kenoSpread: 0.902,

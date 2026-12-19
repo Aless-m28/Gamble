@@ -534,3 +534,9 @@ Object.assign(MESSAGES_GAME_EN, {
   'Tapis vide, bonne chance à vous.': 'Tapped out, good luck to you.',
   'C’est fini pour moi ce soir.': 'That’s it for me tonight.',
 });
+
+// ------------------------------------------------------------------ Phase 21 : baccara 6 jeux, craps, Saison 2 et Ligue
+Object.assign(MESSAGES_GAME_EN, {
+  'Nouveau sabot de 6 jeux mélangé.': 'New six-deck shoe shuffled.',
+  'Nouveau sabot de 6 jeux mélangé': 'New six-deck shoe shuffled',
+});

@@ -98,15 +98,18 @@ export default function TableGame() {
     return () => window.clearTimeout(id);
   }, [kind, bjRound]);
 
-  // Baccarat : distribution animée (2 puis 3 cartes) avant le règlement.
+  // Baccarat (Phase 21) : le croupier distribue carte par carte (environ 600 ms par étape),
+  // puis règle la main automatiquement après la dernière carte.
   const baDealToken = useTableStore((s) => s.baDealToken);
+  const baDealPhase = useTableStore((s) => s.baPhase);
+  const baStep = useTableStore((s) => s.baStep);
   useEffect(() => {
-    if (kind !== 'baccarat' || baDealToken === 0) return;
+    if (kind !== 'baccarat' || baDealToken === 0 || baDealPhase !== 'dealing') return;
     const id = window.setTimeout(() => {
-      useTableStore.getState().finishBaccarat();
-    }, 2300);
+      useTableStore.getState().advanceBaccarat();
+    }, 600);
     return () => window.clearTimeout(id);
-  }, [kind, baDealToken]);
+  }, [kind, baDealToken, baDealPhase, baStep]);
 
   // Poker : les adversaires jouent chacun leur tour avec un court temps de réflexion.
   const pokerHand = useTableStore((s) => s.pokerHand);

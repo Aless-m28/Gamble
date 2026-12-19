@@ -45,6 +45,8 @@ import { usePolish } from '../polish/polishStore';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { L, msg } from '../polish/polish';
 import CareerPanel from './phase20/CareerPanel';
+import { useLeagueStore } from '../games/phase21/leagueStore';
+import LeaguePanel from './phase21/LeaguePanel';
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -151,6 +153,7 @@ export default function App() {
               online: () => useOnlineStore.getState(),
               progress: () => useProfile.getState(),
               career: () => useCareerStore.getState(),
+              league: () => useLeagueStore.getState(),
               unlockPrestige: () => useCareerStore.setState({ completed: ['ch1-premier-pas', 'ch2-roue-tourne'] }),
               bonus: () => useBonusStore.getState(),
               perf: () => perf.snapshot(),
@@ -298,6 +301,7 @@ export default function App() {
           {panel === 'credits' && <CreditsModal />}
           <ProgressHub />
           {panel === 'career' && <CareerPanel />}
+          {panel === 'league' && <LeaguePanel />}
           {panel === 'map' && (
             <MapModal
               currentRoom={null}
@@ -328,6 +332,7 @@ export default function App() {
           {panel === 'pause' && <PauseMenu />}
           <ProgressHub />
           {panel === 'career' && <CareerPanel />}
+          {panel === 'league' && <LeaguePanel />}
           {panel === 'online' && <OnlineLobby />}
           {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
           {panel === 'map' && (

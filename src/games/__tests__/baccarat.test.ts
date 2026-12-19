@@ -50,9 +50,10 @@ describe('baccarat — valeurs et totaux', () => {
     expect(isNatural([c('4'), c('4'), c('10')])).toBe(false);
   });
 
-  it('sabot de 8 jeux = 416 cartes', () => {
+  it('sabot de 6 jeux = 312 cartes (Phase 21), remélangé sous 52 cartes', () => {
     const shoe = createBaccaratShoe(rng);
-    expect(shoe).toHaveLength(416);
+    expect(shoe).toHaveLength(6 * 52);
+    expect(shoe).toHaveLength(312);
     expect(shouldReshuffleBaccarat(new Array(BACCARAT_RESHUFFLE_AT - 1).fill(c('2')))).toBe(true);
     expect(shouldReshuffleBaccarat(new Array(BACCARAT_RESHUFFLE_AT).fill(c('2')))).toBe(false);
   });

@@ -1,7 +1,7 @@
 import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
-import { crapsAtRisk, type CrapsBetKind } from '../../games/craps';
+import { CRAPS_RTP_INFO, crapsAtRisk, type CrapsBetKind } from '../../games/craps';
 import { CRAPS_CHIPS, useTableStore } from '../../games/tableStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -150,6 +150,11 @@ export default function CrapsGame() {
         </div>
       </div>
 
+      <section className="cr__rtp" aria-label={L(lang, 'RTP et équité du craps', 'Craps RTP and fairness')}>
+        <strong>{L(lang, 'RTP expliqué', 'RTP explained')}</strong>
+        <p>{L(lang, CRAPS_RTP_INFO.fr, CRAPS_RTP_INFO.en)}</p>
+      </section>
+
       <div className="cr__board" aria-label={L(lang, 'Tapis de mises du craps', 'Craps betting layout')}>
         <BetSpot kind="pass" label="Pass Line" pay="1:1" amount={bets.pass} disabled={rolling} tone="pass" onPlace={place} />
         <BetSpot
@@ -240,7 +245,7 @@ export default function CrapsGame() {
         {notice && <p className="table-dock__warn cr__notice">{msg(lang, notice)}</p>}
         {history.length > 0 && (
           <ul className="cr__history" aria-label={L(lang, 'Historique des lancers', 'Roll history')}>
-            {history.slice(0, 6).map((h, i) => (
+            {history.slice(0, 10).map((h, i) => (
               <li key={`${h.id}-${i}`} className={h.net > 0 ? 'is-win' : h.net < 0 ? 'is-lose' : ''}>
                 <span className="cr__history-dice">
                   {h.dice[0]}·{h.dice[1]}

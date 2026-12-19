@@ -68,6 +68,7 @@ export const TITLES: TitleDef[] = [
   { id: 'title-icone', label: 'Icône du casino', cost: 0, unlock: { kind: 'level', level: 20 } },
   { id: 'title-millionnaire', label: 'Millionnaire virtuel', cost: 0, unlock: { kind: 'achievement', id: 'ach-wealth-25000' } },
   { id: 'title-jackpot', label: 'Élu du Jackpot', cost: 0, unlock: { kind: 'achievement', id: 'ach-jackpot' } },
+  { id: 'title-legende', label: 'Légende du Royale', cost: 0, unlock: { kind: 'achievement', id: 'ach-career-legende' } },
 ];
 
 // ------------------------------------------------------------------ BOUTIQUE
@@ -124,12 +125,14 @@ export const FRAMES: Array<{ id: string; label: string; value: string }> = [
   { id: 'frame-neon', label: 'Cadre néon', value: 'neon' },
   { id: 'frame-royal', label: 'Cadre royal', value: 'royal' },
   { id: 'frame-floral', label: 'Cadre floral', value: 'floral' },
+  { id: 'frame-legende', label: 'Cadre légende', value: 'legend' },
 ];
 
 export const EMOTE_PACKS: Array<{ id: string; label: string; value: string; emotes: string[] }> = [
   { id: 'emote-party', label: 'Émotes fête', value: 'party', emotes: ['🥳', '🎉', '🎊', '🍾', '🎁'] },
   { id: 'emote-royal', label: 'Émotes royales', value: 'royal', emotes: ['👑', '💎', '🏆', '♛', '✨'] },
   { id: 'emote-comet', label: 'Émotes Comète', value: 'comet', emotes: ['☄️', '🌠', '✨', '🌌', '💫'] },
+  { id: 'emote-legende', label: 'Émotes légende', value: 'legend', emotes: ['🏆', '👑', '💫', '⚜️', '🎖️'] },
 ];
 
 export const VICTORY_ANIMATIONS: Array<{ id: string; label: string; value: string; description: string }> = [
@@ -180,6 +183,9 @@ export const SHOP_ITEMS: ShopItem[] = [
   // Émotes
   { id: 'emote-party', category: 'emote', name: 'Émotes fête', description: '5 émotes festives pour le chat.', price: 250, value: 'party', emoji: '🥳' },
   { id: 'emote-royal', category: 'emote', name: 'Émotes royales', description: '5 émotes royales pour le chat.', price: 400, value: 'royal', emoji: '👑' },
+  // Phase 21 — cosmétiques de la Saison 2 « Devenir une légende » (récompenses de carrière, non achetables).
+  { id: 'frame-legende', category: 'frame', name: 'Cadre légende', description: 'Un cadre doré et pourpre, récompense de la Saison 2.', price: 0, value: 'legend', emoji: '🖼️', seasonOnly: true },
+  { id: 'emote-legende', category: 'emote', name: 'Émotes légende', description: '5 émotes de légende, récompense de la Saison 2.', price: 0, value: 'legend', emoji: '🎖️', seasonOnly: true },
   { id: 'emote-comet', category: 'emote', name: 'Émotes Comète', description: '5 émotes astrales, récompense de la Saison 2.', price: 0, value: 'comet', emoji: '☄️', seasonOnly: true },
   // Animations de victoire
   { id: 'victory-gold', category: 'victory', name: 'Pluie d’or', description: 'Une pluie de pièces à chaque gain.', price: 500, value: 'gold', emoji: '🪙' },
@@ -287,6 +293,16 @@ export interface AchievementContext extends AchievementStats {
   prestigeVisits: number;
   prestigeRounds: number;
   prestigeWagered: number;
+  /** Phase 21 — baccara, craps et Ligue hebdomadaire. */
+  baccaratWins: number;
+  baccaratBankerWins: number;
+  baccaratNaturals: number;
+  crapsWins: number;
+  crapsNetWon: number;
+  leagueSessions: number;
+  leagueNet: number;
+  leagueBestNet: number;
+  leagueTiers: number;
 }
 export interface AchievementDef {
   id: string;
@@ -339,6 +355,16 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-prestige-roulette', name: 'Premiers pas au Prestige', description: 'Jouer 3 manches en Salle Prestige.', icon: '🎩', xp: 80, reward: 200, progress: (c) => p(c.prestigeRounds, 3) },
   { id: 'ach-prestige-highroller', name: 'Gros miseur du Prestige', description: 'Miser 500 RC en Salle Prestige.', icon: '💎', xp: 100, reward: 250, progress: (c) => p(c.prestigeWagered, 500) },
   { id: 'ach-prestige-regular', name: 'Habitué du Prestige', description: 'Jouer 10 manches en Salle Prestige.', icon: '👑', xp: 120, reward: 300, progress: (c) => p(c.prestigeRounds, 10) },
+  // Phase 21 — baccara, craps, saison 2 et Ligue hebdomadaire.
+  { id: 'ach-baccarat-punto', name: 'Punto Banco', description: 'Gagner 10 mains au baccara.', icon: '🃏', xp: 90, reward: 200, progress: (c) => p(c.baccaratWins, 10) },
+  { id: 'ach-baccarat-banquier', name: 'La banque gagne', description: 'Gagner 5 mains en misant sur la Banque.', icon: '🏦', xp: 100, reward: 250, progress: (c) => p(c.baccaratBankerWins, 5) },
+  { id: 'ach-baccarat-naturel', name: 'Neuf naturel', description: 'Gagner une main avec un naturel au baccara.', icon: '9️⃣', xp: 80, reward: 200, progress: (c) => p(c.baccaratNaturals, 1) },
+  { id: 'ach-craps-point', name: 'Point fait', description: 'Gagner 5 lancers au craps.', icon: '🎲', xp: 90, reward: 200, progress: (c) => p(c.crapsWins, 5) },
+  { id: 'ach-craps-gagnant', name: 'Beau tapis au craps', description: 'Gagner 200 RC nets au craps.', icon: '💵', xp: 100, reward: 250, progress: (c) => p(c.crapsNetWon, 200) },
+  { id: 'ach-career-legende', name: 'Devenir une légende', description: 'Terminer les 20 chapitres de la carrière.', icon: '🏆', xp: 250, reward: 1000, progress: (c) => p(c.careerChapters, 20) },
+  { id: 'ach-league-first', name: 'Premier tour de piste', description: 'Enregistrer une session dans la Ligue hebdomadaire.', icon: '🏁', xp: 60, reward: 100, progress: (c) => p(c.leagueSessions, 1) },
+  { id: 'ach-league-300', name: 'Semaine dorée', description: 'Atteindre 300 RC de gain net sur une semaine de Ligue.', icon: '🌟', xp: 120, reward: 300, progress: (c) => p(c.leagueBestNet, 300) },
+  { id: 'ach-league-palier', name: 'Marche du podium', description: 'Réclamer un palier de la Ligue hebdomadaire.', icon: '🏅', xp: 100, reward: 250, progress: (c) => p(c.leagueTiers, 1) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {

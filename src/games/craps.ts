@@ -348,6 +348,21 @@ export function rollLabel(outcome: CrapsRollOutcome): string {
   return `${dice} · ${outcome.events.join(' · ')}`;
 }
 
+/** RTP théoriques du craps (en %) pour les mises simples et les cotes. */
+export const CRAPS_RTP = {
+  pass: 98.59,
+  dontPass: 98.64,
+  odds: 100,
+  place6: 98.48,
+  place8: 98.48,
+} as const;
+
+/** Explication honnête du RTP affichée dans l’interface et les règles. */
+export const CRAPS_RTP_INFO = {
+  fr: 'RTP Pass Line 98,59 % : 7 ou 11 au come-out gagne 1:1, 2/3/12 perd, puis le point doit être répété avant un 7 (probabilités réelles des deux dés, aucun résultat truqué). Don’t Pass 98,64 % (1:1, le 12 annule la mise). Les cotes sont payées aux cotes réelles (RTP 100 %) et Place 6/8 à 98,48 %.',
+  en: 'Pass Line RTP 98.59%: 7 or 11 on the come-out wins 1:1, 2/3/12 loses, then the point must repeat before a 7 (true two-dice probabilities, no rigged roll). Don’t Pass 98.64% (1:1, 12 pushes). Odds pay true odds (100% RTP) and Place 6/8 pays 98.48%.',
+} as const;
+
 export const CRAPS_RULES =
   'Deux dés, deux phases : le come-out puis le point. ' +
   'Pass Line : 7 ou 11 au come-out gagne 1:1 ; 2, 3 ou 12 perd ; sinon le total devient le point, que vous gagnez s’il est répété avant un 7. ' +

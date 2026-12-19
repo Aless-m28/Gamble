@@ -1,10 +1,12 @@
 /**
  * Phase 20 — Carrière solo « Devenir un habitué » (données pures, testables).
- * Dix chapitres scénarisés par le personnel du casino, objectifs concrets,
- * récompenses en Royal Chips virtuels et cosmétiques. Aucun achat réel.
+ * Phase 21 — Saison 2 « Devenir une légende » : chapitres 11 à 20, nouveaux
+ * personnages, baccara, craps et Ligue hebdomadaire.
+ * Objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques.
+ * Aucun achat réel.
  */
 
-export type StaffRole = 'physionomiste' | 'croupier' | 'patron';
+export type StaffRole = 'physionomiste' | 'croupier' | 'patron' | 'banquier' | 'croupiere' | 'directeur' | 'legende';
 
 export interface CareerStaff {
   role: StaffRole;
@@ -16,6 +18,11 @@ export const CAREER_STAFF: Record<StaffRole, CareerStaff> = {
   physionomiste: { role: 'physionomiste', fr: 'Camille, physionomiste', en: 'Camille, doorkeeper' },
   croupier: { role: 'croupier', fr: 'Marcel, croupier', en: 'Marcel, dealer' },
   patron: { role: 'patron', fr: 'Mme Royale, la patronne', en: 'Mrs Royale, the owner' },
+  // Phase 21 — Saison 2 « Devenir une légende » : nouveaux personnages.
+  banquier: { role: 'banquier', fr: 'Aurélien, banquier du VIP', en: 'Aurélien, VIP banker' },
+  croupiere: { role: 'croupiere', fr: 'Inès, croupière du craps', en: 'Inès, craps dealer' },
+  directeur: { role: 'directeur', fr: 'M. Diamant, directeur des opérations', en: 'Mr Diamond, operations director' },
+  legende: { role: 'legende', fr: 'Sonia, légende du Royale', en: 'Sonia, Royale legend' },
 };
 
 export type CareerMetricKey =
@@ -30,7 +37,14 @@ export type CareerMetricKey =
   | 'prestigeRounds'
   | 'prestigeWagered'
   | 'gamesPlayed'
-  | 'distinctGames';
+  | 'distinctGames'
+  | 'baccaratWins'
+  | 'baccaratNetWon'
+  | 'baccaratNaturals'
+  | 'crapsWins'
+  | 'leagueSessions'
+  | 'leagueNet'
+  | 'leagueTiers';
 
 export interface CareerMetrics {
   level: number;
@@ -51,6 +65,18 @@ export interface CareerMetrics {
   gamesPlayed: number;
   distinctGames: number;
   gameKeys: string[];
+  // Phase 21 — baccara, craps et Ligue hebdomadaire.
+  baccaratRounds: number;
+  baccaratWins: number;
+  baccaratNetWon: number;
+  baccaratBankerWins: number;
+  baccaratNaturals: number;
+  crapsRolls: number;
+  crapsWins: number;
+  crapsNetWon: number;
+  leagueSessions: number;
+  leagueNet: number;
+  leagueTiers: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -73,6 +99,17 @@ export function emptyCareerMetrics(): CareerMetrics {
     gamesPlayed: 0,
     distinctGames: 0,
     gameKeys: [],
+    baccaratRounds: 0,
+    baccaratWins: 0,
+    baccaratNetWon: 0,
+    baccaratBankerWins: 0,
+    baccaratNaturals: 0,
+    crapsRolls: 0,
+    crapsWins: 0,
+    crapsNetWon: 0,
+    leagueSessions: 0,
+    leagueNet: 0,
+    leagueTiers: 0,
   };
 }
 
@@ -221,6 +258,127 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     objective: { metric: 'prestigeWagered', target: 1000, unit: 'rc', fr: 'Miser 1 000 RC en Salle Prestige', en: 'Wager 1,000 RC in the Prestige Room' },
     reward: { rc: 1000, itemId: 'title-hall' },
     accent: '#f6d77a',
+  },
+  // ================================================================ SAISON 2 — « Devenir une légende » (chapitres 11 à 20)
+  {
+    id: 'ch11-banquier-vip',
+    number: 11,
+    titleFr: 'Le banquier du VIP',
+    titleEn: 'The VIP banker',
+    speaker: 'banquier',
+    sceneFr: "Aurélien, banquier du Salon VIP. Ici, pas de décision à prendre : le sabot de six jeux et la table de tirage décident pour vous. Asseyez-vous et gagnez votre première main au baccara.",
+    sceneEn: "Aurélien, banker in the VIP Lounge. Here there is no decision to make: the six-deck shoe and the drawing table decide for you. Take a seat and win your first baccarat hand.",
+    objective: { metric: 'baccaratWins', target: 1, unit: 'count', fr: 'Gagner une main au baccara', en: 'Win one baccarat hand' },
+    reward: { rc: 300 },
+    accent: '#d9aa48',
+  },
+  {
+    id: 'ch12-banque-saute',
+    number: 12,
+    titleFr: 'La banque saute',
+    titleEn: 'Breaking the bank',
+    speaker: 'banquier',
+    sceneFr: "Le Joueur tire à 5 ou moins, la Banque s'arrête à 6 et 7… mais la Banque gagne plus souvent. Misez sur elle, la commission de 5 % est le prix de la maison. Encaissez 150 RC nets au baccara.",
+    sceneEn: "Player draws on 5 or less, Banker stands on 6 and 7… but Banker wins more often. Back Banker, the 5% commission is the house price. Collect 150 net RC at baccarat.",
+    objective: { metric: 'baccaratNetWon', target: 150, unit: 'rc', fr: 'Gagner 150 RC nets au baccara', en: 'Win 150 net RC at baccarat' },
+    reward: { rc: 350 },
+    accent: '#c0392b',
+  },
+  {
+    id: 'ch13-lanceur-des',
+    number: 13,
+    titleFr: 'Le lanceur de dés',
+    titleEn: 'The dice thrower',
+    speaker: 'croupiere',
+    sceneFr: "Inès à la table de craps. Sept ou onze au come-out, et la table s'enflamme. Deux, trois ou douze, et les dés se taisent. Lancez les dés et remportez un lancer gagnant.",
+    sceneEn: "Inès at the craps table. Seven or eleven on the come-out and the table lights up. Two, three or twelve and the dice go quiet. Roll the dice and win one roll.",
+    objective: { metric: 'crapsWins', target: 1, unit: 'count', fr: 'Gagner un lancer au craps', en: 'Win one craps roll' },
+    reward: { rc: 350 },
+    accent: '#2fbf71',
+  },
+  {
+    id: 'ch14-neuf-naturel',
+    number: 14,
+    titleFr: 'Neuf naturel',
+    titleEn: 'Natural nine',
+    speaker: 'banquier',
+    sceneFr: "Un naturel, c'est ce moment suspendu où le sabot parle tout seul : 8 ou 9 dès les deux premières cartes. Le croupier ne tire plus, la table retient son souffle. Gagnez une main avec un naturel.",
+    sceneEn: "A natural is that suspended moment when the shoe speaks for itself: 8 or 9 on the first two cards. The dealer draws no more and the table holds its breath. Win a hand with a natural.",
+    objective: { metric: 'baccaratNaturals', target: 1, unit: 'count', fr: 'Gagner une main avec un naturel au baccara', en: 'Win a hand with a baccarat natural' },
+    reward: { rc: 450, itemId: 'title-legende' },
+    accent: '#f6d77a',
+  },
+  {
+    id: 'ch15-semaine-champions',
+    number: 15,
+    titleFr: 'La semaine des champions',
+    titleEn: 'Champions’ week',
+    speaker: 'directeur',
+    sceneFr: "M. Diamant, directeur des opérations. Chaque lundi, la Ligue du Royale remet les compteurs à zéro. Trois sessions dans la semaine et vous entrez dans le classement local.",
+    sceneEn: "Mr Diamond, operations director. Every Monday, the Royale League resets the counters. Three sessions during the week and you enter the local standings.",
+    objective: { metric: 'leagueSessions', target: 3, unit: 'count', fr: 'Enregistrer 3 sessions dans la Ligue hebdomadaire', en: 'Record 3 sessions in the weekly League' },
+    reward: { rc: 400 },
+    accent: '#5b9dff',
+  },
+  {
+    id: 'ch16-premier-palier',
+    number: 16,
+    titleFr: 'Le premier palier',
+    titleEn: 'The first tier',
+    speaker: 'directeur',
+    sceneFr: "La Ligue récompense le gain net de la semaine. 100 RC pour le Bronze, 300 pour l'Argent, 800 pour l'Or, 2 000 pour la Légende. Atteignez un palier et réclamez votre dû.",
+    sceneEn: "The League rewards the week’s net profit. 100 RC for Bronze, 300 for Silver, 800 for Gold, 2,000 for Legend. Reach a tier and claim what you are owed.",
+    objective: { metric: 'leagueTiers', target: 1, unit: 'count', fr: 'Réclamer un palier de la Ligue hebdomadaire', en: 'Claim one weekly League tier' },
+    reward: { rc: 500 },
+    accent: '#b87333',
+  },
+  {
+    id: 'ch17-point-legende',
+    number: 17,
+    titleFr: 'Le point de la légende',
+    titleEn: 'The legend’s point',
+    speaker: 'croupiere',
+    sceneFr: "Un point établi, puis encore et encore le même total avant le sept. Les cotes se paient aux cotes réelles, mais c'est la mise Passe qui fait la légende. Gagnez cinq lancers au craps.",
+    sceneEn: "A point established, then the same total again and again before the seven. Odds pay true odds, but the Pass Line makes the legend. Win five craps rolls.",
+    objective: { metric: 'crapsWins', target: 5, unit: 'count', fr: 'Gagner 5 lancers au craps', en: 'Win 5 craps rolls' },
+    reward: { rc: 500, itemId: 'emote-legende' },
+    accent: '#39c98a',
+  },
+  {
+    id: 'ch18-salle-rois',
+    number: 18,
+    titleFr: 'La salle des rois',
+    titleEn: 'The hall of kings',
+    speaker: 'legende',
+    sceneFr: "Sonia, ancienne légende du Royale. J'ai usé tous les fauteuils du Prestige avant vous. Les limites y sont hautes, l'air plus rare, et chaque manche compte double dans ma mémoire. Jouez-y huit manches.",
+    sceneEn: "Sonia, former Royale legend. I wore out every seat in the Prestige before you. Limits are high, the air is thinner, and every round counts double in my memory. Play eight rounds there.",
+    objective: { metric: 'prestigeRounds', target: 8, unit: 'count', fr: 'Jouer 8 manches en Salle Prestige', en: 'Play 8 rounds in the Prestige Room' },
+    reward: { rc: 600 },
+    accent: '#e6c15c',
+  },
+  {
+    id: 'ch19-tapis-maitres',
+    number: 19,
+    titleFr: 'Le tapis des maîtres',
+    titleEn: 'The masters’ table',
+    speaker: 'legende',
+    sceneFr: "Le baccara du VIP ne pardonne pas l'impatience. Regardez le sabot, suivez la table de tirage, respirez entre deux donnes. Encore 400 RC nets au baccara et les maîtres vous salueront.",
+    sceneEn: "VIP baccarat does not forgive impatience. Watch the shoe, follow the drawing table, breathe between deals. Another 400 net RC at baccarat and the masters will salute you.",
+    objective: { metric: 'baccaratNetWon', target: 400, unit: 'rc', fr: 'Gagner 400 RC nets au baccara', en: 'Win 400 net RC at baccarat' },
+    reward: { rc: 700 },
+    accent: '#a78bfa',
+  },
+  {
+    id: 'ch20-devenir-legende',
+    number: 20,
+    titleFr: 'Devenir une légende',
+    titleEn: 'Become a legend',
+    speaker: 'patron',
+    sceneFr: "Vous avez tenu la Banque, dompté les dés, gagné la Ligue et traversé le Prestige. Il ne manque qu'une chose : trois paliers de la Ligue dans votre palmarès. Alors, et seulement alors, le Royale vous appellera légende.",
+    sceneEn: "You backed the Banker, tamed the dice, won the League and crossed the Prestige. Only one thing is missing: three League tiers on your record. Then, and only then, will the Royale call you a legend.",
+    objective: { metric: 'leagueTiers', target: 3, unit: 'count', fr: 'Réclamer 3 paliers de la Ligue hebdomadaire', en: 'Claim 3 weekly League tiers' },
+    reward: { rc: 1000, itemId: 'frame-legende' },
+    accent: '#ffcc4d',
   },
 ];
 

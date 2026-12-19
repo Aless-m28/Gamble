@@ -79,6 +79,7 @@ export default function PauseMenu() {
           <div className="pause-hub" role="group" aria-label={L(lang, 'Progression', 'Progress')}>
             {([
               ['career', L(lang, '🎬 Carrière', '🎬 Career')],
+              ['league', L(lang, '🏆 Ligue hebdomadaire', '🏆 Weekly League')],
               ['profile', L(lang, '👤 Profil', '👤 Profile')],
               ['wallet', L(lang, '💰 Portefeuille', '💰 Wallet')],
               ['missions', L(lang, '📜 Missions', '📜 Missions')],

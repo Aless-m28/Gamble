@@ -33,6 +33,7 @@ export default function CareerPanel() {
   const level = metrics.level;
   const unlocked = isPrestigeUnlocked(level, completed.length);
   const totalRc = useMemo(() => CAREER_CHAPTERS.reduce((sum, c) => sum + c.reward.rc, 0), []);
+  const totalItems = useMemo(() => CAREER_CHAPTERS.filter((c) => c.reward.itemId).length, []);
   const replayDef = replayId ? CAREER_CHAPTERS.find((c) => c.id === replayId) ?? null : null;
 
   return (
@@ -40,14 +41,14 @@ export default function CareerPanel() {
       <div className="modal__card p19-card p20-card">
         <header className="p19-head p20-head">
           <div>
-            <p className="modal__eyebrow">{L(lang, 'Carrière solo', 'Solo career')}</p>
+            <p className="modal__eyebrow">{L(lang, 'Carrière solo · Saisons 1 & 2', 'Solo career · Seasons 1 & 2')}</p>
             <h2 id="career-title" className="modal__title p20-title">
-              {L(lang, 'Devenir un habitué', 'Become a regular')}
+              {L(lang, 'Devenir une légende', 'Become a legend')}
             </h2>
             <p className="p19-sub">
               {L(lang,
-                'Dix chapitres avec le personnel du Royale : objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques.',
-                'Ten chapters with the Royale staff: concrete goals, virtual Royal Chips rewards and cosmetics.')}
+                'Vingt chapitres en deux saisons : « Devenir un habitué » (1 à 10) puis « Devenir une légende » (11 à 20) avec de nouveaux personnages, le baccara, le craps et la Ligue hebdomadaire. Objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques.',
+                'Twenty chapters across two seasons: “Become a regular” (1 to 10) then “Become a legend” (11 to 20) with new characters, baccarat, craps and the weekly League. Concrete goals, virtual Royal Chips rewards and cosmetics.')}
             </p>
           </div>
           <div className="p20-head__right">
@@ -95,6 +96,14 @@ export default function CareerPanel() {
                 <span className="p20-stat__value">{replays}</span>
                 <span className="p20-stat__label">{L(lang, 'Chapitres rejoués', 'Chapters replayed')}</span>
               </div>
+              <div className="p20-stat">
+                <span className="p20-stat__value">{metrics.baccaratWins}</span>
+                <span className="p20-stat__label">{L(lang, 'Mains gagnées au baccara', 'Baccarat hands won')}</span>
+              </div>
+              <div className="p20-stat">
+                <span className="p20-stat__value">{metrics.crapsWins}</span>
+                <span className="p20-stat__label">{L(lang, 'Lancers gagnés au craps', 'Craps rolls won')}</span>
+              </div>
             </div>
             <div className="p20-prestige">
               <div>
@@ -120,8 +129,8 @@ export default function CareerPanel() {
             </div>
             <p className="p19-sub">
               {L(lang,
-                `Récompenses totales de carrière : ${totalRc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC virtuels et 4 cosmétiques. Aucun achat réel.`,
-                `Total career rewards: ${totalRc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} virtual RC and 4 cosmetics. No real purchases.`)}
+                `Récompenses totales de carrière : ${totalRc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC virtuels et ${totalItems} cosmétiques (dont titre, cadre et émotes de légende). Aucun achat réel.`,
+                `Total career rewards: ${totalRc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} virtual RC and ${totalItems} cosmetics (including legend title, frame and emotes). No real purchases.`)}
             </p>
           </section>
 
@@ -210,6 +219,9 @@ export default function CareerPanel() {
           </div>
 
           <div className="p20-actions">
+            <button type="button" className="btn btn--gold" onClick={() => useGameStore.getState().openPanel('league')}>
+              {L(lang, '🏆 Ouvrir la Ligue hebdomadaire', '🏆 Open the weekly League')}
+            </button>
             <button type="button" className="btn btn--gold" onClick={() => useGameStore.getState().openPanel('map')}>
               {L(lang, 'Ouvrir le plan du casino', 'Open the casino map')}
             </button>

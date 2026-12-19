@@ -10,6 +10,12 @@ export interface CareerSnapshot {
   prestigeWagered: number;
   astralPlays: number;
   jackpotsWon: number;
+  // Phase 21 — baccara et craps.
+  baccaratWins: number;
+  baccaratBankerWins: number;
+  baccaratNaturals: number;
+  crapsWins: number;
+  crapsNetWon: number;
 }
 
 const initial: CareerSnapshot = {
@@ -20,6 +26,11 @@ const initial: CareerSnapshot = {
   prestigeWagered: 0,
   astralPlays: 0,
   jackpotsWon: 0,
+  baccaratWins: 0,
+  baccaratBankerWins: 0,
+  baccaratNaturals: 0,
+  crapsWins: 0,
+  crapsNetWon: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

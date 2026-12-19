@@ -35,6 +35,7 @@ import {
   type ShopItem,
 } from './catalog';
 import { getCareerSnapshot } from '../games/phase20/careerSnapshot';
+import { getLeagueSnapshot } from '../games/phase21/leagueSnapshot';
 
 export interface GameStats { played: number; wins: number; losses: number; staked: number; won: number; bestWin: number }
 export interface ProfileStats extends GameStats {
@@ -246,6 +247,15 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     prestigeVisits: getCareerSnapshot().prestigeVisits,
     prestigeRounds: getCareerSnapshot().prestigeRounds,
     prestigeWagered: getCareerSnapshot().prestigeWagered,
+    baccaratWins: getCareerSnapshot().baccaratWins,
+    baccaratBankerWins: getCareerSnapshot().baccaratBankerWins,
+    baccaratNaturals: getCareerSnapshot().baccaratNaturals,
+    crapsWins: getCareerSnapshot().crapsWins,
+    crapsNetWon: getCareerSnapshot().crapsNetWon,
+    leagueSessions: getLeagueSnapshot().totalSessions,
+    leagueNet: getLeagueSnapshot().totalNet,
+    leagueBestNet: getLeagueSnapshot().bestWeekNet,
+    leagueTiers: getLeagueSnapshot().tiersClaimed,
   };
 }
 

@@ -16,6 +16,7 @@ import {
   type CareerMetrics,
 } from './career';
 import { setCareerSnapshot } from './careerSnapshot';
+import { getLeagueSnapshot } from '../phase21/leagueSnapshot';
 
 export const CAREER_STORAGE_KEY = 'royale-casino:v2:career';
 
@@ -32,7 +33,15 @@ export interface CareerPersisted {
 
 export interface CareerState extends CareerPersisted {
   /** Enregistre une manche de table (réelle ou démo). */
-  recordTableRound: (round: { kind: string; tableId: string; net: number; staked: number }) => void;
+  recordTableRound: (round: {
+    kind: string;
+    tableId: string;
+    net: number;
+    staked: number;
+    /** Baccara : mise gagée sur la Banque et main gagnante avec un naturel. */
+    bankerBetWon?: boolean;
+    naturalWin?: boolean;
+  }) => void;
   /** Clôture la session de roulette en cours (le meilleur gain de session reste acquis). */
   resetRouletteSession: () => void;
   recordSlots: (info: { win: number; bet: number; jackpot: boolean }) => void;
@@ -96,6 +105,17 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     gamesPlayed: int(d.gamesPlayed),
     distinctGames: keys.length,
     gameKeys: keys,
+    baccaratRounds: int(d.baccaratRounds),
+    baccaratWins: int(d.baccaratWins),
+    baccaratNetWon: int(d.baccaratNetWon),
+    baccaratBankerWins: int(d.baccaratBankerWins),
+    baccaratNaturals: int(d.baccaratNaturals),
+    crapsRolls: int(d.crapsRolls),
+    crapsWins: int(d.crapsWins),
+    crapsNetWon: int(d.crapsNetWon),
+    leagueSessions: int(d.leagueSessions),
+    leagueNet: int(d.leagueNet),
+    leagueTiers: int(d.leagueTiers),
   };
 }
 
@@ -164,6 +184,11 @@ function syncSnapshot(s: CareerPersisted): void {
     prestigeWagered: s.metrics.prestigeWagered,
     astralPlays: s.metrics.astralPlays,
     jackpotsWon: s.metrics.jackpotsWon,
+    baccaratWins: s.metrics.baccaratWins,
+    baccaratBankerWins: s.metrics.baccaratBankerWins,
+    baccaratNaturals: s.metrics.baccaratNaturals,
+    crapsWins: s.metrics.crapsWins,
+    crapsNetWon: s.metrics.crapsNetWon,
   });
 }
 
@@ -250,6 +275,11 @@ export const useCareerStore = create<CareerState>((set, get) => {
       replayDone: before.replayDone,
       replays: before.replays,
     };
+    // Phase 21 — la Ligue hebdomadaire alimente les objectifs de carrière correspondants.
+    const league = getLeagueSnapshot();
+    draft.metrics.leagueSessions = Math.max(draft.metrics.leagueSessions, league.totalSessions);
+    draft.metrics.leagueNet = Math.max(draft.metrics.leagueNet, league.totalNet);
+    draft.metrics.leagueTiers = Math.max(draft.metrics.leagueTiers, league.tiersClaimed);
     const mutated = mutate(draft);
     const resolved = resolveProgression(mutated);
     set(resolved.state as Partial<CareerState>);
@@ -264,7 +294,7 @@ export const useCareerStore = create<CareerState>((set, get) => {
   return {
     ...initial,
 
-    recordTableRound: ({ kind, tableId, net, staked }) => {
+    recordTableRound: ({ kind, tableId, net, staked, bankerBetWon, naturalWin }) => {
       commit((s) => {
         const m = s.metrics;
         const prestige = tableId.startsWith('prestige-');
@@ -281,6 +311,23 @@ export const useCareerStore = create<CareerState>((set, get) => {
           m.bestRouletteSessionProfit = Math.max(m.bestRouletteSessionProfit, m.rouletteSessionNet);
         }
         if (kind === 'poker' && net > 0) m.holdemWins += 1;
+        // Phase 21 — baccara et craps.
+        if (kind === 'baccarat') {
+          m.baccaratRounds += 1;
+          if (net > 0) {
+            m.baccaratWins += 1;
+            m.baccaratNetWon += Math.round(net);
+            if (bankerBetWon) m.baccaratBankerWins += 1;
+            if (naturalWin) m.baccaratNaturals += 1;
+          }
+        }
+        if (kind === 'craps') {
+          m.crapsRolls += 1;
+          if (net > 0) {
+            m.crapsWins += 1;
+            m.crapsNetWon += Math.round(net);
+          }
+        }
         return s;
       });
     },
