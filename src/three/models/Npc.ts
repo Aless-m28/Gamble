@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import type { RoomZone } from '../../data/rooms';
+import { instantiateModel, tintCharacter } from '../assets/ModelLibrary';
 import type { SceneKit } from '../scenes/rooms/kit';
 
 /**
- * PNJ décoratifs (Phase 3) : personnages stylisés à faible coût, partageant
- * géométries et matériaux. Ils déambulent dans le couloir et le hall, ou sont
- * assis aux tables et au bar. Ils ne bloquent pas le joueur et ne donnent
- * aucun résultat de jeu.
+ * PNJ décoratifs (Phase 3) : personnages stylisés à faible coût.
+ * - Personnages fabriqués avec Blender (patron.glb, croupier.glb) : corps,
+ *   tête, mains, veste, gilet, chapeau, animés par parties (bras, jambes, tête).
+ * - Repli procédural (géométries partagées) si les modèles manquent.
+ * Ils déambulent dans le couloir et le hall, ou sont assis aux tables et au bar.
+ * Ils ne bloquent pas le joueur et ne donnent aucun résultat de jeu.
  */
 
 export type NpcPose = 'walk' | 'sit' | 'stand';
@@ -38,6 +41,27 @@ const PALETTES: Array<{ suit: number; vest: number; hair: number }> = [
 ];
 
 const SKIN_TONES = [0xe7b891, 0xc99268, 0x8d5a3b, 0xf0c9a4];
+
+/** Identifiants des personnages de service (tenue de croupier : gilet, nœud papillon). */
+const DEALER_IDS = new Set(['bj-dealer', 'rl-croupier', 'bar-bartender', 'tr-speaker', 'croupier']);
+
+interface CharacterParts {
+  head: THREE.Object3D | null;
+  armL: THREE.Object3D | null;
+  armR: THREE.Object3D | null;
+  legL: THREE.Object3D | null;
+  legR: THREE.Object3D | null;
+}
+
+function findParts(root: THREE.Object3D): CharacterParts {
+  return {
+    head: root.getObjectByName('Head') ?? null,
+    armL: root.getObjectByName('ArmL') ?? null,
+    armR: root.getObjectByName('ArmR') ?? null,
+    legL: root.getObjectByName('LegL') ?? null,
+    legR: root.getObjectByName('LegR') ?? null,
+  };
+}
 
 interface SharedNpcResources {
   legGeo: THREE.BufferGeometry;
@@ -79,15 +103,50 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: numb
   return m;
 }
 
-function buildBody(res: SharedNpcResources, pose: NpcPose, paletteIndex: number): THREE.Group {
+function buildBody(res: SharedNpcResources, pose: NpcPose, paletteIndex: number, dealer = false): THREE.Group {
+  const palette = PALETTES[paletteIndex % PALETTES.length]!;
+  const skin = SKIN_TONES[(paletteIndex * 3) % SKIN_TONES.length]!;
+
+  // ---- Personnage Blender (corps, visage, mains, vêtements, chapeau/visière).
+  const glb = instantiateModel(dealer ? 'croupier' : 'patron', false);
+  if (glb) {
+    tintCharacter(glb, {
+      Suit: dealer ? 0x16161c : palette.suit,
+      Vest: dealer ? 0x7a0f1e : palette.vest,
+      Skin: skin,
+      Hair: palette.hair,
+      Hat: palette.hair,
+      Shoe: 0x0d0c0e,
+      Shirt: 0xf4f1ea,
+    });
+    const parts = findParts(glb);
+    // Marche : parties animées par image, exclues de la fusion statique.
+    // Assis / debout : pose fixe, fusionnés avec le décor (moins de draw calls).
+    if (pose === 'walk') {
+      glb.traverse((obj) => {
+        if (obj !== glb) obj.userData.dynamic = true;
+      });
+    }
+    if (pose === 'sit') {
+      // Assis : bassin abaissé à hauteur de siège, cuisses vers l'avant, bras posés.
+      if (parts.legL) parts.legL.rotation.x = -1.3;
+      if (parts.legR) parts.legR.rotation.x = -1.3;
+      if (parts.armL) parts.armL.rotation.x = -0.55;
+      if (parts.armR) parts.armR.rotation.x = -0.55;
+      glb.userData.sitDrop = -0.4;
+    }
+    glb.userData.parts = pose === 'walk' ? parts : null;
+    return glb;
+  }
+
+  // ---- Repli procédural (géométries partagées).
   const g = new THREE.Group();
   const suit = res.suits[paletteIndex % PALETTES.length]!;
   const vest = res.vests[(paletteIndex + 1) % PALETTES.length]!;
   const hair = res.hairs[paletteIndex % PALETTES.length]!;
-  const skin = res.skins[(paletteIndex * 3) % SKIN_TONES.length]!;
+  const skinMat = res.skins[(paletteIndex * 3) % SKIN_TONES.length]!;
 
   if (pose === 'sit') {
-    // Assis : jambes pliées vers l'avant, buste droit, pieds au sol.
     for (const sx of [-0.11, 0.11]) {
       const thigh = mesh(res.legGeo, suit, sx, 0.52, 0.2, g);
       thigh.scale.set(1, 1, 1);
@@ -99,7 +158,6 @@ function buildBody(res: SharedNpcResources, pose: NpcPose, paletteIndex: number)
       shoe.scale.set(1, 1, 1);
     }
     mesh(res.torsoGeo, suit, 0, 0.82, 0, g);
-    // Gilet / plastron coloré.
     const bib = mesh(res.torsoGeo, vest, 0, 0.84, 0.16, g);
     bib.scale.set(0.62, 0.8, 0.25);
     for (const sx of [-0.27, 0.27]) {
@@ -107,13 +165,12 @@ function buildBody(res: SharedNpcResources, pose: NpcPose, paletteIndex: number)
       arm.rotation.x = -0.9;
       arm.rotation.z = sx * 0.15;
     }
-    mesh(res.headGeo, skin, 0, 1.3, 0, g);
+    mesh(res.headGeo, skinMat, 0, 1.3, 0, g);
     const h = mesh(res.hairGeo, hair, 0, 1.31, -0.005, g);
     h.rotation.x = -0.12;
     return g;
   }
 
-  // Debout / marche : jambes droites, bras le long du corps.
   for (const sx of [-0.11, 0.11]) {
     const leg = mesh(res.legGeo, suit, sx, 0.42, 0, g);
     leg.scale.set(1, 1.04, 1);
@@ -125,12 +182,16 @@ function buildBody(res: SharedNpcResources, pose: NpcPose, paletteIndex: number)
   for (const sx of [-0.27, 0.27]) {
     const arm = mesh(res.armGeo, suit, sx, 1.06, 0, g);
     arm.rotation.z = sx * 0.12;
-    const hand = mesh(res.headGeo, skin, sx * 0.29, 0.76, 0, g);
+    const hand = mesh(res.headGeo, skinMat, sx * 0.29, 0.76, 0, g);
     hand.scale.setScalar(0.45);
   }
-  mesh(res.headGeo, skin, 0, 1.6, 0, g);
+  mesh(res.headGeo, skinMat, 0, 1.6, 0, g);
   mesh(res.hairGeo, hair, 0, 1.61, -0.005, g);
   return g;
+}
+
+function getParts(group: THREE.Object3D): CharacterParts | null {
+  return (group.userData.parts as CharacterParts | undefined) ?? null;
 }
 
 interface Walker {
@@ -140,6 +201,7 @@ interface Walker {
   dir: 1 | -1;
   speed: number;
   phase: number;
+  parts: CharacterParts | null;
 }
 
 interface Swayer {
@@ -147,6 +209,7 @@ interface Swayer {
   baseYaw: number;
   phase: number;
   amp: number;
+  parts: CharacterParts | null;
 }
 
 /** Système de PNJ : construit les personnages et les anime à chaque image. */
@@ -158,9 +221,12 @@ export class NpcSystem {
     if (defs.length === 0) return;
     const res = createResources(kit);
     for (const def of defs) {
-      const group = buildBody(res, def.pose, def.palette);
+      const dealer = DEALER_IDS.has(def.id);
+      const group = buildBody(res, def.pose, def.palette, dealer);
       const groundY = def.groundY ?? 0;
       group.name = `Npc_${def.id}`;
+      const parts = getParts(group);
+      const sitDrop = (group.userData.sitDrop as number | undefined) ?? 0;
       if (def.pose === 'walk' && def.path && def.path.length >= 2) {
         const waypoints = def.path.map(([x, z]) => new THREE.Vector3(x, groundY, z));
         group.position.copy(waypoints[0]!);
@@ -172,14 +238,15 @@ export class NpcSystem {
           dir: 1,
           speed: def.speed ?? 1.15,
           phase: def.phase ?? 0,
+          parts,
         });
       } else {
         const [x, z] = def.position ?? [0, 0];
-        group.position.set(x, groundY, z);
+        group.position.set(x, groundY + sitDrop, z);
         const yaw = def.yaw ?? 0;
         group.rotation.y = yaw;
         kit.add(group);
-        this.swayers.push({ group, baseYaw: yaw, phase: def.phase ?? 0, amp: def.pose === 'sit' ? 0.07 : 0.16 });
+        this.swayers.push({ group, baseYaw: yaw, phase: def.phase ?? 0, amp: def.pose === 'sit' ? 0.07 : 0.16, parts });
       }
     }
   }
@@ -191,6 +258,7 @@ export class NpcSystem {
       const dx = target.x - pos.x;
       const dz = target.z - pos.z;
       const dist = Math.hypot(dx, dz);
+      const parts = w.parts;
       if (dist < 0.05) {
         // Aller-retour le long du chemin.
         let next = w.index + w.dir;
@@ -210,11 +278,34 @@ export class NpcSystem {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       w.group.rotation.y += diff * Math.min(1, dt * 6);
-      // Petit rebond de marche.
-      w.group.position.y = (w.waypoints[0]?.y ?? 0) + Math.abs(Math.sin(elapsed * 6.5 + w.phase)) * 0.035;
+      if (parts) {
+        // Marche animée par parties : jambes et bras en opposition, buste stable.
+        const t = elapsed * 7.2 + w.phase;
+        const swing = Math.sin(t);
+        if (parts.legL) parts.legL.rotation.x = swing * 0.55;
+        if (parts.legR) parts.legR.rotation.x = -swing * 0.55;
+        if (parts.armL) parts.armL.rotation.x = -swing * 0.42;
+        if (parts.armR) parts.armR.rotation.x = swing * 0.42;
+        if (parts.head) {
+          parts.head.rotation.y = Math.sin(t * 0.5) * 0.12;
+          parts.head.rotation.z = Math.sin(t) * 0.025;
+        }
+        w.group.position.y = (w.waypoints[0]?.y ?? 0) + Math.abs(swing) * 0.025;
+      } else {
+        // Petit rebond de marche (repli procédural).
+        w.group.position.y = (w.waypoints[0]?.y ?? 0) + Math.abs(Math.sin(elapsed * 6.5 + w.phase)) * 0.035;
+      }
     }
     for (const s of this.swayers) {
       s.group.rotation.y = s.baseYaw + Math.sin(elapsed * 0.65 + s.phase) * s.amp;
+      const parts = s.parts;
+      if (!parts) continue;
+      // Personnages immobiles : tête qui tourne lentement, bras qui respirent.
+      if (parts.head) {
+        parts.head.rotation.y = Math.sin(elapsed * 0.55 + s.phase * 1.7) * 0.28;
+        parts.head.rotation.x = Math.sin(elapsed * 0.4 + s.phase) * 0.05;
+      }
+      if (parts.armR) parts.armR.rotation.x = Math.sin(elapsed * 0.8 + s.phase) * 0.06;
     }
   }
 }

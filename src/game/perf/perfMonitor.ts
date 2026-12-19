@@ -162,7 +162,9 @@ export class PerfMonitor {
 
   snapshot(): PerfSnapshot {
     const avgMs = this.avg();
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : null;
     const perfMem = typeof performance !== 'undefined' ? (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory : undefined;
+    void nav;
     return {
       fps: avgMs > 0 ? 1000 / avgMs : 0,
       frameAvgMs: avgMs,
