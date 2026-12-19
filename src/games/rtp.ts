@@ -90,6 +90,14 @@ export const GAME_RTP: Readonly<Record<string, RtpInfo>> = {
     fr: 'Jeu d’adresse : le RTP dépend de la précision du joueur (aucun tirage caché).',
     en: 'Skill game: RTP depends on player accuracy (no hidden draw).',
   },
+  rouletteAnnounced: {
+    fr: 'RTP 97,30 % (36/37) sur toutes les mises annoncées (voisins du zéro, tiers, orphelins, voisins en pleine piste).',
+    en: 'RTP 97.30% (36/37) on every call bet (neighbours of zero, thirds, orphans, full-track neighbours).',
+  },
+  multiVideoPoker: {
+    fr: 'RTP ≈ 96,8 % avec la stratégie de base (99,54 % optimal) sur table Jacks or Better 9/6 multi-mains.',
+    en: 'RTP ≈ 96.8% with basic strategy (99.54% optimal) on a multi-hand 9/6 Jacks or Better paytable.',
+  },
 };
 
 /** Ligne de RTP prête à afficher dans les règles d’un jeu. */
@@ -119,6 +127,8 @@ export const GAME_RTP_VALUES: Readonly<Record<string, number>> = {
   doubleExposure: 0.922,
   war: 0.9997,
   krakenMin: 0.9259,
+  rouletteAnnounced: 36 / 37,
+  multiVideoPoker: 0.9677,
 };
 
 /** Clé RTP pour un jeu arcade (Phase 4c). */

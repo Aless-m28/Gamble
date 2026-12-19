@@ -35,6 +35,11 @@ import SlotGame from './slot/SlotGame';
 import TableGame from './table/TableGame';
 import TouchControls from './TouchControls';
 import SessionBar from './SessionBar';
+import CasinoLifeTicker from './phase19/CasinoLifeTicker';
+import { useLoyaltyStore } from '../games/phase19/loyaltyStore';
+import { useHoldemStore } from '../games/phase19/holdemStore';
+import { useTournamentStore } from '../games/phase19/tournamentStore';
+import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
 import { L, msg } from '../polish/polish';
@@ -62,6 +67,14 @@ export default function App() {
   // Connexion automatique au serveur multijoueur si le build en configure un (sinon solo).
   useEffect(() => {
     useOnlineStore.getState().init();
+  }, []);
+
+  // Phase 19 — temps de jeu cumulé (page de profil) et activité IA du jackpot.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (useGameStore.getState().screen === 'playing') useLoyaltyStore.getState().addPlayTime(10);
+    }, 10_000);
+    return () => window.clearInterval(id);
   }, []);
 
   // Ambiance du hall dans le menu (démarre réellement après le premier geste, via audio.unlock()).
@@ -118,6 +131,17 @@ export default function App() {
             buildTimings: () => instance.getBuildTimings(),
             roomBuildCounts: () => instance.getRoomBuildCounts(),
             camera: () => instance.getCameraState(),
+            holdem: () => useHoldemStore.getState(),
+            startHoldem: () => useHoldemStore.getState().start(),
+            holdemAct: (action: Parameters<ReturnType<typeof useHoldemStore.getState>['act']>[0]) => useHoldemStore.getState().act(action),
+            tournaments: () => useTournamentStore.getState(),
+            loyalty: () => useLoyaltyStore.getState(),
+            casinoLife: () => useCasinoLifeStore.getState(),
+            session: () => useSessionStore.getState(),
+            enterRoulette: () => {
+              useGameStore.getState().enterGame();
+              useTableStore.getState().enterTable('rl-1');
+            },
           };
         }
         setGameReady(true);
@@ -206,6 +230,8 @@ export default function App() {
           <button type="button" className="btn btn--gold" onClick={() => usePolish.getState().leaveDemo()}>{L(lang, 'Passer en compte complet', 'Switch to full account')}</button>
         </div>
       )}
+
+      <CasinoLifeTicker visible={!error && (screen === 'menu' || room === 'hall' || room === 'bar')} />
 
       {error && (
         <div className="fatal-error" role="alert">

@@ -3,6 +3,9 @@ import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
 import { getSlotConfig } from '../data/machines';
 import { bank } from '../economy/bank';
+import { useSessionStore } from '../economy/session';
+import { HALL_JACKPOT_MACHINE } from '../games/phase19/casinoLife';
+import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import { SLOT_REELS, type SlotMachineConfig } from './types';
@@ -121,6 +124,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     }
     const { outcome } = resolution;
     wallet.applySpinStart(config.id, outcome.bet, outcome.jackpotContribution);
+    useCasinoLifeStore.getState().playerBet(outcome.bet);
     set({
       phase: 'spinning',
       outcome,
@@ -144,6 +148,11 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const outcome = state.outcome;
     const config = getSlotConfig(state.machineId);
     bank().applySpinSettle(outcome, config?.name ?? outcome.machineId);
+    const hallBonus = outcome.jackpotHit && state.machineId === HALL_JACKPOT_MACHINE ? useCasinoLifeStore.getState().hitHallJackpot() : 0;
+    if (hallBonus > 0) {
+      bank().creditChips(hallBonus, 'Jackpot progressif du hall', 'bonus');
+      useSessionStore.getState().record(0, hallBonus);
+    }
     set({ stoppedReels: stopped, phase: 'result' });
 
     if (outcome.jackpotHit) {

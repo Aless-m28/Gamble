@@ -19,6 +19,7 @@ import './styles/social.css';
 import './styles/polish.css';
 import './styles/p12.css';
 import './styles/phase18.css';
+import './styles/phase19.css';
 import { registerSW } from './pwa/registerSW';
 
 registerSW();

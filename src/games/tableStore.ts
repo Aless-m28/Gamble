@@ -55,6 +55,8 @@ import {
   type SeatDef,
 } from './poker';
 import { decideBotAction } from './pokerBots';
+import { announcedBets, type AnnouncedKind } from './phase19/announcedBets';
+import { eventTableLimits } from './phase19/casinoLife';
 import {
   addRouletteBet,
   drawRouletteNumber,
@@ -109,8 +111,9 @@ export const TABLE_LIMITS: Readonly<Record<TableGameKind, TableLimits>> = {
   poker: { min: 10, max: 100000 },
   craps: { min: 10, max: 1000 },
 };
-export function tableLimitsFor(kind: TableGameKind): TableLimits {
-  return TABLE_LIMITS[kind];
+export function tableLimitsFor(kind: TableGameKind, now?: number): TableLimits {
+  const base = TABLE_LIMITS[kind];
+  return now === undefined ? base : eventTableLimits(base, now);
 }
 
 export type RouletteMatMode = 'straight' | 'split' | 'corner' | 'street';
@@ -205,6 +208,7 @@ interface TableSessionState {
   // Roulette
   setRouletteMode: (mode: RouletteMatMode) => void;
   placeRouletteBet: (type: RouletteBetType, numbers: number[]) => void;
+  placeRouletteAnnounced: (kind: AnnouncedKind, chosen?: number) => void;
   undoRouletteBet: () => void;
   clearRouletteBets: () => void;
   maxRouletteChip: () => void;
@@ -514,9 +518,10 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'roulette' || s.roulettePhase === 'spinning') return;
     if (!isValidRouletteBet(type, numbers)) return;
     const wallet = bank();
+    const limits = tableLimitsFor('roulette', Date.now());
     const current = totalRouletteBet(s.rouletteBets);
-    if (current + s.chip > TABLE_LIMITS.roulette.max) {
-      set({ notice: `Mise maximale de la table atteinte (${TABLE_LIMITS.roulette.max} RC par tour).` });
+    if (current + s.chip > limits.max) {
+      set({ notice: `Mise maximale de la table atteinte (${limits.max} RC par tour).` });
       audio.error();
       return;
     }
@@ -526,6 +531,30 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       return;
     }
     const bets = addRouletteBet(s.rouletteBets, type, numbers, s.chip);
+    set({ rouletteBets: bets, notice: null, banner: null, roulettePhase: 'betting' });
+    audio.chip();
+  },
+
+  placeRouletteAnnounced: (kind, chosen = 0) => {
+    const s = get();
+    if (s.kind !== 'roulette' || s.roulettePhase === 'spinning') return;
+    const wallet = bank();
+    const limits = tableLimitsFor('roulette', Date.now());
+    const parts = announcedBets(kind, s.chip, chosen);
+    const addTotal = parts.reduce((sum, b) => sum + b.amount, 0);
+    const current = totalRouletteBet(s.rouletteBets);
+    if (current + addTotal > limits.max) {
+      set({ notice: `Mise maximale de la table atteinte (${limits.max} RC par tour).` });
+      audio.error();
+      return;
+    }
+    if (current + addTotal > wallet.balance) {
+      set({ notice: 'Solde insuffisant pour ajouter cette annonce.' });
+      audio.error();
+      return;
+    }
+    let bets = s.rouletteBets;
+    for (const part of parts) bets = addRouletteBet(bets, part.type, part.numbers, part.amount);
     set({ rouletteBets: bets, notice: null, banner: null, roulettePhase: 'betting' });
     audio.chip();
   },
@@ -595,8 +624,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       audio.error();
       return false;
     }
-    if (totalBet < TABLE_LIMITS.roulette.min || totalBet > TABLE_LIMITS.roulette.max) {
-      set({ notice: `Mise hors limites de la table (${TABLE_LIMITS.roulette.min} à ${TABLE_LIMITS.roulette.max} RC).` });
+    const limits = tableLimitsFor('roulette', Date.now());
+    if (totalBet < limits.min || totalBet > limits.max) {
+      set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
       audio.error();
       return false;
     }
@@ -846,9 +876,10 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'baccarat' || s.baPhase === 'dealing') return;
     const wallet = bank();
+    const limits = tableLimitsFor('baccarat', Date.now());
     const current = baccaratTotalBets(s.baBetting);
-    if (current + s.chip > TABLE_LIMITS.baccarat.max) {
-      set({ notice: `Mise maximale de la table atteinte (${TABLE_LIMITS.baccarat.max} RC par tour).` });
+    if (current + s.chip > limits.max) {
+      set({ notice: `Mise maximale de la table atteinte (${limits.max} RC par tour).` });
       audio.error();
       return;
     }
@@ -929,8 +960,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       audio.error();
       return false;
     }
-    if (totalBet < TABLE_LIMITS.baccarat.min || totalBet > TABLE_LIMITS.baccarat.max) {
-      set({ notice: `Mise hors limites de la table (${TABLE_LIMITS.baccarat.min} à ${TABLE_LIMITS.baccarat.max} RC).` });
+    const limits = tableLimitsFor('baccarat', Date.now());
+    if (totalBet < limits.min || totalBet > limits.max) {
+      set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
       audio.error();
       return false;
     }
@@ -1223,8 +1255,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     }
     const amount = s.chip;
     const wallet = bank();
-    if (crapsAtRisk(s.crapsBets) + amount > TABLE_LIMITS.craps.max) {
-      set({ notice: `Mise maximale de la table atteinte (${TABLE_LIMITS.craps.max} RC par tour).` });
+    const limits = tableLimitsFor('craps', Date.now());
+    if (crapsAtRisk(s.crapsBets) + amount > limits.max) {
+      set({ notice: `Mise maximale de la table atteinte (${limits.max} RC par tour).` });
       audio.error();
       return;
     }

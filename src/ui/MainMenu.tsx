@@ -11,6 +11,7 @@ import MetaHub from './meta/MetaHub';
 import SocialHub from './social/SocialHub';
 import PolishHub from './polish/PolishHub';
 import P12Hub from './p12/P12Hub';
+import Phase19Hub from './phase19/Phase19Hub';
 import { useMeta } from '../games/meta/metaStore';
 import ChallengesPanel from './arcade/ChallengesPanel';
 import { L, msg, t } from '../polish/polish';
@@ -33,6 +34,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const [showSocial, setShowSocial] = useState(false);
   const [polishTab, setPolishTab] = useState<PolishTab | null>(null);
   const [showP12, setShowP12] = useState(false);
+  const [showPhase19, setShowPhase19] = useState(false);
   const showcase = useMeta((s) => s.showcase);
   const syncMeta = useMeta((s) => s.syncProgress);
   const passTier = useMeta((s) => s.pass.xp);
@@ -150,6 +152,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <button type="button" className="btn btn--ghost menu__social-btn" onClick={() => setShowSocial(true)}>
             {tr('menu.social')}
           </button>
+          <button type="button" className="btn btn--gold" onClick={() => setShowPhase19(true)}>
+            {L(lang, '✨ Casino vivant · Phase 19', '✨ Living casino · Phase 19')}
+          </button>
           <button type="button" className="btn btn--ghost" onClick={() => setShowP12(true)}>
             {tr('menu.p12')}
           </button>
@@ -188,6 +193,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </div>
         )}
       </main>
+
+      {showPhase19 && <Phase19Hub onClose={() => setShowPhase19(false)} />}
 
       {showBonus && <BonusHub onClose={() => setShowBonus(false)} onOpenMeta={() => { setShowBonus(false); setShowMeta(true); }} />}
 

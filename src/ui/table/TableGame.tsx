@@ -1,5 +1,5 @@
 import { useBankBalance } from '../../economy/bank';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { BLACKJACK_RULES } from '../../games/blackjack';
@@ -161,6 +161,8 @@ export default function TableGame() {
     return () => window.removeEventListener('royale-leave-table', onLeave);
   }, []);
 
+  const [limitsNow] = useState(() => Date.now());
+
   if (!kind) return null;
 
   const toggleMute = () => {
@@ -190,7 +192,7 @@ export default function TableGame() {
           <p className="slot__eyebrow">{msg(lang, roomName)}</p>
           <h1 className="slot__name">{msg(lang, tableName)}</h1>
           <p className="table__limits">
-            {L(lang, 'Limites', 'Limits')} : {formatChips(tableLimitsFor(kind).min)} – {formatChips(tableLimitsFor(kind).max)} RC
+            {L(lang, 'Limites', 'Limits')} : {formatChips(tableLimitsFor(kind, limitsNow).min)} – {formatChips(tableLimitsFor(kind, limitsNow).max)} RC
           </p>
         </div>
 

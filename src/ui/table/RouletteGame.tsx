@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
@@ -11,6 +12,7 @@ import {
 } from '../../games/roulette';
 import { rouletteStats } from '../../games/rouletteStats';
 import { rtpLine } from '../../games/rtp';
+import { ANNOUNCED_DEFS, announcedMaxReturn, announcedNumbers, realTableRows, type AnnouncedKind } from '../../games/phase19/announcedBets';
 import { ROULETTE_CHIPS, useTableStore, type RouletteMatMode } from '../../games/tableStore';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -80,6 +82,8 @@ export default function RouletteGame() {
   const history = useTableStore((s) => s.rouletteHistory);
   const notice = useTableStore((s) => s.notice);
   const balance = useBankBalance();
+  const [annKind, setAnnKind] = useState<AnnouncedKind>('voisins');
+  const [neighbor, setNeighbor] = useState(0);
 
   const spinning = phase === 'spinning';
   const totalBet = totalRouletteBet(bets);
@@ -129,6 +133,16 @@ export default function RouletteGame() {
           : L(lang, 'Carré 8:1 — le bloc de 4 numéros autour du numéro touché.', 'Corner 8:1 — the block of 4 numbers around the tapped number.');
 
   const colorLabel = (n: number) => colorLabelFor(lang, n);
+
+  const placeAnnounced = (kind: AnnouncedKind, chosen = 0) => {
+    audio.unlock();
+    useTableStore.getState().placeRouletteAnnounced(kind, chosen);
+    setAnnKind(kind);
+  };
+
+  const annMax = announcedMaxReturn(annKind, chip, annKind === 'neighbors' ? neighbor : 0);
+  const annNumbers = announcedNumbers(annKind, annKind === 'neighbors' ? neighbor : 0);
+  const annUnits = ANNOUNCED_DEFS.find((d) => d.kind === annKind)?.units ?? 0;
 
   return (
     <div className="table-stage">
@@ -206,6 +220,56 @@ export default function RouletteGame() {
           <span className="roulette__modes-hint">{modeHint}</span>
         </div>
 
+        <div className="p19-announced" role="group" aria-label={L(lang, 'Mises annoncées de la roulette française', 'French roulette call bets')}>
+          <div className="p19-announced__head">
+            <strong>{L(lang, 'Mises annoncées', 'Call bets')}</strong>
+            <span>{L(lang, 'Disposition réelle du tapis : 0 à gauche, rangée du haut 3-2-1.', 'Real table layout: 0 on the left, top row 3-2-1.')}</span>
+          </div>
+          <div className="p19-announced__list">
+            {ANNOUNCED_DEFS.map((d) => (
+              <button
+                key={d.kind}
+                type="button"
+                className={`p19-announced__btn${annKind === d.kind ? ' is-active' : ''}`}
+                disabled={spinning}
+                aria-pressed={annKind === d.kind}
+                title={L(
+                  lang,
+                  `${d.numbersCount} numéros · ${d.units} jetons · retour max ${formatChips(announcedMaxReturn(d.kind, chip, d.kind === 'neighbors' ? neighbor : 0))} RC`,
+                  `${d.numbersCount} numbers · ${d.units} chips · max return ${formatChips(announcedMaxReturn(d.kind, chip, d.kind === 'neighbors' ? neighbor : 0))} RC`,
+                )}
+                onClick={() => placeAnnounced(d.kind, d.kind === 'neighbors' ? neighbor : 0)}
+              >
+                <span className="p19-announced__icon" aria-hidden="true">{d.kind === 'voisins' ? '🎯' : d.kind === 'tiers' ? '🎡' : d.kind === 'orphelins' ? '🎲' : '📍'}</span>
+                <span>{L(lang, d.fr, d.en)}</span>
+                <small>
+                  {d.units} × {formatChips(chip)} = {formatChips(d.units * chip)} RC · {d.numbersCount} {L(lang, 'numéros', 'numbers')}
+                </small>
+              </button>
+            ))}
+          </div>
+          <div className="p19-announced__neighbor">
+            <label>
+              {L(lang, 'Pivot voisins en pleine piste (0–36)', 'Full-track neighbours pivot (0–36)')}
+              <input
+                type="number"
+                min={0}
+                max={36}
+                value={neighbor}
+                disabled={spinning}
+                onChange={(e) => setNeighbor(Math.max(0, Math.min(36, Math.round(Number(e.target.value) || 0))))}
+                aria-label={L(lang, 'Numéro pivot pour les voisins en pleine piste', 'Pivot number for full-track neighbours')}
+              />
+            </label>
+            <button type="button" className="table-btn table-btn--small" disabled={spinning} onClick={() => placeAnnounced('neighbors', neighbor)}>
+              {L(lang, 'Jouer les 5 voisins', 'Bet the 5 neighbours')}
+            </button>
+            <span className="p19-announced__detail">
+              {L(lang, 'Sélection', 'Selection')} : {annNumbers.join(' · ')} — {annUnits} {L(lang, 'jetons', 'chips')} · {L(lang, 'retour max', 'max return')} {formatChips(annMax)} RC
+            </span>
+          </div>
+        </div>
+
         <div className="roulette__board-scroll">
           <div className="roulette__board">
             <button
@@ -220,7 +284,7 @@ export default function RouletteGame() {
             </button>
 
             <div className="roulette__grid">
-              {Array.from({ length: 36 }, (_, i) => i + 1).map((n) => {
+              {realTableRows().flat().map((n) => {
                 const bet = numberBetForMode(mode, n);
                 const amount = bet ? amountOn(bet.type, bet.numbers) : 0;
                 return (
