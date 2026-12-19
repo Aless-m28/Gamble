@@ -6,6 +6,7 @@ import { tablesInRoom } from '../../../data/tables';
 import { createChandelier } from '../../models/Chandelier';
 import { createReceptionDesk, createSofa, createStanchionPair } from '../../models/Furniture';
 import { SlotMachine } from '../../models/SlotMachine';
+import { instantiateModel } from '../../assets/ModelLibrary';
 import type { SceneKit } from './kit';
 import {
   addBench,
@@ -85,15 +86,32 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
     kit.box(0.11, 0.03, 17.2, mats.gold, sx * 2.2, 0.034, 12.1, { cast: false });
   }
 
-  // Colonnes dorées de part et d'autre du tapis.
+  // Colonnes de marbre et dorées de part et d'autre du tapis (modèle Blender).
   for (const z of [8, 14]) {
     for (const sx of [-1, 1]) {
       const x = sx * 5.2;
+      const colGlb = instantiateModel('column');
+      if (colGlb) {
+        colGlb.position.set(x, 0, z);
+        colGlb.scale.set(0.72, (H - 0.9) / 5.0, 0.72);
+        kit.add(colGlb);
+        kit.obstacleAt(x, z, 0.5, 0.5);
+        continue;
+      }
       kit.cylinder(0.36, 0.4, H - 0.9, mats.blackMarble, x, (H - 0.9) / 2, z, { seg: 26 });
       kit.cylinder(0.52, 0.56, 0.28, mats.gold, x, 0.14, z, { seg: 26 });
       kit.cylinder(0.5, 0.44, 0.34, mats.gold, x, H - 0.75, z, { seg: 26 });
       kit.obstacleAt(x, z, 0.5, 0.5);
     }
+  }
+
+  // Arche d'entrée monumentale (modèle Blender) devant le mur du fond.
+  const archGlb = instantiateModel('entrance_arch');
+  if (archGlb) {
+    archGlb.position.set(0, 0, 4.3);
+    archGlb.scale.setScalar(0.62);
+    kit.add(archGlb);
+    for (const sx of [-1, 1]) kit.obstacleAt(sx * 2.4 * 0.62, 4.3, 0.24, 0.28);
   }
 
   // Comptoir d'accueil (au fond, derrière le point d'apparition).
@@ -419,48 +437,68 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
   const mats = kit.mats;
   decorateWalls(kit, room, { wainscot: 'wood', tint: 0xa87a52, upper: 0x3a1e16, accent: '#ff9f43', accentGlow: 0.6 });
 
-  // Comptoir le long du mur est (x ≈ 34.6, z de 7 à 17).
-  kit.box(1.4, 1.08, 10, mats.wood, 34.6, 0.54, 12);
-  kit.box(0.05, 0.82, 9.5, kit.glow('#ff9f43', 0.75), 33.88, 0.58, 12, { cast: false });
-  kit.box(1.72, 0.1, 10.4, mats.whiteMarble, 34.6, 1.13, 12);
-  const rail = kit.cylinder(0.035, 0.035, 10, mats.gold, 33.7, 0.24, 12, { seg: 12 });
-  rail.rotation.x = Math.PI / 2;
-  kit.obstacleAt(34.6, 12, 0.96, 5.35);
-
-  // Contre-bar : meuble, miroir, étagères.
-  kit.box(0.8, 0.95, 10, mats.wood, 39.5, 0.475, 12);
-  kit.box(0.04, 1.8, 9.6, kit.mat({ color: 0x9fb6c9, metalness: 1, roughness: 0.07, envMapIntensity: 1.7 }), 39.77, 2.15, 12, { cast: false });
-  for (const y of [1.35, 1.95, 2.55]) {
-    kit.box(0.5, 0.06, 10, mats.darkMetal, 39.6, y, 12);
-    kit.box(0.5, 0.025, 10, mats.gold, 39.6, y - 0.045, 12, { cast: false });
-  }
-  kit.obstacleAt(39.5, 12, 0.5, 5.35);
-
-  // Bouteilles instanciées sur les étagères (optimisation mobile).
-  const bottleGeo = kit.geo(new THREE.CylinderGeometry(0.042, 0.055, 0.32, 8));
-  const bottleMat = kit.track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.1, envMapIntensity: 1.2 }));
-  const bottleColors = [0x1f7a3a, 0xc9821a, 0x2f6fb0, 0xb01f2c, 0xd9c27a, 0x6a2f8a];
-  const bottles = new THREE.InstancedMesh(bottleGeo, bottleMat, 66);
-  const dummy = new THREE.Object3D();
-  const color = new THREE.Color();
-  let bi = 0;
-  for (let shelf = 0; shelf < 3; shelf++) {
-    const shelfY = [1.35, 1.95, 2.55] as const;
-    const y = (shelfY[shelf] ?? 1.95) + 0.2;
-    for (let i = 0; i < 22; i++) {
-      dummy.position.set(39.52, y, 7.25 + i * 0.45);
-      dummy.rotation.set(0, i * 0.7, 0);
-      dummy.scale.setScalar(1 + ((i * 7 + shelf) % 3) * 0.07);
-      dummy.updateMatrix();
-      bottles.setMatrixAt(bi, dummy.matrix);
-      bottles.setColorAt(bi, color.setHex(bottleColors[(i + shelf * 2) % bottleColors.length] ?? 0x1f7a3a));
-      bi++;
+  // Comptoir et contre-bar fabriqués avec Blender (bar_counter.glb) : façade
+  // lumineuse, marbre, repose-pieds, miroir, étagères, bouteilles et tireuses.
+  const barGlb = instantiateModel('bar_counter');
+  if (barGlb) {
+    barGlb.position.set(34.6, 0, 12);
+    kit.add(barGlb);
+    kit.obstacleAt(34.6, 12, 0.96, 5.35);
+    kit.obstacleAt(39.5, 12, 0.5, 5.35);
+    // Verres à cocktail posés sur le comptoir.
+    for (const [gx, gz] of [[34.35, 9.1], [34.3, 10.9], [34.4, 12.6], [34.3, 14.2], [34.4, 15.6]] as const) {
+      const glass = instantiateModel('glass', false);
+      if (glass) {
+        glass.position.set(gx, 1.18, gz);
+        glass.rotation.y = gx * 2.1 + gz;
+        kit.add(glass);
+      }
     }
+  } else {
+    // Comptoir le long du mur est (x ≈ 34.6, z de 7 à 17).
+    kit.box(1.4, 1.08, 10, mats.wood, 34.6, 0.54, 12);
+    kit.box(0.05, 0.82, 9.5, kit.glow('#ff9f43', 0.75), 33.88, 0.58, 12, { cast: false });
+    kit.box(1.72, 0.1, 10.4, mats.whiteMarble, 34.6, 1.13, 12);
+    const rail = kit.cylinder(0.035, 0.035, 10, mats.gold, 33.7, 0.24, 12, { seg: 12 });
+    rail.rotation.x = Math.PI / 2;
+    kit.obstacleAt(34.6, 12, 0.96, 5.35);
+
+    // Contre-bar : meuble, miroir, étagères.
+    kit.box(0.8, 0.95, 10, mats.wood, 39.5, 0.475, 12);
+    kit.box(0.04, 1.8, 9.6, kit.mat({ color: 0x9fb6c9, metalness: 1, roughness: 0.07, envMapIntensity: 1.7 }), 39.77, 2.15, 12, { cast: false });
+    for (const y of [1.35, 1.95, 2.55]) {
+      kit.box(0.5, 0.06, 10, mats.darkMetal, 39.6, y, 12);
+      kit.box(0.5, 0.025, 10, mats.gold, 39.6, y - 0.045, 12, { cast: false });
+    }
+    kit.obstacleAt(39.5, 12, 0.5, 5.35);
+
+    // Bouteilles instanciées sur les étagères (optimisation mobile).
+    const bottleGeo = kit.geo(new THREE.CylinderGeometry(0.042, 0.055, 0.32, 8));
+    const bottleMat = kit.track(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.1, envMapIntensity: 1.2 }));
+    const bottleColors = [0x1f7a3a, 0xc9821a, 0x2f6fb0, 0xb01f2c, 0xd9c27a, 0x6a2f8a];
+    const bottles = new THREE.InstancedMesh(bottleGeo, bottleMat, 66);
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    let bi = 0;
+    for (let shelf = 0; shelf < 3; shelf++) {
+      const shelfY = [1.35, 1.95, 2.55] as const;
+      const y = (shelfY[shelf] ?? 1.95) + 0.2;
+      for (let i = 0; i < 22; i++) {
+        dummy.position.set(39.52, y, 7.25 + i * 0.45);
+        dummy.rotation.set(0, i * 0.7, 0);
+        dummy.scale.setScalar(1 + ((i * 7 + shelf) % 3) * 0.07);
+        dummy.updateMatrix();
+        bottles.setMatrixAt(bi, dummy.matrix);
+        bottles.setColorAt(bi, color.setHex(bottleColors[(i + shelf * 2) % bottleColors.length] ?? 0x1f7a3a));
+        bi++;
+      }
+    }
+    bottles.instanceMatrix.needsUpdate = true;
+    if (bottles.instanceColor) bottles.instanceColor.needsUpdate = true;
+    bottles.castShadow = false;
+    kit.add(bottles);
+
   }
-  bottles.instanceMatrix.needsUpdate = true;
-  if (bottles.instanceColor) bottles.instanceColor.needsUpdate = true;
-  bottles.castShadow = false;
-  kit.add(bottles);
 
   // Tireuses à bière sur le comptoir.
   for (const z of [8.8, 9.3, 9.8]) {
