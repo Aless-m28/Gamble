@@ -18,6 +18,8 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   vip: { main: 'SALON VIP', sub: 'ACCÈS PRIVÉ' },
   bar: { main: 'BAR LE ROYALE', sub: 'COCKTAILS & BOISSONS' },
   social: { main: 'ESPACE SOCIAL', sub: 'SALON & RENCONTRES' },
+  astral: { main: 'SALON ASTRAL', sub: 'STATION ORBITALE · 3 TABLES' },
+  taverne: { main: 'TAVERNE DU PIRATE', sub: 'RHUMERIE · 3 TABLES' },
 };
 
 const T = BUILDING.wallThickness;
@@ -82,6 +84,8 @@ function createFloorMaterial(kit: SceneKit, room: RoomDef): { mat: THREE.Materia
     roulette: '#5a1218',
     craps: '#0c5150',
     tournaments: '#1c1840',
+    astral: '#0a0d2a',
+    taverne: '#2a160c',
   };
   const base = colors[room.id] ?? '#222028';
   const tex = kit.track(createFeltTexture(base));
@@ -168,22 +172,24 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     const geo = kit.geo(new THREE.PlaneGeometry(CORRIDOR.maxX - CORRIDOR.minX, CORRIDOR.maxZ - CORRIDOR.minZ));
     const corridorFloor = new THREE.Mesh(geo, corridorFloorMat);
     corridorFloor.rotation.x = -Math.PI / 2;
-    corridorFloor.position.set(0, 0.012, 0);
+    corridorFloor.position.set((CORRIDOR.minX + CORRIDOR.maxX) / 2, 0.012, 0);
     corridorFloor.receiveShadow = true;
     kit.add(corridorFloor);
 
     // Tapis central de l'Avenue Royale.
+    const corridorLen = CORRIDOR.maxX - CORRIDOR.minX;
+    const corridorMid = (CORRIDOR.minX + CORRIDOR.maxX) / 2;
     const runnerMat = kit.track(mats.carpet.clone());
     const runnerMap = mats.carpet.map?.clone() ?? null;
     if (runnerMap) {
-      runnerMap.repeat.set(20, 1.1);
+      runnerMap.repeat.set(corridorLen / 4, 1.1);
       runnerMap.needsUpdate = true;
       runnerMat.map = runnerMap;
       kit.track(runnerMap);
     }
-    kit.box(76, 0.02, 3.0, runnerMat, 0, 0.026, 0, { cast: false });
+    kit.box(corridorLen - 4, 0.02, 3.0, runnerMat, corridorMid, 0.026, 0, { cast: false });
     for (const sz of [-1, 1]) {
-      kit.box(76, 0.03, 0.1, mats.gold, 0, 0.032, sz * 1.55, { cast: false });
+      kit.box(corridorLen - 4, 0.03, 0.1, mats.gold, corridorMid, 0.032, sz * 1.55, { cast: false });
     }
   }
 
@@ -226,12 +232,12 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   buildCorridorWall('south');
 
   // Cloisons entre salles.
-  const northDividers = [-20, -11, -2, 8, 17, 30];
+  const northDividers = [-20, -11, -2, 8, 17, 30, 40, 54];
   for (const x of northDividers) {
     kit.box(T, H, 24, wallMat, x, H / 2, -15, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.minZ, B.minZ);
   }
-  for (const x of [-16, 16]) {
+  for (const x of [-16, 16, 40]) {
     kit.box(T, H, 19, wallMat, x, H / 2, 12.5, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.maxZ, B.maxZ);
   }
@@ -263,15 +269,17 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   }
 
   // ---------------------------------------------------------------- PLAFONDS
-  // Plafond bas du couloir.
-  kit.plane(80, 6, ceilingMat, 0, CH, 0, Math.PI / 2);
+  // Plafond bas du couloir (longueur étendue aux salles Phase 13).
+  const corridorLen = B.maxX - B.minX;
+  const corridorMid = (B.minX + B.maxX) / 2;
+  kit.plane(corridorLen, 6, ceilingMat, corridorMid, CH, 0, Math.PI / 2);
   // Poutres dorées et corniches du couloir.
-  for (let x = -38; x <= 38; x += 4) {
+  for (let x = B.minX + 2; x <= B.maxX - 2; x += 4) {
     kit.box(0.22, 0.16, 5.8, mats.gold, x, CH - 0.08, 0, { cast: false });
   }
   for (const sz of [-1, 1]) {
-    kit.box(80, 0.26, 0.34, mats.gold, 0, CH - 0.14, sz * 2.78, { cast: false });
-    kit.box(80, 0.1, 0.12, mats.goldBright, 0, 2.5, sz * 2.82, { cast: false });
+    kit.box(corridorLen, 0.26, 0.34, mats.gold, corridorMid, CH - 0.14, sz * 2.78, { cast: false });
+    kit.box(corridorLen, 0.1, 0.12, mats.goldBright, corridorMid, 2.5, sz * 2.82, { cast: false });
   }
   // Plafonds des salles.
   for (const room of ROOM_LIST) {
@@ -286,7 +294,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     const gaps = doors.map((r) => [r.door.x - r.door.width / 2 - 0.55, r.door.x + r.door.width / 2 + 0.55] as const);
     const clear = (x: number) => gaps.every(([a, b]) => x < a || x > b);
     const list: number[] = [];
-    for (let x = -38.5; x <= 38.5; x += 4.4) {
+    for (let x = B.minX + 1.5; x <= B.maxX - 1.5; x += 4.4) {
       const rounded = Math.round(x * 10) / 10;
       if (clear(rounded) && Math.abs(rounded - (doors[0]?.door.x ?? 0)) > 2.9) list.push(rounded);
     }
@@ -305,7 +313,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   }
   // Lustres du couloir.
   const corridorLights: THREE.PointLight[] = [];
-  for (const x of [-30, -10, 10, 30]) {
+  for (const x of [-30, -10, 10, 30, 51, 63]) {
     const ch = createChandelier(mats, { topRadius: 0.82, tiers: 2 });
     ch.group.position.set(x, CH - 1.05, 0);
     kit.add(ch.group);
@@ -314,7 +322,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     if (light) corridorLights.push(light);
   }
   // Écrans LED d'information dans le couloir.
-  kit.board('BIENVENUE AU ROYALE', ['10 salles à explorer', 'Plan du casino : Échap → Plan du casino'], 3.2, 1.5, [-36.4, 3.1, -2.77], 0, {
+  kit.board('BIENVENUE AU ROYALE', ['12 salles à explorer', 'Plan du casino : Échap → Plan du casino'], 3.2, 1.5, [-36.4, 3.1, -2.77], 0, {
     accent: '#ffd45e',
   });
   kit.board('MACHINES À SOUS', ['10 machines · 10 univers', 'Jackpots progressifs dans la salle des machines'], 3.2, 1.5, [18.3, 3.1, -2.77], 0, {
