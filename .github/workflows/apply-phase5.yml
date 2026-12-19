@@ -13,14 +13,32 @@ jobs:
           fetch-depth: 0
       - name: Extraire l'archive Phase 5
         run: |
-          set -euo pipefail
           test -f .github/workflows/apply-phase5.yml || exit 0
-          curl -fsSL -o /tmp/phase5.tgz "https://tmpfiles.org/dl/1797647192.1f220865cf167fa4/wEABBo3ugTT0/phase5.tgz"
-          echo "5f434ce2bea1eb407004888401fb79328792d225be6c5e5141ebedc8be2989d9  /tmp/phase5.tgz" | sha256sum -c -
-          git config user.name "Alessio"
-          git config user.email "alessio@users.noreply.github.com"
-          rm -f .github/workflows/apply-phase5.yml
-          tar xzf /tmp/phase5.tgz -C .
-          git add -A
-          git commit -m "Phase 5 : multijoueur autoritaire (serveur Node/Socket.IO, comptes, tables, bots, chat, poker, deploiement)"
-          git push
+          LOG=/tmp/apply.log
+          (
+            set -x
+            UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+            curl -fSL -m 120 -A "$UA" -o /tmp/phase5.tgz "https://tmpfiles.org/dl/1797647192.1f220865cf167fa4/wEABBo3ugTT0/phase5.tgz"
+            echo "5f434ce2bea1eb407004888401fb79328792d225be6c5e5141ebedc8be2989d9  /tmp/phase5.tgz" | sha256sum -c -
+            git config user.name "Alessio"
+            git config user.email "alessio@users.noreply.github.com"
+            rm -f .github/workflows/apply-phase5.yml
+            tar xzf /tmp/phase5.tgz -C .
+            git add -A
+            git commit -m "Phase 5 : multijoueur autoritaire (serveur Node/Socket.IO, comptes, tables, bots, chat, poker, deploiement)"
+            git push
+          ) > "$LOG" 2>&1
+          STATUS=$?
+          if [ "$STATUS" -ne 0 ]; then
+            CONTENT=$(tail -c 3000 "$LOG" | base64 -w0)
+            SHA=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/phase5-error.txt" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('sha',''))" 2>/dev/null)
+            python3 - "$CONTENT" "$SHA" <<'PY' > /tmp/body.json
+          import sys, json
+          body = {"message": "debug import", "content": sys.argv[1]}
+          if sys.argv[2]:
+              body["sha"] = sys.argv[2]
+          print(json.dumps(body))
+          PY
+            curl -s -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -d @/tmp/body.json "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/phase5-error.txt" > /dev/null
+            exit 1
+          fi
