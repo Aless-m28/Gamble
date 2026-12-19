@@ -23,11 +23,11 @@ import tables as t
 # ============================================================ BASSE DENSITE (budget GLB < 9 Mo)
 _POLY_CAPS = {
     "box": {"bevel_segments": 1},
-    "cylinder": {"segments": 10, "bevel_segments": 1},
-    "sphere": {"segments": 8, "rings": 5},
-    "torus": {"major_segments": 16, "minor_segments": 4},
-    "lathe": {"segments": 14},
-    "tube": {"segments": 4},
+    "cylinder": {"segments": 8, "bevel_segments": 1},
+    "sphere": {"segments": 6, "rings": 4},
+    "torus": {"major_segments": 12, "minor_segments": 3},
+    "lathe": {"segments": 12},
+    "tube": {"segments": 3},
     "prism": {"bevel_segments": 1},
 }
 
@@ -314,17 +314,17 @@ def build_prestige_chandelier() -> None:
     _mats()
     c.cylinder("tige", 0.045, 0.045, 2.4, "gold", loc=(0, 0, 1.2), parent=root, segments=14)
     c.lathe("chapiteau", [(0.0, 2.3), (0.46, 2.32), (0.48, 2.38), (0.32, 2.44), (0.0, 2.46)], "gold", parent=root, segments=24)
-    for k in range(4):
+    for k in range(1):
         c.torus(f"chaine_{k}", 0.06, 0.015, "gold", loc=(0, 0, 2.48 + k * 0.002), parent=root, rot=(math.pi / 2 if k % 2 else 0, 0, 0), major_segments=14, minor_segments=6)
     c.lathe("pointe", [(0.0, -0.66), (0.12, -0.54), (0.21, -0.4), (0.17, -0.3), (0.0, -0.28)], "gold_bright", parent=root, segments=20, subsurf=1)
     c.sphere("pendentif", 0.1, "p20_crystal", loc=(0, 0, -0.76), parent=root, segments=12, rings=8, scale=(1, 1, 1.6))
     tiers = [(1.3, 0.0), (0.92, -0.56), (0.56, -1.08)]
     for ti, (radius, z) in enumerate(tiers):
         c.torus(f"couronne_{ti}", radius, 0.042, "gold", loc=(0, 0, z), parent=root, major_segments=36, minor_segments=8)
-        for s in range(8):
-            a = (s / 8) * math.tau + ti * 0.35
+        for s in range(4):
+            a = (s / 4) * math.tau + ti * 0.35
             c.cylinder(f"rayon_{ti}_{s}", 0.018, 0.018, radius, "gold", loc=(math.cos(a) * radius * 0.5, math.sin(a) * radius * 0.5, z + 0.16), rot=(0, math.pi / 2, a), parent=root, segments=8)
-        candles = max(8, round(radius * 10))
+        candles = 8
         for b in range(candles):
             a = (b / candles) * math.tau
             cx, cy = math.cos(a) * radius, math.sin(a) * radius
@@ -332,11 +332,6 @@ def build_prestige_chandelier() -> None:
             c.cylinder(f"bobeche_{ti}_{b}", 0.068, 0.044, 0.034, "gold", loc=(cx, cy, z + 0.028), parent=root, segments=12, bevel=0.01)
             c.sphere(f"flamme_{ti}_{b}", 0.058, "p20_glow", loc=(cx, cy, z + 0.28), parent=root, segments=8, rings=6, scale=(1, 1, 1.35))
             c.sphere(f"goutte_{ti}_{b}", 0.045, "p20_crystal", loc=(cx, cy, z - 0.15), parent=root, segments=6, rings=4, scale=(0.8, 0.8, 1.9))
-        # Festons de cristal entre les bougies.
-        for b in range(candles):
-            a0 = (b / candles) * math.tau
-            a1 = ((b + 0.5) / candles) * math.tau
-            c.sphere(f"feston_{ti}_{b}", 0.035, "p20_crystal", loc=(math.cos(a1) * radius, math.sin(a1) * radius, z - 0.22), parent=root, segments=6, rings=4, scale=(0.85, 0.85, 1.5))
     c.sphere("coupelle", 0.22, "p20_crystal", loc=(0, 0, -1.25), parent=root, segments=18, rings=12, scale=(1, 1, 0.8))
     c.export("prestige_chandelier", "public/models", uv=False)
 
