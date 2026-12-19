@@ -19,7 +19,7 @@ export const MODEL_NAMES = [
   'slot_cosmic-jackpot',
   'slot_dragon-treasure',
   'slot_golden-fortune',
-  'slot-lucky-seven',
+  'slot_lucky-seven',
   'slot_mythic-legends',
   'slot_neon-nights',
   'slot_pirate-gold',
@@ -65,6 +65,15 @@ export const MODEL_NAMES = [
   // Personnages
   'patron',
   'croupier',
+  // Phase 13 : Salon Astral et Taverne du Pirate (tools/blender/p12.py)
+  'astral_holo_table',
+  'astral_pod',
+  'astral_lamp',
+  'astral_cascade_slot',
+  'astral_bonus_wheel',
+  'pirate_table',
+  'pirate_barrel',
+  'pirate_cannon',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];

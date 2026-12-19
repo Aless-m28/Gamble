@@ -26,7 +26,7 @@ interface RoomGroup {
 const CORRIDOR_VIEW_RANGE = 12;
 
 /**
- * Scène complète du Royale Casino : les 10 salles reliées par l'Avenue Royale,
+ * Scène complète du Royale Casino : les 12 salles reliées par l'Avenue Royale,
  * le hall, la salle des machines (10 machines jouables), les tables et objets
  * interactifs, les PNJ, les néons et les animations.
  *
@@ -65,12 +65,14 @@ export function buildHall(
   const roomGroups: RoomGroup[] = [];
   const roulettes: Array<{ rotor: THREE.Object3D; ball: THREE.Object3D; speed: number; tableId?: string; group?: THREE.Group; wheel?: THREE.Group; radius?: number }> = [];
   const fountains: Array<{ water: THREE.Object3D; jet: THREE.Object3D }> = [];
+  const roomAnimations: Array<{ roomId: string; fn: (dt: number, elapsed: number) => void }> = [];
   for (const room of ROOM_LIST) {
     const group = new THREE.Group();
     group.name = `Room_${room.id}`;
     root.add(group);
     const kit = new SceneKit({ ...shared, root: group, lightBudget: 2 });
     buildRoom(kit, room);
+    for (const fn of kit.animations) roomAnimations.push({ roomId: room.id, fn });
     // Fusions : mobilier/décor statiques par matériau, puis parties statiques de chaque machine.
     mergeStaticMeshes(group, geos);
     for (const machine of kit.machines) mergeStaticMeshes(machine.group, geos);
@@ -199,6 +201,10 @@ export function buildHall(
       r.ball.position.z = Math.sin(a) * 0.4;
     }
     tableGames.update(dt);
+    // Animations propres aux salles (Phase 13 : roue astrale, rouleaux en cascade, dés du Kraken).
+    for (const anim of roomAnimations) {
+      if (visibleRooms.has(anim.roomId)) anim.fn(dt, elapsed);
+    }
     // Fontaine : le jet pulse et l'eau ondule (seulement si l'espace social est visible).
     for (let i = 0; i < fountains.length; i++) {
       const f = fountains[i]!;
