@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
-import { useProfile } from '../../progression/profileStore';
+import { useActiveProfile } from '../../progression/profileStore';
 import {
   cacheWeightLabel, FONT_SIZES, formatBytesMo, GAME_HELP, L, perfBudget, resolvePerfTier, TUTORIAL_STEPS, type FontSize, type Lang, type PerfMode,
 } from '../../polish/polish';
@@ -29,7 +29,7 @@ export default function PolishHub({ onClose, initialTab = 'install' }: PolishHub
   const [helpId, setHelpId] = useState('roulette');
   const [fps, setFps] = useState(0);
   const cardRef = useRef<HTMLDivElement>(null);
-  const playerName = useProfile((s) => s.profile.name || 'Joueur');
+  const playerName = useActiveProfile().name || 'Joueur';
   const tier = resolvePerfTier(perfMode, { mobile: typeof window !== 'undefined' && window.innerWidth < 820, cores: typeof navigator !== 'undefined' ? navigator.hardwareConcurrency : 8, memoryGb: typeof navigator !== 'undefined' ? ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) : 8 });
 
   const refreshCache = useCallback(() => { void getCacheInfo().then(setCache); }, []);

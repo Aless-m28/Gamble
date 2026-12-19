@@ -23,7 +23,7 @@ describe('cache de construction des salles', () => {
     expect(cache.size).toBe(1);
   });
 
-  it('chaque salle a son entrée : 12 salles, 12 constructions, puis 0 reconstruction', () => {
+  it('chaque salle a son entrée : 13 salles, 13 constructions, puis 0 reconstruction', () => {
     const cache = new RoomBuildCache<{ id: string }>();
     let builds = 0;
     const build = (id: string) => () => {

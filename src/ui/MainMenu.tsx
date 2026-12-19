@@ -143,6 +143,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
               </button>
             ))}
           </div>
+          <button type="button" className="btn btn--gold menu__career-btn" onClick={() => useGameStore.getState().openPanel('career')}>
+            {L(lang, '🎬 Carrière · Devenir un habitué', '🎬 Career · Become a regular')}
+          </button>
           <button type="button" className="btn btn--gold menu__bonus-btn" onClick={() => setShowBonus(true)}>
             {tr('menu.bonus')}
           </button>

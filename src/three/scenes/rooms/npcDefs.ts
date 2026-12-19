@@ -116,5 +116,12 @@ export function createNpcDefs(): NpcDef[] {
     add({ id: 'social-guest', room: 'social', pose: 'stand', palette: 0, position: [-30.4, 14.0], yaw: Math.atan2(2.4, -1.0), phase: 0.8 });
   }
 
+
+  // ---------------------------------------------------------------- Salle Prestige (Phase 20)
+  {
+    // Croupier privé du Prestige, détaché pour la table de roulette centrale.
+    add({ id: 'prestige-dealer', room: 'prestige', pose: 'stand', palette: 0, position: [48.0, 15.15], yaw: 0, phase: 0.8 });
+  }
+
   return defs;
 }

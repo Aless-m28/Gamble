@@ -20,12 +20,32 @@ import { useOnlineStore } from '../net/onlineStore';
 import { perf } from './perf/perfMonitor';
 import { autoQualityDecision, createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
 import { useGameStore } from './store';
+import { useCareerStore } from '../games/phase20/careerStore';
+import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, isPrestigeUnlocked } from '../games/phase20/career';
+import { L } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
 import { PlayerController } from './systems/PlayerController';
 
 const HALL_FOV = 68;
+
+/** Accès Salle Prestige : niveau 5 ou 2 chapitres de carrière terminés. */
+function prestigeUnlockedNow(): boolean {
+  const c = useCareerStore.getState();
+  return isPrestigeUnlocked(c.metrics.level, c.completed.length);
+}
+
+function pushPrestigeLockedNotice(): void {
+  const lang = usePolish.getState().lang;
+  useOnlineStore.getState().pushNotice(
+    L(lang,
+      `Salle Prestige verrouillée : atteignez le niveau ${PRESTIGE_LEVEL_REQUIRED} ou terminez ${PRESTIGE_CHAPTERS_REQUIRED} chapitres de carrière.`,
+      `Prestige Room locked: reach level ${PRESTIGE_LEVEL_REQUIRED} or complete ${PRESTIGE_CHAPTERS_REQUIRED} career chapters.`),
+    'info',
+  );
+}
 const ROULETTE_SPIN_SECONDS = 5.2;
 
 // Laisse le navigateur peindre l'écran de chargement. Le délai de secours évite
@@ -80,6 +100,7 @@ export class Game {
   private slotMachineId: string | null = null;
   private activeTableId: string | null = null;
   private lastZone: RoomZone | null = null;
+  private lastPrestigeNotice = -99;
   /** Caméra de table : montée 0,6 s au-dessus de la table, retour à la fermeture. */
   private readonly tableCamera = new TableCameraRig();
   private lastFov = HALL_FOV;
@@ -315,8 +336,19 @@ export class Game {
 
   /** Met à jour le nom de la salle affiché dans le HUD et l'aiguille de la boussole. */
   private updateRoomIndicator(): void {
-    const zone = getZoneAt(this.player.position.x, this.player.position.y);
+    let zone = getZoneAt(this.player.position.x, this.player.position.y);
+    // Salle Prestige verrouillée : la porte reste fermée, le joueur est refoulé dans le couloir.
+    if (zone === 'prestige' && !prestigeUnlockedNow()) {
+      const gate = getRoom('prestige').door;
+      this.player.setPose(gate.x, 2.2, Math.PI, 0);
+      zone = 'corridor';
+      if (this.elapsed - this.lastPrestigeNotice > 4) {
+        this.lastPrestigeNotice = this.elapsed;
+        pushPrestigeLockedNotice();
+      }
+    }
     if (zone !== this.lastZone) {
+      if (zone === 'prestige') useCareerStore.getState().enterPrestige();
       this.lastZone = zone;
       useGameStore.getState().setRoom(zone);
       // Ambiance sonore propre à la salle (hall, machines, tables, bar, VIP…).
@@ -654,6 +686,10 @@ export class Game {
 
   /** Téléporte le joueur dans une salle (plan du casino), à son point d'arrivée. */
   teleportToRoom(roomId: RoomId): void {
+    if (roomId === 'prestige' && !prestigeUnlockedNow()) {
+      pushPrestigeLockedNotice();
+      return;
+    }
     const slot = useSlotStore.getState();
     if (slot.machineId) slot.leaveMachine();
     useTableStore.getState().leaveTable();
@@ -690,6 +726,20 @@ export class Game {
   /** Temps de construction de la scène (diagnostic). */
   getBuildTimings(): BuildTimings {
     return this.hall.timings;
+  }
+
+  /** Diagnostic : maillages d'une salle (nom, matériau, ombre). */
+  getRoomDebug(roomId: RoomId): Array<{ name: string; mat: string; cast: boolean }> {
+    const group = this.hall.root.getObjectByName(`Room_${roomId}`);
+    const out: Array<{ name: string; mat: string; cast: boolean }> = [];
+    group?.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        const mat = m.material as THREE.Material;
+        out.push({ name: m.name, mat: mat?.name || mat?.type, cast: m.castShadow });
+      }
+    });
+    return out;
   }
 
   /** Nombre de constructions par salle : 1 pour chacune (cache). */

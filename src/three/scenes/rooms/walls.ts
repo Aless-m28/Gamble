@@ -110,7 +110,7 @@ export function decorateWalls(kit: SceneKit, room: RoomDef, scheme: WallScheme):
   // Phase 17 : détails muraux Blender (plinthes, corniches, lambris moulurés,
   // affiches encadrées). Les pièces sont fusionnées par matériau avec la salle.
   // Salon Astral : plinthes et corniches seulement pour rester sous 70 draw calls.
-  const detailed = room.id !== 'astral';
+  const detailed = room.id !== 'astral' && room.id !== 'prestige';
   const posterHeights = upperBottom + 0.34;
   const panelHeights = Math.max(upperBottom + 0.08, 1.55);
   const addPiece = (

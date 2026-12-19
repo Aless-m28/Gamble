@@ -20,6 +20,7 @@ import {
 } from './props';
 import { decorateWalls } from './walls';
 import { buildAstralDecor, buildPirateDecor } from './p12Decor';
+import { buildPrestigeDecor } from './prestigeDecor';
 
 const H = BUILDING.roomHeight;
 
@@ -36,6 +37,7 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   social: buildSocialRoom,
   astral: buildAstralRoom,
   taverne: buildPirateRoom,
+  prestige: buildPrestigeRoom,
 };
 
 /** Construit la salle demandée (murs décorés, tables, mobilier, lumières, enseignes). */
@@ -159,7 +161,7 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   kit.board('BONNE CHANCE', ['10 000 ROYAL CHIPS OFFERTS', 'Jeu de divertissement · aucune valeur réelle'], 4.6, 1.95, [-15.74, 4.35, 12], Math.PI / 2, {
     accent: '#ffd77a',
   });
-  kit.board('PLAN DU CASINO', ['12 salles à explorer', 'Échap → Plan du casino pour voyager'], 4.6, 1.95, [15.74, 4.35, 12], -Math.PI / 2, {
+  kit.board('PLAN DU CASINO', ['13 salles à explorer', 'Échap → Plan du casino pour voyager'], 4.6, 1.95, [15.74, 4.35, 12], -Math.PI / 2, {
     accent: '#ffd77a',
   });
 }
@@ -642,6 +644,13 @@ function buildPirateRoom(kit: SceneKit, room: RoomDef): void {
   // Coque : lambris de bois sombre, murs brun-rouge, liseré #ffb25e.
   decorateWalls(kit, room, { wainscot: 'wood', tint: 0x6a3e1e, upper: 0x1a0f08, accent: '#ffb25e', accentGlow: 0.72 });
   buildPirateDecor(kit, room);
+}
+
+// ============================================================ SALLE PRESTIGE (Phase 20)
+function buildPrestigeRoom(kit: SceneKit, room: RoomDef): void {
+  // Coque : lambris de marbre noir, murs ébène profond, liseré or #e6c15c.
+  decorateWalls(kit, room, { wainscot: 'marble', tint: 0x1a141f, upper: 0x0b0912, accent: '#e6c15c', accentGlow: 0.7 });
+  buildPrestigeDecor(kit, room);
 }
 
 /** Liste des salles dans l'ordre de construction. */

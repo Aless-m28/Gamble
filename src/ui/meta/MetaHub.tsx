@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { audio } from '../../audio';
 import { formatChips, useWallet } from '../../economy/walletStore';
-import { useProfile } from '../../progression/profileStore';
+import { useActiveProfile, useActiveServer } from '../../progression/profileStore';
 import { AVATAR_EMOJI, colorValue, frameValue, levelProgress, titleLabel } from '../../progression/catalog';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -430,8 +430,8 @@ function AlbumPanel() {
 // ------------------------------------------------------------------ PROFIL & VITRINE
 function ProfilePanel() {
   const lang = usePolish((s) => s.lang);
-  const prof = useProfile((s) => s.profile);
-  const server = useProfile((s) => s.server);
+  const prof = useActiveProfile();
+  const server = useActiveServer();
   const pass = useMeta((s) => s.pass);
   const album = useMeta((s) => s.album);
   const ownedItems = useMeta((s) => s.ownedItems);

@@ -3,7 +3,8 @@ import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
 import { getRoom } from '../data/rooms';
 import { getTable } from '../data/tables';
-import { bank } from '../economy/bank';
+import { bank, type TableRoundInput } from '../economy/bank';
+import { useCareerStore } from './phase20/careerStore';
 import { createRng, randomSeed, type Rng } from '../slots/rng';
 import {
   baccaratPayouts,
@@ -111,9 +112,27 @@ export const TABLE_LIMITS: Readonly<Record<TableGameKind, TableLimits>> = {
   poker: { min: 10, max: 100000 },
   craps: { min: 10, max: 1000 },
 };
-export function tableLimitsFor(kind: TableGameKind, now?: number): TableLimits {
-  const base = TABLE_LIMITS[kind];
+/** Limites élevées de la Salle Prestige (Phase 20). */
+export const TABLE_LIMITS_PRESTIGE: Partial<Record<TableGameKind, TableLimits>> = {
+  roulette: { min: 25, max: 5000 },
+  blackjack: { min: 50, max: 2500 },
+  poker: { min: 25, max: 500000 },
+};
+
+export function tableLimitsFor(kind: TableGameKind, now?: number, tableId?: string | null): TableLimits {
+  const base = (tableId?.startsWith('prestige-') && TABLE_LIMITS_PRESTIGE[kind]) || TABLE_LIMITS[kind];
   return now === undefined ? base : eventTableLimits(base, now);
+}
+
+/** Règle une manche sur le bon solde (démo ou réel) et alimente la carrière. */
+function settleAndTrack(round: TableRoundInput): void {
+  bank().settleTableRound(round);
+  useCareerStore.getState().recordTableRound({
+    kind: round.game,
+    tableId: round.tableId,
+    net: round.returned - round.staked,
+    staked: round.staked,
+  });
 }
 
 export type RouletteMatMode = 'straight' | 'split' | 'corner' | 'street';
@@ -377,6 +396,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const def = getTable(tableId);
     const kind = tableGameKind(tableId);
     if (!def || !kind) return false;
+    useCareerStore.getState().resetRouletteSession();
     rng = createRng(randomSeed());
     const chips = tableChipsFor(kind);
     const wallet = bank();
@@ -431,6 +451,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
 
   leaveTable: () => {
     const s = get();
+    if (s.kind === 'roulette') useCareerStore.getState().resetRouletteSession();
     // Phase 18 — on peut quitter une table à tout moment. Les mises déjà
     // engagées sont réglées proprement (tour en cours mené à son terme, ou
     // abandonné pour le poker / les mises encore en jeu au craps).
@@ -445,7 +466,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind === 'blackjack' && s.bjRound && s.bjRound.phase !== 'settled') {
       // Main en cours abandonnée : la mise engagée est perdue, comme un joueur qui se lève.
       const r = s.bjRound;
-      bank().settleTableRound({
+      settleAndTrack({
         game: 'blackjack',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -455,7 +476,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       });
     }
     if (s.kind === 'poker' && s.pokerBuyInPaid) {
-      bank().settleTableRound({
+      settleAndTrack({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -466,7 +487,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     } else if (s.kind === 'poker' && s.pokerMode === 'cash' && s.pokerHand && s.pokerHand.phase === 'betting') {
       const human = s.pokerHand.players[0];
       if (human && human.totalBet > 0) {
-        bank().settleTableRound({
+        settleAndTrack({
           game: 'poker',
           tableId: s.tableId ?? '',
           tableName: s.tableName,
@@ -518,7 +539,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'roulette' || s.roulettePhase === 'spinning') return;
     if (!isValidRouletteBet(type, numbers)) return;
     const wallet = bank();
-    const limits = tableLimitsFor('roulette', Date.now());
+    const limits = tableLimitsFor('roulette', Date.now(), s.tableId);
     const current = totalRouletteBet(s.rouletteBets);
     if (current + s.chip > limits.max) {
       set({ notice: `Mise maximale de la table atteinte (${limits.max} RC par tour).` });
@@ -539,7 +560,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'roulette' || s.roulettePhase === 'spinning') return;
     const wallet = bank();
-    const limits = tableLimitsFor('roulette', Date.now());
+    const limits = tableLimitsFor('roulette', Date.now(), s.tableId);
     const parts = announcedBets(kind, s.chip, chosen);
     const addTotal = parts.reduce((sum, b) => sum + b.amount, 0);
     const current = totalRouletteBet(s.rouletteBets);
@@ -624,7 +645,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       audio.error();
       return false;
     }
-    const limits = tableLimitsFor('roulette', Date.now());
+    const limits = tableLimitsFor('roulette', Date.now(), s.tableId);
     if (totalBet < limits.min || totalBet > limits.max) {
       set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
       audio.error();
@@ -654,9 +675,8 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'roulette' || s.roulettePhase !== 'spinning' || !s.rouletteResult) return;
     const evaluation = s.rouletteResult;
-    const wallet = bank();
     const detail = `${evaluation.result} ${rouletteColorText(evaluation.result)}`;
-    wallet.settleTableRound({
+    settleAndTrack({
       game: 'roulette',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -876,7 +896,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'baccarat' || s.baPhase === 'dealing') return;
     const wallet = bank();
-    const limits = tableLimitsFor('baccarat', Date.now());
+    const limits = tableLimitsFor('baccarat', Date.now(), s.tableId);
     const current = baccaratTotalBets(s.baBetting);
     if (current + s.chip > limits.max) {
       set({ notice: `Mise maximale de la table atteinte (${limits.max} RC par tour).` });
@@ -960,7 +980,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       audio.error();
       return false;
     }
-    const limits = tableLimitsFor('baccarat', Date.now());
+    const limits = tableLimitsFor('baccarat', Date.now(), s.tableId);
     if (totalBet < limits.min || totalBet > limits.max) {
       set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
       audio.error();
@@ -1000,8 +1020,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'baccarat' || s.baPhase !== 'dealing' || !s.baRound || !s.baPayouts) return;
     const round = s.baRound;
     const payouts = s.baPayouts;
-    const wallet = bank();
-    wallet.settleTableRound({
+    settleAndTrack({
       game: 'baccarat',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -1214,7 +1233,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'poker') return;
     if (s.pokerHand && s.pokerHand.phase === 'betting') return;
     if (s.pokerBuyInPaid) {
-      bank().settleTableRound({
+      settleAndTrack({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1255,7 +1274,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     }
     const amount = s.chip;
     const wallet = bank();
-    const limits = tableLimitsFor('craps', Date.now());
+    const limits = tableLimitsFor('craps', Date.now(), s.tableId);
     if (crapsAtRisk(s.crapsBets) + amount > limits.max) {
       set({ notice: `Mise maximale de la table atteinte (${limits.max} RC par tour).` });
       audio.error();
@@ -1336,7 +1355,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const net = o.totalReturned - o.totalStaked;
     const resolved = o.lines.length > 0;
     if (resolved) {
-      bank().settleTableRound({
+      settleAndTrack({
         game: 'craps',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1419,7 +1438,7 @@ function finalizePokerHand(hand: PokerHand): void {
   }
   if (s.pokerMode === 'cash') {
     const staked = human?.totalBet ?? 0;
-    bank().settleTableRound({
+    settleAndTrack({
       game: 'poker',
       tableId: s.tableId ?? '',
       tableName: s.tableName,
@@ -1452,7 +1471,7 @@ function finalizePokerHand(hand: PokerHand): void {
   const paid = s.pokerBuyInPaid;
   if (humanOut) {
     if (paid) {
-      bank().settleTableRound({
+      settleAndTrack({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1479,7 +1498,7 @@ function finalizePokerHand(hand: PokerHand): void {
   }
   if (alive.length <= 1) {
     if (paid) {
-      bank().settleTableRound({
+      settleAndTrack({
         game: 'poker',
         tableId: s.tableId ?? '',
         tableName: s.tableName,
@@ -1540,10 +1559,9 @@ function crapsDetail(o: CrapsRollOutcome): string {
 function settleBlackjack(round: BlackjackRound): void {
   const s = useTableStore.getState();
   if (s.kind !== 'blackjack' || s.tableId === null) return;
-  const wallet = bank();
   const net = round.totalReturned - round.totalStaked;
   const detail = bjDetail(round);
-  wallet.settleTableRound({
+  settleAndTrack({
     game: 'blackjack',
     tableId: s.tableId,
     tableName: s.tableName,

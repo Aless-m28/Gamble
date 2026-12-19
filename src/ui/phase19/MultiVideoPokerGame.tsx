@@ -4,6 +4,7 @@ import { bank, useBankBalance } from '../../economy/bank';
 import { useSessionStore } from '../../economy/session';
 import { formatChips } from '../../economy/walletStore';
 import { useProfile } from '../../progression/profileStore';
+import { useCareerStore } from '../../games/phase20/careerStore';
 import { createRng, randomSeed } from '../../slots/rng';
 import { videoPokerLabel, type PlayingCard } from '../../games/bonus/videoPoker';
 import {
@@ -86,6 +87,7 @@ export default function MultiVideoPokerGame() {
       win: played.totalWin,
       detail: `${handCount} mains · ${played.hands.filter((h) => h.multiplier > 0).length} gagnante(s)`,
     });
+    useCareerStore.getState().recordVideoPoker(played.totalWin > 0);
     setResult(played);
   };
 

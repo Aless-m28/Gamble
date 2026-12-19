@@ -104,6 +104,15 @@ export const MODEL_NAMES = [
   'pirate_barrel_b',
   'pirate_cannon',
   'pirate_cannon_b',
+  // Phase 20 : Salle Prestige (tools/blender/p20.py)
+  'prestige_roulette_table',
+  'prestige_blackjack_table',
+  'prestige_poker_table',
+  'prestige_chandelier',
+  'prestige_column',
+  'prestige_lounge',
+  'prestige_carpet',
+  'prestige_wall_ornament',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];

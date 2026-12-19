@@ -49,6 +49,10 @@ import { setCasinoLifeRngForTests, useCasinoLifeStore } from '../phase19/casinoL
 import { useHoldemStore } from '../phase19/holdemStore';
 import { useTournamentStore } from '../phase19/tournamentStore';
 import { useTableStore, tableLimitsFor, TABLE_LIMITS } from '../tableStore';
+import { ACHIEVEMENTS } from '../../progression/catalog';
+import { useProfile } from '../../progression/profileStore';
+import { CAREER_CHAPTERS } from '../phase20/career';
+import { useCareerStore } from '../phase20/careerStore';
 import { HOLDEM_BUY_IN } from '../phase19/holdem';
 import { legalActions } from '../poker';
 
@@ -264,6 +268,18 @@ describe('Phase 19 — tournois : définitions, classement, blindes', () => {
 
 describe('Phase 19 — stores : Hold’em, fidélité, tournois de bout en bout', () => {
   beforeEach(() => {
+    // Neutralise les récompenses automatiques de succès et de carrière pour
+    // vérifier les soldes exacts de Hold'em, fidélité et tournois.
+    const allAch = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 999]));
+    const p = useProfile.getState();
+    useProfile.setState({ profile: { ...p.profile, achievements: allAch }, demoProfile: { ...p.demoProfile, achievements: allAch }, toasts: [] });
+    useCareerStore.setState({
+      completed: CAREER_CHAPTERS.map((c) => c.id),
+      activeIndex: -1,
+      replayId: null,
+      replayBaseline: null,
+      replayDone: false,
+    });
     usePolish.setState({ demo: { active: false, balance: 10_000, rounds: 0 } });
     useSessionStore.setState({ budget: null, staked: 0, returned: 0, reminderMinutes: null, lastReminderAt: null });
     useHoldemStore.getState().resetForTests();

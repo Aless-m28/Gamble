@@ -3,6 +3,7 @@ import { audio } from '../../audio';
 import { bank } from '../../economy/bank';
 import { useSessionStore } from '../../economy/session';
 import { useProfile } from '../../progression/profileStore';
+import { useCareerStore } from '../phase20/careerStore';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
 import { applyAction, startHand, type PokerAction, type PokerHand } from '../poker';
 import { decideBotAction } from '../pokerBots';
@@ -93,6 +94,7 @@ function completeHand(hand: PokerHand): Partial<HoldemState> {
   const human = hand.players[0];
   const humanWon = hand.outcome?.winnings[0] ?? 0;
   const net = humanWon - (human?.totalBet ?? 0);
+  if (net > 0) useCareerStore.getState().recordHoldemWin();
   const banner: HoldemBanner = {
     won: humanWon > 0,
     detail: hand.log[hand.log.length - 1] ?? '',

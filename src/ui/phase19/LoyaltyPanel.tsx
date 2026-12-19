@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { ACHIEVEMENTS, GAME_LABELS, titleLabel } from '../../progression/catalog';
-import { useProfile } from '../../progression/profileStore';
+import { useActiveProfile } from '../../progression/profileStore';
 import {
   LOYALTY_MAX_LEVEL,
   LOYALTY_SHOP,
@@ -28,7 +28,7 @@ function gameName(lang: Lang, key: string): string {
 
 export default function LoyaltyPanel() {
   const lang = usePolish((s) => s.lang);
-  const profile = useProfile((s) => s.profile);
+  const profile = useActiveProfile();
   const spent = useLoyaltyStore((s) => s.spent);
   const owned = useLoyaltyStore((s) => s.owned);
   const lastPrimeDay = useLoyaltyStore((s) => s.lastPrimeDay);

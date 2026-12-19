@@ -67,6 +67,7 @@ const RULES_EN: Record<TableGameKind, string> = {
 export default function TableGame() {
   const lang = usePolish((s) => s.lang);
   const kind = useTableStore((s) => s.kind);
+  const tableId = useTableStore((s) => s.tableId);
   const tableName = useTableStore((s) => s.tableName);
   const roomName = useTableStore((s) => s.roomName);
   const overlay = useTableStore((s) => s.overlay);
@@ -192,7 +193,7 @@ export default function TableGame() {
           <p className="slot__eyebrow">{msg(lang, roomName)}</p>
           <h1 className="slot__name">{msg(lang, tableName)}</h1>
           <p className="table__limits">
-            {L(lang, 'Limites', 'Limits')} : {formatChips(tableLimitsFor(kind, limitsNow).min)} – {formatChips(tableLimitsFor(kind, limitsNow).max)} RC
+            {L(lang, 'Limites', 'Limits')} : {formatChips(tableLimitsFor(kind, limitsNow, tableId).min)} – {formatChips(tableLimitsFor(kind, limitsNow, tableId).max)} RC
           </p>
         </div>
 

@@ -16,6 +16,7 @@ export type Screen = 'menu' | 'playing';
 export type PanelId =
   | 'credits' | 'pause' | 'map' | 'online'
   | 'profile' | 'wallet' | 'leaderboard' | 'missions' | 'achievements' | 'shop'
+  | 'career'
   | null;
 
 export interface InteractionPrompt {

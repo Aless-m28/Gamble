@@ -42,7 +42,21 @@ import { useTournamentStore } from '../games/phase19/tournamentStore';
 import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
+import { useCareerStore } from '../games/phase20/careerStore';
 import { L, msg } from '../polish/polish';
+import CareerPanel from './phase20/CareerPanel';
+
+// StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
+// deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
+// saturaient le GPU (gel du rendu après quelques interactions). Le moteur est
+// donc créé une seule fois, puis réutilisé par le remontage StrictMode.
+interface GameBoot {
+  promise: Promise<Game>;
+  instance: Game | null;
+  consumers: number;
+  disposeTimer: number | null;
+}
+let gameBoot: GameBoot | null = null;
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -86,68 +100,91 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let cancelled = false;
-    let game: Game | null = null;
     useGameStore.getState().startGameLoading();
 
-    Game.create(canvas, (progress, label) => {
-      if (!cancelled) useGameStore.getState().setLoading(progress, label);
-    })
+    if (!gameBoot) {
+      const entry: GameBoot = {
+        promise: Game.create(canvas, (progress, label) => {
+          useGameStore.getState().setLoading(progress, label);
+        }),
+        instance: null,
+        consumers: 0,
+        disposeTimer: null,
+      };
+      entry.promise = entry.promise.then((inst) => {
+        entry.instance = inst;
+        return inst;
+      });
+      gameBoot = entry;
+    }
+    const boot = gameBoot;
+    boot.consumers += 1;
+    if (boot.disposeTimer !== null) {
+      window.clearTimeout(boot.disposeTimer);
+      boot.disposeTimer = null;
+    }
+
+    let started = false;
+    boot.promise
       .then((instance) => {
-        if (cancelled) {
-          instance.dispose();
-          return;
+        if (cancelled || gameBoot !== boot) return;
+        if (!started) {
+          started = true;
+          instance.start();
+          if (import.meta.env.DEV) {
+            // Outils de développement uniquement (absents du build de production).
+            (window as unknown as Record<string, unknown>).__royale = {
+              teleport: (x: number, z: number, yaw: number, pitch?: number) => instance.teleport(x, z, yaw, pitch),
+              state: () => instance.getPlayerState(),
+              room: () => instance.getRoomId(),
+              rooms: () => instance.getRoomIds(),
+              roomTo: (id: RoomId) => instance.teleportToRoom(id),
+              slot: () => useSlotStore.getState(),
+              wallet: () => useWallet.getState(),
+              enterMachine: (id: string) => useSlotStore.getState().enterMachine(id),
+              spin: () => useSlotStore.getState().spin(),
+              leave: () => useSlotStore.getState().leaveMachine(),
+              table: () => useTableStore.getState(),
+              enterTable: (id: string) => useTableStore.getState().enterTable(id),
+              leaveTable: () => useTableStore.getState().leaveTable(),
+              slotDebug: () => instance.getSlotDebug(),
+              online: () => useOnlineStore.getState(),
+              progress: () => useProfile.getState(),
+              career: () => useCareerStore.getState(),
+              unlockPrestige: () => useCareerStore.setState({ completed: ['ch1-premier-pas', 'ch2-roue-tourne'] }),
+              bonus: () => useBonusStore.getState(),
+              perf: () => perf.snapshot(),
+              perfReset: () => perf.resetRoomStats(),
+              openHub: (tab: string) => useGameStore.getState().openPanel(tab as never),
+              p12: () => useGameStore.getState().p12,
+              openP12: (game: string, tableId?: string) => useGameStore.getState().openP12(game as never, tableId),
+              closeP12: () => useGameStore.getState().closeP12(),
+              astral: () => useGameStore.getState().astral,
+              openAstral: (game: string) => useGameStore.getState().openAstral(game as never),
+              closeAstral: () => useGameStore.getState().closeAstral(),
+              buildTimings: () => instance.getBuildTimings(),
+              roomDebug: (id: RoomId) => instance.getRoomDebug(id),
+              roomBuildCounts: () => instance.getRoomBuildCounts(),
+              camera: () => instance.getCameraState(),
+              holdem: () => useHoldemStore.getState(),
+              startHoldem: () => useHoldemStore.getState().start(),
+              holdemAct: (action: Parameters<ReturnType<typeof useHoldemStore.getState>['act']>[0]) => useHoldemStore.getState().act(action),
+              tournaments: () => useTournamentStore.getState(),
+              loyalty: () => useLoyaltyStore.getState(),
+              casinoLife: () => useCasinoLifeStore.getState(),
+              session: () => useSessionStore.getState(),
+              enterRoulette: () => {
+                useGameStore.getState().enterGame();
+                useTableStore.getState().enterTable('rl-1');
+              },
+            };
+          }
+          setGameReady(true);
         }
-        game = instance;
-        instance.start();
-        if (import.meta.env.DEV) {
-          // Outils de développement uniquement (absents du build de production).
-          (window as unknown as Record<string, unknown>).__royale = {
-            teleport: (x: number, z: number, yaw: number, pitch?: number) => instance.teleport(x, z, yaw, pitch),
-            state: () => instance.getPlayerState(),
-            room: () => instance.getRoomId(),
-            rooms: () => instance.getRoomIds(),
-            roomTo: (id: RoomId) => instance.teleportToRoom(id),
-            slot: () => useSlotStore.getState(),
-            wallet: () => useWallet.getState(),
-            enterMachine: (id: string) => useSlotStore.getState().enterMachine(id),
-            spin: () => useSlotStore.getState().spin(),
-            leave: () => useSlotStore.getState().leaveMachine(),
-            table: () => useTableStore.getState(),
-            enterTable: (id: string) => useTableStore.getState().enterTable(id),
-            leaveTable: () => useTableStore.getState().leaveTable(),
-            slotDebug: () => instance.getSlotDebug(),
-            online: () => useOnlineStore.getState(),
-            progress: () => useProfile.getState(),
-            bonus: () => useBonusStore.getState(),
-            perf: () => perf.snapshot(),
-            perfReset: () => perf.resetRoomStats(),
-            openHub: (tab: string) => useGameStore.getState().openPanel(tab as never),
-            p12: () => useGameStore.getState().p12,
-            openP12: (game: string, tableId?: string) => useGameStore.getState().openP12(game as never, tableId),
-            closeP12: () => useGameStore.getState().closeP12(),
-            astral: () => useGameStore.getState().astral,
-            openAstral: (game: string) => useGameStore.getState().openAstral(game as never),
-            closeAstral: () => useGameStore.getState().closeAstral(),
-            buildTimings: () => instance.getBuildTimings(),
-            roomBuildCounts: () => instance.getRoomBuildCounts(),
-            camera: () => instance.getCameraState(),
-            holdem: () => useHoldemStore.getState(),
-            startHoldem: () => useHoldemStore.getState().start(),
-            holdemAct: (action: Parameters<ReturnType<typeof useHoldemStore.getState>['act']>[0]) => useHoldemStore.getState().act(action),
-            tournaments: () => useTournamentStore.getState(),
-            loyalty: () => useLoyaltyStore.getState(),
-            casinoLife: () => useCasinoLifeStore.getState(),
-            session: () => useSessionStore.getState(),
-            enterRoulette: () => {
-              useGameStore.getState().enterGame();
-              useTableStore.getState().enterTable('rl-1');
-            },
-          };
-        }
-        setGameReady(true);
       })
       .catch((err: unknown) => {
         console.error('3D engine failed to start', err);
+        if (gameBoot === boot) gameBoot = null;
         useGameStore
           .getState()
           .setError(
@@ -159,7 +196,13 @@ export default function App() {
 
     return () => {
       cancelled = true;
-      game?.dispose();
+      boot.consumers -= 1;
+      // Laisse au remontage StrictMode le temps de reprendre le même moteur avant de libérer.
+      boot.disposeTimer = window.setTimeout(() => {
+        if (boot.consumers > 0) return;
+        if (gameBoot === boot) gameBoot = null;
+        boot.instance?.dispose();
+      }, 0);
     };
   }, []);
 
@@ -254,6 +297,7 @@ export default function App() {
           {panel === 'online' && <OnlineLobby />}
           {panel === 'credits' && <CreditsModal />}
           <ProgressHub />
+          {panel === 'career' && <CareerPanel />}
           {panel === 'map' && (
             <MapModal
               currentRoom={null}
@@ -283,6 +327,7 @@ export default function App() {
           )}
           {panel === 'pause' && <PauseMenu />}
           <ProgressHub />
+          {panel === 'career' && <CareerPanel />}
           {panel === 'online' && <OnlineLobby />}
           {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
           {panel === 'map' && (

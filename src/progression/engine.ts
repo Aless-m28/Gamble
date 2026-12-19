@@ -34,6 +34,7 @@ import {
   type MissionDef,
   type ShopItem,
 } from './catalog';
+import { getCareerSnapshot } from '../games/phase20/careerSnapshot';
 
 export interface GameStats { played: number; wins: number; losses: number; staked: number; won: number; bestWin: number }
 export interface ProfileStats extends GameStats {
@@ -240,6 +241,11 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     balance,
     dailyStreak: profile.daily.streak,
     owned: profile.inventory.length,
+    careerChapters: getCareerSnapshot().chapters,
+    careerReplays: getCareerSnapshot().replays,
+    prestigeVisits: getCareerSnapshot().prestigeVisits,
+    prestigeRounds: getCareerSnapshot().prestigeRounds,
+    prestigeWagered: getCareerSnapshot().prestigeWagered,
   };
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { audio } from '../../audio';
 import { useWallet } from '../../economy/walletStore';
-import { useProfile } from '../../progression/profileStore';
+import { useActiveProfile } from '../../progression/profileStore';
 import {
   BOARD_GAME_OPTIONS, BOARD_ROOM_OPTIONS, EMOTE_WHEEL, QUICK_REACTIONS, REPLAY_SPEEDS, SLASH_COMMANDS,
   friendCodeFor, isReplayCode, meta3DLook, nextStepIndex, presenceLabel, replayCode, stepAt, stepDurationMs,
@@ -127,8 +127,8 @@ function Meta3DStage({ felt, effect, emote, name }: { felt: string; effect: stri
 export default function SocialHub({ onClose }: { onClose: () => void }) {
   const lang = usePolish((s) => s.lang);
   const s = useSocial();
-  const profile = useProfile((p) => p.profile);
-  const showcase = useProfile((p) => p.profile.equipped);
+  const profile = useActiveProfile();
+  const showcase = profile.equipped;
   const balance = useWallet((w) => w.balance);
   const [tab, setTab] = useState<Tab>('friends');
   const [friendInput, setFriendInput] = useState('');

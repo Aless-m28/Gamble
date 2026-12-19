@@ -118,6 +118,10 @@ const ACH_RAW = [
   ['ach-astral-cascade-5', 'Cascade cosmique', '🌠', 70, 0, 'gamePlayed', 5, 'astral-cascade'],
   ['ach-astral-wheel-3', 'Roue des astres', '🎡', 60, 100, 'gamePlayed', 3, 'astral-bonus'],
   ['ach-astral-regular', 'Habitué du Salon Astral', '🌌', 90, 150, 'astralPlays', 10],
+  ['ach-career-first', 'Premier chapitre', '📖', 50, 100, 'played', 1], ['ach-career-3', 'Sur la voie de l’habitué', '🎬', 80, 150, 'played', 3],
+  ['ach-career-habituel', 'Habitué du Royale', '🏅', 180, 500, 'played', 10], ['ach-career-replay', 'Deuxième séance', '🔁', 50, 100, 'played', 1],
+  ['ach-prestige-enter', 'Les portes dorées', '🚪', 60, 150, 'played', 1], ['ach-prestige-roulette', 'Premiers pas au Prestige', '🎩', 80, 200, 'played', 3],
+  ['ach-prestige-highroller', 'Gros miseur du Prestige', '💎', 100, 250, 'maxBet', 500], ['ach-prestige-regular', 'Habitué du Prestige', '👑', 120, 300, 'played', 10],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 

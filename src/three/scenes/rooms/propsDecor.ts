@@ -311,7 +311,7 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       anchorY = 1.0;
       break;
     case 'roulette':
-      kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3', table.id));
+      kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3' || table.room === 'prestige', table.id));
       anchorY = 1.05;
       break;
     case 'craps':

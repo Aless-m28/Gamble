@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { CORRIDOR, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
+import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, isPrestigeUnlocked } from '../games/phase20/career';
+import { useCareerStore } from '../games/phase20/careerStore';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
@@ -9,11 +12,27 @@ interface MapModalProps {
 }
 
 /**
- * Plan du casino : les 12 salles et l'Avenue Royale sur une grille 9 × 3.
+ * Plan du casino : les 13 salles et l'Avenue Royale sur une grille 9 × 3.
  * Un clic sur une salle y téléporte le joueur.
  */
 export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps) {
   const lang = usePolish((s) => s.lang);
+  const level = useCareerStore((s) => s.metrics.level);
+  const completedCount = useCareerStore((s) => s.completed.length);
+  const prestigeUnlocked = isPrestigeUnlocked(level, completedCount);
+  const [lockedNotice, setLockedNotice] = useState('');
+  const pick = (roomId: RoomId) => {
+    if (roomId === 'prestige' && !prestigeUnlocked) {
+      setLockedNotice(
+        L(lang,
+          `Salle Prestige verrouillée : atteignez le niveau ${PRESTIGE_LEVEL_REQUIRED} ou terminez ${PRESTIGE_CHAPTERS_REQUIRED} chapitres de carrière (niveau ${level}, ${completedCount} chapitre${completedCount > 1 ? 's' : ''}).`,
+          `Prestige Room locked: reach level ${PRESTIGE_LEVEL_REQUIRED} or complete ${PRESTIGE_CHAPTERS_REQUIRED} career chapters (level ${level}, ${completedCount} chapter${completedCount > 1 ? 's' : ''}).`),
+      );
+      return;
+    }
+    setLockedNotice('');
+    onPick(roomId);
+  };
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="map-title">
       <div className="modal__card modal__card--map">
@@ -39,27 +58,37 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
               ) : (
                 ROOM_LIST.filter((room) => room.map.row === row)
                   .sort((a, b) => a.map.col - b.map.col)
-                  .map((room) => (
-                    <button
-                      key={room.id}
-                      type="button"
-                      className={`casino-map__room${currentRoom === room.id ? ' is-current' : ''}`}
-                      style={{
-                        ['--room-accent' as string]: room.accent,
-                        gridColumn: `span ${room.map.span}`,
-                      }}
-                      onClick={() => onPick(room.id)}
-                      aria-current={currentRoom === room.id ? 'true' : undefined}
-                    >
-                      <span className="casino-map__room-name">{msg(lang, room.shortName)}</span>
-                      <span className="casino-map__room-tag">{msg(lang, room.tagline)}</span>
-                      {currentRoom === room.id && <span className="casino-map__you">{L(lang, 'Vous êtes ici', 'You are here')}</span>}
-                    </button>
-                  ))
+                  .map((room) => {
+                    const locked = room.id === 'prestige' && !prestigeUnlocked;
+                    return (
+                      <button
+                        key={room.id}
+                        type="button"
+                        className={`casino-map__room${currentRoom === room.id ? ' is-current' : ''}${locked ? ' is-locked' : ''}`}
+                        style={{
+                          ['--room-accent' as string]: room.accent,
+                          gridColumn: `span ${room.map.span}`,
+                        }}
+                        onClick={() => pick(room.id)}
+                        aria-current={currentRoom === room.id ? 'true' : undefined}
+                        aria-disabled={locked ? 'true' : undefined}
+                      >
+                        <span className="casino-map__room-name">{msg(lang, room.shortName)} {locked ? '🔒' : ''}</span>
+                        <span className="casino-map__room-tag">{msg(lang, room.tagline)}</span>
+                        {locked && (
+                          <span className="casino-map__room-lock">
+                            {L(lang, 'Niveau 5 ou 2 chapitres de carrière', 'Level 5 or 2 career chapters')}
+                          </span>
+                        )}
+                        {currentRoom === room.id && <span className="casino-map__you">{L(lang, 'Vous êtes ici', 'You are here')}</span>}
+                      </button>
+                    );
+                  })
               )}
             </div>
           ))}
         </div>
+        {lockedNotice && <p className="p19-notice p19-notice--warn" role="alert">{lockedNotice}</p>}
         <p className="modal__note">{L(lang, 'Voyage instantané : aucune dépense, votre solde et vos machines restent intacts.', 'Instant travel: no cost, your balance and machines stay untouched.')}</p>
         <div className="modal__actions">
           <button type="button" className="btn btn--gold" onClick={onClose}>

@@ -1,12 +1,15 @@
 import { create } from 'zustand';
-import { bank, isDemoActive } from '../economy/bank';
+import { bank, bankBalance, isDemoActive } from '../economy/bank';
 import { useWallet } from '../economy/walletStore';
+import { useDemoLedger } from '../economy/demoLedger';
+import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
 import { browserStorage, type StorageLike } from '../economy/walletPersistence';
 import { achieveRewardLabel } from './labels';
 import {
   applyGame,
+  checkAchievements,
   buyItem,
   claimDaily,
   claimMission,
@@ -20,6 +23,8 @@ import {
 import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catalog';
 
 export const PROFILE_STORAGE_KEY = 'royale-casino:v2:profile';
+/** Profil du mode démo : stats, XP, succès et historique séparés du compte réel. */
+export const DEMO_PROFILE_STORAGE_KEY = 'royale-casino:v2:profile-demo';
 
 export interface Toast {
   id: number;
@@ -55,9 +60,13 @@ export interface ServerProgress {
 
 export interface ProfileState {
   profile: ProfileData;
+  /** Profil de démonstration, jamais fusionné avec le profil réel. */
+  demoProfile: ProfileData;
   server: ServerProgress | null;
   toasts: Toast[];
   recordGame: (input: GameInput) => void;
+  /** Revérifie les succès (carrière, Prestige) sans nouvelle partie. */
+  refreshAchievements: () => void;
   claimDaily: () => { ok: boolean; error?: string; rc?: number; xp?: number; day?: number; streak?: number };
   claimMission: (id: string) => { ok: boolean; error?: string; rc?: number };
   claimSafety: () => { ok: boolean; error?: string; rc?: number };
@@ -79,28 +88,50 @@ export interface ProfileState {
   resetProfile: () => void;
 }
 
-export function loadProfile(storage: StorageLike | null, now: number = Date.now()): ProfileData {
-  if (!storage) return defaultProfile('Joueur', now);
+export function loadProfile(storage: StorageLike | null, now: number = Date.now(), key: string = PROFILE_STORAGE_KEY): ProfileData {
+  if (!storage) return defaultProfile(key === DEMO_PROFILE_STORAGE_KEY ? 'Joueur démo' : 'Joueur', now);
   try {
-    const raw = storage.getItem(PROFILE_STORAGE_KEY);
-    if (!raw) return defaultProfile('Joueur', now);
+    const raw = storage.getItem(key);
+    if (!raw) return defaultProfile(key === DEMO_PROFILE_STORAGE_KEY ? 'Joueur démo' : 'Joueur', now);
     return sanitizeProfile(JSON.parse(raw) as unknown, now);
   } catch {
-    return defaultProfile('Joueur', now);
+    return defaultProfile(key === DEMO_PROFILE_STORAGE_KEY ? 'Joueur démo' : 'Joueur', now);
   }
 }
 
-export function saveProfile(storage: StorageLike | null, profile: ProfileData): void {
+export function saveProfile(storage: StorageLike | null, profile: ProfileData, key: string = PROFILE_STORAGE_KEY): void {
   if (!storage) return;
   try {
-    storage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+    storage.setItem(key, JSON.stringify(profile));
   } catch {
     // stockage plein ou bloqué : la progression reste en mémoire
   }
 }
 
-function persist(profile: ProfileData): void {
-  saveProfile(browserStorage(), profile);
+function persist(profile: ProfileData, demo = isDemoActive()): void {
+  saveProfile(browserStorage(), profile, demo ? DEMO_PROFILE_STORAGE_KEY : PROFILE_STORAGE_KEY);
+}
+
+/** Profil actif selon le mode : profil démo isolé ou profil réel. */
+function currentProfile(state: ProfileState): ProfileData {
+  return isDemoActive() ? state.demoProfile : state.profile;
+}
+
+function profilePatch(next: ProfileData): Partial<ProfileState> {
+  return isDemoActive() ? { demoProfile: next } : { profile: next };
+}
+
+/** Hooks React : profil et serveur à afficher (le serveur ne s'applique jamais en démo). */
+export function useActiveProfile(): ProfileData {
+  const demo = usePolish((s) => s.demo.active);
+  const real = useProfile((s) => s.profile);
+  const demoProfile = useProfile((s) => s.demoProfile);
+  return demo ? demoProfile : real;
+}
+
+export function useActiveServer(): ServerProgress | null {
+  const demo = usePolish((s) => s.demo.active);
+  return useProfile((s) => (demo ? null : s.server));
 }
 
 let toastSeq = 0;
@@ -115,20 +146,23 @@ export function totalLevel(profile: ProfileData, server: ServerProgress | null):
 }
 
 const initialProfile = loadProfile(browserStorage());
+const initialDemoProfile = loadProfile(browserStorage(), Date.now(), DEMO_PROFILE_STORAGE_KEY);
 
 export const useProfile = create<ProfileState>((set, get) => ({
   profile: initialProfile,
+  demoProfile: initialDemoProfile,
   server: null,
   toasts: [],
 
   recordGame: (input) => {
-    // En mode démo : aucune progression réelle, aucun succès, aucune récompense.
-    if (isDemoActive()) return;
+    // En mode démo : la progression est enregistrée dans le profil démo séparé.
+    // Le profil réel et le portefeuille réel ne sont jamais touchés.
     const state = get();
-    const wallet = bank();
-    const res = applyGame(state.profile, { ...input, balance: wallet.balance }, input.at ?? Date.now());
-    set({ profile: res.profile });
-    persist(res.profile);
+    const demo = isDemoActive();
+    const base = demo ? state.demoProfile : state.profile;
+    const res = applyGame(base, { ...input, balance: demo ? bankBalance() : bank().balance }, input.at ?? Date.now());
+    set(profilePatch(res.profile));
+    persist(res.profile, demo);
     if (res.reward > 0) {
       const label = res.unlocked.length === 1 ? achieveRewardLabel(res.unlocked[0]?.name ?? 'Succès') : 'Récompenses de succès';
       bank().creditChips(res.reward, label, 'reward');
@@ -144,11 +178,32 @@ export const useProfile = create<ProfileState>((set, get) => ({
     }
   },
 
+  refreshAchievements: () => {
+    const state = get();
+    const demo = isDemoActive();
+    const base = demo ? state.demoProfile : state.profile;
+    const res = checkAchievements(base, demo ? bankBalance() : bank().balance, Date.now());
+    if (res.check.unlocked.length === 0) return;
+    set(profilePatch(res.profile));
+    persist(res.profile, demo);
+    if (res.check.reward > 0) {
+      const label = res.check.unlocked.length === 1 ? achieveRewardLabel(res.check.unlocked[0]?.name ?? 'Succès') : 'Récompenses de succès';
+      bank().creditChips(res.check.reward, label, 'reward');
+    }
+    for (const ach of res.check.unlocked) {
+      get().pushToast({ kind: 'achievement', icon: ach.icon, text: `Succès débloqué : ${ach.name} (+${ach.xp} XP${ach.reward ? `, +${ach.reward} RC` : ''})` });
+    }
+    // Les XP de succès peuvent faire passer un niveau.
+    const levelBefore = levelFromXp(base.xp);
+    const levelAfter = levelFromXp(res.profile.xp);
+    if (levelAfter > levelBefore) get().pushToast({ kind: 'level', icon: '⭐', text: `Niveau ${levelAfter} atteint !` });
+  },
+
   claimDaily: () => {
     const state = get();
-    const res = claimDaily(state.profile);
+    const res = claimDaily(currentProfile(state));
     if (!res.ok) return { ok: false, error: res.error };
-    set({ profile: res.profile });
+    set(profilePatch(res.profile));
     persist(res.profile);
     bank().creditChips(res.rc + res.bonusReward, `Récompense quotidienne (jour ${res.day})`, 'reward');
     get().pushToast({ kind: 'reward', icon: '🎁', text: `Récompense quotidienne : +${res.rc} RC · série de ${res.streak} jour${res.streak > 1 ? 's' : ''}` });
@@ -158,9 +213,9 @@ export const useProfile = create<ProfileState>((set, get) => ({
 
   claimMission: (id) => {
     const state = get();
-    const res = claimMission(state.profile, id);
+    const res = claimMission(currentProfile(state), id);
     if (!res.ok) return { ok: false, error: res.error };
-    set({ profile: res.profile });
+    set(profilePatch(res.profile));
     persist(res.profile);
     bank().creditChips(res.reward, 'Récompense de mission', 'reward');
     get().pushToast({ kind: 'reward', icon: '📜', text: `Mission réclamée : +${res.reward} RC` });
@@ -169,9 +224,9 @@ export const useProfile = create<ProfileState>((set, get) => ({
 
   claimSafety: () => {
     const state = get();
-    const res = claimSafetyNet(state.profile, bank().balance);
+    const res = claimSafetyNet(currentProfile(state), bank().balance);
     if (!res.ok) return { ok: false, error: res.error };
-    set({ profile: res.profile });
+    set(profilePatch(res.profile));
     persist(res.profile);
     bank().creditChips(res.rc, 'Filet de sécurité quotidien', 'safety');
     get().pushToast({ kind: 'reward', icon: '🛟', text: `Filet de sécurité : +${res.rc} RC pour continuer à jouer` });
@@ -181,12 +236,12 @@ export const useProfile = create<ProfileState>((set, get) => ({
   buyLocal: (itemId) => {
     const state = get();
     const wallet = bank();
-    const res = buyItem(state.profile, itemId, wallet.balance);
+    const res = buyItem(currentProfile(state), itemId, wallet.balance);
     if (!res.ok) return { ok: false, error: res.error, price: res.price };
     if (!wallet.spendChips(res.price, `Achat : ${res.item?.name ?? itemId}`)) return { ok: false, error: 'Solde insuffisant.' };
     const equippedRes = res.item ? equipItem(res.profile, itemId, bank().balance) : { profile: res.profile };
     const next = equippedRes.profile;
-    set({ profile: next });
+    set(profilePatch(next));
     persist(next);
     get().pushToast({ kind: 'info', icon: '🛍️', text: `${res.item?.name ?? 'Objet'} acheté et équipé (−${res.price} RC)` });
     return { ok: true, price: res.price };
@@ -194,9 +249,9 @@ export const useProfile = create<ProfileState>((set, get) => ({
 
   equipLocal: (itemId) => {
     const state = get();
-    const res = equipItem(state.profile, itemId, bank().balance);
+    const res = equipItem(currentProfile(state), itemId, bank().balance);
     if (!res.ok) return { ok: false, error: res.error };
-    set({ profile: res.profile });
+    set(profilePatch(res.profile));
     persist(res.profile);
     return { ok: true };
   },
@@ -204,31 +259,31 @@ export const useProfile = create<ProfileState>((set, get) => ({
   setProfileName: (name) => {
     const clean = name.trim().slice(0, 16);
     if (!/^[\p{L}\p{N} _.-]{2,16}$/u.test(clean)) return { ok: false, error: 'Pseudo invalide : 2 à 16 lettres, chiffres, espaces, . _ -' };
-    const next = { ...get().profile, name: clean };
-    set({ profile: next });
+    const next = { ...currentProfile(get()), name: clean };
+    set(profilePatch(next));
     persist(next);
     return { ok: true };
   },
 
   setEquippedAvatar: (avatar) => {
-    const state = get();
-    const next = { ...state.profile, equipped: { ...state.profile.equipped, avatar } };
-    set({ profile: next });
+    const cur = currentProfile(get());
+    const next = { ...cur, equipped: { ...cur.equipped, avatar } };
+    set(profilePatch(next));
     persist(next);
   },
 
   grantItem: (itemId) => {
-    const state = get();
-    if (state.profile.inventory.includes(itemId)) return;
-    const next = { ...state.profile, inventory: [...state.profile.inventory, itemId] };
-    set({ profile: next });
+    const cur = currentProfile(get());
+    if (cur.inventory.includes(itemId)) return;
+    const next = { ...cur, inventory: [...cur.inventory, itemId] };
+    set(profilePatch(next));
     persist(next);
   },
 
   setEquippedTitle: (titleId) => {
-    const state = get();
-    const next = { ...state.profile, equipped: { ...state.profile.equipped, title: titleId } };
-    set({ profile: next });
+    const cur = currentProfile(get());
+    const next = { ...cur, equipped: { ...cur.equipped, title: titleId } };
+    set(profilePatch(next));
     persist(next);
   },
 
@@ -350,9 +405,15 @@ export const useProfile = create<ProfileState>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
   resetProfile: () => {
+    if (isDemoActive()) {
+      const fresh = defaultProfile('Joueur démo');
+      set({ demoProfile: fresh, toasts: [] });
+      persist(fresh, true);
+      return;
+    }
     const fresh = defaultProfile('Joueur');
     set({ profile: fresh, server: null, toasts: [] });
-    persist(fresh);
+    persist(fresh, false);
   },
 }));
 
@@ -388,6 +449,46 @@ useWallet.subscribe((state, prev) => {
     for (const entry of state.tableHistory) {
       if (seenTables.has(entry.id)) continue;
       seenTables.add(entry.id);
+      useProfile.getState().recordGame({
+        game: entry.game,
+        label: entry.tableName,
+        bet: entry.staked,
+        win: entry.returned,
+        detail: entry.detail,
+        at: entry.at,
+        source: 'solo',
+      });
+    }
+  }
+});
+
+// ------------------------------------------------------------------ MODE DÉMO : MÊME SUIVI, PROFIL SÉPARÉ
+// Les historiques démo (machines et tables) alimentent uniquement le profil démo.
+const seenDemoSpins = new Set(useDemoLedger.getState().history.map((h) => h.id));
+const seenDemoTables = new Set(useDemoLedger.getState().tableHistory.map((h) => h.id));
+
+useDemoLedger.subscribe((state, prev) => {
+  if (!isDemoActive()) return;
+  if (state.history !== prev.history) {
+    for (const entry of state.history) {
+      if (seenDemoSpins.has(entry.id)) continue;
+      seenDemoSpins.add(entry.id);
+      useProfile.getState().recordGame({
+        game: 'slots',
+        label: entry.machineName,
+        bet: entry.bet,
+        win: entry.totalWin,
+        detail: entry.jackpotWin > 0 ? `Jackpot ${Math.round(entry.jackpotWin)} RC` : `${entry.activeLines} ligne(s)`,
+        jackpot: entry.jackpotWin > 0,
+        at: entry.at,
+        source: 'solo',
+      });
+    }
+  }
+  if (state.tableHistory !== prev.tableHistory) {
+    for (const entry of state.tableHistory) {
+      if (seenDemoTables.has(entry.id)) continue;
+      seenDemoTables.add(entry.id);
       useProfile.getState().recordGame({
         game: entry.game,
         label: entry.tableName,

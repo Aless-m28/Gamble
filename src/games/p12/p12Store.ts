@@ -4,6 +4,7 @@ import { browserStorage, type StorageLike } from '../../economy/walletPersistenc
 import { useWallet } from '../../economy/walletStore';
 import { useProfile } from '../../progression/profileStore';
 import { useSessionStore } from '../../economy/session';
+import { useCareerStore } from '../phase20/careerStore';
 import { shopItem } from '../../progression/catalog';
 import { usePolish } from '../../polish/polishStore';
 import {
@@ -69,6 +70,7 @@ export const useP12 = create<P12State>((set, get) => {
       if (demo) { if (win > 0) usePolish.getState().demoCredit(win); }
       else if (win > 0) useWallet.getState().creditChips(win, `Gain ${game}`, 'bonus');
       useProfile.getState().recordGame({ game, label: game, bet: b, win, detail });
+      if (game === 'roulette-fr' || game === 'double-exposure' || game === 'cascade-243') useCareerStore.getState().recordAstral();
       const entry: P12LogEntry = { id: `p12-${Date.now().toString(36)}-${++seq}`, game, bet: b, win, detail, at: Date.now(), demo };
       persist({ log: [...get().log, entry].slice(-30), plays: get().plays + 1 });
       useSessionStore.getState().record(b, win);

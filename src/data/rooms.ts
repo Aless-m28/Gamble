@@ -1,5 +1,5 @@
 /**
- * Plan du Royale Casino : données pures des 12 salles (10 historiques + Astral et Taverne) et du couloir central.
+ * Plan du Royale Casino : données pures des 13 salles (10 historiques + Astral, Taverne et Prestige) et du couloir central.
  * Aucun import Three.js / React : utilisable par les tests, la carte du menu et la scène 3D.
  *
  * Repère : X vers l'est (droite), Z vers le sud (le joueur regarde vers -Z au départ).
@@ -20,7 +20,8 @@ export type RoomId =
   | 'bar'
   | 'social'
   | 'astral'
-  | 'taverne';
+  | 'taverne'
+  | 'prestige';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -210,6 +211,18 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 61, z: -5.5, yaw: 0 },
     map: { col: 8, row: 0, span: 1 },
     fog: { color: '#1a0f08', density: 0.022 },
+  },
+  {
+    id: 'prestige',
+    name: 'Salle Prestige',
+    shortName: 'Prestige',
+    tagline: 'Salon privé : marbre noir, cuir pourpre et trois tables à hautes limites.',
+    accent: '#e6c15c',
+    bounds: { minX: 40, maxX: 56, minZ: 3, maxZ: 22 },
+    door: { x: 47, width: 4, side: 'south' },
+    spawn: { x: 47, z: 5.5, yaw: Math.PI },
+    map: { col: 7, row: 2, span: 2 },
+    fog: { color: '#0b0a12', density: 0.018 },
   },
 ];
 

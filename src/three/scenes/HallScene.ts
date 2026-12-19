@@ -243,6 +243,7 @@ class HallAssemblerImpl implements HallAssembler {
       for (const ref of reflectorsByZone) {
         ref.object.visible = this.runtime.floorReflection && zone !== null && ref.zones.includes(zone);
       }
+      npcs.setZone(zone);
     };
 
     const setQuality = (next: QualityRuntime) => {

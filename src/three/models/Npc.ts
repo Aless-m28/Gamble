@@ -43,7 +43,7 @@ const PALETTES: Array<{ suit: number; vest: number; hair: number }> = [
 const SKIN_TONES = [0xe7b891, 0xc99268, 0x8d5a3b, 0xf0c9a4];
 
 /** Identifiants des personnages de service (tenue de croupier : gilet, nœud papillon). */
-const DEALER_IDS = new Set(['bj-dealer', 'rl-croupier', 'bar-bartender', 'tr-speaker', 'croupier']);
+const DEALER_IDS = new Set(['bj-dealer', 'rl-croupier', 'bar-bartender', 'tr-speaker', 'croupier', 'prestige-dealer']);
 
 interface CharacterParts {
   head: THREE.Object3D | null;
@@ -216,6 +216,8 @@ interface Swayer {
 export class NpcSystem {
   private readonly walkers: Walker[] = [];
   private readonly swayers: Swayer[] = [];
+  private readonly zoneGroups: Array<{ group: THREE.Group; room: RoomZone }> = [];
+  private visibleZone: RoomZone | null = null;
 
   constructor(kit: SceneKit, defs: NpcDef[]) {
     if (defs.length === 0) return;
@@ -225,6 +227,8 @@ export class NpcSystem {
       const group = buildBody(res, def.pose, def.palette, dealer);
       const groundY = def.groundY ?? 0;
       group.name = `Npc_${def.id}`;
+      this.zoneGroups.push({ group, room: def.room });
+      group.visible = false;
       const parts = getParts(group);
       const sitDrop = (group.userData.sitDrop as number | undefined) ?? 0;
       if (def.pose === 'walk' && def.path && def.path.length >= 2) {
@@ -249,6 +253,16 @@ export class NpcSystem {
         this.swayers.push({ group, baseYaw: yaw, phase: def.phase ?? 0, amp: def.pose === 'sit' ? 0.07 : 0.16, parts });
       }
     }
+  }
+
+  /**
+   * N'affiche que les PNJ de la zone courante (salle ou couloir) : les autres
+   * groupes sont masqués, ce qui retire leurs draw calls du rendu.
+   */
+  setZone(zone: RoomZone | null): void {
+    if (zone === this.visibleZone) return;
+    this.visibleZone = zone;
+    for (const entry of this.zoneGroups) entry.group.visible = entry.room === zone;
   }
 
   update(dt: number, elapsed: number): void {

@@ -168,7 +168,9 @@ export function decideBotAction(hand: PokerHand, index: number, rng: Rng): Poker
   if (fold) return { type: 'fold' };
 
   // Suivre : parfois tapis quand le tapis restant est petit par rapport à la mise.
-  if (legal.canCall && rng() < 0.08 && legal.callAmount >= p.stack * 0.8 && strength > 0.55) {
+  // Un tapis n'est légal que si le joueur peut relancer au-dessus de la mise courante ;
+  // sinon « suivre » met déjà tout son tapis (callAmount est plafonné au tapis restant).
+  if (canRaise && legal.canCall && rng() < 0.08 && legal.callAmount >= p.stack * 0.8 && strength > 0.55) {
     return { type: 'allin' };
   }
   return { type: 'call' };

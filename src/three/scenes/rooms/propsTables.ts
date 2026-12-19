@@ -32,7 +32,9 @@ export function addFeltsTable(
   const g = kit.group(x, 0, z, rotY);
   if (tableId) g.userData.tableId = tableId;
   // Table complète fabriquée avec Blender (pied, feutre, bordure, chaises).
-  const glbTable = instantiateVariant(`${kind}_table` as 'blackjack_table' | 'poker_table' | 'baccarat_table', tableId ?? `${x},${z}`);
+  const prestige = !!tableId?.startsWith('prestige-');
+  const glbBase = prestige && (kind === 'blackjack' || kind === 'poker') ? `prestige_${kind}_table` : `${kind}_table`;
+  const glbTable = instantiateVariant(glbBase as 'blackjack_table' | 'poker_table' | 'baccarat_table', tableId ?? `${x},${z}`);
   if (glbTable) g.add(glbTable);
   const isPoker = kind === 'poker';
   const isBaccarat = kind === 'baccarat';
@@ -87,14 +89,18 @@ export function addFeltsTable(
     addChipStack(kit, g, -0.75, topY, -0.25, 1, 4);
     addChipStack(kit, g, 0.62, topY, -0.45, 0, 3);
     // Quatre PNJ assis autour de la table (les adversaires du joueur).
-    const npcChairs = [0, 1, 2, 3];
-    npcChairs.forEach((ci, k) => {
-      const a = -Math.PI * 0.72 + (ci / 6) * Math.PI * 1.44;
-      const cx = Math.cos(a) * (radius + 0.62);
-      const cz = Math.sin(a) * (radius + 0.62) + 0.1;
-      const pal = POKER_NPC_PALETTES[k % POKER_NPC_PALETTES.length]!;
-      addSeatedNpc(kit, g, cx, cz, Math.atan2(-cx, -cz), pal);
-    });
+    // En Salle Prestige, le croupier privé remplace ces adversaires statiques
+    // pour rester dans le budget de 70 draw calls.
+    if (!prestige) {
+      const npcChairs = [0, 1, 2, 3];
+      npcChairs.forEach((ci, k) => {
+        const a = -Math.PI * 0.72 + (ci / 6) * Math.PI * 1.44;
+        const cx = Math.cos(a) * (radius + 0.62);
+        const cz = Math.sin(a) * (radius + 0.62) + 0.1;
+        const pal = POKER_NPC_PALETTES[k % POKER_NPC_PALETTES.length]!;
+        addSeatedNpc(kit, g, cx, cz, Math.atan2(-cx, -cz), pal);
+      });
+    }
   } else {
     // Blackjack : arc de mise, cartes du croupier et des joueurs, sabot.
     const arc = new THREE.Mesh(kit.geo(new THREE.RingGeometry(0.72, 0.78, 30, 1, Math.PI * 0.12, Math.PI * 0.76)), kit.glow('#f5d47a', 0.35));
@@ -155,7 +161,8 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   const w = big ? 4.0 : 3.5;
   const d = big ? 2.5 : 2.2;
   // Table et roue fabriquées avec Blender : nœuds animés Wheel > Rotor, Ball.
-  const glbRoulette = instantiateVariant('roulette_table', tableId ?? `${x},${z}`);
+  const glbBase = tableId?.startsWith('prestige-') ? 'prestige_roulette_table' : 'roulette_table';
+  const glbRoulette = instantiateVariant(glbBase as 'roulette_table', tableId ?? `${x},${z}`);
   if (glbRoulette) {
     g.add(glbRoulette);
     const matTexG = kit.track(createRouletteMatTexture());

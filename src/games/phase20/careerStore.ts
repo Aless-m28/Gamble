@@ -1,0 +1,424 @@
+import { create } from 'zustand';
+import { bank, isDemoActive } from '../../economy/bank';
+import { browserStorage, type StorageLike } from '../../economy/walletPersistence';
+import { levelFromXp } from '../../progression/catalog';
+import { useProfile } from '../../progression/profileStore';
+import { useLoyaltyStore } from '../phase19/loyaltyStore';
+import { levelProgressFromWagered } from '../phase19/loyalty';
+import {
+  CAREER_CHAPTERS,
+  CAREER_STAFF,
+  careerChapterIndex,
+  careerProgress,
+  emptyCareerMetrics,
+  playerCareerLevel,
+  type CareerChapterDef,
+  type CareerMetrics,
+} from './career';
+import { setCareerSnapshot } from './careerSnapshot';
+
+export const CAREER_STORAGE_KEY = 'royale-casino:v2:career';
+
+export interface CareerPersisted {
+  metrics: CareerMetrics;
+  completed: string[];
+  activeIndex: number;
+  baseline: CareerMetrics;
+  replayId: string | null;
+  replayBaseline: CareerMetrics | null;
+  replayDone: boolean;
+  replays: number;
+}
+
+export interface CareerState extends CareerPersisted {
+  /** Enregistre une manche de table (réelle ou démo). */
+  recordTableRound: (round: { kind: string; tableId: string; net: number; staked: number }) => void;
+  /** Clôture la session de roulette en cours (le meilleur gain de session reste acquis). */
+  resetRouletteSession: () => void;
+  recordSlots: (info: { win: number; bet: number; jackpot: boolean }) => void;
+  recordAstral: () => void;
+  recordTournament: (rank: number, entryFee: number) => void;
+  recordHoldemWin: () => void;
+  recordVideoPoker: (won: boolean) => void;
+  /** Signale une visite en Salle Prestige. */
+  enterPrestige: () => void;
+  /** Met à jour le niveau « casino » (profil / fidélité) et évalue le chapitre en cours. */
+  setLevel: (level: number) => void;
+  /** Rejoue un chapitre déjà terminé (sans nouvelle récompense). */
+  replayChapter: (id: string) => boolean;
+  stopReplay: () => void;
+  /** Force l'évaluation du chapitre en cours (après une montée de niveau par exemple). */
+  refresh: () => void;
+  resetCareer: () => void;
+}
+
+function cloneMetrics(m: CareerMetrics): CareerMetrics {
+  return { ...m, gameKeys: [...m.gameKeys] };
+}
+
+export function defaultCareer(): CareerPersisted {
+  const metrics = emptyCareerMetrics();
+  return {
+    metrics,
+    completed: [],
+    activeIndex: 0,
+    baseline: cloneMetrics(metrics),
+    replayId: null,
+    replayBaseline: null,
+    replayDone: false,
+    replays: 0,
+  };
+}
+
+const int = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+
+export function sanitizeMetrics(raw: unknown): CareerMetrics {
+  const base = emptyCareerMetrics();
+  if (!raw || typeof raw !== 'object') return base;
+  const d = raw as Record<string, unknown>;
+  const keys = Array.isArray(d.gameKeys) ? d.gameKeys.filter((k): k is string => typeof k === 'string').slice(0, 40) : [];
+  return {
+    level: Math.max(1, int(d.level) || 1),
+    blackjackNetWon: int(d.blackjackNetWon),
+    rouletteSessionNet: 0,
+    bestRouletteSessionProfit: int(d.bestRouletteSessionProfit),
+    rouletteRounds: int(d.rouletteRounds),
+    rouletteWinningSessions: int(d.rouletteWinningSessions),
+    tournamentTop3: int(d.tournamentTop3),
+    tournamentsPlayed: int(d.tournamentsPlayed),
+    astralPlays: int(d.astralPlays),
+    jackpotsWon: int(d.jackpotsWon),
+    holdemWins: int(d.holdemWins),
+    videoPokerWins: int(d.videoPokerWins),
+    prestigeRounds: int(d.prestigeRounds),
+    prestigeWagered: int(d.prestigeWagered),
+    prestigeVisits: int(d.prestigeVisits),
+    gamesPlayed: int(d.gamesPlayed),
+    distinctGames: keys.length,
+    gameKeys: keys,
+  };
+}
+
+export function sanitizeCareer(raw: unknown): CareerPersisted {
+  const base = defaultCareer();
+  if (!raw || typeof raw !== 'object') return base;
+  const d = raw as Record<string, unknown>;
+  const known = new Set(CAREER_CHAPTERS.map((c) => c.id));
+  const completed = Array.isArray(d.completed) ? Array.from(new Set(d.completed.filter((x): x is string => typeof x === 'string' && known.has(x)))) : [];
+  const metrics = sanitizeMetrics(d.metrics);
+  const firstOpen = CAREER_CHAPTERS.findIndex((c) => !completed.includes(c.id));
+  const activeIndex = firstOpen === -1 ? -1 : firstOpen;
+  const replayId = typeof d.replayId === 'string' && completed.includes(d.replayId) && known.has(d.replayId) ? d.replayId : null;
+  const baseline = d.baseline && typeof d.baseline === 'object' ? sanitizeMetrics(d.baseline) : cloneMetrics(metrics);
+  const replayBaseline = replayId && d.replayBaseline && typeof d.replayBaseline === 'object' ? sanitizeMetrics(d.replayBaseline) : null;
+  return {
+    metrics,
+    completed,
+    activeIndex,
+    baseline: firstOpen === 0 ? cloneMetrics(metrics) : baseline,
+    replayId,
+    replayBaseline,
+    replayDone: replayId ? d.replayDone === true : false,
+    replays: int(d.replays),
+  };
+}
+
+export function loadCareer(storage: StorageLike | null): CareerPersisted {
+  try {
+    const raw = storage?.getItem(CAREER_STORAGE_KEY);
+    return raw ? sanitizeCareer(JSON.parse(raw)) : defaultCareer();
+  } catch {
+    return defaultCareer();
+  }
+}
+
+function persist(storage: StorageLike | null, s: CareerPersisted): void {
+  try {
+    storage?.setItem(CAREER_STORAGE_KEY, JSON.stringify({
+      metrics: s.metrics, completed: s.completed, activeIndex: s.activeIndex, baseline: s.baseline,
+      replayId: s.replayId, replayBaseline: s.replayBaseline, replayDone: s.replayDone, replays: s.replays,
+    }));
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+function activeProfileData() {
+  const p = useProfile.getState();
+  return isDemoActive() ? p.demoProfile : p.profile;
+}
+
+export function currentCareerLevel(): number {
+  const wagered = useLoyaltyStore.getState().wagered;
+  const profile = activeProfileData();
+  const staked = Math.max(profile.stats.staked, wagered);
+  return playerCareerLevel(levelProgressFromWagered(staked).level, levelFromXp(profile.xp));
+}
+
+function syncSnapshot(s: CareerPersisted): void {
+  setCareerSnapshot({
+    chapters: s.completed.length,
+    replays: s.replays,
+    prestigeVisits: s.metrics.prestigeVisits,
+    prestigeRounds: s.metrics.prestigeRounds,
+    prestigeWagered: s.metrics.prestigeWagered,
+    astralPlays: s.metrics.astralPlays,
+    jackpotsWon: s.metrics.jackpotsWon,
+  });
+}
+
+function addGameKey(metrics: CareerMetrics, key: string): void {
+  if (!metrics.gameKeys.includes(key)) metrics.gameKeys = [...metrics.gameKeys, key];
+  metrics.distinctGames = metrics.gameKeys.length;
+}
+
+interface CompletionEffect {
+  kind: 'chapter' | 'replay';
+  chapter: CareerChapterDef;
+}
+
+interface Resolved {
+  state: CareerPersisted;
+  effect: CompletionEffect | null;
+}
+
+/** Évalue le chapitre en cours (ou le chapitre rejoué) par rapport à sa ligne de départ. */
+function resolveProgression(s: CareerPersisted): Resolved {
+  if (s.replayId) {
+    const def = CAREER_CHAPTERS.find((c) => c.id === s.replayId);
+    if (!def || s.replayDone) return { state: s, effect: null };
+    const progress = careerProgress(def, s.metrics, s.replayBaseline, true);
+    if (!progress.done) return { state: s, effect: null };
+    return {
+      state: { ...s, replayDone: true, replays: s.replays + 1 },
+      effect: { kind: 'replay', chapter: def },
+    };
+  }
+  if (s.activeIndex < 0 || s.activeIndex >= CAREER_CHAPTERS.length) return { state: s, effect: null };
+  const def = CAREER_CHAPTERS[s.activeIndex];
+  if (!def || s.completed.includes(def.id)) return { state: s, effect: null };
+  const progress = careerProgress(def, s.metrics, s.baseline, true);
+  if (!progress.done) return { state: s, effect: null };
+  const completed = [...s.completed, def.id];
+  const nextIndex = CAREER_CHAPTERS.findIndex((c) => !completed.includes(c.id));
+  return {
+    state: {
+      ...s,
+      completed,
+      activeIndex: nextIndex,
+      baseline: nextIndex === -1 ? s.baseline : cloneMetrics(s.metrics),
+    },
+    effect: { kind: 'chapter', chapter: def },
+  };
+}
+
+const storage = browserStorage();
+const initial = loadCareer(storage);
+// Aligne le niveau courant dès le chargement.
+initial.metrics.level = Math.max(initial.metrics.level, currentCareerLevel());
+syncSnapshot(initial);
+
+export const useCareerStore = create<CareerState>((set, get) => {
+  const applyEffect = (effect: CompletionEffect): void => {
+    const profile = useProfile.getState();
+    const def = effect.chapter;
+    if (effect.kind === 'replay') {
+      profile.pushToast({ kind: 'info', icon: '🔁', text: `Chapitre rejoué : ${def.titleFr} — objectif réussi une nouvelle fois !` });
+      return;
+    }
+    const staff = CAREER_STAFF[def.speaker];
+    if (def.reward.rc > 0) bank().creditChips(def.reward.rc, `Carrière — ${def.titleFr}`, 'reward');
+    if (def.reward.itemId) profile.grantItem(def.reward.itemId);
+    const extra = def.reward.itemId ? ' + cosmétique' : '';
+    profile.pushToast({
+      kind: 'mission',
+      icon: '🎬',
+      text: `${staff.fr} : chapitre ${def.number} terminé — ${def.titleFr} (+${def.reward.rc} RC${extra})`,
+    });
+  };
+
+  /** Enregistre un nouvel état, évalue les objectifs, persiste et déclenche les récompenses. */
+  const commit = (mutate: (draft: CareerPersisted) => CareerPersisted): void => {
+    const before = get();
+    const draft: CareerPersisted = {
+      metrics: cloneMetrics(before.metrics),
+      completed: [...before.completed],
+      activeIndex: before.activeIndex,
+      baseline: cloneMetrics(before.baseline),
+      replayId: before.replayId,
+      replayBaseline: before.replayBaseline ? cloneMetrics(before.replayBaseline) : null,
+      replayDone: before.replayDone,
+      replays: before.replays,
+    };
+    const mutated = mutate(draft);
+    const resolved = resolveProgression(mutated);
+    set(resolved.state as Partial<CareerState>);
+    persist(storage, resolved.state);
+    syncSnapshot(resolved.state);
+    if (resolved.effect) {
+      applyEffect(resolved.effect);
+      useProfile.getState().refreshAchievements();
+    }
+  };
+
+  return {
+    ...initial,
+
+    recordTableRound: ({ kind, tableId, net, staked }) => {
+      commit((s) => {
+        const m = s.metrics;
+        const prestige = tableId.startsWith('prestige-');
+        m.gamesPlayed += 1;
+        addGameKey(m, kind);
+        if (prestige) {
+          m.prestigeRounds += 1;
+          m.prestigeWagered += Math.max(0, Math.round(staked));
+        }
+        if (kind === 'blackjack' && net > 0) m.blackjackNetWon += Math.round(net);
+        if (kind === 'roulette' && !prestige) {
+          m.rouletteRounds += 1;
+          m.rouletteSessionNet = Math.max(0, m.rouletteSessionNet + Math.round(net));
+          m.bestRouletteSessionProfit = Math.max(m.bestRouletteSessionProfit, m.rouletteSessionNet);
+        }
+        if (kind === 'poker' && net > 0) m.holdemWins += 1;
+        return s;
+      });
+    },
+
+    resetRouletteSession: () => {
+      if (get().metrics.rouletteSessionNet <= 0) return;
+      commit((s) => {
+        if (s.metrics.rouletteSessionNet >= 100) s.metrics.rouletteWinningSessions += 1;
+        s.metrics.rouletteSessionNet = 0;
+        return s;
+      });
+    },
+
+    recordSlots: ({ win, bet, jackpot }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'slots');
+        if (jackpot) s.metrics.jackpotsWon += 1;
+        void win;
+        void bet;
+        return s;
+      });
+    },
+
+    recordAstral: () => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        s.metrics.astralPlays += 1;
+        addGameKey(s.metrics, 'astral');
+        return s;
+      });
+    },
+
+    recordTournament: (rank, entryFee) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        s.metrics.tournamentsPlayed += 1;
+        addGameKey(s.metrics, 'tournament');
+        if (rank >= 1 && rank <= 3) s.metrics.tournamentTop3 += 1;
+        void entryFee;
+        return s;
+      });
+    },
+
+    recordHoldemWin: () => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        s.metrics.holdemWins += 1;
+        addGameKey(s.metrics, 'poker');
+        return s;
+      });
+    },
+
+    recordVideoPoker: (won) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'poker-video');
+        if (won) s.metrics.videoPokerWins += 1;
+        return s;
+      });
+    },
+
+    enterPrestige: () => {
+      const before = get().metrics.prestigeVisits;
+      commit((s) => {
+        s.metrics.prestigeVisits += 1;
+        return s;
+      });
+      if (before === 0) useProfile.getState().refreshAchievements();
+    },
+
+    setLevel: (level) => {
+      const next = Math.max(1, Math.floor(level));
+      if (next === get().metrics.level) return;
+      commit((s) => {
+        s.metrics.level = next;
+        return s;
+      });
+    },
+
+    replayChapter: (id) => {
+      const idx = careerChapterIndex(id);
+      if (idx === -1) return false;
+      if (!get().completed.includes(id)) return false;
+      commit((s) => {
+        s.replayId = id;
+        s.replayBaseline = cloneMetrics(s.metrics);
+        s.replayDone = false;
+        return s;
+      });
+      return true;
+    },
+
+    stopReplay: () => {
+      if (!get().replayId) return;
+      commit((s) => {
+        s.replayId = null;
+        s.replayBaseline = null;
+        s.replayDone = false;
+        return s;
+      });
+    },
+
+    refresh: () => {
+      const level = currentCareerLevel();
+      commit((s) => {
+        s.metrics.level = Math.max(s.metrics.level, level);
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    resetCareer: () => {
+      const fresh = defaultCareer();
+      fresh.metrics.level = currentCareerLevel();
+      set(fresh as Partial<CareerState>);
+      persist(storage, fresh);
+      syncSnapshot(fresh);
+    },
+  };
+});
+
+// Le niveau peut monter par les mises (fidélité) ou par l'XP du profil : on le suit en continu.
+let lastSyncedLevel = currentCareerLevel();
+if (lastSyncedLevel > useCareerStore.getState().metrics.level) {
+  useCareerStore.setState({ metrics: { ...useCareerStore.getState().metrics, level: lastSyncedLevel } });
+  syncSnapshot(useCareerStore.getState());
+}
+const syncLevel = () => {
+  const level = currentCareerLevel();
+  if (level === lastSyncedLevel) return;
+  lastSyncedLevel = level;
+  if (level > useCareerStore.getState().metrics.level) useCareerStore.getState().setLevel(level);
+};
+useProfile.subscribe(syncLevel);
+useLoyaltyStore.subscribe(syncLevel);
+
+/** Chapitres terminés (utilisé pour l'accès Prestige et les succès). */
+export function careerCompletedCount(): number {
+  return useCareerStore.getState().completed.length;
+}

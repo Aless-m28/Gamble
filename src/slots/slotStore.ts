@@ -6,6 +6,7 @@ import { bank } from '../economy/bank';
 import { useSessionStore } from '../economy/session';
 import { HALL_JACKPOT_MACHINE } from '../games/phase19/casinoLife';
 import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
+import { useCareerStore } from '../games/phase20/careerStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import { SLOT_REELS, type SlotMachineConfig } from './types';
@@ -153,6 +154,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       bank().creditChips(hallBonus, 'Jackpot progressif du hall', 'bonus');
       useSessionStore.getState().record(0, hallBonus);
     }
+    useCareerStore.getState().recordSlots({ win: outcome.totalWin + hallBonus, bet: outcome.bet, jackpot: outcome.jackpotHit || hallBonus > 0 });
     set({ stoppedReels: stopped, phase: 'result' });
 
     if (outcome.jackpotHit) {

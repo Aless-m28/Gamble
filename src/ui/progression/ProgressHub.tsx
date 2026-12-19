@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatChips, useWallet } from '../../economy/walletStore';
+import { useBankBalance } from '../../economy/bank';
 import { useGameStore } from '../../game/store';
 import {
   ACHIEVEMENTS, AVATAR_ACCENT, AVATAR_EMOJI, DAILY_MISSIONS, DAILY_REWARDS, FREE_AVATARS, GAME_LABELS, SHOP_CATEGORIES, SHOP_ITEMS,
@@ -8,7 +9,7 @@ import {
 import {
   dailyState, missionClaimed, missionProgress, safetyNetState, achievementContext, equippedItemId, type ProfileData,
 } from '../../progression/engine';
-import { totalLevel, totalXp, useProfile } from '../../progression/profileStore';
+import { totalLevel, totalXp, useActiveProfile, useActiveServer, useProfile } from '../../progression/profileStore';
 import {
   buyItemAction, claimDailyAction, claimMissionAction, claimSafetyAction, equipItemAction, fetchLeaderboard,
   updatePseudoAction, selectAvatarAction, type LeaderRow,
@@ -84,9 +85,9 @@ export default function ProgressHub() {
   const panel = useGameStore((s) => s.panel);
   const active = HUB_PANELS.includes(panel as HubPanel) ? (panel as HubPanel) : null;
   const balance = useWallet((s) => s.balance);
-  const profile = useProfile((s) => s.profile);
+  const profile = useActiveProfile();
   const status = useOnlineStore((s) => s.status);
-  const title = useProfile((s) => s.profile.equipped.title);
+  const title = profile.equipped.title;
   const lang = usePolish((s) => s.lang);
 
   useEffect(() => {
@@ -153,8 +154,8 @@ export default function ProgressHub() {
 
 // ------------------------------------------------------------------ PROFIL
 function ProfileView() {
-  const profile = useProfile((s) => s.profile);
-  const server = useProfile((s) => s.server);
+  const profile = useActiveProfile();
+  const server = useActiveServer();
   const balance = useWallet((s) => s.balance);
   const [name, setName] = useState(profile.name);
   const [notice, setNotice] = useState('');
@@ -341,8 +342,8 @@ const CHIP_DENOMS = [
 function WalletView() {
   const balance = useWallet((s) => s.balance);
   const ledger = useWallet((s) => s.ledger);
-  const profile = useProfile((s) => s.profile);
-  const server = useProfile((s) => s.server);
+  const profile = useActiveProfile();
+  const server = useActiveServer();
   const [filter, setFilter] = useState<'all' | 'wins' | 'losses' | 'rewards'>('all');
   const lang = usePolish((s) => s.lang);
   const combined = combinedStats(profile, server);
@@ -443,7 +444,7 @@ function WalletView() {
 }
 
 function SafetyNetBanner() {
-  const profile = useProfile((s) => s.profile);
+  const profile = useActiveProfile();
   const balance = useWallet((s) => s.balance);
   const [busy, setBusy] = useState(false);
   const lang = usePolish((s) => s.lang);
@@ -491,8 +492,8 @@ function LeaderboardView() {
   const [result, setResult] = useState<{ key: string; rows: LeaderRow[]; source: 'online' | 'local' } | null>(null);
   const onlineStatus = useOnlineStore((s) => s.status);
   const balance = useWallet((s) => s.balance);
-  const profile = useProfile((s) => s.profile);
-  const server = useProfile((s) => s.server);
+  const profile = useActiveProfile();
+  const server = useActiveServer();
   const lang = usePolish((s) => s.lang);
   const key = `${game ?? 'global'}:${kind}:${onlineStatus}:${balance}:${profile.stats.played}:${profile.stats.wins}`;
 
@@ -559,7 +560,7 @@ function LeaderboardView() {
 
 // ------------------------------------------------------------------ MISSIONS & RÉCOMPENSES
 function MissionsView() {
-  const profile = useProfile((s) => s.profile);
+  const profile = useActiveProfile();
   const balance = useWallet((s) => s.balance);
   const lang = usePolish((s) => s.lang);
   const [busy, setBusy] = useState<string | null>(null);
@@ -658,8 +659,8 @@ function MissionsView() {
 
 // ------------------------------------------------------------------ SUCCÈS
 function AchievementsView() {
-  const profile = useProfile((s) => s.profile);
-  const server = useProfile((s) => s.server);
+  const profile = useActiveProfile();
+  const server = useActiveServer();
   const balance = useWallet((s) => s.balance);
   const lang = usePolish((s) => s.lang);
   const xp = totalXp(profile, server);
@@ -701,9 +702,9 @@ function AchievementsView() {
 
 // ------------------------------------------------------------------ BOUTIQUE
 function ShopView() {
-  const profile = useProfile((s) => s.profile);
-  const balance = useWallet((s) => s.balance);
-  const server = useProfile((s) => s.server);
+  const profile = useActiveProfile();
+  const balance = useBankBalance();
+  const server = useActiveServer();
   const [cat, setCat] = useState<string>('avatar');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');

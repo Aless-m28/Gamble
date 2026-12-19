@@ -2,7 +2,7 @@
 
 Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie virtuelle uniquement** : les Royal Chips sont offerts et n’ont aucune valeur réelle. Aucun dépôt, aucun retrait, aucun paiement.
 
-**Version : Phase 19 — Le Casino Vivant : Hold’em complet, roulette annoncée, poker vidéo multi-mains, tournois, progression et vie du casino (monnaie virtuelle uniquement).**
+**Version : Phase 20 — La Carrière et la Salle Prestige : carrière solo « Devenir un habitué », 13e salle 3D à hautes limites, réparation du gel WebGL et statistiques de profil en démo (monnaie virtuelle uniquement).**
 
 Le frontend est un site statique (React + TypeScript + Vite + Three.js + Zustand) déployé sur GitHub Pages. Le futur serveur multijoueur (Node.js + Socket.IO, autoritaire) vivra dans un dossier séparé `server/` du même dépôt et sera hébergé ailleurs que sur Pages.
 
@@ -14,7 +14,7 @@ machines à sous partagées). Voir [server/README.md](server/README.md) pour le 
 
 - **Indicateur permanent** dans le HUD : « Hors ligne · solo », « Connexion… », « En ligne · N joueurs » ou
   « Serveur injoignable · solo ». Sans `VITE_SERVER_URL` au build (ou si le serveur est absent), le jeu reste
-  exactement le casino solo : 10 salles, jeux, défis et portefeuille local, sans aucune régression.
+  exactement le casino solo : 13 salles, jeux, défis et portefeuille local, sans aucune régression.
 - **Accès** : bouton de l’indicateur (souris libre / mobile) ou menu pause → « Salon multijoueur ».
   Pseudo + avatar, jeton de session conservé dans le navigateur (reconnexion automatique).
 - **En jeu** : les autres joueurs de la salle apparaissent en 3D (modèle Blender `patron.glb` teinté par avatar,
@@ -26,7 +26,7 @@ machines à sous partagées). Voir [server/README.md](server/README.md) pour le 
 
 ## État actuel — Phase 4b : poker Texas Hold’em et craps jouables (avec roulette, blackjack et baccarat)
 
-### Les 12 salles
+### Les 13 salles
 
 Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l’**Avenue Royale** (tapis de velours, lustres, piliers, enseignes lumineuses au-dessus de chaque porte, écrans d’information, bancs, PNJ qui déambulent). Chaque salle a son sol, ses murs, son éclairage, son enseigne et son ambiance propres :
 
@@ -44,8 +44,9 @@ Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l�
 | **Espace Social** | Fontaine des vœux animée, quatre coins salon, vitrine des trophées, écrans muraux |
 | **Salon Astral** | Station orbitale : voûte étoilée, planète, modules de sièges, lampadaires, machine Cascade 243 et roue de bonus animées, 3 tables jouables (Phase 13) |
 | **Taverne du Pirate** | Rhumerie enfumée : poutres, tonneaux, canons, comptoir de rhum, lanternes, 3 tables jouables avec dés animés (Phase 13) |
+| **Salle Prestige** | Salon privé marbre noir et velours pourpre : 3 tables à hautes limites (blackjack, roulette, poker), croupier privé, lustres, colonnes, banquettes (Phase 20 ; accès niveau 5 ou 2 chapitres de carrière) |
 
-- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 12 salles sur une carte (grille 9 × 3) et permet de **s’y téléporter instantanément**.
+- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 13 salles sur une carte (grille 9 × 3) et permet de **s’y téléporter instantanément**.
 - **HUD de salle** : nom de la salle en cours et **mini-boussole** (la flèche indique le nord du casino) en jeu.
 - **Tables et objets interactifs** : chaque table, comptoir, fontaine, vitrine, scène et l’accueil est approchable avec une invite cohérente (`E` sur PC, bouton Interagir sur mobile) affichant le nom et la règle en une ligne. Les tables de roulette, de blackjack, de baccarat, **de poker et de craps ouvrent un vrai jeu** (voir ci-dessous). Le bar, la fontaine, la vitrine, la scène, le coin salon et l’accueil ouvrent une fiche **« Disponible à la Phase 4 »** : aucun bouton factice, aucun Royal Chip engagé.
 - **PNJ décoratifs** : marcheurs dans le couloir, le hall et la salle des machines ; joueurs assis aux tables de blackjack, poker, roulette, craps, baccarat et au bar ; croupiers, barman, intervenant sur scène et invités debout. Animations simples (marche, rebond, oscillation). Ils ne bloquent pas le joueur.
@@ -442,6 +443,17 @@ Nouveau contenu autour du **Salon Astral** et de la **Taverne du Pirate** : deux
 - **Documentation et maths** : règles, RTP, probabilités et formules dans [docs/PHASE19.md](docs/PHASE19.md) ; simulation 100 000 mains Hold’em (fréquences exactes + conservation des jetons), 100 000 tours par annonce de roulette (RTP exact 36/37 et simulé), 100 000 mains de poker vidéo multi-mains (RTP ≈ 96,8 %), tests unitaires des paliers, primes, événements, jackpot, tournois et stores. `GAME_RTP` documente aussi `rouletteAnnounced` et `multiVideoPoker`.
 - **Contraintes respectées** : aucun argent réel, aucun achat ; banque `src/economy/bank.ts` (démo/réel) ; budget de session Phase 18 couvrant achats Hold’em, inscriptions, primes et parties gratuites ; traductions FR/EN et garde-fou i18n ; aucun nouveau GLB (poids et budgets de salles inchangés : hall ≤ 300, Astral ≤ 70, Taverne ≤ 80, GLB < 9 Mo).
 - **Vérification navigateur et tests** : voir le bilan ci-dessous (captures `shots/p19-*.png`, dossier ignoré par Git).
+
+## Phase 20 - La Carrière et la Salle Prestige (monnaie virtuelle uniquement)
+
+- **Réparation WebGL** : le gel après la Phase 19 venait de `StrictMode` (deux moteurs `Game.create` en parallèle sur le même canvas en développement) et de plusieurs onglets 3D ouverts. Un moteur unique partagé (`gameBoot` dans `src/ui/App.tsx`, libération différée) corrige le problème ; roulette 3D, blackjack, poker et machines revérifiés dans le navigateur (captures `shots/p19-roulette3d.png`, `shots/p20-roulette3d*.png`, `shots/p20-blackjack.png`, `shots/p20-poker.png`, `shots/p20-slots.png`).
+- **Statistiques en démo** : profil démo séparé (`royale-casino:v2:profile-demo`) alimenté par les historiques démo (machines, tables), sans jamais toucher le profil réel ni le portefeuille réel ; le joueur en démo voit ses parties, gains, XP et succès.
+- **Carrière solo « Devenir un habitué »** (menu principal ou pause → « 🎬 Carrière ») : 10 chapitres scénarisés avec Camille (physionomiste), Marcel (croupier) et Mme Royale (patronne), objectifs concrets et variés (blackjack, session de roulette, Salon Astral, top 3 en tournoi, Hold’em, jackpot, poker vidéo, niveau 5, manches et mises en Salle Prestige). Récompenses : 3 850 RC virtuels et 4 cosmétiques ; chapitre validé ouvre le suivant ; bouton pour rejouer un chapitre terminé sans nouvelle récompense ; progression sauvegardée (`royale-casino:v2:career`) ; page dédiée avec état, récompenses et récapitulatif.
+- **Salle Prestige** : 13e salle 3D (marbre noir, or `#e6c15c`, velours pourpre, brume `#0b0a12`), accessible au niveau 5 ou après 2 chapitres de carrière (verrou affiché sur la carte, blocage à la porte et à la téléportation). Trois tables à hautes limites : blackjack 50–2 500 RC, roulette 25–5 000 RC, poker 25–500 000 RC, plus un croupier privé. Plan du casino et téléportation mis à jour, retour hall possible.
+- **Modèles Blender dédiés** (`tools/blender/p20.py`, 8 GLB Draco générés par la CI) : tables Prestige, lustre à couronnes de cristal, colonne, banquette, tapis et écu mural, avec repli procédural. Budget mesuré : **66 draw calls** en Salle Prestige (≤ 70) en repli procédural local ; les PNJ ne sont plus rendus que dans la zone courante.
+- **Finitions** : 8 nouveaux succès carrière/Prestige (miroir serveur inclus), budget de session appliqué en Prestige, textes FR/EN, textes « 13 salles ».
+- **Documentation** : [docs/PHASE20.md](docs/PHASE20.md). Captures : `shots/p20-*.png` (dossier ignoré par Git).
+- **Vérification** : 470 tests front / 42 fichiers, 74 tests serveur, `tsc -b`, `eslint .`, `vite build` verts ; navigateur : 3 tables Prestige, carrière, carte verrouillée/déverrouillée, roulette 3D (tour complet), blackjack, poker et machines. Les GLB `prestige_*` ne sont pas générés localement (`bpy` absent) : ils sont produits par la CI au déploiement.
 
 ## Structure du projet
 

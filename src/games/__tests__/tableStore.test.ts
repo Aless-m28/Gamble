@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ACHIEVEMENTS } from '../../progression/catalog';
+import { useProfile } from '../../progression/profileStore';
+import { CAREER_CHAPTERS } from '../phase20/career';
+import { useCareerStore } from '../phase20/careerStore';
 import { useWallet } from '../../economy/walletStore';
 import type { Card, Rank } from '../blackjack';
 import { rouletteBetNumbers } from '../roulette';
@@ -15,6 +19,18 @@ function scripted(drawOrder: Card[]): Card[] {
 }
 
 beforeEach(() => {
+  // Les tests historiques vérifient le solde exact du portefeuille : on neutralise
+  // les récompenses automatiques de succès et de carrière (testées ailleurs).
+  const allAch = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 999]));
+  const p = useProfile.getState();
+  useProfile.setState({ profile: { ...p.profile, achievements: allAch }, demoProfile: { ...p.demoProfile, achievements: allAch }, toasts: [] });
+  useCareerStore.setState({
+    completed: CAREER_CHAPTERS.map((c) => c.id),
+    activeIndex: -1,
+    replayId: null,
+    replayBaseline: null,
+    replayDone: false,
+  });
   useWallet.getState().resetWallet();
   useTableStore.getState().leaveTable();
   useTableStore.setState({

@@ -27,6 +27,7 @@ const ROOM_IDS: RoomDef['id'][] = [
   'social',
   'astral',
   'taverne',
+  'prestige',
 ];
 
 const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
@@ -36,10 +37,10 @@ const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
   z <= room.bounds.maxZ - margin;
 
 describe('données des salles', () => {
-  it('contient exactement les 12 salles de la spécification (10 historiques + Astral + Taverne)', () => {
-    expect(ROOM_LIST).toHaveLength(12);
+  it('contient exactement les 13 salles (10 historiques + Astral + Taverne + Prestige)', () => {
+    expect(ROOM_LIST).toHaveLength(13);
     expect(new Set(ROOM_LIST.map((r) => r.id))).toEqual(new Set(ROOM_IDS));
-    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(12);
+    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(13);
   });
 
   it('chaque salle a un nom, une accroche et une couleur d’accent valides', () => {

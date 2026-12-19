@@ -247,6 +247,35 @@ export const TABLE_LIST: readonly TableDef[] = [
     rotationY: 0,
   },
 
+  // ---------------------------------------------------------------- Phase 20 : Salle Prestige
+  {
+    id: 'prestige-blackjack',
+    room: 'prestige',
+    kind: 'blackjack',
+    name: 'Blackjack privé · Salle Prestige',
+    rules: '21 sans dépasser ; croupier privé, limites élevées : 50 à 2 500 RC.',
+    position: [43.8, 12.5],
+    rotationY: 0,
+  },
+  {
+    id: 'prestige-roulette',
+    room: 'prestige',
+    kind: 'roulette',
+    name: 'Roulette du Prestige',
+    rules: 'Roulette européenne 37 numéros, table à hautes limites : 25 à 5 000 RC.',
+    position: [48, 17],
+    rotationY: 0,
+  },
+  {
+    id: 'prestige-poker',
+    room: 'prestige',
+    kind: 'poker',
+    name: 'Poker privé · Salle Prestige',
+    rules: 'Texas Hold’em à hautes limites : 25 à 500 000 RC, croupier privé.',
+    position: [52.3, 12.5],
+    rotationY: 0,
+  },
+
   // ---------------------------------------------------------------- Tournois
   {
     id: 'tr-stage',

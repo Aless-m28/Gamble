@@ -20,6 +20,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   social: { main: 'ESPACE SOCIAL', sub: 'SALON & RENCONTRES' },
   astral: { main: 'SALON ASTRAL', sub: 'STATION ORBITALE · 3 TABLES' },
   taverne: { main: 'TAVERNE DU PIRATE', sub: 'RHUMERIE · 3 TABLES' },
+  prestige: { main: 'SALLE PRESTIGE', sub: 'ACCÈS NIVEAU 5 · 3 TABLES' },
 };
 
 const T = BUILDING.wallThickness;
@@ -49,7 +50,7 @@ function createFloorMaterial(kit: SceneKit, room: RoomDef): { mat: THREE.Materia
     }
     return { mat, transparent: mat.transparent };
   }
-  if (room.id === 'vip') {
+  if (room.id === 'vip' || room.id === 'prestige') {
     const mat = kit.track(mats.blackMarble.clone());
     return { mat, transparent: false };
   }
@@ -86,6 +87,7 @@ function createFloorMaterial(kit: SceneKit, room: RoomDef): { mat: THREE.Materia
     tournaments: '#1c1840',
     astral: '#0a0d2a',
     taverne: '#2a160c',
+    prestige: '#2a1f2d',
   };
   const base = colors[room.id] ?? '#222028';
   const tex = kit.track(createFeltTexture(base));
@@ -237,7 +239,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     kit.box(T, H, 24, wallMat, x, H / 2, -15, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.minZ, B.minZ);
   }
-  for (const x of [-16, 16, 40]) {
+  for (const x of [-16, 16, 40, 56]) {
     kit.box(T, H, 19, wallMat, x, H / 2, 12.5, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.maxZ, B.maxZ);
   }
@@ -322,7 +324,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     if (light) corridorLights.push(light);
   }
   // Écrans LED d'information dans le couloir.
-  kit.board('BIENVENUE AU ROYALE', ['12 salles à explorer', 'Plan du casino : Échap → Plan du casino'], 3.2, 1.5, [-36.4, 3.1, -2.77], 0, {
+  kit.board('BIENVENUE AU ROYALE', ['13 salles à explorer', 'Plan du casino : Échap → Plan du casino'], 3.2, 1.5, [-36.4, 3.1, -2.77], 0, {
     accent: '#ffd45e',
   });
   kit.board('MACHINES À SOUS', ['10 machines · 10 univers', 'Jackpots progressifs dans la salle des machines'], 3.2, 1.5, [18.3, 3.1, -2.77], 0, {

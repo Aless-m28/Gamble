@@ -78,6 +78,7 @@ export default function PauseMenu() {
           <h3>{L(lang, 'Progression', 'Progress')}</h3>
           <div className="pause-hub" role="group" aria-label={L(lang, 'Progression', 'Progress')}>
             {([
+              ['career', L(lang, '🎬 Carrière', '🎬 Career')],
               ['profile', L(lang, '👤 Profil', '👤 Profile')],
               ['wallet', L(lang, '💰 Portefeuille', '💰 Wallet')],
               ['missions', L(lang, '📜 Missions', '📜 Missions')],
@@ -115,7 +116,7 @@ export default function PauseMenu() {
           >
             {L(lang, 'Plan du casino · voyage rapide', 'Casino map · fast travel')}
           </button>
-          <p className="pause-hint">{L(lang, 'Le plan permet de se rendre directement dans n’importe laquelle des 12 salles.', 'The map takes you straight to any of the 12 rooms.')}</p>
+          <p className="pause-hint">{L(lang, 'Le plan permet de se rendre directement dans n’importe laquelle des 13 salles.', 'The map takes you straight to any of the 13 rooms.')}</p>
         </section>
 
         <section className="pause-section">

@@ -3,6 +3,7 @@ import { audio } from '../../audio';
 import { bank } from '../../economy/bank';
 import { useSessionStore } from '../../economy/session';
 import { useProfile } from '../../progression/profileStore';
+import { useCareerStore } from '../phase20/careerStore';
 import { browserStorage, type StorageLike } from '../../economy/walletPersistence';
 import { getSlotConfig } from '../../data/machines';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
@@ -287,6 +288,7 @@ function finish(t: ActiveTournament, now: number, standings?: TournamentStanding
     bank().creditChips(result.prize, `Récompense tournoi — ${t.def.fr}`, 'reward');
     useSessionStore.getState().record(0, result.prize);
   }
+  useCareerStore.getState().recordTournament(result.rank, t.def.entryFee);
   useProfile.getState().recordGame({
     game: profileGameFor(t.def.kind),
     label: t.def.fr,

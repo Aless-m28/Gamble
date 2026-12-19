@@ -20,6 +20,7 @@ import './styles/polish.css';
 import './styles/p12.css';
 import './styles/phase18.css';
 import './styles/phase19.css';
+import './styles/phase20.css';
 import { registerSW } from './pwa/registerSW';
 
 registerSW();

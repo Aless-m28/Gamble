@@ -14,6 +14,7 @@ import { useMeta } from '../meta/metaStore';
 import { usePolish } from '../../polish/polishStore';
 import { useSessionStore } from '../../economy/session';
 import { useProfile } from '../../progression/profileStore';
+import { useCareerStore } from '../phase20/careerStore';
 import { describeAstralCascade, playAstralCascade } from './astralCascade';
 import { describeAstralBonus, spinAstralBonus, type AstralBonusLevelId } from './astralBonus';
 import type { CascadeGrid, Rng } from './games';
@@ -138,6 +139,7 @@ export const useAstralCascade = create<AstralCascadeState>((set, get) => {
         detail: `${result.cascades} cascade(s) · multi ×${result.maxMultiplier || 1}`,
         jackpot: result.jackpot,
       });
+      useCareerStore.getState().recordAstral();
       const entry: AstralCascadeLogEntry = {
         id: `ac-${Date.now().toString(36)}-${++cascadeSeq}`,
         bet: b, win: result.totalWin, cascades: result.cascades, maxMultiplier: result.maxMultiplier,
@@ -295,6 +297,7 @@ export const useAstralBonus = create<AstralBonusState>((set, get) => {
         detail: spin.sector.kind,
         jackpot: spin.jackpot,
       });
+      useCareerStore.getState().recordAstral();
       const entry: AstralBonusLogEntry = {
         id: `ab-${Date.now().toString(36)}-${++bonusSeq}`,
         level: spin.level, bet: spin.bet, win: spin.payout, sectorIndex: spin.sectorIndex, sectorKind: spin.sector.kind,

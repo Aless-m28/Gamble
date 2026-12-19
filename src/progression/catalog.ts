@@ -281,6 +281,12 @@ export interface AchievementContext extends AchievementStats {
   balance: number;
   dailyStreak: number;
   owned: number;
+  /** Phase 20 — carrière solo et Salle Prestige. */
+  careerChapters: number;
+  careerReplays: number;
+  prestigeVisits: number;
+  prestigeRounds: number;
+  prestigeWagered: number;
 }
 export interface AchievementDef {
   id: string;
@@ -324,6 +330,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-astral-cascade-5', name: 'Cascade cosmique', description: 'Jouer 5 tours à Cascade Astrale 243.', icon: '🌠', xp: 70, progress: (c) => p(c.games['astral-cascade']?.played ?? 0, 5) },
   { id: 'ach-astral-wheel-3', name: 'Roue des astres', description: 'Jouer 3 tours au Tour de bonus Astral.', icon: '🎡', xp: 60, reward: 100, progress: (c) => p(c.games['astral-bonus']?.played ?? 0, 3) },
   { id: 'ach-astral-regular', name: 'Habitué du Salon Astral', description: 'Jouer 10 tours à Cascade Astrale 243 ou au Tour de bonus Astral.', icon: '🌌', xp: 90, reward: 150, progress: (c) => p((c.games['astral-cascade']?.played ?? 0) + (c.games['astral-bonus']?.played ?? 0), 10) },
+  // Phase 20 — carrière « Devenir un habitué » et Salle Prestige.
+  { id: 'ach-career-first', name: 'Premier chapitre', description: 'Terminer le premier chapitre de la carrière.', icon: '📖', xp: 50, reward: 100, progress: (c) => p(c.careerChapters, 1) },
+  { id: 'ach-career-3', name: 'Sur la voie de l’habitué', description: 'Terminer 3 chapitres de la carrière.', icon: '🎬', xp: 80, reward: 150, progress: (c) => p(c.careerChapters, 3) },
+  { id: 'ach-career-habituel', name: 'Habitué du Royale', description: 'Terminer les 10 chapitres de la carrière.', icon: '🏅', xp: 180, reward: 500, progress: (c) => p(c.careerChapters, 10) },
+  { id: 'ach-career-replay', name: 'Deuxième séance', description: 'Rejouer un chapitre de carrière déjà terminé.', icon: '🔁', xp: 50, reward: 100, progress: (c) => p(c.careerReplays, 1) },
+  { id: 'ach-prestige-enter', name: 'Les portes dorées', description: 'Entrer pour la première fois en Salle Prestige.', icon: '🚪', xp: 60, reward: 150, progress: (c) => p(c.prestigeVisits, 1) },
+  { id: 'ach-prestige-roulette', name: 'Premiers pas au Prestige', description: 'Jouer 3 manches en Salle Prestige.', icon: '🎩', xp: 80, reward: 200, progress: (c) => p(c.prestigeRounds, 3) },
+  { id: 'ach-prestige-highroller', name: 'Gros miseur du Prestige', description: 'Miser 500 RC en Salle Prestige.', icon: '💎', xp: 100, reward: 250, progress: (c) => p(c.prestigeWagered, 500) },
+  { id: 'ach-prestige-regular', name: 'Habitué du Prestige', description: 'Jouer 10 manches en Salle Prestige.', icon: '👑', xp: 120, reward: 300, progress: (c) => p(c.prestigeRounds, 10) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {
