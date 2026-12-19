@@ -264,6 +264,11 @@ export class Game {
       useSlotStore.getState().enterMachine(target.machineId);
       return;
     }
+    if (target.p12Game) {
+      useGameStore.getState().openP12(target.p12Game, target.id);
+      this.inputManager.exitPointerLock();
+      return;
+    }
     if (target.game && target.gameId) {
       useTableStore.getState().enterTable(target.gameId);
       this.inputManager.exitPointerLock();
@@ -283,6 +288,14 @@ export class Game {
       useGameStore.getState().setRoom(zone);
       // Ambiance sonore propre à la salle (hall, machines, tables, bar, VIP…).
       audio.setAmbience(zone ?? 'corridor');
+      // Brume et fond propres aux salles thématiques (Phase 13 : Astral, Taverne).
+      const def = zone && zone !== 'corridor' ? getRoom(zone) : null;
+      const fog = def?.fog;
+      this.scene.background = new THREE.Color(fog ? fog.color : 0x050508);
+      if (this.scene.fog instanceof THREE.FogExp2) {
+        this.scene.fog.color.set(fog ? fog.color : '#07060a');
+        this.scene.fog.density = fog ? fog.density : 0.011;
+      }
     }
     // Présence en ligne : envoie la position (au plus 8 fois par seconde) à la salle courante.
     useOnlineStore.getState().syncPresence(zone, this.player.position.x, this.player.position.y, this.player.yaw);
@@ -488,6 +501,7 @@ export class Game {
       !s.paused &&
       s.panel === null &&
       s.phase4 === null &&
+      s.p12 === null &&
       this.slotMachineId === null &&
       this.activeTableId === null;
     if (enabled === this.active) return;
@@ -503,6 +517,10 @@ export class Game {
     const store = useGameStore.getState();
     if (store.phase4) {
       this.closePhase4();
+      return;
+    }
+    if (store.p12) {
+      this.closeP12();
       return;
     }
     if (store.panel === 'pause') {
@@ -543,6 +561,12 @@ export class Game {
   /** Ferme la fiche « Phase 4 » et rend la main au joueur. */
   closePhase4(): void {
     useGameStore.getState().closePhase4();
+    if (!isCoarsePointer()) this.inputManager.requestPointerLock();
+  }
+
+  /** Ferme la table Phase 13 (hub p12) et rend la main au joueur. */
+  closeP12(): void {
+    useGameStore.getState().closeP12();
     if (!isCoarsePointer()) this.inputManager.requestPointerLock();
   }
 
