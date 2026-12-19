@@ -35,6 +35,12 @@ jobs:
       - name: Lancer les tests unitaires
         run: npm test
 
+      - name: Tester le serveur multijoueur
+        run: |
+          cd server
+          npm ci --no-audit --no-fund
+          npm test
+
       - name: Installer Python 3.11 (Blender bpy)
         uses: actions/setup-python@v5
         with:
@@ -55,6 +61,9 @@ jobs:
 
       - name: Construire le site
         run: npx vite build
+        env:
+          # Variable facultative : sans elle, le site est construit en solo uniquement.
+          VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
 
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
