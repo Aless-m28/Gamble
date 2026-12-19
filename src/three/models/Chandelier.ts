@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
+import { instantiateModel } from '../assets/ModelLibrary';
 
 interface ChandelierOptions {
   tiers?: number;
@@ -21,6 +22,14 @@ export function createChandelier(
   const group = new THREE.Group();
   group.name = 'Chandelier';
   const disposables: Array<{ dispose(): void }> = [];
+
+  // Modèle Blender (lustre à trois couronnes) mis à l'échelle du rayon demandé.
+  const glb = instantiateModel('chandelier');
+  if (glb) {
+    glb.scale.setScalar(topRadius / 1.7);
+    group.add(glb);
+    return { group, disposables };
+  }
 
   // Tige centrale et chaîne
   const rodGeo = new THREE.CylinderGeometry(0.035, 0.035, 2.2, 12);

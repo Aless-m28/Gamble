@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
+import { instantiateModel } from '../assets/ModelLibrary';
 
 export interface FurniturePiece {
   group: THREE.Group;
@@ -58,6 +59,11 @@ export function createStanchionPair(mats: MaterialLibrary, distance: number): Fu
 export function createSofa(mats: MaterialLibrary): FurniturePiece {
   const group = new THREE.Group();
   const disposables: Array<{ dispose(): void }> = [];
+  const glbSofa = instantiateModel('sofa');
+  if (glbSofa) {
+    group.add(glbSofa);
+    return { group, disposables };
+  }
   const seatGeo = new RoundedBoxGeometry(2.4, 0.42, 0.95, 4, 0.1);
   const backGeo = new RoundedBoxGeometry(2.4, 0.75, 0.3, 4, 0.1);
   const armGeo = new RoundedBoxGeometry(0.28, 0.68, 0.95, 4, 0.09);
@@ -146,6 +152,11 @@ export function createReceptionDesk(mats: MaterialLibrary): FurniturePiece {
   const group = new THREE.Group();
   const disposables: Array<{ dispose(): void }> = [];
 
+  const glbDesk = instantiateModel('reception_desk');
+  if (glbDesk) {
+    group.add(glbDesk);
+    return { group, disposables };
+  }
   const bodyGeo = new RoundedBoxGeometry(5.2, 1.05, 1.1, 4, 0.05);
   const topGeo = new RoundedBoxGeometry(5.6, 0.1, 1.4, 3, 0.04);
   const panelGeo = new THREE.BoxGeometry(1.0, 0.62, 0.04);
