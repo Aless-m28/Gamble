@@ -113,6 +113,9 @@ export default function App() {
             astral: () => useGameStore.getState().astral,
             openAstral: (game: string) => useGameStore.getState().openAstral(game as never),
             closeAstral: () => useGameStore.getState().closeAstral(),
+            buildTimings: () => instance.getBuildTimings(),
+            roomBuildCounts: () => instance.getRoomBuildCounts(),
+            camera: () => instance.getCameraState(),
           };
         }
         setGameReady(true);

@@ -11,7 +11,8 @@ import { PostFX } from '../three/core/PostFX';
 import { createRenderer } from '../three/core/Renderer';
 import { MaterialLibrary } from '../three/materials/MaterialLibrary';
 import type { SlotMachine } from '../three/models/SlotMachine';
-import { buildHall, type HallBuild, type Interactable } from '../three/scenes/HallScene';
+import { createHallAssembler, type BuildTimings, type HallBuild, type Interactable } from '../three/scenes/HallScene';
+import { TableCameraRig, tableCameraKindFor } from './camera/tableCamera';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
 import { OnlineAvatars } from '../net/OnlineAvatars';
@@ -25,8 +26,6 @@ import { findInteractable } from './systems/InteractionSystem';
 import { PlayerController } from './systems/PlayerController';
 
 const HALL_FOV = 68;
-const MACHINE_FOV = 63;
-const TABLE_FOV = 60;
 const ROULETTE_SPIN_SECONDS = 5.2;
 
 // Laisse le navigateur peindre l'écran de chargement. Le délai de secours évite
@@ -45,6 +44,7 @@ const nextFrame = (): Promise<void> =>
 
 const tempMatrix = new THREE.Matrix4();
 const tempUp = new THREE.Vector3(0, 1, 0);
+const tempFocus = new THREE.Vector3();
 
 /**
  * Moteur du jeu : assemble le renderer, la scène du hall, le joueur, les entrées,
@@ -61,8 +61,8 @@ export class Game {
   private readonly materials: MaterialLibrary;
   private readonly environment: THREE.Texture;
   private readonly onlineAvatars: OnlineAvatars;
-  private hall: HallBuild;
-  private collision: CollisionSystem;
+  private hall!: HallBuild;
+  private collision!: CollisionSystem;
   private preset: QualityPreset;
   /** Qualité appliquée à la volée (sans reconstruire la scène). */
   private readonly qualityRuntime: QualityRuntime = { floorReflection: true, reflectionInterval: 2 };
@@ -80,11 +80,11 @@ export class Game {
   private slotMachineId: string | null = null;
   private activeTableId: string | null = null;
   private lastZone: RoomZone | null = null;
-  private camBlend = 0;
+  /** Caméra de table : montée 0,6 s au-dessus de la table, retour à la fermeture. */
+  private readonly tableCamera = new TableCameraRig();
   private lastFov = HALL_FOV;
   private readonly hallPos = new THREE.Vector3();
   private readonly hallQuat = new THREE.Quaternion();
-  private readonly machinePos = new THREE.Vector3();
   private readonly machineQuat = new THREE.Quaternion();
 
   private readonly unsubscribe: () => void;
@@ -108,13 +108,7 @@ export class Game {
     this.scene.environmentIntensity = preset.envIntensity;
 
     this.materials = new MaterialLibrary();
-    // La scène est toujours construite avec le preset « complet » ; la qualité
-    // choisie n'active/désactive que des éléments au fil de l'eau.
-    this.hall = buildHall(this.materials, this.renderer, BUILD_PRESET, this.qualityRuntime);
-    this.scene.add(this.hall.root);
     this.onlineAvatars = new OnlineAvatars();
-    this.hall.root.add(this.onlineAvatars.group);
-    this.collision = new CollisionSystem(this.hall.obstacles);
 
     this.inputManager = new InputManager(canvas);
     this.player = new PlayerController(this.camera);
@@ -127,6 +121,7 @@ export class Game {
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
       if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
+      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral) this.syncFocusRelease();
       this.syncInputEnabled();
     });
 
@@ -182,23 +177,53 @@ export class Game {
 
   /** Construit le jeu de façon asynchrone pour laisser l'écran de chargement s'afficher. */
   static async create(canvas: HTMLCanvasElement, onProgress: (progress: number, label: string) => void): Promise<Game> {
-    onProgress(0.12, 'Initialisation du moteur graphique…');
+    onProgress(0.08, 'Initialisation du moteur graphique…');
     await nextFrame();
-    // Modèles 3D fabriqués avec Blender (GLB compressés Draco).
-    await preloadModels((loaded, total) => onProgress(0.12 + (loaded / total) * 0.3, 'Chargement des modèles Blender…'));
+    // Modèles 3D fabriqués avec Blender (GLB compressés Draco) : chargés une seule fois.
+    await preloadModels((loaded, total) => onProgress(0.08 + (loaded / total) * 0.28, 'Chargement des modèles Blender…'));
     await nextFrame();
     const game = new Game(canvas, BUILD_PRESET);
-    onProgress(0.55, 'Marbre, dorures et lustres…');
+    // Chaque salle est construite UNE fois, une salle par image (sans bloquer une
+    // image), et gardée en cache : entrer dans une salle ne reconstruit rien.
+    const assembler = createHallAssembler(game.materials, game.renderer, BUILD_PRESET, game.qualityRuntime);
+    onProgress(0.38, 'Murs, marbre et couloir…');
     await nextFrame();
-    // Pré-compile toutes les variantes de shaders (couloir, salle, avec et sans
-    // ombres) pendant l'écran de chargement : plus aucune compilation en jeu.
+    assembler.buildShell();
+    const rooms = ROOM_LIST;
+    for (let i = 0; i < rooms.length; i++) {
+      const room = rooms[i]!;
+      onProgress(0.42 + ((i + 1) / (rooms.length + 1)) * 0.32, `Préparation : ${room.name}…`);
+      await nextFrame();
+      assembler.buildRoom(room.id);
+    }
+    onProgress(0.78, 'Lumières et décor…');
+    await nextFrame();
+    game.attachHall(assembler.finalize());
+    const t = game.hall.timings;
+    if (import.meta.env.DEV) {
+      // eslint-disable-next-line no-console
+      console.info(
+        `[perf] construction de la scène : ${t.totalMs.toFixed(1)} ms (coque ${t.shellMs.toFixed(1)} ms, ` +
+          `salles ${Object.values(t.roomsMs).reduce((a, b) => a + b, 0).toFixed(1)} ms, finitions ${t.finalizeMs.toFixed(1)} ms)`,
+      );
+    }
+    // Pré-compile toutes les variantes de shaders (couloir, hall, chaque salle,
+    // avec et sans ombres) pendant l'écran de chargement : plus aucune compilation en jeu.
     game.precompileVariants();
-    onProgress(0.85, 'Allumage des lumières…');
+    onProgress(0.9, 'Allumage des lumières…');
     await nextFrame();
     game.postfx.render();
     onProgress(1, 'Bienvenue au Royale Casino');
     await nextFrame();
     return game;
+  }
+
+  /** Rattache la scène construite (salle par salle) au moteur. */
+  private attachHall(hall: HallBuild): void {
+    this.hall = hall;
+    this.scene.add(hall.root);
+    hall.root.add(this.onlineAvatars.group);
+    this.collision = new CollisionSystem(hall.obstacles);
   }
 
   start(): void {
@@ -260,6 +285,9 @@ export class Game {
 
   private interact(target: Interactable | null): void {
     if (!target) return;
+    // Toute interaction avec une table, une machine ou une borne fait monter
+    // la caméra au-dessus de la cible (plongée douce, 0,6 s).
+    this.focusOnInteractable(target);
     if (target.machineId) {
       useSlotStore.getState().enterMachine(target.machineId);
       return;
@@ -314,24 +342,45 @@ export class Game {
     perf.meshesInRoom = this.hall.meshCounts[zone ?? 'shell'] ?? this.hall.meshCounts.shell ?? 0;
   }
 
+  /** Choisit la cible de la caméra de table pour un objet interactif. */
+  private focusOnInteractable(target: Interactable): void {
+    if (target.machineId) {
+      const machine = this.hall.machines.find((m) => m.id === target.machineId);
+      if (machine) {
+        this.tableCamera.focus({
+          kind: 'machine',
+          x: machine.group.position.x,
+          z: machine.group.position.z,
+          rotationY: machine.group.rotation.y,
+        });
+        return;
+      }
+    }
+    const tableId = target.gameId ?? (target.p12Game && target.id.startsWith('table-') ? target.id.slice('table-'.length) : undefined);
+    const def = tableId ? getTable(tableId) : undefined;
+    if (def) {
+      const kind = tableCameraKindFor(def.kind);
+      if (kind) {
+        this.tableCamera.focus({ kind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
+        return;
+      }
+    }
+    // Machines astrales, bornes et objets de salle : on cadre depuis leur ancre.
+    target.anchor.getWorldPosition(tempFocus);
+    this.tableCamera.focus({ kind: 'anchor', x: tempFocus.x, y: tempFocus.y, z: tempFocus.z });
+  }
+
+  /** Rend la vue normale quand plus aucune interface de table / machine n'est ouverte. */
+  private syncFocusRelease(): void {
+    const s = useGameStore.getState();
+    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null;
+    if (this.slotMachineId === null && this.activeTableId === null && !uiOpen) this.tableCamera.release();
+  }
+
   // ============================================================ MACHINES À SOUS
   private currentMachine(): SlotMachine | null {
     if (!this.slotMachineId) return null;
     return this.hall.machines.find((m) => m.id === this.slotMachineId) ?? null;
-  }
-
-  /** Calcule la pose de caméra face à une machine (position + orientation). */
-  private computeMachinePose(machine: SlotMachine): void {
-    const ry = machine.group.rotation.y;
-    const gx = machine.group.position.x;
-    const gz = machine.group.position.z;
-    const toWorld = (lx: number, ly: number, lz: number) =>
-      new THREE.Vector3(gx + lx * Math.cos(ry) + lz * Math.sin(ry), ly, gz - lx * Math.sin(ry) + lz * Math.cos(ry));
-    const eye = toWorld(0, 1.48, 2.55);
-    const look = toWorld(0, 1.66, 0.32);
-    this.machinePos.copy(eye);
-    tempMatrix.lookAt(eye, look, tempUp);
-    this.machineQuat.setFromRotationMatrix(tempMatrix);
   }
 
   private handleMachineChange(id: string | null): void {
@@ -340,12 +389,18 @@ export class Game {
     if (id) {
       const machine = this.currentMachine();
       if (machine) {
-        this.computeMachinePose(machine);
+        this.tableCamera.focus({
+          kind: 'machine',
+          x: machine.group.position.x,
+          z: machine.group.position.z,
+          rotationY: machine.group.rotation.y,
+        });
         machine.setPaylines(useWallet.getState().activeLines);
       }
       this.refreshLcd();
     } else if (wasInMachine) {
       this.refreshLcd();
+      this.syncFocusRelease();
     }
     this.syncInputEnabled();
     if (wasInMachine && id === null) {
@@ -386,42 +441,14 @@ export class Game {
   }
 
   // ============================================================ JEUX DE TABLE (Phase 4a)
-  /** Calcule la pose de caméra face à une table de jeu. */
-  private computeTablePose(tableId: string): void {
-    const def = getTable(tableId);
-    if (!def) return;
-    const ry = def.rotationY;
-    const gx = def.position[0];
-    const gz = def.position[1];
-    const toWorld = (lx: number, ly: number, lz: number) =>
-      new THREE.Vector3(gx + lx * Math.cos(ry) + lz * Math.sin(ry), ly, gz - lx * Math.sin(ry) + lz * Math.cos(ry));
-    let eye: THREE.Vector3;
-    let look: THREE.Vector3;
-    if (def.kind === 'roulette') {
-      eye = toWorld(0.15, 1.95, 3.0);
-      look = toWorld(0.15, 0.78, -0.15);
-    } else if (def.kind === 'poker') {
-      eye = toWorld(0, 2.0, 3.05);
-      look = toWorld(0, 0.9, 0.05);
-    } else if (def.kind === 'craps') {
-      eye = toWorld(0.25, 2.35, 3.55);
-      look = toWorld(0.25, 0.9, -0.05);
-    } else {
-      eye = toWorld(0, 1.78, 2.95);
-      look = toWorld(0, 0.82, 0.05);
-    }
-    this.machinePos.copy(eye);
-    tempMatrix.lookAt(eye, look, tempUp);
-    this.machineQuat.setFromRotationMatrix(tempMatrix);
-  }
-
   private handleTableChange(tableId: string | null, kind: TableGameKind | null): void {
     const wasInTable = this.activeTableId !== null;
     if (tableId && kind) {
       const def = getTable(tableId);
       this.activeTableId = tableId;
       if (def) {
-        this.computeTablePose(tableId);
+        const camKind = tableCameraKindFor(def.kind);
+        if (camKind) this.tableCamera.focus({ kind: camKind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
         this.hall.tableGames.enter(tableId, kind, def.position[0], def.position[1], def.rotationY);
       }
       const ts = useTableStore.getState();
@@ -431,9 +458,10 @@ export class Game {
       if (kind === 'poker') this.hall.tableGames.syncPoker(ts.pokerHand);
       if (kind === 'roulette' && ts.roulettePhase === 'spinning' && ts.rouletteResult) this.beginRouletteSpin();
     } else {
-            this.activeTableId = null;
+      this.activeTableId = null;
       this.hall.tableGames.resetRouletteSpin();
       this.hall.tableGames.leave();
+      this.syncFocusRelease();
     }
     this.syncInputEnabled();
     if (wasInTable && tableId === null) {
@@ -461,36 +489,33 @@ export class Game {
     });
   }
 
-  /** Mélange la caméra entre la tête du joueur (hall) et la vue de la machine ou de la table. */
+  /** Anime la caméra entre la vue du joueur (hall) et la vue au-dessus de la table / machine. */
   private updateCameraBlend(dt: number): void {
-    const machine = this.currentMachine();
-    const target = machine || this.activeTableId ? 1 : 0;
-    if (this.camBlend === 0 && target === 0) {
+    const step = this.tableCamera.update(dt);
+    if (!step) {
+      if (this.lastFov !== HALL_FOV) {
+        this.lastFov = HALL_FOV;
+        this.camera.fov = HALL_FOV;
+        this.camera.updateProjectionMatrix();
+      }
       return;
     }
     // La pose « hall » vient d'être appliquée par PlayerController.
     this.hallPos.copy(this.camera.position);
     this.hallQuat.copy(this.camera.quaternion);
-
-    const k = 1 - Math.exp(-7 * dt);
-    this.camBlend += (target - this.camBlend) * k;
-    if (target === 0 && this.camBlend < 0.01) this.camBlend = 0;
-    if (target === 1 && this.camBlend > 0.999) this.camBlend = 1;
-    const focusFov = this.activeTableId ? TABLE_FOV : MACHINE_FOV;
-
-    const s = this.camBlend * this.camBlend * (3 - 2 * this.camBlend);
-    if (s > 0) {
-      // Légère respiration de la caméra face à la machine.
-      const swayX = Math.sin(this.elapsed * 0.6) * 0.018;
-      const swayY = Math.sin(this.elapsed * 0.9) * 0.012;
-      this.camera.position.set(
-        THREE.MathUtils.lerp(this.hallPos.x, this.machinePos.x + swayX, s),
-        THREE.MathUtils.lerp(this.hallPos.y, this.machinePos.y + swayY, s),
-        THREE.MathUtils.lerp(this.hallPos.z, this.machinePos.z, s),
-      );
-      this.camera.quaternion.slerpQuaternions(this.hallQuat, this.machineQuat, s);
-    }
-    const fov = HALL_FOV + (focusFov - HALL_FOV) * s;
+    const { pose, blend: s } = step;
+    // Légère respiration de la caméra au-dessus de la table.
+    const swayX = Math.sin(this.elapsed * 0.6) * 0.018 * s;
+    const swayY = Math.sin(this.elapsed * 0.9) * 0.012 * s;
+    this.camera.position.set(
+      THREE.MathUtils.lerp(this.hallPos.x, pose.eye.x + swayX, s),
+      THREE.MathUtils.lerp(this.hallPos.y, pose.eye.y + swayY, s),
+      THREE.MathUtils.lerp(this.hallPos.z, pose.eye.z, s),
+    );
+    tempMatrix.lookAt(pose.eye, pose.look, tempUp);
+    this.machineQuat.setFromRotationMatrix(tempMatrix);
+    this.camera.quaternion.slerpQuaternions(this.hallQuat, this.machineQuat, s);
+    const fov = HALL_FOV + (pose.fov - HALL_FOV) * s;
     if (Math.abs(fov - this.lastFov) > 0.01) {
       this.lastFov = fov;
       this.camera.fov = fov;
@@ -571,18 +596,21 @@ export class Game {
   /** Ferme la fiche « Phase 4 » et rend la main au joueur. */
   closePhase4(): void {
     useGameStore.getState().closePhase4();
+    this.syncFocusRelease();
     if (!isCoarsePointer()) this.inputManager.requestPointerLock();
   }
 
   /** Ferme la table Phase 13 (hub p12) et rend la main au joueur. */
   closeP12(): void {
     useGameStore.getState().closeP12();
+    this.syncFocusRelease();
     if (!isCoarsePointer()) this.inputManager.requestPointerLock();
   }
 
   /** Ferme le jeu du Salon Astral (Phase 14) et rend la main au joueur. */
   closeAstral(): void {
     useGameStore.getState().closeAstral();
+    this.syncFocusRelease();
     if (!isCoarsePointer()) this.inputManager.requestPointerLock();
   }
 
@@ -613,6 +641,7 @@ export class Game {
   resetPlayer(): void {
     useSlotStore.getState().leaveMachine();
     useTableStore.getState().leaveTable();
+    this.tableCamera.reset();
     this.player.reset();
     this.lastZone = null;
     this.updateRoomIndicator();
@@ -628,6 +657,7 @@ export class Game {
     const slot = useSlotStore.getState();
     if (slot.machineId) slot.leaveMachine();
     useTableStore.getState().leaveTable();
+    this.tableCamera.reset();
     const spawn = getRoom(roomId).spawn;
     this.player.setPose(spawn.x, spawn.z, spawn.yaw, 0);
     this.lastZone = null;
@@ -651,9 +681,33 @@ export class Game {
 
   /** Place le joueur à une position et une orientation données (outils de développement). */
   teleport(x: number, z: number, yaw: number, pitch = 0): void {
+    this.tableCamera.reset();
     this.player.setPose(x, z, yaw, pitch);
     this.lastZone = null;
     this.updateRoomIndicator();
+  }
+
+  /** Temps de construction de la scène (diagnostic). */
+  getBuildTimings(): BuildTimings {
+    return this.hall.timings;
+  }
+
+  /** Nombre de constructions par salle : 1 pour chacune (cache). */
+  getRoomBuildCounts(): Record<string, number> {
+    return this.hall.roomBuildCounts;
+  }
+
+  /** État de la caméra de table (diagnostic / tests d'intégration). */
+  getCameraState(): { focused: boolean; idle: boolean; blend: number; eyeY: number; fov: number; x: number; z: number } {
+    return {
+      focused: this.tableCamera.focused,
+      idle: this.tableCamera.idle,
+      blend: this.tableCamera.blend,
+      eyeY: this.camera.position.y,
+      fov: this.camera.fov,
+      x: this.player.position.x,
+      z: this.player.position.y,
+    };
   }
 
   /** Donne accès au gestionnaire d'entrées pour les contrôles tactiles. */
@@ -700,6 +754,12 @@ export class Game {
     this.markMaterialsForUpdate();
     // Applique la qualité réelle (aucune reconstruction).
     this.applyQuality(useGameStore.getState().quality);
+    // Pré-compile la variante de chaque salle (2 lumières, matériaux propres) :
+    // entrer dans une salle ne compile aucun shader et ne crée aucune texture.
+    for (const room of ROOM_LIST) {
+      this.hall.update(0, 0, room.spawn.x, room.spawn.z);
+      this.renderer.compile(this.scene, this.camera);
+    }
     // Replace la visibilité sur la salle d'apparition.
     const pos = this.player.position;
     this.hall.update(0, 0, pos.x, pos.y);
