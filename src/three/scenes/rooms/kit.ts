@@ -310,7 +310,7 @@ export class SceneKit {
   }
 
   /** Ajoute un point d'interaction (ancre monde) et l'enregistre. */
-  interactable(point: { id: string; label: string; machineId?: string; p12Game?: Interactable['p12Game']; game?: Interactable['game']; gameId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
+  interactable(point: { id: string; label: string; machineId?: string; p12Game?: Interactable['p12Game']; astralGame?: Interactable['astralGame']; game?: Interactable['game']; gameId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
     const anchor = new THREE.Object3D();
     anchor.position.set(x, y, z);
     this.root.add(anchor);
