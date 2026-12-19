@@ -194,7 +194,12 @@ export default function MainMenu({ ready }: MainMenuProps) {
 
       {showSocial && <SocialHub onClose={() => setShowSocial(false)} />}
 
-      {showP12 && <P12Hub onClose={() => setShowP12(false)} />}
+      {showP12 && (
+        <P12Hub
+          onClose={() => setShowP12(false)}
+          onOpenAstral={(game) => { setShowP12(false); useGameStore.getState().openAstral(game); }}
+        />
+      )}
 
       {polishTab && <PolishHub initialTab={polishTab} onClose={() => setPolishTab(null)} />}
 
