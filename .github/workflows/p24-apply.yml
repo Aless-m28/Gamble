@@ -15,7 +15,7 @@ jobs:
       - name: Apply Phase 24 changeset
         run: |
           set -euo pipefail
-          curl -fL --retry 5 --retry-delay 3 -o /tmp/p24.tgz 'https://tmpfiles.org/dl/w0APswyu2vlT/p24.tgz'
+          curl -fL --retry 5 --retry-delay 3 -o /tmp/p24.tgz 'https://tmpfiles.org/dl/1797715726.e7b312b3428918ed/w0APswyu2vlT/p24.tgz'
           tar -xzf /tmp/p24.tgz -C .
           git rm .github/workflows/p24-apply.yml
           git config user.name 'Freebuff'
