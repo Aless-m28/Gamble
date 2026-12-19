@@ -114,7 +114,7 @@ def _wheel_low(wheel, R):
     rotor = c.root("Rotor")
     rotor.parent = wheel
     rotor.location = (0, 0, 0.02)
-    c.lathe("rotor_plateau", [(0.0, 0.0), (R * 0.9, 0.0), (R * 0.88, 0.02), (R * 0.4, 0.025), (0.0, 0.03)], "wood_dark", parent=rotor, segments=18)
+    c.lathe("rotor_plateau", [(0.0, 0.0), (R * 0.9, 0.0), (R * 0.88, 0.02), (R * 0.4, 0.025), (0.0, 0.03)], "gold", parent=rotor, segments=18)
     c.torus("rotor_bord", R * 0.88, 0.016, "gold", parent=rotor, major_segments=18, minor_segments=3)
     rr = R * 0.78
     for i in range(37):
@@ -132,8 +132,8 @@ def _wheel_low(wheel, R):
     )
     for i in range(4):
         a = i * math.pi / 2 + math.pi / 4
-        c.box(f"tourelle_bras_{i}", (0.2, 0.03, 0.024), "gold_bright", loc=(math.cos(a) * 0.2, math.sin(a) * 0.2, 0.44), rot=(0, 0, a), parent=wheel)
-    c.sphere("tourelle_boule", 0.065, "gold_bright", loc=(0, 0, 0.53), parent=wheel, segments=8, rings=5)
+        c.box(f"tourelle_bras_{i}", (0.2, 0.03, 0.024), "gold", loc=(math.cos(a) * 0.2, math.sin(a) * 0.2, 0.44), rot=(0, 0, a), parent=wheel)
+    c.sphere("tourelle_boule", 0.065, "gold", loc=(0, 0, 0.53), parent=wheel, segments=8, rings=5)
     ball = c.root("Ball")
     ball.parent = wheel
     a0 = math.pi / 2 - 0.5 * step
@@ -212,16 +212,9 @@ def build_prestige_roulette_table() -> None:
             py = -d / 2 + 0.14 + k * (d - 0.28) / 8
             c.sphere(f"clou_{sx}_{k}", 0.015, "gold_bright", loc=(sx * (w / 2 + 0.052), py, 0.925), parent=root, segments=8, rings=6)
 
-    # Accessoires de luxe : seau à champagne, bouteille, verres et râtelier à jetons.
+    # Accessoire de luxe : seau à champagne doré (les autres accessoires sont
+    # déjà fournis par les modèles et le décor pour limiter les matériaux/draw calls).
     c.lathe("seau", [(0.0, 0.0), (0.11, 0.0), (0.13, 0.03), (0.15, 0.24), (0.13, 0.24), (0.11, 0.04), (0.0, 0.04)], "gold", loc=(-1.45, d / 2 - 0.25, 0.903), parent=root, segments=16)
-    c.lathe("bouteille", [(0.0, 0.0), (0.04, 0.0), (0.045, 0.02), (0.045, 0.15), (0.03, 0.2), (0.015, 0.23), (0.015, 0.28), (0.0, 0.28)], "bottle_green", loc=(1.55, d / 2 - 0.26, 0.905), parent=root, segments=14)
-    c.cylinder("bouteille_etiquette", 0.046, 0.046, 0.07, "ivory", loc=(1.55, d / 2 - 0.26, 0.995), parent=root, segments=14)
-    for k, dx in enumerate((-0.22, 0.24)):
-        c.lathe(f"coupe_{k}", [(0.0, 0.0), (0.03, 0.0), (0.035, 0.02), (0.02, 0.03), (0.025, 0.09), (0.06, 0.14), (0.065, 0.2), (0.055, 0.2), (0.04, 0.14), (0.01, 0.06), (0.0, 0.05)], "glass_tumbler", loc=(1.55 + dx, d / 2 - 0.38, 0.905), parent=root, segments=14)
-        c.cylinder(f"coupe_vin_{k}", 0.045, 0.05, 0.06, "bottle_amber", loc=(1.55 + dx, d / 2 - 0.38, 1.01), parent=root, segments=12)
-    c.box("ratelier", (0.72, 0.12, 0.055), "wood_ebony", loc=(0.0, d / 2 + 0.03, 0.99), parent=root, bevel=0.02, bevel_segments=2)
-    for k, mat in enumerate(("wheel_red", "wheel_black", "wheel_green", "wheel_red", "wheel_black", "gold")):
-        c.cylinder(f"ratelier_jeton_{k}", 0.035, 0.035, 0.022, mat, loc=(-0.29 + k * 0.115, d / 2 + 0.03, 1.028), parent=root, segments=14, bevel=0.004)
 
     # Roue : nœuds animés Wheel > Rotor, Ball (mêmes repères que le moteur).
     wx = w / 2 - 0.72

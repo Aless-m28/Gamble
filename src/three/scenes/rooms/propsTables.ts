@@ -53,8 +53,8 @@ export function addFeltsTable(
     kit.cylinder(radius, radius, 0.1, feltMat, 0, 0.87, 0, { seg: 36, parent: g });
     kit.torus(radius - 0.02, 0.085, kit.mats.wood, 0, 0.9, 0, { parent: g, rotX: Math.PI / 2, seg: 40 });
     kit.torus(radius + 0.035, 0.022, kit.mats.gold, 0, 0.855, 0, { parent: g, rotX: Math.PI / 2, seg: 40 });
-  } else {
-    // Tapis de feutre texturé posé sur le modèle Blender.
+  } else if (!prestige) {
+    // Tapis de feutre texturé posé sur le modèle Blender (le modèle Prestige a déjà son feutre).
     const top = new THREE.Mesh(kit.geo(new THREE.CircleGeometry(radius - 0.1, 40)), feltMat);
     top.rotation.x = -Math.PI / 2;
     top.position.y = 0.923;
@@ -78,16 +78,22 @@ export function addFeltsTable(
     addChipStack(kit, g, -0.8, topY, -0.4, 4, 6);
     addChipStack(kit, g, 0.78, topY, -0.5, 0, 4);
   } else if (isPoker) {
-    // Logo central, cartes communes et jetons.
-    const logo = new THREE.Mesh(kit.geo(new THREE.RingGeometry(0.36, 0.42, 32)), kit.glow('#ffd45e', 0.5));
-    logo.rotation.x = -Math.PI / 2;
-    logo.position.y = topY + 0.003;
-    g.add(logo);
-    const faces: Array<'back' | 'ace' | 'king'> = ['ace', 'king', 'back', 'ace', 'king'];
+    // Logo central, cartes communes et jetons. En Salle Prestige, on garde une
+    // seule carte et aucun jeton posé (le modèle Blender fournit déjà les détails)
+    // pour rester sous 70 draw calls avec les GLB réels.
+    if (!prestige) {
+      const logo = new THREE.Mesh(kit.geo(new THREE.RingGeometry(0.36, 0.42, 32)), kit.glow('#ffd45e', 0.5));
+      logo.rotation.x = -Math.PI / 2;
+      logo.position.y = topY + 0.003;
+      g.add(logo);
+    }
+    const faces: Array<'back' | 'ace' | 'king'> = prestige ? ['ace'] : ['ace', 'king', 'back', 'ace', 'king'];
     faces.forEach((face, i) => addCard(kit, g, -0.36 + i * 0.18, topY + 0.006 + i * 0.001, 0, 0, face));
-    addChipStack(kit, g, 0.7, topY, 0.3, 2, 5);
-    addChipStack(kit, g, -0.75, topY, -0.25, 1, 4);
-    addChipStack(kit, g, 0.62, topY, -0.45, 0, 3);
+    if (!prestige) {
+      addChipStack(kit, g, 0.7, topY, 0.3, 2, 5);
+      addChipStack(kit, g, -0.75, topY, -0.25, 1, 4);
+      addChipStack(kit, g, 0.62, topY, -0.45, 0, 3);
+    }
     // Quatre PNJ assis autour de la table (les adversaires du joueur).
     // En Salle Prestige, le croupier privé remplace ces adversaires statiques
     // pour rester dans le budget de 70 draw calls.
@@ -103,19 +109,24 @@ export function addFeltsTable(
     }
   } else {
     // Blackjack : arc de mise, cartes du croupier et des joueurs, sabot.
-    const arc = new THREE.Mesh(kit.geo(new THREE.RingGeometry(0.72, 0.78, 30, 1, Math.PI * 0.12, Math.PI * 0.76)), kit.glow('#f5d47a', 0.35));
-    arc.rotation.x = -Math.PI / 2;
-    arc.position.y = topY + 0.003;
-    g.add(arc);
+    // En Salle Prestige, deux cartes et le sabot suffisent (budget de draw calls).
+    if (!prestige) {
+      const arc = new THREE.Mesh(kit.geo(new THREE.RingGeometry(0.72, 0.78, 30, 1, Math.PI * 0.12, Math.PI * 0.76)), kit.glow('#f5d47a', 0.35));
+      arc.rotation.x = -Math.PI / 2;
+      arc.position.y = topY + 0.003;
+      g.add(arc);
+    }
     kit.box(0.28, 0.13, 0.2, kit.mats.lacquer, 0.72, topY + 0.065, -0.35, { parent: g });
     addCard(kit, g, 0.76, topY + 0.02, -0.3, 0.2, 'ace');
     addCard(kit, g, -0.78, topY + 0.02, -0.3, -0.2, 'king');
-    addCard(kit, g, 0.42, topY + 0.008, 0.62, 0.35, 'king');
-    addCard(kit, g, 0.54, topY + 0.012, 0.64, 0.15, 'ace');
-    addCard(kit, g, -0.44, topY + 0.008, 0.62, -0.3, 'ace');
-    addChipStack(kit, g, 0.06, topY, 0.5, 0, 4);
-    addChipStack(kit, g, -0.18, topY, 0.4, 3, 3);
-    addChipStack(kit, g, 0.9, topY, 0.25, 1, 5);
+    if (!prestige) {
+      addCard(kit, g, 0.42, topY + 0.008, 0.62, 0.35, 'king');
+      addCard(kit, g, 0.54, topY + 0.012, 0.64, 0.15, 'ace');
+      addCard(kit, g, -0.44, topY + 0.008, 0.62, -0.3, 'ace');
+      addChipStack(kit, g, 0.06, topY, 0.5, 0, 4);
+      addChipStack(kit, g, -0.18, topY, 0.4, 3, 3);
+      addChipStack(kit, g, 0.9, topY, 0.25, 1, 5);
+    }
   }
 
   // Chaises autour de la table (fournies par le modèle Blender s'il est chargé).
@@ -172,9 +183,11 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
     feltG.position.set(-0.12, 0.911, 0);
     feltG.receiveShadow = true;
     g.add(feltG);
-    addChipStack(kit, g, -0.9, 0.912, 0.55, 0, 4);
-    addChipStack(kit, g, -0.6, 0.912, -0.6, 1, 3);
-    addChipStack(kit, g, -1.25, 0.912, 0.2, 4, 5);
+    if (!tableId?.startsWith('prestige-')) {
+      addChipStack(kit, g, -0.9, 0.912, 0.55, 0, 4);
+      addChipStack(kit, g, -0.6, 0.912, -0.6, 1, 3);
+      addChipStack(kit, g, -1.25, 0.912, 0.2, 4, 5);
+    }
     kit.obstacleAt(x, z, w / 2 + 0.08, d / 2 + 0.08);
     kit.obstacleAt(x, z + d / 2 + 0.38, w * 0.34, 0.32);
     const { wheel, rotor, ball } = rouletteWheelRefs(glbRoulette, g);
