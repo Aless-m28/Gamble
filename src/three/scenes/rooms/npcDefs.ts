@@ -124,17 +124,8 @@ export function createNpcDefs(): NpcDef[] {
     speed: 0.85,
     phase: 0.5,
   });
-  // Joueur assis au stool de l'îlot central, face à la machine « Royal Five ».
-  add({
-    id: 'slots-player-1',
-    room: 'slots',
-    pose: 'sit',
-    palette: 0,
-    variant: 4,
-    position: [-27.3, -15.15],
-    yaw: FACE_NORTH,
-    phase: 0.9,
-  });
+  // Budget draw calls de la salle des machines : seuls les deux marcheurs GLB
+  // animent la salle ; aucun PNJ fixe supplémentaire (plafond < 150 draw calls).
 
   // ---------------------------------------------------------------- Blackjack (3 tables, 3 croupiers)
   {
