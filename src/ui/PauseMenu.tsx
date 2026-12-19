@@ -100,6 +100,20 @@ export default function PauseMenu() {
         </section>
 
         <section className="pause-section">
+          <h3>Multijoueur</h3>
+          <button
+            type="button"
+            className="btn btn--ghost pause-map-btn"
+            onClick={() => useGameStore.getState().openPanel('online')}
+          >
+            Salon multijoueur · joueurs en ligne
+          </button>
+          <p className="pause-hint">
+            Rejoignez de vrais joueurs ou ouvrez une table privée avec code. Hors ligne, le casino reste en solo.
+          </p>
+        </section>
+
+        <section className="pause-section">
           <h3>Explorer</h3>
           <button
             type="button"

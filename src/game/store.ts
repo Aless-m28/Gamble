@@ -4,7 +4,7 @@ import type { RoomZone } from '../data/rooms';
 import type { TableInfo } from '../three/scenes/rooms/types';
 
 export type Screen = 'menu' | 'playing';
-export type PanelId = 'credits' | 'pause' | 'map' | null;
+export type PanelId = 'credits' | 'pause' | 'map' | 'online' | null;
 
 export interface InteractionPrompt {
   id: string;

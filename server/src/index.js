@@ -1,0 +1,467 @@
+/**
+ * Point d'entrée du serveur Royale Casino : HTTP (santé) + Socket.IO.
+ * Le serveur est autoritaire : il valide les intentions, tire l'aléatoire,
+ * tient les soldes et diffuse les états. Le frontend n'est qu'un afficheur.
+ */
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Server } from 'socket.io';
+import { Store } from './store.js';
+import { Manager, ROOMS } from './manager.js';
+import { ChatLimiter, filterText, filterQuick, QUICK_MESSAGES, EMOTES } from './chat.js';
+import { TABLE_GAMES } from './table.js';
+import { BOT_PROFILES } from './bots.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_ORIGINS = [
+  'https://aless-m28.github.io',
+  'http://localhost:5173', 'http://localhost:3000', 'http://localhost:4173',
+  'http://127.0.0.1:5173', 'http://127.0.0.1:3000', 'http://127.0.0.1:4173',
+];
+
+export function createCasinoServer(options = {}) {
+  const allowedOrigins = (options.allowedOrigins ?? (process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) : DEFAULT_ORIGINS));
+  const storeFile = options.storeFile ?? process.env.DATA_FILE ?? path.join(__dirname, '..', 'data', 'db.json');
+  const store = new Store(storeFile);
+  const manager = new Manager({ store, timings: options.timings, now: options.now, rng: options.rng, codeGen: options.codeGen });
+  const limiter = new ChatLimiter();
+  const actionLog = new Map(); // socketId -> timestamps
+  const roomSets = new Map(); // room -> Set<socketId>
+  const chatHistory = new Map(); // room -> last messages
+
+  const httpServer = http.createServer((req, res) => {
+    if (req.url === '/health' || req.url === '/') {
+      const body = JSON.stringify({ ok: true, name: 'royale-casino-server', online: manager.onlineCount(), tables: manager.tables.size, uptime: Math.round(process.uptime()) });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(body);
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not_found' }));
+  });
+
+  const io = new Server(httpServer, {
+    cors: { origin: (origin, cb) => (!origin || allowedOrigins.includes(origin) ? cb(null, true) : cb(new Error('Origin non autorisée'))), methods: ['GET', 'POST'] },
+    serveClient: false,
+  });
+
+  const nowMs = () => (options.now ? options.now() : Date.now());
+
+  function lobbyPayload() {
+    return { online: manager.onlineCount(), onlineList: manager.onlineList(), tables: manager.listTables(), rooms: ROOMS, quick: QUICK_MESSAGES, emotes: EMOTES, bots: BOT_PROFILES.length };
+  }
+
+  function emitLobby() {
+    for (const [playerId] of manager.sessions) {
+      const sid = manager.sessions.get(playerId);
+      const sock = io.sockets.sockets.get(sid);
+      if (sock) sock.emit('lobby', lobbyPayload());
+    }
+  }
+
+  function emitProfile(playerId) {
+    const sid = manager.sessions.get(playerId);
+    const u = store.getUser(playerId);
+    const sock = sid ? io.sockets.sockets.get(sid) : null;
+    if (sock && u) sock.emit('profile', store.publicProfile(u));
+  }
+
+  manager.onTableState = (table) => {
+    for (const [playerId, sid] of manager.sessions) {
+      if (table.seatOf(playerId) < 0) continue;
+      const sock = io.sockets.sockets.get(sid);
+      if (!sock) continue;
+      sock.emit('table:state', { table: table.publicState(playerId) });
+      const u = store.getUser(playerId);
+      if (u) sock.emit('profile', store.publicProfile(u));
+    }
+  };
+  manager.onNotice = (playerId, text) => {
+    const sid = manager.sessions.get(playerId);
+    const sock = sid ? io.sockets.sockets.get(sid) : null;
+    if (sock) sock.emit('notice', { text });
+  };
+
+  function emitToRoom(room, event, payload) {
+    const set = roomSets.get(room);
+    if (!set) return;
+    for (const sid of set) {
+      const sock = io.sockets.sockets.get(sid);
+      if (sock) sock.emit(event, payload);
+    }
+  }
+
+  function emitTableChat(table, msg) {
+    for (const [playerId, sid] of manager.sessions) {
+      if (table.seatOf(playerId) < 0) continue;
+      const sock = io.sockets.sockets.get(sid);
+      if (sock) sock.emit('table:chat', msg);
+    }
+  }
+
+  function allowAction(socketId, now) {
+    const list = (actionLog.get(socketId) ?? []).filter((t) => now - t < 2000);
+    if (list.length >= 15) return false;
+    if (list.length > 0 && now - list[list.length - 1] < 40) return false;
+    list.push(now);
+    actionLog.set(socketId, list);
+    return true;
+  }
+
+  function removeFromRoom(socketId, room) {
+    if (!room) return;
+    const set = roomSets.get(room);
+    if (set) {
+      set.delete(socketId);
+      if (set.size === 0) roomSets.delete(room);
+    }
+  }
+
+  function leaveCurrentPresence(socket) {
+    const prev = manager.leavePresence(socket.id);
+    removeFromRoom(socket.id, prev);
+  }
+
+  io.on('connection', (socket) => {
+    let playerId = null;
+    let pseudo = null;
+
+    const requireAuth = () => {
+      if (!playerId) {
+        socket.emit('notice', { text: 'Authentifiez-vous pour jouer en ligne.' });
+        return false;
+      }
+      return true;
+    };
+
+    socket.on('auth', (payload = {}, ack) => {
+      try {
+        let user = payload.token ? store.findByToken(payload.token) : null;
+        if (!user) {
+          const created = store.createUser(payload.pseudo, payload.avatar);
+          if (!created.ok) {
+            if (typeof ack === 'function') ack({ ok: false, error: created.error });
+            else socket.emit('auth:error', { error: created.error });
+            return;
+          }
+          user = created.user;
+        }
+        playerId = user.id;
+        pseudo = user.pseudo;
+        // Une seule session active par compte : l'ancienne est fermée proprement.
+        const prevSid = manager.attachSocket(playerId, socket.id);
+        if (prevSid && prevSid !== socket.id) {
+          const prevSock = io.sockets.sockets.get(prevSid);
+          if (prevSock) {
+            prevSock.emit('notice', { text: 'Votre compte est connecté dans un autre onglet.' });
+            prevSock.disconnect(true);
+          }
+        }
+        for (const t of manager.tables.values()) {
+          if (t.seatOf(playerId) >= 0) {
+            t.markReconnected(playerId);
+            manager.markDirty(t.id);
+          }
+        }
+        const room = ROOMS.includes(payload.room) ? payload.room : 'hall';
+        leaveCurrentPresenceIfAny(socket);
+        const joined = manager.joinRoom(socket.id, { id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, room);
+        if (joined.ok) {
+          socket.join(`room:${room}`);
+          if (!roomSets.has(room)) roomSets.set(room, new Set());
+          roomSets.get(room).add(socket.id);
+        }
+        const table = manager.tableOf(playerId);
+        const response = {
+          ok: true, token: user.token, profile: store.publicProfile(user), room,
+          serverTime: nowMs(), quick: QUICK_MESSAGES, emotes: EMOTES, rooms: ROOMS,
+          table: table ? table.publicState(playerId) : null,
+        };
+        if (typeof ack === 'function') ack(response);
+        socket.emit('lobby', lobbyPayload());
+        emitLobby();
+      } catch (err) {
+        console.error('auth', err);
+        if (typeof ack === 'function') ack({ ok: false, error: 'Erreur serveur.' });
+      }
+    });
+
+    function leaveCurrentPresenceIfAny(sock) {
+      const prev = manager.leavePresence(sock.id);
+      removeFromRoom(sock.id, prev);
+    }
+
+    socket.on('room:join', ({ room } = {}) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      leaveCurrentPresence(socket);
+      const res = manager.joinRoom(socket.id, { id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, room);
+      if (!res.ok) {
+        socket.emit('notice', { text: res.error });
+        return;
+      }
+      socket.join(`room:${room}`);
+      if (!roomSets.has(room)) roomSets.set(room, new Set());
+      roomSets.get(room).add(socket.id);
+      emitLobby();
+    });
+
+    socket.on('move', (data) => {
+      if (!playerId) return;
+      manager.move(socket.id, data, nowMs());
+    });
+
+    function chatMessage(raw, scope) {
+      if (!requireAuth()) return;
+      const now = nowMs();
+      let filtered;
+      if (raw && typeof raw.quick === 'string') filtered = filterQuick(raw.quick);
+      else if (raw && typeof raw.emote === 'string') filtered = filterQuick(raw.emote);
+      else filtered = filterText(raw?.text);
+      if (!filtered.ok) {
+        socket.emit('chat:error', { error: filtered.error, scope });
+        return;
+      }
+      const spam = limiter.check(playerId, filtered.text, now);
+      if (spam) {
+        socket.emit('chat:error', { error: spam, scope });
+        return;
+      }
+      const u = store.getUser(playerId);
+      const msg = { from: { id: u.id, pseudo: u.pseudo, avatar: u.avatar }, text: filtered.text, kind: filtered.kind ?? 'text', at: now };
+      return msg;
+    }
+
+    socket.on('chat:room', (raw) => {
+      const entry = manager.presence.get(socket.id);
+      if (!entry?.room) return;
+      const msg = chatMessage(raw, 'room');
+      if (!msg) return;
+      const room = entry.room;
+      const hist = chatHistory.get(room) ?? [];
+      hist.push(msg);
+      if (hist.length > 30) hist.shift();
+      chatHistory.set(room, hist);
+      emitToRoom(room, 'room:chat', msg);
+    });
+
+    socket.on('chat:history', ({ room } = {}) => {
+      if (!requireAuth()) return;
+      if (!ROOMS.includes(room)) return;
+      socket.emit('room:chat:history', { room, messages: chatHistory.get(room) ?? [] });
+    });
+
+    socket.on('chat:table', ({ tableId, ...raw } = {}) => {
+      if (!requireAuth()) return;
+      const table = manager.getTable(tableId);
+      if (!table || table.seatOf(playerId) < 0) {
+        socket.emit('chat:error', { error: "Asseyez-vous à la table pour discuter.", scope: 'table' });
+        return;
+      }
+      const msg = chatMessage(raw, 'table');
+      if (!msg) return;
+      emitTableChat(table, { tableId, ...msg });
+    });
+
+    // ---- Tables
+    socket.on('table:create', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      if (manager.tableOf(playerId)) manager.leaveTable(playerId);
+      const res = manager.createTable({
+        game: payload.game, name: payload.name, isPrivate: !!payload.isPrivate,
+        minBet: payload.minBet ?? 10, maxBet: payload.maxBet ?? 500, mode: payload.mode ?? 'cash',
+        owner: { id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level },
+        bots: Math.max(0, Math.min(5, Number.isInteger(payload.bots) ? payload.bots : 0)),
+      });
+      if (typeof ack === 'function') ack(res.ok ? { ok: true, tableId: res.table.id, code: res.code } : { ok: false, error: res.error });
+      if (res.ok) {
+        const sid = manager.sessions.get(playerId);
+        const sock = io.sockets.sockets.get(sid);
+        if (sock) sock.emit('table:state', { table: res.table.publicState(playerId) });
+        emitProfile(playerId);
+        emitLobby();
+      }
+    });
+
+    function afterJoin(res, ack) {
+      if (typeof ack === 'function') ack(res.ok ? { ok: true, tableId: res.table.id } : { ok: false, error: res.error });
+      if (res.ok) {
+        const sid = manager.sessions.get(playerId);
+        const sock = io.sockets.sockets.get(sid);
+        if (sock) sock.emit('table:state', { table: res.table.publicState(playerId) });
+        emitProfile(playerId);
+        emitLobby();
+      }
+    }
+
+    socket.on('table:join', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const seated = manager.tableOf(playerId);
+      if (seated) manager.leaveTable(playerId, seated.id);
+      const res = manager.joinTable({ id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, payload);
+      afterJoin(res, ack);
+    });
+
+    socket.on('table:quick', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      if (!TABLE_GAMES.includes(payload.game)) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Jeu inconnu.' });
+        return;
+      }
+      const user = store.getUser(playerId);
+      const res = manager.quickMatch({ id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, payload);
+      afterJoin(res, ack);
+    });
+
+    socket.on('table:leave', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const table = payload.tableId ? manager.getTable(payload.tableId) : manager.tableOf(playerId);
+      if (table && table.seatOf(playerId) >= 0) {
+        table.leave(playerId, nowMs());
+        manager.markDirty(table.id);
+      }
+      if (typeof ack === 'function') ack({ ok: true });
+      emitProfile(playerId);
+      emitLobby();
+    });
+
+    socket.on('table:action', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const now = nowMs();
+      if (!allowAction(socket.id, now)) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Trop vite !' });
+        return;
+      }
+      const table = manager.getTable(payload.tableId);
+      if (!table) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Table introuvable.' });
+        return;
+      }
+      if (table.seatOf(playerId) < 0) {
+        if (typeof ack === 'function') ack({ ok: false, error: "Vous n'êtes pas assis à cette table." });
+        return;
+      }
+      const res = table.handleIntent(playerId, payload.action, payload.payload ?? {}, now);
+      if (typeof ack === 'function') ack(res);
+      if (!res.ok) socket.emit('notice', { text: res.error });
+      emitProfile(playerId);
+      manager.markDirty(table.id);
+      if (res.ok) manager.onTableState(table);
+    });
+
+    socket.on('table:list', (_payload, ack) => {
+      if (typeof ack === 'function') ack({ ok: true, tables: manager.listTables(playerId) });
+    });
+
+    // ---- Machines à sous
+    socket.on('slot:spin', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const now = nowMs();
+      if (!allowAction(socket.id, now)) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Trop vite !' });
+        return;
+      }
+      const res = manager.spin(playerId, payload);
+      if (typeof ack === 'function') ack(res.ok ? { ok: true, ...res } : { ok: false, error: res.error });
+      if (!res.ok) return;
+      emitProfile(playerId);
+      io.emit('slots:state', manager.slotsState());
+      if (res.spin.win > 0) {
+        io.emit('slots:win', { player: res.player, ...res.spin });
+      }
+    });
+
+    socket.on('slot:state', (_payload, ack) => {
+      const state = manager.slotsState();
+      if (typeof ack === 'function') ack({ ok: true, ...state });
+      else socket.emit('slots:state', state);
+    });
+
+    socket.on('disconnect', () => {
+      if (!playerId) return;
+      manager.detachSocket(playerId, socket.id);
+      leaveCurrentPresence(socket);
+      const table = manager.tableOf(playerId);
+      if (table) {
+        table.markDisconnected(playerId, nowMs());
+        manager.markDirty(table.id);
+      }
+      limiter.forget(playerId);
+      actionLog.delete(socket.id);
+      emitLobby();
+    });
+  });
+
+  manager.onTableState = (table) => {
+    for (const [pid, sid] of manager.sessions) {
+      const sock = io.sockets.sockets.get(sid);
+      if (!sock) continue;
+      if (table.seatOf(pid) >= 0) {
+        sock.emit('table:state', { table: table.publicState(pid) });
+        const u = store.getUser(pid);
+        if (u) sock.emit('profile', store.publicProfile(u));
+      } else if (table.seatOf(pid) < 0) {
+        // Rien à envoyer aux joueurs qui ne sont pas à cette table.
+      }
+    }
+  };
+
+  // ---- Boucles serveur
+  const tickTimer = setInterval(() => {
+    try {
+      manager.tick(nowMs());
+    } catch (err) {
+      console.error('tick', err);
+    }
+  }, 250);
+
+  const presenceTimer = setInterval(() => {
+    for (const [room, set] of roomSets) {
+      for (const sid of set) {
+        const sock = io.sockets.sockets.get(sid);
+        if (sock) sock.emit('room:presence', { room, players: manager.roomPlayers(room, sid) });
+      }
+    }
+  }, 100);
+
+  const lobbyTimer = setInterval(() => {
+    emitLobby();
+  }, 3000);
+
+  function listen(port = 0, host = '0.0.0.0') {
+    return new Promise((resolve) => {
+      httpServer.listen(port, host, () => resolve(httpServer.address().port));
+    });
+  }
+
+  async function close() {
+    clearInterval(tickTimer);
+    clearInterval(presenceTimer);
+    clearInterval(lobbyTimer);
+    await new Promise((resolve) => io.close(() => resolve()));
+    if (httpServer.listening) await new Promise((resolve) => httpServer.close(() => resolve()));
+  }
+
+  return { httpServer, io, manager, store, listen, close, allowedOrigins };
+}
+
+// Démarrage direct (node src/index.js)
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMain) {
+  const port = Number(process.env.PORT ?? 8787);
+  const server = createCasinoServer();
+  server.listen(port, '0.0.0.0').then((p) => {
+    console.log(`Royale Casino server prêt sur le port ${p} (origines : ${server.allowedOrigins.join(', ')})`);
+  });
+  const stop = () => {
+    server.close().then(() => process.exit(0));
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
+}

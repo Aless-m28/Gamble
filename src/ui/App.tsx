@@ -9,11 +9,16 @@ import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
+import { useOnlineStore } from '../net/onlineStore';
 import ArcadeOverlay from './arcade/ArcadeOverlay';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
 import MapModal from './MapModal';
+import OnlineBar from './online/OnlineBar';
+import OnlineLobby from './online/OnlineLobby';
+import { NoticeToast } from './online/parts';
+import OnlineTable from './online/OnlineTable';
 import PauseMenu from './PauseMenu';
 import PerfOverlay from './PerfOverlay';
 import Phase4Modal from './Phase4Modal';
@@ -34,6 +39,12 @@ export default function App() {
   const error = useGameStore((s) => s.error);
   const inMachine = useSlotStore((s) => s.machineId !== null);
   const inTable = useTableStore((s) => s.tableId !== null);
+  const onlineTable = useOnlineStore((s) => s.table !== null);
+
+  // Connexion automatique au serveur multijoueur si le build en configure un (sinon solo).
+  useEffect(() => {
+    useOnlineStore.getState().init();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,6 +80,7 @@ export default function App() {
             enterTable: (id: string) => useTableStore.getState().enterTable(id),
             leaveTable: () => useTableStore.getState().leaveTable(),
             slotDebug: () => instance.getSlotDebug(),
+            online: () => useOnlineStore.getState(),
           };
         }
         setGameReady(true);
@@ -133,6 +145,8 @@ export default function App() {
       {!error && screen === 'menu' && (
         <>
           <MainMenu ready={gameReady} />
+          <OnlineBar />
+          {panel === 'online' && <OnlineLobby />}
           {panel === 'credits' && <CreditsModal />}
           {panel === 'map' && (
             <MapModal
@@ -153,10 +167,13 @@ export default function App() {
           ) : (
             <>
               <Hud />
+              <OnlineBar />
               {isTouch && panel === null && !phase4 && <TouchControls />}
             </>
           )}
           {panel === 'pause' && <PauseMenu />}
+          {panel === 'online' && <OnlineLobby />}
+          {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
           {panel === 'map' && (
             <MapModal
               currentRoom={room}
@@ -166,6 +183,7 @@ export default function App() {
           )}
           {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
           {perfVisible && <PerfOverlay />}
+          <NoticeToast />
         </>
       )}
     </div>

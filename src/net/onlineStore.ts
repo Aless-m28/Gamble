@@ -1,0 +1,521 @@
+import { create } from 'zustand';
+import { io, type Socket } from 'socket.io-client';
+import { isOnlineRoom, serverUrlFromEnv, type OnlineStatus } from './onlineLogic';
+
+export interface OnlineProfile {
+  id: string;
+  pseudo: string;
+  avatar: string;
+  level: number;
+  balance: number;
+}
+
+export interface PresencePlayer {
+  socketId: string;
+  id: string;
+  name: string;
+  avatar: string;
+  level?: string | null;
+  x: number;
+  z: number;
+  yaw: number;
+  bot: boolean;
+  seated?: boolean;
+}
+
+export interface OnlineUser {
+  id: string;
+  pseudo: string;
+  avatar: string;
+  level: number;
+  balance: number;
+  room: string;
+}
+
+export interface TableSummary {
+  id: string;
+  game: string;
+  name: string;
+  isPrivate: boolean;
+  mode: string | null;
+  minBet: number;
+  maxBet: number;
+  bigBlind: number | null;
+  buyIn: number | null;
+  players: number;
+  humans: number;
+  maxSeats: number;
+  phase: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  from: { id: string; pseudo: string; avatar: string };
+  text: string;
+  kind: string;
+  at: number;
+}
+
+export interface SeatInfo {
+  id?: string;
+  index: number;
+  name: string;
+  avatar: string;
+  level: string | null;
+  isBot: boolean;
+  connected: boolean;
+  stack?: number;
+}
+
+export interface Card {
+  r: string;
+  s: string;
+}
+
+export interface Payout {
+  staked?: number;
+  returned?: number;
+  net?: number;
+  lines?: Array<Record<string, unknown>>;
+  pending?: unknown;
+}
+
+export interface RouletteRound {
+  roundId?: number;
+  bets?: Record<string, Array<{ type: string; numbers: number[]; amount: number }>>;
+  result?: { number: number; color: string; payouts: Record<string, Payout>; totalStaked: number; totalReturned: number } | null;
+}
+
+export interface BaccaratRound {
+  bets?: Record<string, { player: number; banker: number; tie: number }>;
+  result?: { player: Card[]; banker: Card[]; playerTotal: number; bankerTotal: number; outcome: string; natural: boolean; payouts: Record<string, Payout> } | null;
+}
+
+export interface CrapsRound {
+  bets?: Record<string, { pass: number; dontPass: number }>;
+  result?: { dice: [number, number]; total: number; events: string[]; payouts: Record<string, Payout>; crapsPhase: string; point: number | null } | null;
+  crapsPhase?: string;
+  point?: number | null;
+  lastRoll?: { dice: [number, number]; total: number } | null;
+}
+
+export interface BjHand {
+  bet: number;
+  cards: Card[];
+  doubled: boolean;
+  done: boolean;
+  outcome: string | null;
+  returned: number;
+}
+
+export interface PokerSeatState {
+  id: string;
+  name: string;
+  seat: number;
+  stack: number;
+  bet: number;
+  folded: boolean;
+  allIn: boolean;
+  hole: Card[];
+  isBot: boolean;
+  level: string | null;
+  connected: boolean;
+}
+
+export interface PokerState {
+  handNo: number;
+  button: number;
+  phase?: string;
+  actor?: number | null;
+  community?: Card[];
+  pot?: number;
+  currentBet?: number;
+  minRaise?: number;
+  seats?: PokerSeatState[];
+  lastResult?: {
+    winners: string[];
+    pot: number;
+    payouts: Record<string, number>;
+    type: string;
+    revealed: Array<{ id: string; hole: Card[]; hand: string }>;
+    board: Card[];
+  } | null;
+}
+
+export interface TableState {
+  id: string;
+  game: 'roulette' | 'blackjack' | 'baccarat' | 'craps' | 'poker';
+  name: string;
+  isPrivate: boolean;
+  mode: string | null;
+  minBet: number;
+  maxBet: number;
+  bigBlind: number | null;
+  smallBlind: number | null;
+  buyIn: number | null;
+  maxSeats: number;
+  seats: Array<SeatInfo | null>;
+  phase: string;
+  deadline: number | null;
+  now: number;
+  roundId: number;
+  history: Array<number | string>;
+  prizePool: number | null;
+  round?: RouletteRound | BaccaratRound | CrapsRound | null;
+  blackjack?: { actor: string | null; dealer: Card[]; hands: Record<string, BjHand>; phase: string };
+  poker?: PokerState | null;
+}
+
+interface LobbyState {
+  online: number;
+  onlineList: OnlineUser[];
+  tables: TableSummary[];
+}
+
+interface Notice {
+  text: string;
+  at: number;
+  tone: 'info' | 'win' | 'error';
+}
+
+export interface OnlineState {
+  initialized: boolean;
+  configured: boolean;
+  status: OnlineStatus;
+  token: string | null;
+  profile: OnlineProfile | null;
+  authError: string | null;
+  room: string;
+  lobby: LobbyState;
+  presence: PresencePlayer[];
+  roomChat: ChatMessage[];
+  tableChat: ChatMessage[];
+  table: TableState | null;
+  tableId: string | null;
+  tableReceivedAt: number;
+  slots: { jackpots: Record<string, number>; machines: string[]; minBet: number; maxBet: number } | null;
+  notice: Notice | null;
+  lastSlotWin: { player: { pseudo: string; avatar: string }; machineId: string; win: number; jackpot: boolean; reels: string[] } | null;
+
+  init: () => void;
+  connect: (pseudo: string, avatar: string) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => void;
+  syncPresence: (zone: string | null, x: number, z: number, yaw: number) => void;
+  sendRoomChat: (payload: { text?: string; quick?: string; emote?: string }) => void;
+  sendTableChat: (payload: { text?: string; quick?: string; emote?: string }) => void;
+  createTable: (opts: { game: string; name?: string; isPrivate?: boolean; minBet?: number; maxBet?: number; mode?: string; bots?: number }) => Promise<{ ok: boolean; error?: string; tableId?: string; code?: string | null }>;
+  joinTable: (opts: { tableId?: string; code?: string }) => Promise<{ ok: boolean; error?: string; tableId?: string }>;
+  quickMatch: (game: string, mode?: string) => Promise<{ ok: boolean; error?: string; tableId?: string }>;
+  leaveTable: () => void;
+  action: (action: string, payload?: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+  spin: (machineId: string, bet: number) => Promise<{ ok: boolean; error?: string; win?: number; reels?: string[]; jackpot?: boolean }>;
+  clearNotice: () => void;
+  pushNotice: (text: string, tone?: Notice['tone']) => void;
+}
+
+const STORAGE_KEY = 'royale_online_session_v1';
+const MAX_CHAT = 60;
+
+let socket: Socket | null = null;
+let lastPresenceSent = 0;
+let pendingAuth: { pseudo: string; avatar: string } | null = null;
+let noticeSeq = 0;
+
+function loadSession(): { token: string; pseudo: string; avatar: string } | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: unknown; pseudo?: unknown; avatar?: unknown };
+    if (typeof parsed.token === 'string' && parsed.token.length > 10) {
+      return { token: parsed.token, pseudo: String(parsed.pseudo ?? ''), avatar: String(parsed.avatar ?? 'fox') };
+    }
+  } catch {
+    // stockage indisponible ou corrompu : mode solo
+  }
+  return null;
+}
+function saveSession(token: string, pseudo: string, avatar: string): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token, pseudo, avatar }));
+  } catch {
+    // stockage indisponible : la session reste en mémoire
+  }
+}
+function clearSession(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // rien
+  }
+}
+
+const emptyLobby: LobbyState = { online: 0, onlineList: [], tables: [] };
+
+export const useOnlineStore = create<OnlineState>((set, get) => {
+  function chatEntry(payload: ChatMessage): ChatMessage {
+    return { ...payload, id: `${payload.at}-${payload.from.id}-${Math.random().toString(36).slice(2, 8)}` };
+  }
+
+  function emitAuth(): void {
+    if (!socket) return;
+    const { token, room } = get();
+    if (token) {
+      socket.emit('auth', { token, room: isOnlineRoom(room) ? room : 'hall' }, onAuth);
+    } else if (pendingAuth) {
+      socket.emit('auth', { pseudo: pendingAuth.pseudo, avatar: pendingAuth.avatar, room: isOnlineRoom(room) ? room : 'hall' }, onAuth);
+    }
+  }
+
+  function onAuth(res: { ok: boolean; error?: string; token?: string; profile?: OnlineProfile; room?: string; table?: TableState | null }): void {
+    if (!res || !res.ok) {
+      pendingAuth = null;
+      set({ authError: res?.error ?? 'Connexion impossible.', status: 'solo' });
+      return;
+    }
+    pendingAuth = null;
+    if (res.token && res.profile) saveSession(res.token, res.profile.pseudo, res.profile.avatar);
+    set({
+      status: 'online',
+      token: res.token ?? get().token,
+      profile: res.profile ?? get().profile,
+      authError: null,
+      room: res.room ?? get().room,
+      table: res.table ?? get().table,
+      tableId: res.table?.id ?? get().tableId,
+    });
+    if (socket) {
+      socket.emit('chat:history', { room: res.room ?? get().room });
+      socket.emit('slot:state');
+    }
+  }
+
+  function ensureSocket(): Socket | null {
+    const url = serverUrlFromEnv(import.meta.env.VITE_SERVER_URL);
+    if (!url) return null;
+    if (socket) return socket;
+    socket = io(url, { transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 1500, reconnectionDelayMax: 8000, timeout: 6000 });
+    socket.on('connect', () => {
+      set({ status: get().token || pendingAuth ? 'connecting' : get().status });
+      emitAuth();
+    });
+    socket.on('connect_error', () => {
+      if (get().status !== 'online') set({ status: 'unreachable' });
+    });
+    socket.on('disconnect', () => {
+      if (get().token || pendingAuth) set({ status: 'connecting', presence: [] });
+      else set({ status: 'solo' });
+    });
+    socket.on('lobby', (lobby: LobbyState) => set({ lobby }));
+    socket.on('profile', (profile: OnlineProfile) => set({ profile }));
+    socket.on('room:presence', (payload: { room: string; players: PresencePlayer[] }) => {
+      if (payload.room === get().room) set({ presence: payload.players });
+    });
+    socket.on('room:chat', (msg: ChatMessage) => {
+      set((s) => ({ roomChat: [...s.roomChat, chatEntry(msg)].slice(-MAX_CHAT) }));
+    });
+    socket.on('room:chat:history', (payload: { room: string; messages: ChatMessage[] }) => {
+      if (payload.room === get().room) set({ roomChat: payload.messages.map(chatEntry).slice(-MAX_CHAT) });
+    });
+    socket.on('table:state', (payload: { table: TableState }) => {
+      const prevId = get().tableId;
+      set({ table: payload.table, tableId: payload.table.id, tableReceivedAt: Date.now(), ...(prevId !== payload.table.id ? { tableChat: [] } : {}) });
+    });
+    socket.on('table:chat', (msg: ChatMessage) => {
+      set((s) => ({ tableChat: [...s.tableChat, chatEntry(msg)].slice(-MAX_CHAT) }));
+    });
+    socket.on('slots:state', (state: { jackpots: Record<string, number>; machines: string[]; minBet: number; maxBet: number }) => {
+      set({ slots: { jackpots: state.jackpots, machines: state.machines, minBet: state.minBet, maxBet: state.maxBet } });
+    });
+    socket.on('slots:win', (win: { player: { pseudo: string; avatar: string }; machineId: string; win: number; jackpot: boolean; reels: string[] }) => {
+      set({
+        lastSlotWin: win,
+        notice: { text: win.jackpot ? `🎉 Jackpot ! ${win.player.pseudo} gagne ${Math.round(win.win)} RC sur ${win.machineId}` : `${win.player.pseudo} gagne ${Math.round(win.win)} RC`, at: ++noticeSeq, tone: 'win' },
+      });
+    });
+    socket.on('notice', (n: { text: string }) => set({ notice: { text: n.text, at: ++noticeSeq, tone: 'info' } }));
+    socket.on('chat:error', (n: { error: string }) => set({ notice: { text: n.error, at: ++noticeSeq, tone: 'error' } }));
+    return socket;
+  }
+
+  return {
+    initialized: false,
+    configured: serverUrlFromEnv(import.meta.env.VITE_SERVER_URL) !== '',
+    status: 'solo',
+    token: null,
+    profile: null,
+    authError: null,
+    room: 'hall',
+    lobby: emptyLobby,
+    presence: [],
+    roomChat: [],
+    tableChat: [],
+    table: null,
+    tableId: null,
+    tableReceivedAt: 0,
+    slots: null,
+    notice: null,
+    lastSlotWin: null,
+
+    init: () => {
+      if (get().initialized) return;
+      const configured = serverUrlFromEnv(import.meta.env.VITE_SERVER_URL) !== '';
+      set({ initialized: true, configured });
+      if (!configured) return;
+      const saved = loadSession();
+      if (saved) {
+        set({ token: saved.token, status: 'connecting' });
+        ensureSocket();
+      }
+    },
+
+    connect: (pseudo, avatar) =>
+      new Promise((resolve) => {
+        if (!get().configured) {
+          resolve({ ok: false, error: 'Serveur multijoueur non configuré : le jeu reste en solo.' });
+          return;
+        }
+        pendingAuth = { pseudo, avatar };
+        set({ authError: null, status: 'connecting' });
+        const s = ensureSocket();
+        if (!s) {
+          resolve({ ok: false, error: 'Serveur indisponible.' });
+          return;
+        }
+        if (s.connected) {
+          emitAuth();
+        }
+        const started = Date.now();
+        const wait = () => {
+          const st = get();
+          if (st.authError) {
+            resolve({ ok: false, error: st.authError });
+            return;
+          }
+          if (st.status === 'online' && st.profile) {
+            resolve({ ok: true });
+            return;
+          }
+          if (Date.now() - started > 6000) {
+            pendingAuth = null;
+            resolve({ ok: false, error: 'Serveur injoignable pour le moment. Le solo reste disponible.' });
+            return;
+          }
+          window.setTimeout(wait, 80);
+        };
+        wait();
+      }),
+
+    logout: () => {
+      socket?.disconnect();
+      socket = null;
+      pendingAuth = null;
+      clearSession();
+      set({ status: 'solo', token: null, profile: null, presence: [], table: null, tableId: null, tableChat: [], lobby: emptyLobby, roomChat: [] });
+    },
+
+    syncPresence: (zone, x, z, yaw) => {
+      const s = get();
+      if (s.status !== 'online' || !socket || !socket.connected || !isOnlineRoom(zone)) return;
+      const now = performance.now();
+      if (zone !== s.room) {
+        set({ room: zone, presence: [], roomChat: [] });
+        socket.emit('room:join', { room: zone });
+        socket.emit('chat:history', { room: zone });
+      }
+      // 8 messages par seconde au maximum : le serveur lisse et diffuse à 10 Hz.
+      if (now - lastPresenceSent < 120) return;
+      lastPresenceSent = now;
+      socket.emit('move', { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, yaw: Math.round(yaw * 100) / 100 });
+    },
+
+    sendRoomChat: (payload) => {
+      if (!socket || get().status !== 'online') return;
+      socket.emit('chat:room', payload);
+    },
+
+    sendTableChat: (payload) => {
+      const { tableId, status } = get();
+      if (!socket || status !== 'online' || !tableId) return;
+      socket.emit('chat:table', { tableId, ...payload });
+    },
+
+    createTable: (opts) =>
+      new Promise((resolve) => {
+        if (!socket || get().status !== 'online') {
+          resolve({ ok: false, error: 'Connectez-vous pour créer une table.' });
+          return;
+        }
+        socket.emit('table:create', opts, (res: { ok: boolean; error?: string; tableId?: string; code?: string | null }) => {
+          if (!res.ok) set({ notice: { text: res.error ?? 'Création impossible.', at: ++noticeSeq, tone: 'error' } });
+          resolve(res);
+        });
+      }),
+
+    joinTable: (opts) =>
+      new Promise((resolve) => {
+        if (!socket || get().status !== 'online') {
+          resolve({ ok: false, error: 'Connectez-vous pour rejoindre une table.' });
+          return;
+        }
+        socket.emit('table:join', opts, (res: { ok: boolean; error?: string; tableId?: string }) => {
+          if (!res.ok) set({ notice: { text: res.error ?? 'Impossible de rejoindre cette table.', at: ++noticeSeq, tone: 'error' } });
+          resolve(res);
+        });
+      }),
+
+    quickMatch: (game, mode) =>
+      new Promise((resolve) => {
+        if (!socket || get().status !== 'online') {
+          resolve({ ok: false, error: 'Connectez-vous pour jouer en multijoueur.' });
+          return;
+        }
+        socket.emit('table:quick', { game, mode }, (res: { ok: boolean; error?: string; tableId?: string }) => {
+          if (!res.ok) set({ notice: { text: res.error ?? 'Aucune table disponible.', at: ++noticeSeq, tone: 'error' } });
+          resolve(res);
+        });
+      }),
+
+    leaveTable: () => {
+      const { tableId } = get();
+      socket?.emit('table:leave', { tableId }, () => {
+        // confirmation serveur ignorée : l'état local est déjà remis à zéro
+      });
+      set({ table: null, tableId: null, tableChat: [] });
+    },
+
+    action: (action, payload = {}) =>
+      new Promise((resolve) => {
+        const { tableId } = get();
+        if (!socket || !tableId || get().status !== 'online') {
+          resolve({ ok: false, error: 'Action impossible hors ligne.' });
+          return;
+        }
+        socket.emit('table:action', { tableId, action, payload }, (res: { ok: boolean; error?: string }) => {
+          if (res && !res.ok) set({ notice: { text: res.error ?? 'Action refusée.', at: ++noticeSeq, tone: 'error' } });
+          resolve(res ?? { ok: false, error: 'Pas de réponse du serveur.' });
+        });
+      }),
+
+    spin: (machineId, bet) =>
+      new Promise((resolve) => {
+        if (!socket || get().status !== 'online') {
+          resolve({ ok: false, error: 'Connectez-vous pour jouer aux machines en ligne.' });
+          return;
+        }
+        socket.emit('slot:spin', { machineId, bet }, (res: { ok: boolean; error?: string; spin?: { win: number; reels: string[]; jackpot: boolean }; balance?: number }) => {
+          if (!res || !res.ok) {
+            set({ notice: { text: res?.error ?? 'Tour refusé.', at: ++noticeSeq, tone: 'error' } });
+            resolve({ ok: false, error: res?.error });
+            return;
+          }
+          if (res.spin) {
+            set({ notice: { text: res.spin.win > 0 ? `Gain : ${Math.round(res.spin.win)} RC` : 'Aucun gain cette fois.', at: ++noticeSeq, tone: res.spin.win > 0 ? 'win' : 'info' } });
+          }
+          resolve({ ok: true, win: res.spin?.win, reels: res.spin?.reels, jackpot: res.spin?.jackpot });
+        });
+      }),
+
+    clearNotice: () => set({ notice: null }),
+    pushNotice: (text, tone = 'info') => set({ notice: { text, at: ++noticeSeq, tone } }),
+  };
+});

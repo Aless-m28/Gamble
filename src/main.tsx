@@ -10,6 +10,7 @@ import './styles/tables.css';
 import './styles/tables-4b.css';
 import './styles/arcade.css';
 import './styles/phase3.css';
+import './styles/online.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Élément #root introuvable');

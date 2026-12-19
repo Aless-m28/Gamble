@@ -1,6 +1,7 @@
 node_modules
 dist
 package-lock.json
+!server/package-lock.json
 dist-ssr
 *.local
 .DS_Store
@@ -8,6 +9,8 @@ dist-ssr
 *.tsbuildinfo
 server/node_modules
 server/dist
+server/data
+*.log
 
 # Modèles Blender générés (tools/blender/build_all.py)
 public/models/

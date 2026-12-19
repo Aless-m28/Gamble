@@ -14,6 +14,8 @@ import type { SlotMachine } from '../three/models/SlotMachine';
 import { buildHall, type HallBuild, type Interactable } from '../three/scenes/HallScene';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
+import { OnlineAvatars } from '../net/OnlineAvatars';
+import { useOnlineStore } from '../net/onlineStore';
 import { perf } from './perf/perfMonitor';
 import { autoQualityDecision, createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
 import { useGameStore } from './store';
@@ -57,6 +59,7 @@ export class Game {
   private readonly postfx: PostFX;
   private readonly materials: MaterialLibrary;
   private readonly environment: THREE.Texture;
+  private readonly onlineAvatars: OnlineAvatars;
   private hall: HallBuild;
   private collision: CollisionSystem;
   private preset: QualityPreset;
@@ -108,6 +111,8 @@ export class Game {
     // choisie n'active/désactive que des éléments au fil de l'eau.
     this.hall = buildHall(this.materials, this.renderer, BUILD_PRESET, this.qualityRuntime);
     this.scene.add(this.hall.root);
+    this.onlineAvatars = new OnlineAvatars();
+    this.hall.root.add(this.onlineAvatars.group);
     this.collision = new CollisionSystem(this.hall.obstacles);
 
     this.inputManager = new InputManager(canvas);
@@ -220,6 +225,7 @@ export class Game {
     // vers la caméra de la machine est appliqué ensuite.
     this.player.update(dt, this.inputManager, this.collision, controlsActive);
     this.hall.update(dt, this.elapsed, this.player.position.x, this.player.position.y);
+    this.onlineAvatars.update(dt, this.elapsed);
     this.updateRoomIndicator();
 
     if (controlsActive) {
@@ -275,6 +281,8 @@ export class Game {
       this.lastZone = zone;
       useGameStore.getState().setRoom(zone);
     }
+    // Présence en ligne : envoie la position (au plus 8 fois par seconde) à la salle courante.
+    useOnlineStore.getState().syncPresence(zone, this.player.position.x, this.player.position.y, this.player.yaw);
     // La boussole CSS n'est mise à jour que quand l'angle change réellement (0,1°).
     const compass = `${THREE.MathUtils.radToDeg(this.player.yaw).toFixed(1)}deg`;
     if (compass !== this.lastCompass) {
@@ -719,6 +727,8 @@ export class Game {
     this.unsubscribeWallet();
     this.inputManager.exitPointerLock();
     this.inputManager.dispose();
+    this.hall.root.remove(this.onlineAvatars.group);
+    this.onlineAvatars.dispose();
     this.scene.remove(this.hall.root);
     this.hall.dispose();
     this.postfx.dispose();

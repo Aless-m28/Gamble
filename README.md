@@ -4,6 +4,24 @@ Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie vi
 
 Le frontend est un site statique (React + TypeScript + Vite + Three.js + Zustand) déployé sur GitHub Pages. Le futur serveur multijoueur (Node.js + Socket.IO, autoritaire) vivra dans un dossier séparé `server/` du même dépôt et sera hébergé ailleurs que sur Pages.
 
+## Multijoueur (Phase 5)
+
+Le mode en ligne est fourni par le serveur autoritaire du dossier `server/` (Node.js + Socket.IO, comptes,
+salons, tables publiques/privées, bots, chat, poker cash et Sit & Go, roulette, blackjack, baccarat, craps,
+machines à sous partagées). Voir [server/README.md](server/README.md) pour le lancement, les tests et le déploiement.
+
+- **Indicateur permanent** dans le HUD : « Hors ligne · solo », « Connexion… », « En ligne · N joueurs » ou
+  « Serveur injoignable · solo ». Sans `VITE_SERVER_URL` au build (ou si le serveur est absent), le jeu reste
+  exactement le casino solo : 10 salles, jeux, défis et portefeuille local, sans aucune régression.
+- **Accès** : bouton de l’indicateur (souris libre / mobile) ou menu pause → « Salon multijoueur ».
+  Pseudo + avatar, jeton de session conservé dans le navigateur (reconnexion automatique).
+- **En jeu** : les autres joueurs de la salle apparaissent en 3D (modèle Blender `patron.glb` teinté par avatar,
+  pseudo au-dessus de la tête, déplacements interpolés, marche animée).
+- **Configuration** : `VITE_SERVER_URL` (voir `.env.example`) ; en local `cd server && npm install && npm start`
+  puis `VITE_SERVER_URL=http://localhost:8787 npm run dev`.
+- **Portée** : le solde en ligne (serveur, 10 000 RC au départ) est distinct du portefeuille solo local.
+  Les mini-jeux d’arcade et les défis restent solo.
+
 ## État actuel — Phase 4b : poker Texas Hold’em et craps jouables (avec roulette, blackjack et baccarat)
 
 ### Les 10 salles

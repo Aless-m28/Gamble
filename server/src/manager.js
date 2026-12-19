@@ -1,0 +1,293 @@
+/**
+ * Gestionnaire du casino en ligne : présence par salle, tables, matchmaking,
+ * machines à sous partagées, nettoyage. Indépendant de Socket.IO pour être testé
+ * directement (les tests d'intégration passent par le vrai serveur).
+ */
+import crypto from 'node:crypto';
+import { Table, TABLE_GAMES, DEFAULT_TIMINGS } from './table.js';
+import { BOT_PROFILES, pickBots, BOT_LEVEL_KEYS } from './bots.js';
+import { resolveSlotSpin, SLOT_MACHINES, SLOT_MIN_BET, SLOT_MAX_BET } from './slots.js';
+import { QUICK_MESSAGES, EMOTES } from './chat.js';
+import { START_BALANCE } from './store.js';
+
+export const ROOMS = ['hall', 'slots', 'blackjack', 'poker', 'roulette', 'craps', 'tournaments', 'vip', 'bar', 'social', 'corridor'];
+export const GAME_ROOM = { roulette: 'roulette', blackjack: 'blackjack', poker: 'poker', baccarat: 'vip', craps: 'craps' };
+const BOT_BANK_START = 200000;
+
+export class Manager {
+  constructor({ store, timings = {}, now = () => Date.now(), rng, codeGen } = {}) {
+    this.store = store;
+    this.timings = { ...DEFAULT_TIMINGS, ...timings };
+    this.clock = now;
+    this.rng = rng ?? ((n) => crypto.randomInt(n));
+    this.codeGen = codeGen ?? (() => crypto.randomBytes(3).toString('hex').toUpperCase());
+    this.tables = new Map();
+    this.presence = new Map(); // socketId -> { who, room, x, z, yaw, lastMoveAt }
+    this.sessions = new Map(); // playerId -> socketId
+    this.botBank = new Map();
+    this.jackpots = new Map(SLOT_MACHINES.map((id) => [id, 2500 + (id.length * 137) % 900]));
+    this.onTableState = () => {};
+    this.onNotice = () => {};
+    this.dirtyTables = new Set();
+    this.bank = {
+      get: (id) => {
+        if (String(id).startsWith('bot-')) {
+          if (!this.botBank.has(id)) this.botBank.set(id, BOT_BANK_START);
+          return this.botBank.get(id);
+        }
+        return this.store.getUser(id)?.balance ?? 0;
+      },
+      add: (id, delta) => {
+        if (String(id).startsWith('bot-')) {
+          const next = (this.botBank.get(id) ?? BOT_BANK_START) + delta;
+          this.botBank.set(id, next);
+          return next;
+        }
+        const res = this.store.changeBalance(id, delta);
+        return res.ok ? res.balance : this.bank.get(id);
+      },
+    };
+  }
+
+  // ============================================================ SESSIONS / PRÉSENCE
+  onlineCount() {
+    return this.sessions.size;
+  }
+
+  attachSocket(playerId, socketId) {
+    const prev = this.sessions.get(playerId);
+    this.sessions.set(playerId, socketId);
+    return prev;
+  }
+
+  detachSocket(playerId, socketId) {
+    if (this.sessions.get(playerId) === socketId) this.sessions.delete(playerId);
+  }
+
+  joinRoom(socketId, who, room) {
+    if (!ROOMS.includes(room)) return { ok: false, error: 'Salle inconnue.' };
+    const entry = this.presence.get(socketId) ?? { x: 0, z: 0, yaw: 0, lastMoveAt: 0 };
+    const prevRoom = entry.room;
+    entry.who = who;
+    entry.room = room;
+    this.presence.set(socketId, entry);
+    return { ok: true, prevRoom };
+  }
+
+  leavePresence(socketId) {
+    const entry = this.presence.get(socketId);
+    this.presence.delete(socketId);
+    return entry?.room ?? null;
+  }
+
+  /** Déplacement d'un joueur, limité côté serveur (10 messages/s maximum). */
+  move(socketId, data, now = this.clock()) {
+    const entry = this.presence.get(socketId);
+    if (!entry || !data || typeof data !== 'object') return false;
+    if (now - entry.lastMoveAt < 80) return false;
+    const { x, z, yaw } = data;
+    if (![x, z, yaw].every((v) => typeof v === 'number' && Number.isFinite(v))) return false;
+    if (Math.abs(x) > 45 || z < -30 || z > 26) return false;
+    entry.x = x;
+    entry.z = z;
+    entry.yaw = yaw;
+    entry.lastMoveAt = now;
+    return true;
+  }
+
+  roomPlayers(room, excludeSocketId = null) {
+    const out = [];
+    for (const [socketId, e] of this.presence) {
+      if (e.room !== room || socketId === excludeSocketId || !e.who) continue;
+      out.push({ socketId, id: e.who.id, name: e.who.pseudo, avatar: e.who.avatar, level: e.who.level, x: e.x, z: e.z, yaw: e.yaw, bot: false });
+    }
+    // Les bots attablés dans la salle sont aussi visibles.
+    for (const t of this.tables.values()) {
+      if (GAME_ROOM[t.game] !== room) continue;
+      t.seats.forEach((s, i) => {
+        if (s && s.isBot) out.push({ socketId: `bot-${t.id}-${i}`, id: `bot:${t.id}:${s.id}`, name: s.name, avatar: s.avatar, level: s.level, x: 0, z: 0, yaw: 0, bot: true, seated: true });
+      });
+    }
+    return out;
+  }
+
+  onlineList() {
+    const out = [];
+    for (const [playerId, socketId] of this.sessions) {
+      const u = this.store.getUser(playerId);
+      const p = this.presence.get(socketId);
+      if (!u) continue;
+      out.push({ id: u.id, pseudo: u.pseudo, avatar: u.avatar, level: u.level, balance: u.balance, room: p?.room ?? 'hall' });
+    }
+    return out;
+  }
+
+  // ============================================================ TABLES
+  listTables(viewerId = null) {
+    const out = [];
+    for (const t of this.tables.values()) {
+      if (t.isPrivate && !t.seats.some((s) => s && s.id === viewerId)) continue;
+      out.push(t.summary());
+    }
+    return out;
+  }
+
+  getTable(id) {
+    return this.tables.get(id) ?? null;
+  }
+
+  createTable({ game, name, isPrivate = false, minBet = 10, maxBet = 500, mode = 'cash', owner = null, bots = 0, botLevel = null } = {}) {
+    if (!TABLE_GAMES.includes(game)) return { ok: false, error: 'Jeu inconnu.' };
+    if (!Number.isInteger(minBet) || minBet < 1 || minBet > 100000) return { ok: false, error: 'Mise minimale invalide.' };
+    if (!Number.isInteger(maxBet) || maxBet < minBet || maxBet > 100000) return { ok: false, error: 'Mise maximale invalide.' };
+    const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : `Table de ${game}`;
+    const id = `t_${crypto.randomBytes(4).toString('hex')}`;
+    const now = this.clock();
+    const table = new Table({
+      id, game, name: cleanName, isPrivate: !!isPrivate, code: isPrivate ? this.codeGen() : null,
+      minBet, maxBet, mode, buyIn: Math.max(minBet * 20, 500),
+      timings: this.timings, rng: this.rng, bank: this.bank, now,
+    });
+    this.tables.set(id, table);
+    if (owner) {
+      const res = table.join({ id: owner.id, pseudo: owner.pseudo, avatar: owner.avatar, level: owner.level, code: table.code });
+      if (!res.ok) {
+        this.tables.delete(id);
+        return res;
+      }
+    }
+    if (bots > 0) {
+      const level = BOT_LEVEL_KEYS.includes(botLevel) ? botLevel : null;
+      table.fillBots(pickBots(bots, level));
+    }
+    if (table.phase === 'waiting' && table.game !== 'poker') table.tick(now);
+    this.markDirty(id);
+    return { ok: true, table, code: table.code };
+  }
+
+  joinTable(player, { tableId = null, code = null } = {}) {
+    let table = tableId ? this.tables.get(tableId) : null;
+    if (!table && code) {
+      const wanted = String(code).trim().toUpperCase();
+      table = [...this.tables.values()].find((t) => t.code === wanted) ?? null;
+    }
+    if (!table) return { ok: false, error: 'Table introuvable ou fermée.' };
+    if (table.isPrivate && !table.seats.some((s) => s && s.id === player.id) && table.code !== String(code ?? '').trim().toUpperCase()) {
+      return { ok: false, error: "Code d'invitation incorrect." };
+    }
+    const res = table.join({ id: player.id, pseudo: player.pseudo, avatar: player.avatar, level: player.level, code: table.code });
+    if (!res.ok) return res;
+    table.tick(this.clock());
+    this.markDirty(table.id);
+    return { ok: true, table, seat: res.seat };
+  }
+
+  leaveTable(playerId, tableId = null) {
+    if (tableId) {
+      const t = this.tables.get(tableId);
+      if (t) {
+        t.leave(playerId, this.clock());
+        this.markDirty(t.id);
+      }
+      return { ok: true };
+    }
+    for (const t of this.tables.values()) {
+      if (t.seatOf(playerId) >= 0) {
+        t.leave(playerId, this.clock());
+        this.markDirty(t.id);
+      }
+    }
+    return { ok: true };
+  }
+
+  /** Matchmaking simple : table publique avec de vrais joueurs d'abord, sinon nouvelle table avec bots. */
+  quickMatch(player, { game, mode = 'cash' } = {}) {
+    if (!TABLE_GAMES.includes(game)) return { ok: false, error: 'Jeu inconnu.' };
+    const wantedMode = game === 'poker' ? (mode === 'sng' ? 'sng' : 'cash') : null;
+    const current = this.tableOf(player.id);
+    if (current) return { ok: true, table: current, alreadySeated: true };
+    let best = null;
+    for (const t of this.tables.values()) {
+      if (t.game !== game || t.isPrivate || t.finishedAt) continue;
+      if (wantedMode && t.mode !== wantedMode) continue;
+      if (t.playerCount >= t.maxSeats) continue;
+      if (!t.seats.some((s) => s && !s.isBot)) continue; // attend au moins un humain pour rejoindre
+      if (!best || t.playerCount > best.playerCount) best = t;
+    }
+    if (best) {
+      const res = this.joinTable(player, { tableId: best.id });
+      if (res.ok) return res;
+    }
+    const bots = game === 'poker' ? (wantedMode === 'sng' ? 2 : 2) : 2;
+    return this.createTable({ game, name: `Table publique de ${game}`, isPrivate: false, minBet: game === 'poker' ? 10 : 10, maxBet: 500, mode: wantedMode ?? 'cash', owner: player, bots });
+  }
+
+  tableOf(playerId) {
+    for (const t of this.tables.values()) if (t.seatOf(playerId) >= 0) return t;
+    return null;
+  }
+
+  markDirty(id) {
+    this.dirtyTables.add(id);
+  }
+
+  /** Boucle serveur (appelée toutes les 250 ms) : fait avancer les tables et nettoie. */
+  tick(now = this.clock()) {
+    const broadcast = new Set();
+    for (const [id, t] of this.tables) {
+      const before = `${t.phase}:${t.roundId}:${t.handNo}:${t.actor}:${t.hand?.phase}`;
+      const events = t.tick(now);
+      for (const ev of events) {
+        if (ev.type === 'notice' && ev.playerId) this.onNotice(ev.playerId, ev.text);
+        broadcast.add(id);
+      }
+      // Les bots en poker jouent pendant le tick : on rediffuse aussi quand l'état change.
+      const after = `${t.phase}:${t.roundId}:${t.handNo}:${t.actor}:${t.hand?.phase}`;
+      if (before !== after || this.dirtyTables.has(id)) broadcast.add(id);
+      if (t.humans.length === 0) {
+        const since = t.emptySince ?? now;
+        const finishedOld = t.finishedAt && now - t.finishedAt > this.timings.tableTtlMs;
+        if (now - since > this.timings.emptyMs || finishedOld) {
+          for (const s of t.seats) if (s && s.isBot) this.botBank.delete(s.id);
+          this.tables.delete(id);
+          broadcast.delete(id);
+          this.dirtyTables.delete(id);
+        }
+      }
+    }
+    this.dirtyTables.clear();
+    for (const id of broadcast) {
+      const t = this.tables.get(id);
+      if (t) this.onTableState(t);
+    }
+    return broadcast;
+  }
+
+  // ============================================================ MACHINES À SOUS
+  slotsState() {
+    return {
+      jackpots: Object.fromEntries(this.jackpots),
+      machines: SLOT_MACHINES,
+      minBet: SLOT_MIN_BET,
+      maxBet: SLOT_MAX_BET,
+    };
+  }
+
+  /** Tour de machine à sous autoritaire : débit, tirage serveur, gain, cagnotte partagée. */
+  spin(playerId, { machineId, bet } = {}) {
+    if (!SLOT_MACHINES.includes(machineId)) return { ok: false, error: 'Machine inconnue.' };
+    if (!Number.isInteger(bet) || bet < SLOT_MIN_BET || bet > SLOT_MAX_BET || bet % 10 !== 0) {
+      return { ok: false, error: `Mise invalide : multiple de 10 entre ${SLOT_MIN_BET} et ${SLOT_MAX_BET} RC.` };
+    }
+    if (this.bank.get(playerId) < bet) return { ok: false, error: 'Solde insuffisant.' };
+    const pool = this.jackpots.get(machineId);
+    const res = resolveSlotSpin(bet, pool, this.rng);
+    this.bank.add(playerId, -bet);
+    if (res.win > 0) this.bank.add(playerId, res.win);
+    this.jackpots.set(machineId, res.poolAfter);
+    const user = this.store.getUser(playerId);
+    return { ok: true, spin: { machineId, reels: res.reels, bet, win: res.win, jackpot: res.jackpot, multiplier: res.multiplier }, player: { id: playerId, pseudo: user?.pseudo ?? 'Joueur', avatar: user?.avatar ?? 'fox' }, balance: this.bank.get(playerId), pool: res.poolAfter };
+  }
+}
+
+export { START_BALANCE, QUICK_MESSAGES, EMOTES, BOT_PROFILES };
