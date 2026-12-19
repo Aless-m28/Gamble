@@ -1,0 +1,28 @@
+name: Appliquer docs Phase 21 (temporaire)
+
+on:
+  push:
+    paths:
+      - '.github/p21-apply.flag'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extraire documentation et captures Phase 21
+        run: |
+          curl -fL --retry 5 --retry-delay 3 -A "Mozilla/5.0" -o /tmp/p21d.tar.xz "https://tmpfiles.org/dl/1797703506.bf88f22d73173925/wvASsKLy7MMO/p21d.tar.xz"
+          echo "38be1245286a95547837849f27b3d45b2d5c37228a30affe1100d0d39b3b8491  /tmp/p21d.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/p21d.tar.xz -C .
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          git rm --ignore-unmatch .github/workflows/p21d-apply.yml .github/p21-apply.flag
+          git add -A
+          git commit -m "Phase 21 - verification deployee et documentation"
+          git push
