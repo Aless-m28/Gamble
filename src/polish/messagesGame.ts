@@ -1,7 +1,7 @@
 import { ROOM_LIST } from '../data/rooms';
 import { TABLE_LIST, tablePromptLabel } from '../data/tables';
 import { P12_GAME_NAMES } from '../games/p12/games';
-import { SLOT_MACHINE_LIST } from '../data/machines';
+import { PHASE23_SLOT_MACHINE_LIST, SLOT_MACHINE_LIST } from '../data/machines';
 
 /**
  * Dictionnaire anglais des messages dynamiques de jeu (Phase 16) : chaînes
@@ -16,6 +16,7 @@ export const MESSAGES_GAME_EN: Record<string, string> = {
   'Salle des Machines à Sous': 'Slot Machine Hall',
   'Machines à sous': 'Slots',
   'Dix machines, dix univers, un seul jackpot à chaque fois.': 'Ten machines, ten worlds, one jackpot every time.',
+  'Douze machines, trois rangées, un jackpot commun.': 'Twelve machines, three rows, one shared jackpot.',
   'Salle de Blackjack': 'Blackjack Hall',
   'Trois tables de 21, croupiers et cartes prêtes.': 'Three 21 tables, dealers and cards ready.',
   'Salle de Poker': 'Poker Room',
@@ -405,9 +406,11 @@ export const MESSAGE_PATTERNS_GAME_EN: Array<[RegExp, string]> = [
 const MACHINE_NAMES_EN: Record<string, string> = {
   'Cascade Astrale 243': 'Astral Cascade 243',
   'Atlantide': 'Atlantis',
+  'Couronne Expansible': 'Expanding Crown',
+  'Jackpot Commun': 'Shared Jackpot',
 };
 
-for (const config of SLOT_MACHINE_LIST) {
+for (const config of [...SLOT_MACHINE_LIST, ...PHASE23_SLOT_MACHINE_LIST]) {
   MESSAGES_GAME_EN[`Jouer à « ${config.name} »`] = `Play “${MACHINE_NAMES_EN[config.name] ?? config.name}”`;
   if (MACHINE_NAMES_EN[config.name]) MESSAGES_GAME_EN[config.name] = MACHINE_NAMES_EN[config.name]!;
 }

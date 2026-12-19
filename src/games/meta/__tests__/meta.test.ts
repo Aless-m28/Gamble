@@ -402,13 +402,13 @@ describe('profil enrichi', () => {
   });
 });
 
-describe('phase bonus 9 : machines exclusives dans la salle des machines', () => {
-  it('les 3 machines bonus sont placées, jouables et dans les limites de la salle', () => {
-    expect(SLOT_ROOM_PLACEMENTS).toHaveLength(10);
-    expect(BONUS_SLOT_ROOM_PLACEMENTS.map((p) => p.id)).toEqual(['las-vegas-retro', 'wild-west', 'atlantis']);
-    expect(ALL_SLOT_ROOM_PLACEMENTS).toHaveLength(13);
+describe('phase 23 : salle des machines refondue (12 machines)', () => {
+  it('les 12 machines sont placées, jouables et dans les limites de la salle', () => {
+    expect(SLOT_ROOM_PLACEMENTS).toHaveLength(12);
+    expect(BONUS_SLOT_ROOM_PLACEMENTS).toHaveLength(0);
+    expect(ALL_SLOT_ROOM_PLACEMENTS).toHaveLength(12);
     const room = getRoom('slots');
-    for (const p of BONUS_SLOT_ROOM_PLACEMENTS) {
+    for (const p of ALL_SLOT_ROOM_PLACEMENTS) {
       expect(getSlotConfig(p.id), p.id).not.toBeNull();
       expect(p.position[0]).toBeGreaterThanOrEqual(room.bounds.minX + 0.8);
       expect(p.position[0]).toBeLessThanOrEqual(room.bounds.maxX - 0.8);
@@ -417,15 +417,18 @@ describe('phase bonus 9 : machines exclusives dans la salle des machines', () =>
     }
   });
 
-  it('aucun chevauchement entre les 13 machines', () => {
+  it('aucun chevauchement entre les 12 machines, 3 rangées de 4', () => {
     const all = ALL_SLOT_ROOM_PLACEMENTS;
-    expect(new Set(all.map((p) => p.id)).size).toBe(13);
+    expect(new Set(all.map((p) => p.id)).size).toBe(12);
+    for (const row of ['north', 'island', 'south'] as const) {
+      expect(all.filter((p) => p.row === row), row).toHaveLength(4);
+    }
     for (let i = 0; i < all.length; i++) {
       for (let j = i + 1; j < all.length; j++) {
         const a = all[i]!;
         const b = all[j]!;
         const d = Math.hypot(a.position[0] - b.position[0], a.position[1] - b.position[1]);
-        expect(d, `${a.id} vs ${b.id}`).toBeGreaterThan(1.45);
+        expect(d, `${a.id} vs ${b.id}`).toBeGreaterThan(2.2);
       }
     }
   });

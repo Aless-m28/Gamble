@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { GAME_INFO } from '../config/settings';
 import type { SpinOutcome } from '../slots/resolveSpin';
+import { ROOM_JACKPOT_KEY, sharedJackpot } from '../data/machines';
 import { useChallengesStore } from '../games/challengeStore';
 import {
   browserStorage,
@@ -89,11 +90,16 @@ export const useWallet = create<WalletState>((set, get) => ({
 
   applySpinStart: (machineId, bet, contribution) => {
     const state = get();
-    const pool = state.jackpots[machineId] ?? 0;
-    set({
-      balance: state.balance - bet,
-      jackpots: { ...state.jackpots, [machineId]: pool + contribution },
-    });
+    const roomPool = state.jackpots[ROOM_JACKPOT_KEY] ?? sharedJackpot.jackpot.seed;
+    const nextJackpots: Record<string, number> = { ...state.jackpots, [ROOM_JACKPOT_KEY]: roomPool + contribution };
+    if (machineId === sharedJackpot.id) {
+      // La machine « Jackpot Commun » alimente uniquement la cagnotte partagée.
+      nextJackpots[machineId] = state.jackpots[machineId] ?? sharedJackpot.jackpot.seed;
+    } else {
+      const pool = state.jackpots[machineId] ?? 0;
+      nextJackpots[machineId] = pool + contribution;
+    }
+    set({ balance: state.balance - bet, jackpots: nextJackpots });
     persist(get());
   },
 
@@ -115,11 +121,12 @@ export const useWallet = create<WalletState>((set, get) => ({
       balanceAfter,
     };
     const history = [entry, ...state.history].slice(0, HISTORY_LIMIT);
+    const poolKey = outcome.machineId === sharedJackpot.id ? ROOM_JACKPOT_KEY : outcome.machineId;
     set({
       balance: balanceAfter,
       totalWon: state.totalWon + outcome.totalWin,
       totalLost: state.totalLost + Math.max(0, outcome.bet - outcome.totalWin),
-      jackpots: { ...state.jackpots, [outcome.machineId]: outcome.jackpotPoolAfter },
+      jackpots: { ...state.jackpots, [poolKey]: outcome.jackpotPoolAfter },
       history,
     });
     persist(get());

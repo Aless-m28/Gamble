@@ -136,6 +136,13 @@ const ACH_RAW = [
   ['ach-league-first', 'Premier tour de piste', '🏁', 60, 100, 'played', 1],
   ['ach-league-300', 'Semaine dorée', '🌟', 120, 300, 'played', 1],
   ['ach-league-palier', 'Marche du podium', '🏅', 100, 250, 'played', 1],
+  // Phase 23 — salle des machines refondue, 4 nouvelles machines et jackpot commun.
+  ['ach-p23-slots-50', 'Habitué des rouleaux', '🎰', 80, 150, 'gamePlayed', 50, 'slots'],
+  ['ach-p23-slots-150', 'Roi de la salle des machines', '🎡', 140, 300, 'gamePlayed', 150, 'slots'],
+  ['ach-p23-slots-wins-10', 'Dix gains sur les rouleaux', '🍒', 70, 120, 'gameWins', 10, 'slots'],
+  ['ach-p23-slot-best-500', 'Gain royal sur les rouleaux', '💰', 90, 180, 'gameBestWin', 500, 'slots'],
+  ['ach-p23-jackpot-2', 'Double jackpot', '🏆', 120, 250, 'jackpots', 2],
+  ['ach-p23-jackpot-5', 'Légende du jackpot', '👑', 180, 500, 'jackpots', 5],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
@@ -226,6 +233,7 @@ function metricValue(prog, ach, user, now) {
     case 'level': return level;
     case 'gameWins': return s.games[ach.game]?.wins ?? 0;
     case 'gamePlayed': return s.games[ach.game]?.played ?? 0;
+    case 'gameBestWin': return s.games[ach.game]?.bestWin ?? 0;
     case 'astralPlays': return (s.games['astral-cascade']?.played ?? 0) + (s.games['astral-bonus']?.played ?? 0);
     case 'gamesSeen': return prog.gamesSeen.length;
     case 'maxBet': return s.maxBet;

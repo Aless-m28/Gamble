@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterAll, beforeAll } from 'vitest';
 import { useWallet } from '../walletStore';
 import { usePolish } from '../../polish/polishStore';
 import { useDemoLedger } from '../demoLedger';
@@ -11,6 +11,15 @@ import { emptyCrapsBets } from '../../games/craps';
 import { POKER_BOT_STACK } from '../../games/tableStore';
 import { SLOT_MACHINE_LIST } from '../../data/machines';
 import { useProfile } from '../../progression/profileStore';
+
+// Heure fixe à midi : les limites de table ne dépendent pas de l'heure réelle de lancement des tests.
+const FIXED_NOON = new Date(2026, 5, 15, 12, 0, 0).getTime();
+beforeAll(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(FIXED_NOON);
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 /**
  * Phase 16 — mode démo réellement débité : chaque jeu débite le solde démo

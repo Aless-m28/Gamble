@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterAll, beforeAll } from 'vitest';
 import { ACHIEVEMENTS } from '../../progression/catalog';
 import { useProfile } from '../../progression/profileStore';
 import { CAREER_CHAPTERS } from '../phase20/career';
@@ -9,6 +9,15 @@ import { rouletteBetNumbers } from '../roulette';
 import { emptyCrapsBets } from '../craps';
 import { legalActions } from '../poker';
 import { POKER_BOT_STACK, POKER_SNG_BUY_IN, useTableStore } from '../tableStore';
+
+// Heure fixe à midi : les limites de table ne dépendent pas de l'heure réelle de lancement des tests.
+const FIXED_NOON = new Date(2026, 5, 15, 12, 0, 0).getTime();
+beforeAll(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(FIXED_NOON);
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 function c(rank: Rank, suit: Card['suit'] = '♠'): Card {
   return { rank, suit };

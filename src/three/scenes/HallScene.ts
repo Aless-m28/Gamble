@@ -123,7 +123,7 @@ class HallAssemblerImpl implements HallAssembler {
       const group = new THREE.Group();
       group.name = `Room_${room.id}`;
       this.root.add(group);
-      const kit = new SceneKit({ ...this.shared, root: group, lightBudget: 2 });
+      const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' ? 3 : 2 });
       buildRoom(kit, room);
       for (const fn of kit.animations) this.roomAnimations.push({ roomId: room.id, fn });
       // Fusions : mobilier/décor statiques par matériau, puis parties statiques de chaque machine.

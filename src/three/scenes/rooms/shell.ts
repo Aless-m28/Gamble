@@ -9,7 +9,7 @@ import { roomArt } from './artDirection';
 /** Enseignes des portes (côté couloir). */
 export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   hall: { main: 'ROYALE CASINO', sub: 'HALL PRINCIPAL' },
-  slots: { main: 'MACHINES À SOUS', sub: '10 MACHINES · JACKPOTS' },
+  slots: { main: 'MACHINES À SOUS', sub: '12 MACHINES · JACKPOT COMMUN' },
   blackjack: { main: 'BLACKJACK', sub: 'SALLE DE BLACKJACK' },
   poker: { main: 'POKER', sub: 'TEXAS HOLD’EM' },
   roulette: { main: 'ROULETTE', sub: 'ROULETTE EUROPÉENNE' },

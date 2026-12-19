@@ -1,11 +1,36 @@
 import { formatChips } from '../../economy/walletStore';
 import { topMultiplier } from '../../slots/engine';
 import { theoreticalSlotRtp } from '../../slots/rtp';
-import type { SlotMachineConfig } from '../../slots/types';
+import type { SlotFeature, SlotMachineConfig } from '../../slots/types';
+import type { Lang } from '../../polish/polish';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import PaylineDiagram from '../widgets/PaylineDiagram';
 import SymbolIcon from '../widgets/SymbolIcon';
+
+/** Texte de la règle bonus de la machine (FR/EN). */
+function featureRuleText(feature: SlotFeature | undefined, symbolLabel: string, ratePercent: number, lang: Lang): string {
+  if (!feature) return '';
+  if (feature.kind === 'double-bonus') {
+    return L(
+      lang,
+      `2 symboles « ${symbolLabel} » ou plus dans la grille multiplient les gains de lignes par ${feature.bonusMultiplier}. 3 symboles ou plus ajoutent ${feature.tripleMultiplier} × la mise totale.`,
+      `2 or more “${symbolLabel}” symbols in the grid multiply line wins by ${feature.bonusMultiplier}. 3 or more add ${feature.tripleMultiplier} × the total bet.`,
+    );
+  }
+  if (feature.kind === 'expanding') {
+    return L(
+      lang,
+      `Une « ${symbolLabel} » sur la rangée centrale remplit toute sa colonne avant le calcul des lignes.`,
+      `A “${symbolLabel}” on the centre row fills its whole column before the lines are evaluated.`,
+    );
+  }
+  return L(
+    lang,
+    `La cagnotte commune de la salle est alimentée par les 12 machines (${ratePercent} % de chaque mise). Chaque tour donne une chance sur 5 000 de la remporter, indépendamment du résultat des rouleaux.`,
+    `The hall’s shared jackpot is fed by all 12 machines (${ratePercent}% of every bet). Every spin has a 1-in-5,000 chance to win it, regardless of the reel result.`,
+  );
+}
 
 interface PaytableModalProps {
   config: SlotMachineConfig;
@@ -13,7 +38,7 @@ interface PaytableModalProps {
   onClose: () => void;
 }
 
-/** Table de paiement consultable : gains par symbole, lignes et règle du jackpot. */
+/** Table de paiement consultable : gains, règles bonus, lignes et jackpot. */
 export default function PaytableModal({ config, activeLines, onClose }: PaytableModalProps) {
   const lang = usePolish((s) => s.lang);
   const symbols = [...config.symbols].sort((a, b) => topMultiplier(config, b.id) - topMultiplier(config, a.id));
@@ -21,6 +46,29 @@ export default function PaytableModal({ config, activeLines, onClose }: Paytable
   const jackpotSymbol = config.symbols.find((s) => s.id === config.jackpot.symbol);
   const jackpotLine = config.paylines.find((l) => l.id === 1);
   const jackpotSymbolLabel = jackpotSymbol ? msg(lang, jackpotSymbol.label) : '';
+  const feature = config.feature;
+  const isShared = feature?.kind === 'shared-jackpot';
+  const featureSymbolLabel =
+    feature && feature.kind !== 'shared-jackpot'
+      ? msg(lang, config.symbols.find((s) => s.id === feature.symbol)?.label ?? feature.symbol)
+      : '';
+  const jackpotCount = config.reels;
+  const rtp = config.rtp;
+  const theoretical = rtp === undefined ? theoreticalSlotRtp(config, activeLines) : null;
+  const rtpText =
+    rtp !== undefined
+      ? L(
+          lang,
+          `RTP affiché : ${(rtp * 100).toFixed(1).replace('.', ',')} % (lignes et règles bonus, hors jackpot progressif).`,
+          `Displayed RTP: ${(rtp * 100).toFixed(1)}% (lines and bonus rules, excluding the progressive jackpot).`,
+        )
+      : theoretical
+        ? L(
+            lang,
+            `RTP théorique : lignes ${(theoretical.lines * 100).toFixed(1)} % · jackpot ${(theoretical.jackpot * 100).toFixed(1)} % · total ${(theoretical.total * 100).toFixed(1)} % (mise par défaut, jackpot de départ).`,
+            `Theoretical RTP: lines ${(theoretical.lines * 100).toFixed(1)}% · jackpot ${(theoretical.jackpot * 100).toFixed(1)}% · total ${(theoretical.total * 100).toFixed(1)}% (default bet, seeded jackpot).`,
+          )
+        : '';
 
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="paytable-title">
@@ -71,6 +119,13 @@ export default function PaytableModal({ config, activeLines, onClose }: Paytable
           </div>
         </section>
 
+        {feature && (
+          <section className="slot-lines">
+            <h3 className="slot-modal__heading">{L(lang, 'Règle bonus', 'Bonus rule')}</h3>
+            <p className="slot-modal__hint">{featureRuleText(feature, featureSymbolLabel, ratePercent, lang)}</p>
+          </section>
+        )}
+
         <section className="slot-lines">
           <h3 className="slot-modal__heading">{L(lang, 'Lignes de paiement', 'Paylines')}</h3>
           <p className="slot-modal__hint">
@@ -98,10 +153,12 @@ export default function PaytableModal({ config, activeLines, onClose }: Paytable
           </div>
         </section>
 
-        <p className="table-rules__rtp">{L(lang, `RTP théorique : lignes ${(theoreticalSlotRtp(config, activeLines).lines * 100).toFixed(1)} % · jackpot ${(theoreticalSlotRtp(config, activeLines).jackpot * 100).toFixed(1)} % · total ${(theoreticalSlotRtp(config, activeLines).total * 100).toFixed(1)} % (mise par défaut, jackpot de départ).`, `Theoretical RTP: lines ${(theoreticalSlotRtp(config, activeLines).lines * 100).toFixed(1)}% · jackpot ${(theoreticalSlotRtp(config, activeLines).jackpot * 100).toFixed(1)}% · total ${(theoreticalSlotRtp(config, activeLines).total * 100).toFixed(1)}% (default bet, seeded jackpot).`)}</p>
+        {rtpText && <p className="table-rules__rtp">{rtpText}</p>}
 
         <section className="slot-jackpot-rule">
-          <h3 className="slot-modal__heading">{L(lang, 'Jackpot progressif', 'Progressive jackpot')}</h3>
+          <h3 className="slot-modal__heading">
+            {isShared ? L(lang, 'Jackpot progressif commun', 'Shared progressive jackpot') : L(lang, 'Jackpot progressif', 'Progressive jackpot')}
+          </h3>
           <p className="slot-modal__hint">
             <strong>
               {L(
@@ -110,28 +167,43 @@ export default function PaytableModal({ config, activeLines, onClose }: Paytable
                 `${ratePercent}% of every total bet`,
               )}
             </strong>{' '}
-            {L(
-              lang,
-              ` alimente la cagnotte de cette machine. Elle monte à chaque tour et repart à ${formatChips(config.jackpot.seed)} Royal Chips après un jackpot.`,
-              ` feeds this machine’s jackpot. It grows with every spin and resets to ${formatChips(config.jackpot.seed)} Royal Chips after a jackpot.`,
-            )}
+            {isShared
+              ? L(
+                  lang,
+                  ` alimente la cagnotte commune de la salle, visible sur les écrans muraux. Graine ${formatChips(config.jackpot.seed)} Royal Chips. Chaque tour de cette machine a une chance sur 5 000 de la remporter, puis elle repart à ${formatChips(config.jackpot.seed)} Royal Chips.`,
+                  ` feeds the hall’s shared jackpot, shown on the wall screens. Seed: ${formatChips(config.jackpot.seed)} Royal Chips. Each spin on this machine has a 1-in-5,000 chance to win it, then it resets to ${formatChips(config.jackpot.seed)} Royal Chips.`,
+                )
+              : L(
+                  lang,
+                  ` alimente la cagnotte de cette machine. Elle monte à chaque tour et repart à ${formatChips(config.jackpot.seed)} Royal Chips après un jackpot.`,
+                  ` feeds this machine’s jackpot. It grows with every spin and resets to ${formatChips(config.jackpot.seed)} Royal Chips after a jackpot.`,
+                )}
           </p>
           <div className="jackpot-rule__combo">
-            {jackpotSymbol && (
+            {jackpotSymbol && !isShared && (
               <>
-                <span className="paytable-row__icon" style={{ color: jackpotSymbol.glow }}>
-                  <SymbolIcon art={jackpotSymbol.art} title={jackpotSymbolLabel} />
-                </span>
-                <SymbolIcon art={jackpotSymbol.art} className="jackpot-rule__icon" />
-                <SymbolIcon art={jackpotSymbol.art} className="jackpot-rule__icon" />
+                {Array.from({ length: jackpotCount }).map((_, i) => (
+                  <SymbolIcon key={i} art={jackpotSymbol.art} className="jackpot-rule__icon" />
+                ))}
               </>
             )}
+            {jackpotSymbol && isShared && (
+              <span className="paytable-row__icon" style={{ color: jackpotSymbol.glow }}>
+                <SymbolIcon art={jackpotSymbol.art} title={jackpotSymbolLabel} />
+              </span>
+            )}
             <span className="jackpot-rule__text">
-              {L(
-                lang,
-                `= trois « ${jackpotSymbolLabel} » alignés sur la ligne ${jackpotLine ? `« ${msg(lang, jackpotLine.name)} »` : 'centrale'} : vous remportez toute la cagnotte, en plus du gain de la ligne.`,
-                `= three “${jackpotSymbolLabel}” symbols lined up on the ${jackpotLine ? `“${msg(lang, jackpotLine.name)}”` : 'centre'} line: you win the whole jackpot on top of the line payout.`,
-              )}
+              {isShared
+                ? L(
+                    lang,
+                    'Déclenchement aléatoire à chaque tour : la cagnotte commune tombe sans combinaison à aligner.',
+                    'Random trigger on every spin: the shared jackpot drops with no combination to line up.',
+                  )
+                : L(
+                    lang,
+                    `= ${jackpotCount === 5 ? 'cinq' : 'trois'} « ${jackpotSymbolLabel} » alignés sur la ligne ${jackpotLine ? `« ${msg(lang, jackpotLine.name)} »` : 'centrale'} : vous remportez toute la cagnotte, en plus du gain de la ligne.`,
+                    `= ${jackpotCount === 5 ? 'five' : 'three'} “${jackpotSymbolLabel}” symbols lined up on the ${jackpotLine ? `“${msg(lang, jackpotLine.name)}”` : 'centre'} line: you win the whole jackpot on top of the line payout.`,
+                  )}
             </span>
           </div>
           <p className="modal__note slot-modal__note">

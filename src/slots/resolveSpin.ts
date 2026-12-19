@@ -28,7 +28,13 @@ export interface SpinOutcome {
   jackpotContribution: number;
   /** Cagnotte versée au joueur si le jackpot tombe, sinon 0. */
   jackpotAmount: number;
-  /** Gain total crédité au joueur (lignes + jackpot). */
+  /** Gain de la règle bonus (double bonus, symboles expansibles), hors lignes et jackpot. */
+  featureWin: number;
+  /** La règle bonus s'est déclenchée sur ce tour. */
+  featureTriggered: boolean;
+  /** Rouleaux dont le symbole expansible a rempli la colonne. */
+  expandedReels?: number[];
+  /** Gain total crédité au joueur (lignes + bonus + jackpot). */
   totalWin: number;
   jackpotPoolBefore: number;
   /** Cagnotte après le tour (part versée incluse, ou valeur de départ si jackpot). */
@@ -53,11 +59,48 @@ export function resolveSpin(request: SpinRequest): SpinResolution {
   const bet = betCost(betPerLine, activeLines);
   const stops = drawStops(config, rng);
   const grid = buildGrid(config, stops);
-  const { lineWins, total: lineWinTotal } = evaluateLines(config, grid, betPerLine, activeLines);
+
+  // Phase 23 — symboles expansibles : si le symbole apparaît sur la rangée
+  // centrale d'un rouleau, il remplit toute la colonne avant le calcul des lignes.
+  const feature = config.feature;
+  let expandedReels: number[] | undefined;
+  let featureWin = 0;
+  let featureTriggered = false;
+  if (feature?.kind === 'expanding') {
+    const expanded: number[] = [];
+    for (let reel = 0; reel < grid.length; reel++) {
+      if (grid[reel]?.[1] === feature.symbol) {
+        grid[reel] = [feature.symbol, feature.symbol, feature.symbol];
+        expanded.push(reel);
+      }
+    }
+    if (expanded.length > 0) {
+      expandedReels = expanded;
+      featureTriggered = true;
+    }
+  }
+
+  const evaluated = evaluateLines(config, grid, betPerLine, activeLines);
+  const lineWins = evaluated.lineWins;
+  let lineWinTotal = evaluated.total;
+
+  // Phase 23 — double bonus : 2 symboles bonus ou plus doublent les gains de
+  // lignes ; 3 symboles ou plus ajoutent un bonus fixe de la mise totale.
+  if (feature?.kind === 'double-bonus') {
+    let bonusCount = 0;
+    for (const reel of grid) for (const s of reel) if (s === feature.symbol) bonusCount += 1;
+    if (bonusCount >= 2) {
+      featureTriggered = true;
+      featureWin += lineWinTotal * (feature.bonusMultiplier - 1);
+      if (bonusCount >= 3) featureWin += feature.tripleMultiplier * bet;
+      lineWinTotal *= feature.bonusMultiplier;
+    }
+  }
 
   const contribution = jackpotContribution(bet, config.jackpot);
   const poolAfterContribution = growJackpot(jackpotPool, contribution);
-  const jackpotHit = hasJackpotCombo(config, grid);
+  // Jackpot commun : déclenchement aléatoire honnête (probabilité fixe par tour).
+  const jackpotHit = feature?.kind === 'shared-jackpot' ? rng() < feature.chance : hasJackpotCombo(config, grid);
   const jackpot = settleJackpot(poolAfterContribution, jackpotHit, config.jackpot);
 
   return {
@@ -71,10 +114,13 @@ export function resolveSpin(request: SpinRequest): SpinResolution {
       activeLines,
       lineWins,
       lineWinTotal,
+      featureWin,
+      featureTriggered,
+      expandedReels,
       jackpotHit,
       jackpotContribution: contribution,
       jackpotAmount: jackpot.amount,
-      totalWin: lineWinTotal + jackpot.amount,
+      totalWin: lineWinTotal + featureWin + jackpot.amount,
       jackpotPoolBefore: jackpotPool,
       jackpotPoolAfter: jackpot.poolAfter,
     },
@@ -93,7 +139,7 @@ export function winningCells(outcome: SpinOutcome): Map<string, number[]> {
     }
   }
   if (outcome.jackpotHit) {
-    for (let reel = 0; reel < 3; reel++) {
+    for (let reel = 0; reel < outcome.grid.length; reel++) {
       const key = `${reel}-1`;
       const list = cells.get(key) ?? [];
       if (!list.includes(0)) list.push(0);

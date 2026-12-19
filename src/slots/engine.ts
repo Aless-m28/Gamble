@@ -1,6 +1,5 @@
 import { randomInt, type Rng } from './rng';
 import {
-  SLOT_REELS,
   type LineWin,
   type PaytableEntry,
   type SlotGrid,
@@ -11,7 +10,7 @@ import {
 /** Erreurs possibles d'une demande de tour (utilisables telles quelles côté serveur). */
 export type SpinError = 'invalid-config' | 'invalid-bet' | 'invalid-lines' | 'insufficient-funds' | 'invalid-jackpot';
 
-export type ReelStops = [number, number, number];
+export type ReelStops = number[];
 
 /**
  * Vérifie qu'une configuration de machine est cohérente.
@@ -19,11 +18,11 @@ export type ReelStops = [number, number, number];
  */
 export function validateConfig(config: SlotMachineConfig): string | null {
   if (!config || typeof config !== 'object') return 'configuration absente';
-  if (config.reels !== SLOT_REELS || config.rows !== 3) return 'la machine doit avoir 3 rouleaux et 3 rangées';
+  if ((config.reels !== 3 && config.reels !== 5) || config.rows !== 3) return 'la machine doit avoir 3 ou 5 rouleaux et 3 rangées';
   if (config.symbols.length < 3) return 'au moins 3 symboles sont requis';
   const symbolIds = new Set(config.symbols.map((s) => s.id));
   if (symbolIds.size !== config.symbols.length) return 'identifiants de symboles en double';
-  if (config.strips.length !== SLOT_REELS) return 'il faut exactement 3 bandes de rouleaux';
+  if (config.strips.length !== config.reels) return `il faut exactement ${config.reels} bandes de rouleaux`;
   const length = config.strips[0]?.length ?? 0;
   if (length < 3) return 'une bande de rouleau doit contenir au moins 3 symboles';
   for (const strip of config.strips) {
@@ -41,7 +40,7 @@ export function validateConfig(config: SlotMachineConfig): string | null {
   const lineIds = new Set(config.paylines.map((l) => l.id));
   if (lineIds.size !== config.paylines.length) return 'identifiants de lignes en double';
   for (const line of config.paylines) {
-    if (line.rows.length !== SLOT_REELS) return `ligne ${line.id} invalide`;
+    if (line.rows.length !== config.reels) return `ligne ${line.id} invalide`;
     for (const row of line.rows) {
       if (!Number.isInteger(row) || row < 0 || row > 2) return `ligne ${line.id} hors grille`;
     }
@@ -49,7 +48,7 @@ export function validateConfig(config: SlotMachineConfig): string | null {
   if (config.paytable.length === 0) return 'table de paiement vide';
   for (const entry of config.paytable) {
     if (!symbolIds.has(entry.symbol)) return `paiement pour un symbole inconnu : ${entry.symbol}`;
-    if (entry.count !== 2 && entry.count !== 3) return 'un paiement porte sur 2 ou 3 symboles';
+    if (!Number.isInteger(entry.count) || entry.count < 2 || entry.count > config.reels) return 'paiement sur un nombre de symboles invalide';
     if (!Number.isFinite(entry.multiplier) || entry.multiplier <= 0) return 'multiplicateur de paiement invalide';
   }
   if (!config.betSteps.includes(config.defaultBetPerLine)) return 'mise par défaut absente des mises proposées';
@@ -57,6 +56,9 @@ export function validateConfig(config: SlotMachineConfig): string | null {
   const jp = config.jackpot;
   if (!symbolIds.has(jp.symbol)) return 'symbole de jackpot inconnu';
   if (!Number.isInteger(jp.row) || jp.row < 0 || jp.row > 2) return 'rangée de jackpot invalide';
+  if (config.feature?.kind === 'double-bonus' && !symbolIds.has(config.feature.symbol)) return 'symbole bonus inconnu';
+  if (config.feature?.kind === 'expanding' && !symbolIds.has(config.feature.symbol)) return 'symbole expansible inconnu';
+  if (config.feature?.kind === 'shared-jackpot' && !(config.feature.chance > 0 && config.feature.chance <= 1)) return 'chance de jackpot invalide';
   if (!(jp.contributionRate > 0 && jp.contributionRate < 1)) return 'taux de jackpot invalide';
   if (!Number.isFinite(jp.seed) || jp.seed < 0) return 'cagnotte initiale invalide';
   return null;
@@ -86,8 +88,7 @@ export function betCost(betPerLine: number, activeLines: number): number {
 /** Choisit une position d'arrêt au hasard sur chaque bande. */
 export function drawStops(config: SlotMachineConfig, rng: Rng): ReelStops {
   const strips = config.strips;
-  const lengthOf = (index: number): number => (strips[index] as readonly string[]).length;
-  return [randomInt(rng, lengthOf(0)), randomInt(rng, lengthOf(1)), randomInt(rng, lengthOf(2))];
+  return strips.map((strip) => randomInt(rng, strip.length));
 }
 
 /**
@@ -112,7 +113,7 @@ export function buildGrid(config: SlotMachineConfig, stops: ReelStops): SlotGrid
 function findEntry(
   paytable: readonly PaytableEntry[],
   symbol: SlotSymbolId,
-  count: 2 | 3,
+  count: number,
 ): PaytableEntry | undefined {
   return paytable.find((entry) => entry.symbol === symbol && entry.count === count);
 }
@@ -130,24 +131,34 @@ export function evaluateLines(
   const lineWins: LineWin[] = [];
   const active = config.paylines.slice(0, activeLines);
   for (const line of active) {
-    const s0 = grid[0]?.[line.rows[0]];
-    const s1 = grid[1]?.[line.rows[1]];
-    const s2 = grid[2]?.[line.rows[2]];
-    if (s0 === undefined || s1 === undefined || s2 === undefined) continue;
-    let count: 0 | 2 | 3 = 0;
-    if (s0 === s1 && s1 === s2) count = 3;
-    else if (s0 === s1) count = 2;
-    if (count === 0) continue;
-    const entry = findEntry(config.paytable, s0, count);
+    const symbols = line.rows.map((row, reel) => grid[reel]?.[row]);
+    const s0 = symbols[0];
+    if (s0 === undefined || symbols.some((s) => s === undefined)) continue;
+    let matched = 1;
+    while (matched < symbols.length && symbols[matched] === s0) matched += 1;
+    if (matched < 2) continue;
+    let entry: PaytableEntry | undefined;
+    let count: 2 | 3 | 4 | 5 = 2;
+    if (config.reels === 3) {
+      // Comportement historique des machines 3×3 : paiement exact sur 2 ou 3.
+      count = matched >= 3 ? 3 : 2;
+      entry = findEntry(config.paytable, s0, count);
+    } else {
+      // 5 rouleaux : on paie le plus grand nombre de symboles prévu par la table.
+      const candidates = config.paytable
+        .filter((e) => e.symbol === s0 && e.count >= 2 && e.count <= matched)
+        .sort((a, b) => b.count - a.count);
+      entry = candidates[0];
+      if (entry) count = entry.count;
+    }
     if (!entry) continue;
-    const cells: LineWin['cells'] = [{ reel: 0, row: line.rows[0] }];
-    if (count >= 2) cells.push({ reel: 1, row: line.rows[1] });
-    if (count === 3) cells.push({ reel: 2, row: line.rows[2] });
+    const cells: LineWin['cells'] = [];
+    for (let i = 0; i < count; i++) cells.push({ reel: i, row: line.rows[i] as number });
     lineWins.push({
       lineId: line.id,
       lineName: line.name,
       symbol: s0,
-      count,
+      count: entry.count as LineWin['count'],
       multiplier: entry.multiplier,
       amount: entry.multiplier * betPerLine,
       cells,
@@ -160,7 +171,7 @@ export function evaluateLines(
 /** Vrai si la combinaison de jackpot est alignée sur la rangée prévue. */
 export function hasJackpotCombo(config: SlotMachineConfig, grid: SlotGrid): boolean {
   const { symbol, row } = config.jackpot;
-  for (let reel = 0; reel < SLOT_REELS; reel++) {
+  for (let reel = 0; reel < config.reels; reel++) {
     if (grid[reel]?.[row] !== symbol) return false;
   }
   return true;

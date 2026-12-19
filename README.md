@@ -2,7 +2,15 @@
 
 Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie virtuelle uniquement** : les Royal Chips sont offerts et n’ont aucune valeur réelle. Aucun dépôt, aucun retrait, aucun paiement.
 
-**Version : Phase 22 — Direction artistique minimaliste : une palette et une brume légère par salle (13 salles), décor épuré, lumière conique, HUD discret qui s'efface, transitions douces et sons d'interface adoucis ; jusqu'à −47 % de triangles et −26 % de draw calls sur l'ensemble des salles (monnaie virtuelle uniquement).**
+**Version : Phase 23 — La salle des machines refondue : 12 machines en 3 rangées aérées, une seule famille de meubles (marbre noir, laiton, verre fumé, 3 accents), 115 draw calls et 8 226 triangles (contre 600 et 500 356), 4 nouvelles machines à RTP affiché et testé sur 100 000 tours, jackpot progressif commun aux 12 machines, 6 nouveaux succès FR/EN et interface épurée (monnaie virtuelle uniquement).**
+
+## Phase 23 — La salle des machines, refondue et magnifique (résumé)
+
+- **Salle des machines** : 12 machines en 3 rangées de 4, une seule famille de meubles (marbre noir, laiton, verre fumé, 3 variantes d'accent), géométries fusionnées et instanciées, écrans en textures canvas, un tapis continu, 3 suspensions douces, aucun petit objet, 4 sièges de bar, croupier-technicien animé, 2 écrans muraux de jackpot et son d'ambiance discret. **Avant / après : 600 → 115 draw calls (−80,8 %) et 500 356 → 8 226 triangles (−98,4 %)** (budget < 150 / < 150 000).
+- **4 nouvelles machines** : **Royal Five** (5×3, 10 lignes, RTP affiché 95,0 %), **Double Bonus** (2 bonus doublent les lignes, 3 bonus = +7× la mise, 93,0 %), **Couronne Expansible** (colonne remplie par une couronne centrale, 95,0 %) et **Jackpot Commun** (cagnotte commune aux 12 machines, graine 5 000 RC, 2 % des mises, 1 chance sur 5 000 par tour, 94,0 %). RTP vérifiés par simulation de **100 000 tours par machine**.
+- **Interface** : panneau épuré, grosses valeurs, bouton Tour unique lisible, gain affiché dans la scène (écran de la machine, canvas 58 px) au lieu d'une bannière lourde ; tableau des gains avec RTP, règle bonus et jackpot commun.
+- **Progression** : **6 nouveaux succès** liés aux machines et au jackpot, miroir serveur, traductions FR/EN, compatibilité des anciennes sauvegardes (nouvelles cagnottes complétées par défaut).
+- **Tests** : budget visuel mis à jour, **499 tests front / 45 fichiers** et **75 tests serveur** verts, `tsc`, `eslint`, `vite build` verts. Détails : [docs/PHASE23.md](docs/PHASE23.md).
 
 ## Phase 22 — Direction artistique minimaliste (résumé)
 
@@ -92,7 +100,18 @@ Toutes exposées dans la salle des machines et **réellement jouables** avec le 
 | Pirate Gold | ambre | 7 000 |
 | Mythic Legends | pourpre | 15 000 |
 
-Les configurations sont séparées dans `src/data/machines/` (1 fichier par machine) ; les emplacements dans `src/data/machines/placements.ts`.
+**Phase 23** : la salle expose désormais **12 machines** en 3 rangées de 4 — 8 historiques (`classic-slots`, `golden-fortune`, `lucky-seven`, `royal-diamonds`, `neon-nights`, `cosmic-jackpot`, `pirate-gold`, `las-vegas-retro`) et les 4 nouvelles :
+
+| Nouvelle machine | Règles | RTP affiché | RTP mesuré (100 000 tours) |
+| --- | --- | ---: | ---: |
+| Royal Five | 5 rouleaux × 3 rangées, 10 lignes | 95,0 % | 94,99 % |
+| Double Bonus | 2 bonus = lignes ×2 ; 3 bonus = +7× la mise | 93,0 % | 92,79 % |
+| Couronne Expansible | couronne centrale = colonne entière | 95,0 % | 95,04 % |
+| Jackpot Commun | cagnotte commune (graine 5 000, 1/5 000 par tour) | 94,0 % | 94,31 % |
+
+Les 3 machines bonus historiques (`wild-west`, `atlantis`, `las-vegas-retro`) restent jouables via leur configuration ; `las-vegas-retro` est dans la salle. Le jackpot commun (`room-jackpot`) est alimenté par les 12 machines et affiché sur les écrans muraux.
+
+Les configurations sont séparées dans `src/data/machines/` (`phase23.ts` pour les 4 nouvelles) ; les emplacements dans `src/data/machines/placements.ts`.
 
 ## Jeux de table (Phase 4a)
 
@@ -169,7 +188,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 npm test
 ```
 
-Les tests (**485 tests front répartis en 43 fichiers + 75 tests serveur** après la Phase 21, dont 15 tests `phase21.test.ts` : baccara 6 jeux sur 100 000 donnes et RTP, craps sur 100 000 mains et RTP, carrière saison 2 et compatibilité 1–10, Ligue hebdomadaire et paliers, 9 succès) couvrent : l’audio (réglages, bus, ambiances, mute), les VFX (plafonds, recyclage), puis : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
+Les tests (**499 tests front répartis en 45 fichiers + 75 tests serveur** après la Phase 23, dont 15 tests `phase21.test.ts` : baccara 6 jeux sur 100 000 donnes et RTP, craps sur 100 000 mains et RTP, carrière saison 2 et compatibilité 1–10, Ligue hebdomadaire et paliers, 9 succès) couvrent : l’audio (réglages, bus, ambiances, mute), les VFX (plafonds, recyclage), puis : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
 
 ## Économie Royal Chips
 
@@ -439,7 +458,7 @@ Nouveau contenu autour du **Salon Astral** et de la **Taverne du Pirate** : deux
   - Blackjack 6 jeux, stratégie simple des tests : **≈ 97,1 %** ; blackjack naturel joueur **≈ 4,75 %** ; blackjack croupier **≈ 4,75 %** ; Double Exposure : **≈ 92,2 %**.
   - Baccarat Banque : Joueur **98,96 %**, Banque **98,95 %** (commission 5 %), Égalité **83,9 %** ; fréquences Joueur/Banque/Égalité 44,75 % / 45,69 % / 9,56 %.
   - Craps Pass Line : **98,59 %** ; Guerre de cartes : **99,97 %** (bataille) et **99,34 %** (égalité simple).
-  - Machines à sous (13 machines, RTP théorique exact lignes + jackpot de départ, affiché dans la table de paiement) : **91,5 % à 95,7 %** ; RTP simulé sur 100 000 tours concordant à ±3 points.
+  - Machines à sous : 13 machines historiques (RTP théorique exact lignes + jackpot de départ, **91,5 % à 95,7 %**) + 4 nouvelles machines Phase 23 (RTP affiché 93,0 % à 95,0 %, mesuré sur 100 000 tours à ±0,4 point).
   - Video poker Jacks or Better 9/6, stratégie de base : **≈ 96,8 %** (99,54 % avec la stratégie optimale).
   - Cascade Astrale 243 : **≈ 94,5 %** (cascades et multiplicateurs ×1 à ×8 inclus) ; Tour de bonus Astral : **≈ 94,8 %** (relances gratuites incluses).
   - Dé du Kraken : Tentacule **97,2 %**, Kraken **97,2 %**, Tempête **92,6 %**, Trésor **97,2 %** (vérifiés contre l’énumération exacte des 216 lancers).

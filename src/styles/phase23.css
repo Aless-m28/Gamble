@@ -1,0 +1,147 @@
+/* ============================================================
+   Phase 23 — interface épurée des machines à sous
+   Panneau discret, grosses valeurs, bouton tour unique lisible.
+   Le gain s'affiche dans la scène (écran de la machine).
+   ============================================================ */
+
+.slot {
+  background: linear-gradient(
+    180deg,
+    rgba(4, 4, 8, 0.62) 0%,
+    rgba(4, 4, 8, 0) 22%,
+    rgba(4, 4, 8, 0) 66%,
+    rgba(4, 4, 8, 0.72) 100%
+  );
+}
+
+.slot__top {
+  align-items: center;
+}
+
+.slot__tagline {
+  margin: 0.3rem 0 0;
+  max-width: 34ch;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--muted);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+
+.slot__jackpot {
+  padding: 0.5rem 1.7rem 0.55rem;
+  border-radius: 14px;
+  background: linear-gradient(170deg, rgba(20, 16, 10, 0.82), rgba(8, 7, 6, 0.9));
+  box-shadow: 0 0 20px rgba(247, 220, 138, 0.16), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.slot__jackpot-label {
+  color: var(--slot-glow, var(--gold));
+}
+
+.slot__jackpot-value {
+  font-size: clamp(1.7rem, 4.4vw, 2.5rem);
+}
+
+/* Ligne de résultat unique et discrète : le détail est sur l'écran de la machine. */
+.slot__last {
+  align-self: center;
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--cream);
+  background: rgba(6, 6, 10, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  animation: slot-last-in 0.25s ease both;
+}
+
+.slot__last.is-win {
+  color: #ffe6a8;
+  border-color: rgba(247, 220, 138, 0.32);
+}
+
+.slot__last.is-jackpot {
+  color: #fff3cd;
+  border-color: rgba(247, 220, 138, 0.7);
+  box-shadow: 0 0 18px rgba(247, 220, 138, 0.3);
+}
+
+@keyframes slot-last-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Pupitre : plus aéré, valeurs plus grandes, un seul bouton de tour. */
+.slot-controls {
+  gap: 1rem;
+}
+
+.slot-controls__bets {
+  gap: 0.9rem;
+}
+
+.slot-controls__lines {
+  gap: 0.55rem;
+}
+
+.slot-controls__diagram {
+  width: auto;
+  max-height: 52px;
+}
+
+.slot-controls__side {
+  gap: 0.45rem;
+}
+
+.spin-btn {
+  min-width: 190px;
+  min-height: 74px;
+  padding: 0.7rem 1.6rem;
+  border-radius: 999px;
+}
+
+.spin-btn__label {
+  font-size: 1.2rem;
+  letter-spacing: 0.1em;
+}
+
+.spin-btn__cost {
+  font-size: 0.76rem;
+}
+
+.slot-controls__total strong {
+  font-size: 0.95rem;
+}
+
+/* Schémas 5 rouleaux plus lisibles dans la modale. */
+.lines-grid__diagram {
+  max-width: 100%;
+}
+
+.slot-modal .lines-grid {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+
+@media (max-width: 720px) {
+  .slot__tagline {
+    display: none;
+  }
+
+  .slot__last {
+    font-size: 0.74rem;
+  }
+
+  .spin-btn {
+    min-width: 150px;
+    min-height: 64px;
+  }
+}

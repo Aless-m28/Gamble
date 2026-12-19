@@ -93,7 +93,7 @@ export const ROOM_LIST: readonly RoomDef[] = [
     id: 'slots',
     name: 'Salle des Machines à Sous',
     shortName: 'Machines à sous',
-    tagline: 'Dix machines, dix univers, un seul jackpot à chaque fois.',
+    tagline: 'Douze machines, trois rangées, un jackpot commun.',
     accent: '#ff3d6e',
     bounds: { minX: -40, maxX: -20, minZ: -27, maxZ: -3 },
     door: { x: -30, width: 4, side: 'north' },

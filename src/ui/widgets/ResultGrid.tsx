@@ -13,7 +13,7 @@ interface ResultGridProps {
 }
 
 /**
- * Grille 3×3 du dernier tour : symboles et lignes gagnantes mises en évidence.
+ * Grille du dernier tour (3 ou 5 rouleaux) : symboles et cellules gagnantes.
  * Les colonnes sont les rouleaux, les rangées vont du haut vers le bas.
  */
 export default function ResultGrid({ config, outcome, showWins }: ResultGridProps) {
@@ -21,11 +21,17 @@ export default function ResultGrid({ config, outcome, showWins }: ResultGridProp
   const wins = showWins ? winningCells(outcome) : new Map<string, number[]>();
   const artOf = (symbolId: string) => config.symbols.find((s) => s.id === symbolId)?.art ?? 'star';
   const colorOf = (symbolId: string) => config.symbols.find((s) => s.id === symbolId)?.color ?? '#f4eee2';
+  const columns = outcome.grid.length || config.reels;
+  const rows = outcome.grid[0]?.length ?? 3;
 
   return (
-    <div className="result-grid" aria-label={L(lang, 'Dernier résultat des rouleaux', 'Last reel result')}>
-      {[0, 1, 2].map((row) =>
-        [0, 1, 2].map((reel) => {
+    <div
+      className="result-grid"
+      style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
+      aria-label={L(lang, 'Dernier résultat des rouleaux', 'Last reel result')}
+    >
+      {Array.from({ length: rows }).map((_, row) =>
+        Array.from({ length: columns }).map((__, reel) => {
           const symbol = outcome.grid[reel]?.[row] ?? '';
           const win = wins.get(`${reel}-${row}`);
           const isWin = Boolean(win && win.length > 0);

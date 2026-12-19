@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterAll, beforeAll } from 'vitest';
 import { createRng } from '../../../slots/rng';
 import { useWallet } from '../../../economy/walletStore';
 import { useSessionStore } from '../../../economy/session';
@@ -46,6 +46,15 @@ import {
 } from '../league';
 import { getLeagueSnapshot, resetLeagueSnapshot, setLeagueSnapshot } from '../leagueSnapshot';
 import { useLeagueStore } from '../leagueStore';
+
+// Heure fixe à midi : les limites de table ne dépendent pas de l'heure réelle de lancement des tests.
+const FIXED_NOON = new Date(2026, 5, 15, 12, 0, 0).getTime();
+beforeAll(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(FIXED_NOON);
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 const N = 100_000;
 

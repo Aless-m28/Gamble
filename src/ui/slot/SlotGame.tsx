@@ -2,68 +2,30 @@ import { useBankBalance } from '../../economy/bank';
 import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { audio } from '../../audio';
-import { getSlotConfig } from '../../data/machines';
+import { getSlotConfig, ROOM_JACKPOT_KEY, sharedJackpot } from '../../data/machines';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { getCurrentGame } from '../../game/engineBridge';
 import { useSlotStore } from '../../slots/slotStore';
-import type { SpinOutcome } from '../../slots/resolveSpin';
-import type { SlotMachineConfig } from '../../slots/types';
+import { theoreticalSlotRtp } from '../../slots/rtp';
 import { downloadObjectAsGLB } from '../../three/utils/glbExport';
-import { L, msg, type Lang } from '../../polish/polish';
+import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import ResultGrid from '../widgets/ResultGrid';
 import HistoryModal from './HistoryModal';
 import PaytableModal from './PaytableModal';
 import SlotControls from './SlotControls';
 
 type ExportState = 'idle' | 'working' | 'done' | 'error';
 
-interface WinBannerProps {
-  outcome: SpinOutcome | null;
-  lang: Lang;
-}
-
-function WinBanner({ outcome, lang }: WinBannerProps) {
-  if (!outcome) return null;
-  const linesCount = outcome.lineWins.length;
-  if (outcome.jackpotHit) {
-    return (
-      <div className="slot__banner is-jackpot" role="status" aria-live="polite">
-        <p className="slot__banner-title">{L(lang, 'Jackpot !', 'Jackpot!')}</p>
-        <p className="slot__banner-amount">+{formatChips(outcome.jackpotAmount)}</p>
-        <p className="slot__banner-sub">
-          {L(lang, 'Cagnotte remportée', 'Jackpot won')}
-          {outcome.lineWinTotal > 0
-            ? L(lang, ` · +${formatChips(outcome.lineWinTotal)} de lignes`, ` · +${formatChips(outcome.lineWinTotal)} from lines`)
-            : ''}
-        </p>
-      </div>
-    );
-  }
-  if (outcome.totalWin > 0) {
-    return (
-      <div className="slot__banner is-win" role="status" aria-live="polite">
-        <p className="slot__banner-title">
-          {linesCount > 1 ? L(lang, `${linesCount} lignes gagnantes`, `${linesCount} winning lines`) : L(lang, 'Gain', 'Win')}
-        </p>
-        <p className="slot__banner-amount">+{formatChips(outcome.totalWin)}</p>
-        <p className="slot__banner-sub">
-          {outcome.lineWins.map((win) => `${msg(lang, win.lineName)} · ×${win.multiplier}`).join(' — ')}
-        </p>
-      </div>
-    );
-  }
-  return (
-    <div className="slot__banner is-lose" role="status" aria-live="polite">
-      <p className="slot__banner-title">{L(lang, 'Pas de gain', 'No win')}</p>
-      <p className="slot__banner-sub">{L(lang, 'Retentez votre chance', 'Better luck next spin')}</p>
-    </div>
-  );
+/** RTP affiché : valeur fournie par les nouvelles machines, sinon RTP théorique 3 rouleaux. */
+function displayedRtp(config: NonNullable<ReturnType<typeof getSlotConfig>>, activeLines: number): number {
+  if (typeof config.rtp === 'number') return config.rtp;
+  return theoreticalSlotRtp(config, activeLines).total;
 }
 
 /**
- * Écran de jeu d'une machine à sous : la caméra 3D est braquée sur la machine,
- * cette interface affiche jackpot, solde, commandes, résultat et modales.
+ * Écran de jeu d'une machine à sous (Phase 23) : panneau épuré, grosses valeurs,
+ * le gain est affiché dans la scène (écran de la machine, `setDisplay`) et non
+ * en surimpression lourde.
  */
 export default function SlotGame() {
   const lang = usePolish((s) => s.lang);
@@ -105,12 +67,15 @@ export default function SlotGame() {
 
   if (!config) return null;
 
-  // L'état d'export est rattaché à la machine : il repart automatiquement à zéro quand on change de machine.
   const exportState: ExportState = exportInfo && exportInfo.machineId === config.id ? exportInfo.state : 'idle';
   const setExportState = (state: ExportState) => setExportInfo({ machineId: config.id, state });
 
-  const pool = jackpots[config.id] ?? config.jackpot.seed;
+  const isShared = config.id === sharedJackpot.id;
+  const commonPool = jackpots[ROOM_JACKPOT_KEY] ?? sharedJackpot.jackpot.seed;
+  const machinePool = jackpots[config.id] ?? config.jackpot.seed;
+  const pool = isShared ? commonPool : machinePool;
   const ratePercent = Math.round(config.jackpot.contributionRate * 100);
+  const rtpPercent = (displayedRtp(config, activeLines) * 100).toFixed(1).replace('.', ',');
   const themeVars = {
     '--slot-accent': config.theme.accent,
     '--slot-glow': config.theme.glow,
@@ -145,20 +110,29 @@ export default function SlotGame() {
     <div className="slot" style={themeVars}>
       <header className="slot__top">
         <div className="slot__title">
-          <p className="slot__eyebrow">{L(lang, 'Machine à sous', 'Slot machine')}</p>
+          <p className="slot__eyebrow">
+            {L(lang, 'Machine à sous', 'Slot machine')} · {L(lang, `RTP ${rtpPercent} %`, `RTP ${rtpPercent}%`)}
+          </p>
           <h1 className="slot__name">{msg(lang, config.name)}</h1>
+          <p className="slot__tagline">{msg(lang, config.tagline)}</p>
         </div>
 
         <div
           className="slot__jackpot"
           title={
-            L(lang, `${ratePercent} % de chaque mise totale alimente cette cagnotte`, `${ratePercent}% of every total bet feeds this jackpot`)
+            isShared
+              ? L(lang, `${ratePercent} % de chaque mise des 12 machines alimente la cagnotte commune`, `${ratePercent}% of every bet on all 12 machines feeds the shared jackpot`)
+              : L(lang, `${ratePercent} % de chaque mise totale alimente cette cagnotte`, `${ratePercent}% of every total bet feeds this jackpot`)
           }
         >
-          <span className="slot__jackpot-label">{L(lang, 'Jackpot progressif', 'Progressive jackpot')}</span>
+          <span className="slot__jackpot-label">
+            {isShared ? L(lang, 'Jackpot commun', 'Shared jackpot') : L(lang, 'Jackpot progressif', 'Progressive jackpot')}
+          </span>
           <span className="slot__jackpot-value">{formatChips(pool)}</span>
           <span className="slot__jackpot-unit">
-            {L(lang, `Royal Chips · ${ratePercent} % de chaque mise`, `Royal Chips · ${ratePercent}% of every bet`)}
+            {isShared
+              ? L(lang, `Royal Chips · graine ${formatChips(config.jackpot.seed)} · 1 chance sur 5 000 par tour`, `Royal Chips · seed ${formatChips(config.jackpot.seed)} · 1 in 5,000 per spin`)
+              : L(lang, `Royal Chips · ${ratePercent} % de chaque mise`, `Royal Chips · ${ratePercent}% of every bet`)}
           </span>
         </div>
 
@@ -196,19 +170,24 @@ export default function SlotGame() {
         </div>
       </header>
 
-      {settledOutcome && <WinBanner key={`banner-${spinToken}`} outcome={settledOutcome} lang={lang} />}
-
       {settledOutcome && (
-        <div className="slot__grid-wrap">
-          <p className="slot__grid-label">{L(lang, 'Dernier tour', 'Last spin')}</p>
-          <ResultGrid config={config as SlotMachineConfig} outcome={settledOutcome} showWins />
-          <p className="slot__grid-hint">
-            {settledOutcome.activeLines > 1
-              ? L(lang, `Lignes jouées : ${settledOutcome.activeLines}`, `Lines played: ${settledOutcome.activeLines}`)
-              : L(lang, 'Ligne jouée : 1', 'Line played: 1')}{' '}
-            · {L(lang, `Mise ${formatChips(settledOutcome.bet)} RC`, `Bet ${formatChips(settledOutcome.bet)} RC`)}
-          </p>
-        </div>
+        <p
+          key={`last-${spinToken}`}
+          className={`slot__last${settledOutcome.totalWin > 0 ? ' is-win' : ''}${settledOutcome.jackpotHit ? ' is-jackpot' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          {settledOutcome.jackpotHit
+            ? L(lang, `Jackpot ! +${formatChips(settledOutcome.jackpotAmount)} RC`, `Jackpot! +${formatChips(settledOutcome.jackpotAmount)} RC`)
+            : settledOutcome.totalWin > 0
+              ? L(lang, `Gain +${formatChips(settledOutcome.totalWin)} RC`, `Win +${formatChips(settledOutcome.totalWin)} RC`)
+              : L(lang, 'Pas de gain', 'No win')}
+          {settledOutcome.featureTriggered && !settledOutcome.jackpotHit
+            ? settledOutcome.expandedReels?.length
+              ? L(lang, ' · couronne expansible', ' · expanding crown')
+              : L(lang, ' · bonus doublé', ' · doubled bonus')
+            : ''}
+        </p>
       )}
 
       <footer className="slot__dock">

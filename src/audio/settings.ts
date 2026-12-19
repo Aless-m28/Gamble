@@ -85,7 +85,7 @@ export interface AmbienceTheme {
 const AMBIENCE_THEMES: Record<string, AmbienceTheme> = {
   hall: { pad: [130.81, 196.0, 261.63], wave: 'sine', airHz: 420, gain: 0.5, events: [{ type: 'chip', freq: 2600 }, { type: 'tone', freq: 523.25 }, { type: 'glass', freq: 1900 }] },
   corridor: { pad: [110.0, 164.81, 220.0], wave: 'sine', airHz: 360, gain: 0.42, events: [{ type: 'chip', freq: 2200 }, { type: 'hum', freq: 98 }] },
-  slots: { pad: [146.83, 220.0, 293.66], wave: 'triangle', airHz: 700, gain: 0.45, events: [{ type: 'bell', freq: 880 }, { type: 'bell', freq: 1174.66 }, { type: 'chip', freq: 3000 }, { type: 'tone', freq: 659.25 }] },
+  slots: { pad: [146.83, 220.0, 293.66], wave: 'triangle', airHz: 600, gain: 0.26, events: [{ type: 'bell', freq: 880 }, { type: 'bell', freq: 1174.66 }, { type: 'chip', freq: 3000 }, { type: 'tone', freq: 659.25 }] },
   blackjack: { pad: [123.47, 185.0, 246.94], wave: 'sine', airHz: 460, gain: 0.4, events: [{ type: 'tone', freq: 392 }, { type: 'tone', freq: 329.63 }, { type: 'chip', freq: 2400 }] },
   poker: { pad: [98.0, 146.83, 196.0], wave: 'triangle', airHz: 380, gain: 0.38, events: [{ type: 'chip', freq: 2100 }, { type: 'chip', freq: 1800 }, { type: 'tone', freq: 293.66 }] },
   roulette: { pad: [130.81, 196.0, 246.94], wave: 'sine', airHz: 520, gain: 0.42, events: [{ type: 'bell', freq: 783.99 }, { type: 'chip', freq: 2800 }, { type: 'tone', freq: 440 }] },

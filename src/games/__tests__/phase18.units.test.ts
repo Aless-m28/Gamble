@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi, afterAll, beforeAll } from 'vitest';
 import {
   budgetStatus,
   defaultSession,
@@ -35,6 +35,15 @@ import {
   type Card,
 } from '../blackjack';
 import { rtpLine, GAME_RTP } from '../rtp';
+
+// Heure fixe à midi : les limites de table ne dépendent pas de l'heure réelle de lancement des tests.
+const FIXED_NOON = new Date(2026, 5, 15, 12, 0, 0).getTime();
+beforeAll(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(FIXED_NOON);
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 
 describe('Phase 18 — jeu responsable (session virtuelle)', () => {
   const base = { ...defaultSession(0), budget: 1000, staked: 0, returned: 0 };

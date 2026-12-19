@@ -1,18 +1,13 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
-import { instantiateModel, type ModelName } from '../assets/ModelLibrary';
 import { createCurvedTileGeometry, createSymbolStripAtlas } from '../materials/symbolTextures';
-import { createSignTexture } from '../materials/proceduralTextures';
-import { createMachineCrest } from './MachineCrest';
-import { SlotPaylineOverlay } from './SlotPaylines';
 
 export interface SlotPlacement {
   position: [number, number];
   rotationY: number;
-  /** Lumière ponctuelle de la machine (désactivée en qualité Faible / Moyenne). */
+  /** Conservé pour compatibilité : aucune lumière ponctuelle par machine en Phase 23. */
   light?: boolean;
 }
 
@@ -28,21 +23,138 @@ interface ReelState {
 }
 
 const REEL_RADIUS = 0.3;
-const REEL_WIDTH = 0.235;
-const REEL_Z = 0.02;
-const REEL_BANK_Y = 1.6;
-const REEL_CENTERS = [-0.285, 0, 0.285] as const;
-const OPENING_W = 0.86;
-const OPENING_H = 0.54;
-const FRAME_Z = 0.36;
-const FRAME_DEPTH = 0.12;
-const REEL_DURATIONS = [1.55, 1.95, 2.38] as const;
+const REEL_Y = 1.42;
+const REEL_Z = 0.08;
+const WIDTH_3 = 1.02;
+const WIDTH_5 = 1.5;
+const REEL_DURATIONS = [1.2, 1.55, 1.9, 2.2, 2.48] as const;
 
 /**
- * Machine à sous 3D : armoire laquée aux couleurs de sa configuration, trois rouleaux
- * cylindriques portant des tuiles de symboles détaillées, cinq lignes lumineuses,
- * bandeau LED, écran de crédits dynamique, boutons et levier.
- * Le groupe est exportable en GLB via `exportObjectToGLB` (voir utils/glbExport.ts).
+ * Phase 23 — famille unique de meubles : marbre noir, laiton, verre fumé et
+ * 3 variantes de couleur d'accent. Les géométries statiques sont fusionnées
+ * par matière et partagées (instanciées) entre les machines de même largeur.
+ */
+interface StaticGeometries {
+  body: THREE.BufferGeometry;
+  gold: THREE.BufferGeometry;
+  accent: THREE.BufferGeometry;
+  glass: THREE.BufferGeometry;
+}
+
+const staticGeoCache = new Map<number, StaticGeometries>();
+
+function boxGeo(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(x, y, z);
+  return g;
+}
+
+function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  if (!merged) throw new Error('Fusion de géométrie impossible');
+  return merged;
+}
+
+function reelCountOf(config: SlotMachineConfig): number {
+  return config.reels === 5 ? 5 : 3;
+}
+
+function staticGeometries(reels: number): StaticGeometries {
+  const cached = staticGeoCache.get(reels);
+  if (cached) return cached;
+  const width = reels === 5 ? WIDTH_5 : WIDTH_3;
+  const openingW = width - 0.26;
+  const frameZ = 0.375;
+
+  // Marbre noir : socle de l'armoire, caisson, couronnement et fond de niche.
+  const bodyParts = [
+    boxGeo(width, 1.84, 0.72, 0, 1.04, 0),
+    boxGeo(width + 0.04, 0.38, 0.76, 0, 2.16, 0),
+    boxGeo(openingW, 0.7, 0.03, 0, REEL_Y, 0.355),
+  ];
+
+  // Laiton : plinthe, bandeaux, cadre de la fenêtre et encadrement d'écran.
+  const goldParts = [
+    boxGeo(width + 0.1, 0.1, 0.86, 0, 0.05, 0),
+    boxGeo(width + 0.02, 0.04, 0.76, 0, 0.12, 0),
+    boxGeo(width + 0.06, 0.045, 0.8, 0, 2.36, 0),
+    boxGeo(openingW + 0.08, 0.04, 0.05, 0, REEL_Y + 0.37, frameZ),
+    boxGeo(openingW + 0.08, 0.04, 0.05, 0, REEL_Y - 0.37, frameZ),
+    boxGeo(0.04, 0.78, 0.05, -(openingW / 2 + 0.02), REEL_Y, frameZ),
+    boxGeo(0.04, 0.78, 0.05, openingW / 2 + 0.02, REEL_Y, frameZ),
+    boxGeo(width - 0.18, 0.025, 0.03, 0, 2.005, 0.39),
+    boxGeo(width - 0.2, 0.02, 0.02, 0, 2.005, 0.39),
+  ];
+
+  // Accent (une des 3 variantes de couleur) : deux liserés latéraux et un bandeau.
+  const accentParts = [
+    boxGeo(0.026, 1.5, 0.05, -(width / 2 + 0.013), 1.2, 0.3),
+    boxGeo(0.026, 1.5, 0.05, width / 2 + 0.013, 1.2, 0.3),
+    boxGeo(width - 0.34, 0.035, 0.03, 0, 2.335, 0.395),
+  ];
+
+  // Verre fumé : une seule vitre devant les rouleaux.
+  const glassParts = [boxGeo(openingW, 0.68, 0.016, 0, REEL_Y, 0.398)];
+
+  const geo: StaticGeometries = {
+    body: mergeParts(bodyParts),
+    gold: mergeParts(goldParts),
+    accent: mergeParts(accentParts),
+    glass: mergeParts(glassParts),
+  };
+  staticGeoCache.set(reels, geo);
+  return geo;
+}
+
+// 3 variantes de couleur d'accent, partagées par toutes les machines (matériaux uniques).
+const ACCENT_VARIANTS = ['#ff3d6e', '#9a7bff', '#ffb24a'] as const;
+const accentMaterials = new Map<string, THREE.MeshStandardMaterial>();
+function accentMaterial(color: string): THREE.MeshStandardMaterial {
+  let mat = accentMaterials.get(color);
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({
+      color,
+      emissive: color,
+      emissiveIntensity: 0.6,
+      metalness: 0.55,
+      roughness: 0.32,
+    });
+    accentMaterials.set(color, mat);
+  }
+  return mat;
+}
+
+// Verre fumé partagé (une seule variante).
+let smokedGlassMat: THREE.MeshPhysicalMaterial | null = null;
+function smokedGlass(): THREE.MeshPhysicalMaterial {
+  if (!smokedGlassMat) {
+    smokedGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x30303a,
+      transparent: true,
+      opacity: 0.24,
+      roughness: 0.12,
+      metalness: 0.25,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      envMapIntensity: 1.1,
+      depthWrite: false,
+    });
+  }
+  return smokedGlassMat;
+}
+
+function variantFor(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return ACCENT_VARIANTS[hash % ACCENT_VARIANTS.length] as string;
+}
+
+/**
+ * Machine à sous 3D légère (Phase 23) : une seule famille de meuble en marbre
+ * noir, laiton et verre fumé, géométries fusionnées et partagées, écran en
+ * texture canvas (titre, solde, mise et gain) et 3 ou 5 rouleaux animés.
+ * API publique conservée pour le moteur de jeu (`Game.ts`) et l'export GLB.
  */
 export class SlotMachine {
   readonly group = new THREE.Group();
@@ -52,20 +164,19 @@ export class SlotMachine {
 
   private readonly reels: ReelState[] = [];
   private readonly segAngle: number;
-  private readonly accentMat: THREE.MeshStandardMaterial;
-  private readonly headerMat: THREE.MeshStandardMaterial;
-  private readonly sideGlowMat: THREE.MeshStandardMaterial;
-  private readonly light: THREE.PointLight | null;
-  private readonly paylines: SlotPaylineOverlay;
   private readonly lcdCanvas: HTMLCanvasElement;
   private readonly lcdCtx: CanvasRenderingContext2D;
   private readonly lcdTexture: THREE.CanvasTexture;
+  private readonly lcdMat: THREE.MeshStandardMaterial;
   private readonly disposables: Array<{ dispose(): void }> = [];
 
   private activeLines = 1;
   private animating = false;
   private winFlash = 0;
   private jackpotFlash = false;
+  private lastBalance = 0;
+  private lastBet = 0;
+  private lastWin = 0;
 
   private onReelStopped: ((reel: number) => void) | null = null;
   private onAllStopped: (() => void) | null = null;
@@ -76,176 +187,56 @@ export class SlotMachine {
     this.displayName = config.name;
     this.group.name = `SlotMachine_${config.id}`;
 
-    const accent = new THREE.Color(config.theme.accent);
-    const accentEmissive = new THREE.Color(config.theme.accentEmissive);
-    const bodyMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(config.theme.body),
-      metalness: 0.35,
-      roughness: 0.18,
-      clearcoat: 1,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 1.2,
-    });
-    this.accentMat = new THREE.MeshStandardMaterial({
-      color: accent,
-      metalness: 0.5,
-      roughness: 0.3,
-      emissive: accentEmissive,
-      emissiveIntensity: 0.55,
-    });
-    const gold = mats.gold.clone();
-    gold.envMapIntensity = 1.6;
-    const chrome = mats.chrome;
-    const dark = mats.darkMetal;
-    const glass = mats.glass.clone();
-    glass.opacity = 0.1;
-    glass.transmission = 0.5;
-    this.disposables.push(bodyMat, this.accentMat, gold, glass);
+    const reels = reelCountOf(config);
+    const geo = staticGeometries(reels);
+    const width = reels === 5 ? WIDTH_5 : WIDTH_3;
 
-    const add = (mesh: THREE.Mesh, parent: THREE.Object3D = this.group): THREE.Mesh => {
-      mesh.castShadow = true;
+    const addStatic = (geometry: THREE.BufferGeometry, material: THREE.Material, cast = true): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = cast;
       mesh.receiveShadow = true;
-      parent.add(mesh);
+      this.group.add(mesh);
       return mesh;
     };
+    addStatic(geo.body, mats.blackMarble);
+    addStatic(geo.gold, mats.gold);
+    addStatic(geo.accent, accentMaterial(variantFor(config.id)));
+    const glass = addStatic(geo.glass, smokedGlass(), false);
+    glass.renderOrder = 1;
 
-    // Modèle Blender (tools/blender/slots.py) : armoire complète. Sans lui, le
-    // constructeur procédural ci-dessous sert de repli.
-    const bodyModel = instantiateModel(`slot_${config.id}` as ModelName);
-    if (bodyModel) this.group.add(bodyModel);
-
-    // ============================================================ SOCLE ET ARMOIRE
-    if (!bodyModel) {
-    add(new THREE.Mesh(new RoundedBoxGeometry(1.04, 0.12, 0.86, 3, 0.03), gold)).position.set(0, 0.06, 0.02);
-    const cabinet = add(new THREE.Mesh(new RoundedBoxGeometry(0.98, 1.0, 0.78, 4, 0.06), bodyMat));
-    cabinet.position.set(0, 0.62, 0);
-    const door = add(new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.62, 0.05, 3, 0.02), bodyMat));
-    door.position.set(0, 0.56, 0.385);
-    for (const sx of [-1, 1]) {
-      const strip = add(new THREE.Mesh(new THREE.BoxGeometry(0.022, 1.02, 0.86), this.accentMat));
-      strip.position.set(sx * 0.496, 0.62, 0);
-    }
-    const tray = add(new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.1, 0.06, 2, 0.02), gold));
-    tray.position.set(0, 0.94, 0.4);
-
-    // ============================================================ CADRE DES ROULEAUX
-    const topBar = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.14, FRAME_DEPTH, 2, 0.02), bodyMat));
-    topBar.position.set(0, REEL_BANK_Y + OPENING_H / 2 + 0.07, FRAME_Z);
-    const bottomBar = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.14, FRAME_DEPTH, 2, 0.02), bodyMat));
-    bottomBar.position.set(0, REEL_BANK_Y - OPENING_H / 2 - 0.07, FRAME_Z);
-    for (const sx of [-1, 1]) {
-      const post = add(
-        new THREE.Mesh(new RoundedBoxGeometry((1.02 - OPENING_W) / 2, OPENING_H, FRAME_DEPTH, 2, 0.02), bodyMat),
-      );
-      post.position.set(sx * (OPENING_W / 2 + (1.02 - OPENING_W) / 4), REEL_BANK_Y, FRAME_Z);
-    }
-    const trim = [
-      [1.05, 0.03, 0.03, 0, REEL_BANK_Y + OPENING_H / 2 + 0.005, FRAME_Z + FRAME_DEPTH / 2],
-      [1.05, 0.03, 0.03, 0, REEL_BANK_Y - OPENING_H / 2 - 0.005, FRAME_Z + FRAME_DEPTH / 2],
-      [0.03, OPENING_H + 0.03, 0.03, -OPENING_W / 2 + 0.005, REEL_BANK_Y, FRAME_Z + FRAME_DEPTH / 2],
-      [0.03, OPENING_H + 0.03, 0.03, OPENING_W / 2 - 0.005, REEL_BANK_Y, FRAME_Z + FRAME_DEPTH / 2],
-    ] as const;
-    for (const [w, h, d, x, y, z] of trim) {
-      const bar = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), gold));
-      bar.position.set(x, y, z);
-    }
-    // Coffre sombre derrière les rouleaux.
-    const recess = add(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.6, 0.06), dark));
-    recess.position.set(0, REEL_BANK_Y, -0.24);
-    // Masques sombres autour de l'ouverture : seuls les rouleaux dans la fenêtre sont visibles.
-    const maskMat = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 0.9, metalness: 0.1 });
-    this.disposables.push(maskMat);
-    const maskZ = 0.338;
-    const masks: Array<[number, number, number, number]> = [
-      [1.0, 0.2, 0, REEL_BANK_Y + OPENING_H / 2 + 0.1],
-      [1.0, 0.2, 0, REEL_BANK_Y - OPENING_H / 2 - 0.1],
-      [0.14, OPENING_H, -(OPENING_W / 2 + 0.07), REEL_BANK_Y],
-      [0.14, OPENING_H, OPENING_W / 2 + 0.07, REEL_BANK_Y],
-    ];
-    for (const [w, h, x, y] of masks) {
-      const mask = add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), maskMat));
-      mask.position.set(x, y, maskZ);
-      mask.castShadow = false;
-      mask.receiveShadow = false;
-    }
-    // Toit et flancs de la niche.
-    const roof = add(new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.16, 0.56, 3, 0.04), bodyMat));
-    roof.position.set(0, REEL_BANK_Y + OPENING_H / 2 + 0.2, 0.06);
-    for (const sx of [-1, 1]) {
-      const side = add(new THREE.Mesh(new THREE.BoxGeometry(0.06, OPENING_H + 0.16, 0.46), bodyMat));
-      side.position.set(sx * 0.5, REEL_BANK_Y + 0.02, 0.14);
-    }
-
-    }
-
-    // ============================================================ ROULEAUX 3D
+    // ============================================================ ROULEAUX (1 maillage par rouleau)
     const stripLength = config.strips[0]?.length ?? 12;
     this.segAngle = (Math.PI * 2) / stripLength;
-    const pitch = 2 * REEL_RADIUS * Math.sin(this.segAngle / 2);
-
-    // Un atlas unique par machine (une colonne par symbole) et un seul matériau
-    // pour les trois rouleaux : chaque rouleau devient un maillage unique.
+    const spacing = (width - 0.28) / reels;
+    const tileWidth = Math.max(0.1, spacing * 0.94);
     const atlas = createSymbolStripAtlas(config.symbols, config.theme.accent);
     const reelMat = new THREE.MeshStandardMaterial({
       map: atlas.texture,
       emissiveMap: atlas.texture,
       emissive: 0xffffff,
-      emissiveIntensity: 0.22,
-      roughness: 0.34,
-      metalness: 0.2,
+      emissiveIntensity: 0.32,
+      roughness: 0.36,
+      metalness: 0.15,
       envMapIntensity: 0.9,
     });
     this.disposables.push(atlas.texture, reelMat);
-    const tileArc = this.segAngle * 0.95;
-    const tileGeo = createCurvedTileGeometry(REEL_RADIUS + 0.004, REEL_WIDTH * 0.97, tileArc, 6);
-    const drumGeo = new THREE.CylinderGeometry(REEL_RADIUS - 0.012, REEL_RADIUS - 0.012, REEL_WIDTH, 28, 1, true);
-    const capGeo = new THREE.CircleGeometry(REEL_RADIUS * 0.99, 28);
-    const ringGeo = new THREE.TorusGeometry(REEL_RADIUS * 0.99, 0.012, 10, 32);
-    this.disposables.push(tileGeo, drumGeo, capGeo, ringGeo);
-    // Phase 22 : parties fixes de chaque rouleau fusionnées par matière.
-    // 1 maillage sombre (tambour + 2 flasques) + 1 maillage doré (2 anneaux)
-    // au lieu de 5 : -3 draw calls par rouleau, soit -117 par salle des machines.
-    const mergeParts = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry | null => {
-      const merged = parts.length > 0 ? mergeGeometries(parts, false) : null;
-      for (const p of parts) p.dispose();
-      if (merged) this.disposables.push(merged);
-      return merged;
-    };
-    const darkParts: THREE.BufferGeometry[] = [drumGeo.clone()];
-    const goldParts: THREE.BufferGeometry[] = [];
-    for (const sy of [-1, 1]) {
-      const cap = capGeo.clone();
-      cap.rotateX(sy === 1 ? -Math.PI / 2 : Math.PI / 2);
-      cap.translate(0, sy * (REEL_WIDTH / 2 - 0.002), 0);
-      darkParts.push(cap);
-      const ring = ringGeo.clone();
-      ring.rotateX(Math.PI / 2);
-      ring.translate(0, sy * (REEL_WIDTH / 2 - 0.004), 0);
-      goldParts.push(ring);
-    }
-    const darkReelGeo = mergeParts(darkParts);
-    const goldReelGeo = mergeParts(goldParts);
 
-    for (let r = 0; r < 3; r++) {
+    const tileGeo = createCurvedTileGeometry(REEL_RADIUS + 0.004, tileWidth, this.segAngle * 0.94, 4);
+    const rot = new THREE.Matrix4();
+    for (let r = 0; r < reels; r++) {
       const strip = config.strips[r] ?? [];
-      const reelRoot = new THREE.Group();
-      reelRoot.userData.dynamic = true;
-      reelRoot.position.set(REEL_CENTERS[r] ?? 0, REEL_BANK_Y, REEL_Z);
-      this.group.add(reelRoot);
+      const root = new THREE.Group();
+      root.userData.dynamic = true;
+      root.position.set((r - (reels - 1) / 2) * spacing, REEL_Y, REEL_Z);
+      this.group.add(root);
 
-      // axeZ : l'axe local Y du cylindre devient l'axe X du monde (axe du rouleau).
       const axisGroup = new THREE.Group();
       axisGroup.rotation.z = Math.PI / 2;
-      reelRoot.add(axisGroup);
+      root.add(axisGroup);
       const spinner = new THREE.Group();
       axisGroup.add(spinner);
 
-      if (darkReelGeo) spinner.add(new THREE.Mesh(darkReelGeo, dark));
-      if (goldReelGeo) spinner.add(new THREE.Mesh(goldReelGeo, gold));
-      // Toutes les tuiles du rouleau sont fusionnées en un seul maillage :
-      // leurs UV pointent vers la colonne du symbole dans l'atlas.
       const pieces: THREE.BufferGeometry[] = [];
-      const rot = new THREE.Matrix4();
       for (let j = 0; j < strip.length; j++) {
         const symbolId = strip[j] as string;
         const column = atlas.indexById.get(symbolId);
@@ -264,10 +255,10 @@ export class SlotMachine {
       for (const piece of pieces) piece.dispose();
       if (reelGeo) {
         this.disposables.push(reelGeo);
-        const reelMesh = new THREE.Mesh(reelGeo, reelMat);
-        reelMesh.castShadow = false;
-        reelMesh.receiveShadow = true;
-        spinner.add(reelMesh);
+        const mesh = new THREE.Mesh(reelGeo, reelMat);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        spinner.add(mesh);
       }
       this.reels.push({
         spinner,
@@ -280,165 +271,45 @@ export class SlotMachine {
         stopIndex: 0,
       });
     }
+    // La géométrie de tuile de base n'est plus nécessaire après fusion.
+    tileGeo.dispose();
 
-    // Vitre protectrice devant les rouleaux.
-    const glassPane = add(new THREE.Mesh(new THREE.PlaneGeometry(OPENING_W, OPENING_H), glass));
-    glassPane.position.set(0, REEL_BANK_Y, FRAME_Z + FRAME_DEPTH / 2 - 0.005);
-    glassPane.castShadow = false;
-    glassPane.renderOrder = 1;
-
-    // Lignes de paiement lumineuses devant la vitre.
-    this.paylines = new SlotPaylineOverlay(config, {
-      reelCenters: REEL_CENTERS,
-      rowPitch: pitch,
-      z: FRAME_Z + FRAME_DEPTH / 2 + 0.012,
-      halfWidth: 0.4,
-    });
-    this.paylines.group.position.y = REEL_BANK_Y;
-    this.group.add(this.paylines.group);
-    this.disposables.push(this.paylines);
-
-    // ============================================================ BANDEAU SUPÉRIEUR
-    const topperY = 2.26;
-    if (!bodyModel) {
-      const topper = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.5, 0.5, 4, 0.05), bodyMat));
-      topper.position.set(0, topperY, 0.1);
-    }
-    const headerTex = createSignTexture({
-      lines: [config.theme.headerText],
-      width: 512,
-      height: 128,
-      background: config.theme.panel,
-      color: '#ffe08a',
-      border: true,
-    });
-    this.disposables.push(headerTex);
-    this.headerMat = new THREE.MeshStandardMaterial({
-      map: headerTex,
-      emissiveMap: headerTex,
-      emissive: 0xffffff,
-      emissiveIntensity: 1.2,
-      roughness: 0.35,
-      metalness: 0.1,
-    });
-    this.disposables.push(this.headerMat);
-    const headerPlane = add(new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.36), this.headerMat));
-    headerPlane.position.set(0, topperY, 0.356);
-    headerPlane.castShadow = false;
-    if (!bodyModel) {
-      const crown = add(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.07, 0.54, 2, 0.02), gold));
-      crown.position.set(0, topperY + 0.26, 0.1);
-      for (const sx of [-1, 1]) {
-        const finial = add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), gold));
-        finial.position.set(sx * 0.52, topperY + 0.33, 0.1);
-      }
-    }
-
-    // ============================================================ NÉONS LATÉRAUX
-    this.sideGlowMat = new THREE.MeshStandardMaterial({
-      color: accentEmissive,
-      emissive: accentEmissive,
-      emissiveIntensity: 2.1,
-      roughness: 0.3,
-    });
-    this.disposables.push(this.sideGlowMat);
-    if (!bodyModel) {
-      for (const sx of [-1, 1]) {
-        const glow = add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.9, 0.05), this.sideGlowMat));
-        glow.position.set(sx * 0.512, 1.3, 0.32);
-        glow.castShadow = false;
-        const glow2 = add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.34, 0.04), this.sideGlowMat));
-        glow2.position.set(sx * 0.548, topperY, 0.01);
-        glow2.castShadow = false;
-      }
-    }
-
-    // ============================================================ PUPITRE DE COMMANDES
-    if (!bodyModel) {
-      const shelf = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.09, 0.3, 3, 0.03), bodyMat));
-      shelf.position.set(0, 1.2, 0.46);
-      const shelfTrim = add(new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.022, 0.03), gold));
-      shelfTrim.position.set(0, 1.245, 0.605);
-
-      const spinBtn = add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 24), this.accentMat));
-      spinBtn.position.set(0.34, 1.27, 0.47);
-      const spinBtnTop = add(
-        new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), this.accentMat),
-      );
-      spinBtnTop.position.set(0.34, 1.29, 0.47);
-      spinBtnTop.scale.y = 0.5;
-      for (let i = 0; i < 3; i++) {
-        const b = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.035, 16), gold));
-        b.position.set(-0.34 + i * 0.1, 1.26, 0.47);
-      }
-    }
-
-    // ============================================================ ÉCRAN DE CRÉDITS DYNAMIQUE
+    // ============================================================ ÉCRAN EN TEXTURE (titre + solde/mise/gain)
     this.lcdCanvas = document.createElement('canvas');
     this.lcdCanvas.width = 512;
-    this.lcdCanvas.height = 160;
+    this.lcdCanvas.height = 192;
     const lcdCtx = this.lcdCanvas.getContext('2d');
     if (!lcdCtx) throw new Error('Canvas 2D indisponible');
     this.lcdCtx = lcdCtx;
     this.lcdTexture = new THREE.CanvasTexture(this.lcdCanvas);
     this.lcdTexture.colorSpace = THREE.SRGBColorSpace;
     this.disposables.push(this.lcdTexture);
-    const lcdMat = new THREE.MeshStandardMaterial({
+    this.lcdMat = new THREE.MeshStandardMaterial({
       map: this.lcdTexture,
       emissiveMap: this.lcdTexture,
       emissive: 0xffffff,
-      emissiveIntensity: 0.9,
+      emissiveIntensity: 1.05,
       roughness: 0.3,
+      metalness: 0.1,
     });
-    this.disposables.push(lcdMat);
-    const lcd = add(new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.118), lcdMat));
-    lcd.position.set(-0.16, 1.33, 0.415);
-    lcd.rotation.x = -0.42;
-    lcd.castShadow = false;
+    this.disposables.push(this.lcdMat);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.22, 0.3), this.lcdMat);
+    screen.position.set(0, 2.16, 0.386);
+    screen.castShadow = false;
+    screen.userData.dynamic = true;
+    this.group.add(screen);
+
     this.drawLcd(0, 0, 0);
 
-    // ============================================================ LEVIER
-    if (!bodyModel) {
-      const leverBase = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.09, 20), gold));
-      leverBase.rotation.z = Math.PI / 2;
-      leverBase.position.set(0.55, 1.42, 0.1);
-      const leverArm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.58, 14), chrome));
-      leverArm.position.set(0.63, 1.67, 0.1);
-      leverArm.rotation.z = -0.22;
-      const leverKnob = add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), this.accentMat));
-      leverKnob.position.set(0.7, 1.96, 0.1);
-    }
-
-    // ============================================================ ORNEMENT DISTINCTIF
-    if (!bodyModel) {
-      const crest = createMachineCrest(config, mats, this.accentMat);
-      this.group.add(crest.group);
-      this.disposables.push(...crest.disposables);
-    }
-
-    // Parties statiques fusionnables (le groupe reste dynamique pour les rouleaux et l'écran).
-    for (const reel of this.reels) reel.spinner.parent!.userData.dynamic = true;
-    this.paylines.group.userData.dynamic = true;
-
-    // ============================================================ LUMIÈRE D'APPOINT
-    if (placement.light === false) {
-      this.light = null;
-    } else {
-      this.light = new THREE.PointLight(accentEmissive, 1.3, 5.5, 1.9);
-      this.light.position.set(0, 2.15, 1.15);
-      this.group.add(this.light);
-    }
-
-    // Positionnement dans le hall.
+    // Positionnement dans la salle.
     this.group.position.set(placement.position[0], 0, placement.position[1]);
     this.group.rotation.y = placement.rotationY;
   }
 
   // ============================================================ API DE JEU
-  /** Affiche les lignes actives sur la vitre (1 à 5). */
+  /** Mémorise les lignes actives (aucune surimpression 3D en Phase 23). */
   setPaylines(activeCount: number): void {
     this.activeLines = Math.max(0, Math.min(this.config.paylines.length, activeCount));
-    if (this.winFlash <= 0) this.paylines.setActive(this.activeLines);
   }
 
   /**
@@ -452,36 +323,35 @@ export class SlotMachine {
     this.animating = true;
     this.winFlash = 0;
     this.jackpotFlash = false;
-    this.paylines.setActive(0);
     for (let i = 0; i < this.reels.length; i++) {
       const reel = this.reels[i] as ReelState;
       const stop = stops[i] ?? 0;
-      // Angle courant ramené dans ]-2π, 0] pour éviter une dérive numérique.
       let base = reel.phi % twoPi;
       if (base > 0) base -= twoPi;
       reel.phi = base;
       const targetBase = -stop * this.segAngle;
-      // Au moins ~3,4 tours complets avant l'arrêt.
       const turns = Math.max(3, Math.ceil((base - targetBase + twoPi * 3.4) / twoPi));
       reel.startPhi = base;
       reel.targetPhi = targetBase - twoPi * turns;
       reel.stopIndex = stop;
-      reel.duration = REEL_DURATIONS[i] ?? 1.6;
+      reel.duration = REEL_DURATIONS[i] ?? 1.7;
       reel.elapsed = 0;
       reel.spinning = true;
       reel.spinner.rotation.y = base;
     }
   }
 
-  /** Fait clignoter les lignes gagnantes et embrase la machine (jackpot). */
-  flashWin(lineIds: number[], jackpot: boolean): void {
-    this.winFlash = 2.6;
+  /** Embrase l'écran et la machine après un gain (jackpot = flash doré). */
+  flashWin(_lineIds: number[], jackpot: boolean): void {
+    this.winFlash = 2.4;
     this.jackpotFlash = jackpot;
-    this.paylines.flash(lineIds, jackpot, 2.6);
   }
 
-  /** Met à jour l'écran de crédits de la machine. */
+  /** Met à jour l'écran de la machine (solde, mise, gain affiché dans la scène). */
   setDisplay(values: { balance: number; bet: number; win: number }): void {
+    this.lastBalance = values.balance;
+    this.lastBet = values.bet;
+    this.lastWin = values.win;
     this.drawLcd(values.balance, values.bet, values.win);
   }
 
@@ -501,37 +371,53 @@ export class SlotMachine {
     const ctx = this.lcdCtx;
     const w = this.lcdCanvas.width;
     const h = this.lcdCanvas.height;
+    const accent = this.config.theme.glow;
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#05230f');
-    bg.addColorStop(1, '#03150a');
+    bg.addColorStop(0, '#120f0c');
+    bg.addColorStop(1, '#060508');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(125, 255, 176, 0.35)';
+
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
     ctx.lineWidth = 4;
     ctx.strokeRect(4, 4, w - 8, h - 8);
 
-    const fmt = (v: number) => new Intl.NumberFormat('fr-FR').format(Math.round(v));
+    // Titre de la machine sur le bandeau supérieur.
     ctx.textBaseline = 'middle';
-    ctx.font = "700 34px 'Courier New', monospace";
-    ctx.fillStyle = '#7dffb0';
+    ctx.textAlign = 'center';
+    ctx.font = "700 28px Georgia, 'Times New Roman', serif";
+    ctx.fillStyle = accent;
+    ctx.fillText(this.config.theme.headerText.slice(0, 1) + this.config.theme.headerText.slice(1).toLowerCase(), w / 2, 34);
+    ctx.fillStyle = 'rgba(212, 175, 55, 0.5)';
+    ctx.fillRect(40, 56, w - 80, 2);
+
+    const fmt = (v: number) => new Intl.NumberFormat('fr-FR').format(Math.round(v));
+    // Solde et mise à gauche, gain en très gros à droite.
     ctx.textAlign = 'left';
-    ctx.fillText('SOLDE', 22, 40);
-    ctx.fillText('MISE', 22, 88);
-    ctx.fillText('GAIN', 22, 134);
+    ctx.font = "700 18px 'Courier New', monospace";
+    ctx.fillStyle = 'rgba(244, 238, 226, 0.55)';
+    ctx.fillText('SOLDE', 24, 86);
+    ctx.fillText('MISE', 24, 146);
+    ctx.font = "700 26px 'Courier New', monospace";
+    ctx.fillStyle = '#efe7d6';
+    ctx.fillText(fmt(balance), 24, 114);
+    ctx.fillStyle = '#c9c2b6';
+    ctx.fillText(fmt(bet), 24, 170);
+
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#d8ffe6';
-    ctx.fillText(fmt(balance), w - 22, 40);
-    ctx.fillText(fmt(bet), w - 22, 88);
-    ctx.fillStyle = win > 0 ? '#ffe08a' : '#7dffb0';
-    ctx.fillText(win > 0 ? `+${fmt(win)}` : '—', w - 22, 134);
+    ctx.font = "700 18px 'Courier New', monospace";
+    ctx.fillStyle = 'rgba(244, 238, 226, 0.55)';
+    ctx.fillText('GAIN', w - 24, 80);
+    ctx.font = "700 58px 'Courier New', monospace";
+    ctx.fillStyle = win > 0 ? (this.jackpotFlash ? '#fff3c4' : '#ffe08a') : 'rgba(125, 255, 176, 0.55)';
+    ctx.fillText(win > 0 ? `+${fmt(win)}` : '—', w - 24, 138);
     this.lcdTexture.needsUpdate = true;
   }
 
   // Tableau réutilisé à chaque image (aucune allocation dans la boucle de jeu).
   private readonly finishedReels: number[] = [];
 
-  update(dt: number, elapsed: number): void {
-    // Rouleaux : décélération douce (ease-out cubique), arrêt un par un.
+  update(dt: number, _elapsed?: number): void {
     const finished = this.finishedReels;
     finished.length = 0;
     for (let i = 0; i < this.reels.length; i++) {
@@ -559,37 +445,22 @@ export class SlotMachine {
       cb?.();
     }
 
-    // Lignes de paiement : clignotement de victoire puis retour aux lignes actives.
     if (this.winFlash > 0) {
       this.winFlash -= dt;
-      this.paylines.update(dt);
-      if (this.winFlash <= 0) {
-        this.jackpotFlash = false;
-        this.paylines.setActive(this.activeLines);
-      }
+      if (this.winFlash <= 0) this.jackpotFlash = false;
     }
-
-    // Animations lumineuses : respiration calme, accélérée pendant la rotation ou un gain.
-    const speed = this.animating ? 7 : this.winFlash > 0 ? 9 : 2.2;
-    const pulse = 0.5 + 0.5 * Math.sin(elapsed * speed + this.group.position.x);
-    const boost = this.winFlash > 0 ? (this.jackpotFlash ? 2.4 : 1.3) : 0;
-    this.headerMat.emissiveIntensity = 0.95 + pulse * 0.45 + boost * 0.5;
-    this.sideGlowMat.emissiveIntensity = 0.95 + pulse * 0.6 + boost;
-    if (this.light) this.light.intensity = 1.05 + pulse * 0.45 + boost * 0.8;
-    if (this.jackpotFlash && this.winFlash > 0) {
-      this.headerMat.emissiveIntensity = 2.2 + pulse * 1.8;
-    }
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.0018 + this.group.position.x);
+    const boost = this.winFlash > 0 ? (this.jackpotFlash ? 2.2 : 1.1) : 0;
+    this.lcdMat.emissiveIntensity = 0.95 + pulse * 0.2 + boost;
+    // Redessine l'écran seulement au changement d'état de gain (pas de travail inutile).
+    if (this.winFlash > 0 && !this.animating) this.drawLcd(this.lastBalance, this.lastBet, this.lastWin);
+    void this.activeLines;
   }
 
   dispose(): void {
     for (const item of this.disposables) item.dispose();
-    for (const reels of [this.reels]) {
-      for (const reel of reels) {
-        for (const child of [...reel.spinner.children]) {
-          // Les géométries/matériaux partagés sont déjà libérés via `disposables`.
-          reel.spinner.remove(child);
-        }
-      }
+    for (const reel of this.reels) {
+      for (const child of [...reel.spinner.children]) reel.spinner.remove(child);
     }
   }
 }

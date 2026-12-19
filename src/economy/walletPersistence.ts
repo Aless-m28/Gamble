@@ -1,5 +1,5 @@
 import { GAME_INFO } from '../config/settings';
-import { SLOT_MACHINE_LIST } from '../data/machines';
+import { PHASE23_SLOT_MACHINE_LIST, ROOM_JACKPOT_KEY, SLOT_MACHINE_LIST, sharedJackpot } from '../data/machines';
 import { SLOT_REELS } from '../slots/types';
 
 /**
@@ -108,6 +108,10 @@ const DEFAULT_ACTIVE_LINES = 1;
 export function defaultJackpots(): Record<string, number> {
   const pools: Record<string, number> = {};
   for (const config of SLOT_MACHINE_LIST) pools[config.id] = config.jackpot.seed;
+  for (const config of PHASE23_SLOT_MACHINE_LIST) {
+    pools[config.id] = config.jackpot.seed;
+  }
+  pools[ROOM_JACKPOT_KEY] = sharedJackpot.jackpot.seed;
   return pools;
 }
 
@@ -209,11 +213,15 @@ export function sanitizeWallet(raw: unknown): WalletSnapshot {
   const jackpots = defaultJackpots();
   if (data.jackpots && typeof data.jackpots === 'object') {
     const stored = data.jackpots as Record<string, unknown>;
-    for (const config of SLOT_MACHINE_LIST) {
+    for (const config of [...SLOT_MACHINE_LIST, ...PHASE23_SLOT_MACHINE_LIST]) {
       const value = stored[config.id];
       if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
         jackpots[config.id] = Math.floor(value);
       }
+    }
+    const roomPool = stored[ROOM_JACKPOT_KEY];
+    if (typeof roomPool === 'number' && Number.isFinite(roomPool) && roomPool >= 0) {
+      jackpots[ROOM_JACKPOT_KEY] = Math.floor(roomPool);
     }
   }
 

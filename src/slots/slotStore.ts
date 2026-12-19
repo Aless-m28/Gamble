@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
-import { getSlotConfig } from '../data/machines';
+import { getSlotConfig, ROOM_JACKPOT_KEY, sharedJackpot } from '../data/machines';
 import { bank } from '../economy/bank';
 import { useSessionStore } from '../economy/session';
 import { HALL_JACKPOT_MACHINE } from '../games/phase19/casinoLife';
@@ -9,7 +9,7 @@ import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
-import { SLOT_REELS, type SlotMachineConfig } from './types';
+import type { SlotMachineConfig } from './types';
 
 export type SlotPhase = 'idle' | 'spinning' | 'result';
 export type SlotOverlay = 'paytable' | 'history' | null;
@@ -104,7 +104,10 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const wallet = bank();
     const betPerLine = clampBetToConfig(config, wallet.betPerLine);
     const activeLines = clampLines(config, wallet.activeLines);
-    const poolBefore = wallet.jackpots[config.id] ?? config.jackpot.seed;
+    const poolBefore =
+      config.id === sharedJackpot.id
+        ? wallet.jackpots[ROOM_JACKPOT_KEY] ?? sharedJackpot.jackpot.seed
+        : wallet.jackpots[config.id] ?? config.jackpot.seed;
 
     const resolution = resolveSpin({
       config,
@@ -133,7 +136,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       notice: null,
       spinToken: state.spinToken + 1,
     });
-    audio.spinStart(SLOT_REELS);
+    audio.spinStart(config.reels);
     return true;
   },
 
@@ -141,13 +144,14 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const state = get();
     if (state.phase !== 'spinning' || !state.outcome) return;
     audio.reelStop(reel);
-    const stopped = Math.min(SLOT_REELS, state.stoppedReels + 1);
-    if (stopped < SLOT_REELS) {
+    const config = getSlotConfig(state.machineId);
+    const reelCount = config?.reels ?? 3;
+    const stopped = Math.min(reelCount, state.stoppedReels + 1);
+    if (stopped < reelCount) {
       set({ stoppedReels: stopped });
       return;
     }
     const outcome = state.outcome;
-    const config = getSlotConfig(state.machineId);
     bank().applySpinSettle(outcome, config?.name ?? outcome.machineId);
     const hallBonus = outcome.jackpotHit && state.machineId === HALL_JACKPOT_MACHINE ? useCasinoLifeStore.getState().hitHallJackpot() : 0;
     if (hallBonus > 0) {

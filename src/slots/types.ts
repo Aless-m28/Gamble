@@ -45,15 +45,22 @@ export interface SlotSymbolDef {
 export interface PaylineDef {
   id: number;
   name: string;
-  rows: readonly [number, number, number];
+  rows: readonly number[];
 }
 
 /** Gain pour `count` symboles identiques alignés depuis le rouleau de gauche, en multiples de la mise par ligne. */
 export interface PaytableEntry {
   symbol: SlotSymbolId;
-  count: 2 | 3;
+  count: 2 | 3 | 4 | 5;
   multiplier: number;
 }
+
+/** Règle spéciale d'une machine Phase 23. */
+export type SlotFeature =
+  | { kind: 'double-bonus'; symbol: SlotSymbolId; bonusMultiplier: number; tripleMultiplier: number }
+  | { kind: 'expanding'; symbol: SlotSymbolId }
+  | { kind: 'shared-jackpot'; chance: number };
+
 
 export interface JackpotRule {
   /** Symbole requis sur la ligne centrale. */
@@ -93,13 +100,17 @@ export interface SlotMachineConfig {
   id: string;
   name: string;
   tagline: string;
-  reels: typeof SLOT_REELS;
-  rows: typeof SLOT_ROWS;
+  reels: number;
+  rows: number;
   symbols: readonly SlotSymbolDef[];
   /** 3 bandes de rouleaux (même longueur, une suite d'identifiants de symboles). */
   strips: readonly (readonly SlotSymbolId[])[];
-  /** 5 lignes ; les N premières sont actives quand le joueur choisit N lignes. */
+  /** Lignes ; les N premières sont actives quand le joueur choisit N lignes. */
   paylines: readonly PaylineDef[];
+  /** Règle bonus optionnelle (Phase 23). */
+  feature?: SlotFeature;
+  /** RTP affiché (fraction 0–1) pour les machines Phase 23. */
+  rtp?: number;
   paytable: readonly PaytableEntry[];
   /** Mises par ligne proposées, en Royal Chips. */
   betSteps: readonly number[];
@@ -119,7 +130,7 @@ export interface LineWin {
   lineId: number;
   lineName: string;
   symbol: SlotSymbolId;
-  count: 2 | 3;
+  count: 2 | 3 | 4 | 5;
   multiplier: number;
   /** Gain en Royal Chips (multiplicateur × mise par ligne). */
   amount: number;

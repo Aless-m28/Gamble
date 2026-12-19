@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BUILDING, ROOM_LIST, getRoom, type RoomDef, type RoomId } from '../../../data/rooms';
-import { getSlotConfig } from '../../../data/machines';
+import { getSlotConfig, ROOM_JACKPOT_KEY, sharedJackpot } from '../../../data/machines';
 import { ALL_SLOT_ROOM_PLACEMENTS } from '../../../data/machines/placements';
+import { useWallet } from '../../../economy/walletStore';
 import { tablesInRoom } from '../../../data/tables';
 import { SlotMachine } from '../../models/SlotMachine';
 import type { SceneKit } from './kit';
@@ -141,18 +142,135 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   artLights(kit, room, 11.5);
 }
 
-// ============================================================ SALLE DES MACHINES À SOUS
+// ============================================================ SALLE DES MACHINES À SOUS (Phase 23)
+/** Écran mural du jackpot commun : une texture canvas mise à jour en direct. */
+function addJackpotScreen(kit: SceneKit, x: number, y: number, z: number, w: number, h: number): void {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const tex = kit.track(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = kit.track(
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.95,
+      roughness: 0.4,
+      metalness: 0.1,
+    }),
+  );
+  const mesh = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(w, h)), mat);
+  mesh.position.set(x, y, z);
+  kit.add(mesh);
+  // Cadre en laiton : 4 barres fines fusionnées avec le décor.
+  kit.box(w + 0.14, 0.06, 0.06, kit.mats.gold, x, y + h / 2 + 0.03, z - 0.02, { cast: false });
+  kit.box(w + 0.14, 0.06, 0.06, kit.mats.gold, x, y - h / 2 - 0.03, z - 0.02, { cast: false });
+  kit.box(0.06, h, 0.06, kit.mats.gold, x - w / 2 - 0.03, y, z - 0.02, { cast: false });
+  kit.box(0.06, h, 0.06, kit.mats.gold, x + w / 2 + 0.03, y, z - 0.02, { cast: false });
+
+  const draw = (pool: number) => {
+    const cw = canvas.width;
+    const ch = canvas.height;
+    const bg = ctx.createLinearGradient(0, 0, 0, ch);
+    bg.addColorStop(0, '#120c16');
+    bg.addColorStop(1, '#07050a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = 'rgba(247, 220, 138, 0.65)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, cw - 12, ch - 12);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f7dc8a';
+    ctx.font = "700 34px Georgia, 'Times New Roman', serif";
+    ctx.fillText('JACKPOT COMMUN', cw / 2, 62);
+    const fmt = new Intl.NumberFormat('fr-FR').format(Math.max(0, Math.round(pool)));
+    ctx.fillStyle = '#fff3cf';
+    ctx.font = "700 74px 'Courier New', monospace";
+    ctx.fillText(fmt, cw / 2, 142);
+    ctx.fillStyle = 'rgba(244, 238, 226, 0.6)';
+    ctx.font = "700 24px 'Courier New', monospace";
+    ctx.fillText('ROYAL CHIPS · 12 MACHINES', cw / 2, 210);
+    tex.needsUpdate = true;
+  };
+  let lastPool = -1;
+  let acc = 0;
+  const refresh = () => {
+    const pool = useWallet.getState().jackpots[ROOM_JACKPOT_KEY] ?? sharedJackpot.jackpot.seed;
+    if (pool !== lastPool) {
+      lastPool = pool;
+      draw(pool);
+    }
+  };
+  refresh();
+  kit.animations.push((dt: number) => {
+    acc += dt;
+    if (acc >= 0.5) {
+      acc = 0;
+      refresh();
+    }
+  });
+}
+
+/** Croupier-technicien minimaliste qui traverse la salle à pas lents. */
+function addSlotTechnician(kit: SceneKit, b: RoomDef['bounds']): void {
+  const group = new THREE.Group();
+  group.name = 'SlotTechnician';
+  group.userData.dynamic = true;
+  kit.add(group);
+  const suit = kit.mat({ color: 0x141018, roughness: 0.82, metalness: 0.08 });
+  const skin = kit.mat({ color: 0xc99a76, roughness: 0.7, metalness: 0 });
+  const brass = kit.mat({ color: 0xc9a13a, roughness: 0.35, metalness: 0.8 });
+  const make = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): void => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
+  // Corps (veste), tête, casquette dorée : 3 maillages seulement.
+  make(kit.geo(new THREE.CylinderGeometry(0.2, 0.26, 0.98, 10)), suit, 0, 0.98, 0);
+  make(kit.geo(new THREE.SphereGeometry(0.13, 10, 8)), skin, 0, 1.62, 0);
+  make(kit.geo(new THREE.CylinderGeometry(0.15, 0.15, 0.08, 10)), brass, 0, 1.73, 0);
+  const z = -21.2;
+  const minX = b.minX + 2.0;
+  const maxX = b.maxX - 2.0;
+  kit.animations.push((_dt: number, elapsed: number) => {
+    const range = maxX - minX;
+    const t = (elapsed * 0.75) % (range * 2);
+    const forward = t < range;
+    const d = forward ? t : range * 2 - t;
+    group.position.set(minX + d, 0, z);
+    group.rotation.y = forward ? Math.PI / 2 : -Math.PI / 2;
+    group.position.y = Math.abs(Math.sin(elapsed * 6)) * 0.025;
+  });
+}
+
 function buildSlotsRoom(kit: SceneKit, room: RoomDef): void {
   const mats = kit.mats;
   decorateWalls(kit, room, {});
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
 
-  // Une seule bande de sol sombre pour asseoir les rangées de machines.
-  const aisleMat = kit.mat({ color: 0x120e1e, roughness: 0.35, metalness: 0.25, envMapIntensity: 0.5 });
-  kit.box(13.2, 0.016, 12.8, aisleMat, cx, 0.022, -15.6, { cast: false });
+  // Un seul tapis continu sous les 3 rangées, deux liserés en laiton.
+  const carpetMat = kit.track(mats.carpet.clone());
+  const carpetMap = mats.carpet.map?.clone() ?? null;
+  if (carpetMap) {
+    carpetMap.repeat.set(4.6, 6.2);
+    carpetMap.needsUpdate = true;
+    carpetMat.map = carpetMap;
+    carpetMat.color.set(0x4c1724);
+    kit.track(carpetMap);
+  }
+  kit.box(17.0, 0.018, 19.4, carpetMat, cx, 0.022, -16.5, { cast: false });
+  for (const sx of [-1, 1]) {
+    kit.box(0.07, 0.024, 19.4, mats.gold, cx + sx * 8.5, 0.026, -16.5, { cast: false });
+  }
 
-  // Les 10 machines + les 3 machines exclusives restent toutes jouables.
+  // Les 12 machines (8 historiques + 4 nouvelles), 3 rangées de 4.
   for (const placement of ALL_SLOT_ROOM_PLACEMENTS) {
     const config = getSlotConfig(placement.id);
     if (!config) continue;
@@ -177,8 +295,30 @@ function buildSlotsRoom(kit: SceneKit, room: RoomDef): void {
     });
   }
 
-  roomSign(kit, room, 'MACHINES À SOUS', '10 MACHINES · 10 UNIVERS · JACKPOTS', -26.62, 7.4);
-  artLights(kit, room, -15.5);
+  // 4 sièges de bar devant les 4 machines de l'îlot central.
+  for (const placement of ALL_SLOT_ROOM_PLACEMENTS.filter((p) => p.row === 'island')) {
+    const sx = placement.position[0];
+    const sz = placement.position[1] + 1.35;
+    kit.cylinder(0.23, 0.23, 0.08, mats.blackMarble, sx, 0.78, sz, { seg: 18 });
+    kit.cylinder(0.035, 0.045, 0.74, mats.gold, sx, 0.4, sz, { seg: 10 });
+    kit.cylinder(0.22, 0.24, 0.04, mats.gold, sx, 0.03, sz, { seg: 16 });
+    kit.obstacleAt(sx, sz, 0.24, 0.24);
+  }
+
+  // Trois suspensions douces alignées au plafond (une par rangée).
+  for (const z of [-24.4, -16.5, -8.6]) {
+    addConePendant(kit, cx, z, 0.62, 0x2a2228);
+    kit.spotLight(0xffe8cf, 34, 26, cx, H - 0.8, z, cx, z + 1.0, { angle: 0.78, penumbra: 1 });
+  }
+
+  // Deux écrans muraux affichant le jackpot commun de la salle.
+  addJackpotScreen(kit, cx - 6.6, 4.25, b.minZ + 0.36, 4.0, 2.0);
+  addJackpotScreen(kit, cx + 6.6, 4.25, b.minZ + 0.36, 4.0, 2.0);
+
+  // Le croupier-technicien passe lentement entre les rangées.
+  addSlotTechnician(kit, b);
+
+  roomSign(kit, room, 'MACHINES À SOUS', '12 MACHINES · JACKPOT COMMUN', b.minZ + 0.32, 6.8);
 }
 
 // ============================================================ BLACKJACK

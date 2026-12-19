@@ -90,7 +90,7 @@ function buildRoomScene(mats: MaterialLibrary, roomId: string): { decor: Stats; 
     interactables: [],
     geos,
     extras,
-    lightBudget: 2,
+    lightBudget: roomId === 'slots' ? 3 : 2,
   });
   buildRoom(kit, room);
   for (const machine of kit.machines) root.remove(machine.group);
@@ -129,9 +129,9 @@ describe('Phase 22 — direction artistique et budget visuel', () => {
       expect(decor.materials, `${room.id} matériaux`).toBeLessThanOrEqual(VISUAL_BUDGET.maxMaterialsPerRoom);
       expect(decor.meshes, `${room.id} maillages`).toBeLessThanOrEqual(VISUAL_BUDGET.maxMeshesPerRoom);
       expect(decor.triangles, `${room.id} triangles`).toBeLessThanOrEqual(VISUAL_BUDGET.maxTrianglesPerRoom);
-      // Salle des machines : les 13 machines jouables tiennent dans leur propre plafond.
+      // Salle des machines (Phase 23) : 12 machines légères, < 150 draw calls et < 150 000 triangles.
       if (room.id === 'slots') {
-        expect(machines).toBe(13);
+        expect(machines).toBe(12);
         expect(total.meshes).toBeLessThanOrEqual(VISUAL_BUDGET.maxSlotsMeshes);
         expect(total.triangles).toBeLessThanOrEqual(VISUAL_BUDGET.maxSlotsTriangles);
       } else {

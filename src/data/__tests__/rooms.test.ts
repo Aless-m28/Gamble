@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SLOT_MACHINE_LIST } from '../machines';
+import { SLOT_MACHINE_LIST, getSlotConfig } from '../machines';
+import { ALL_SLOT_ROOM_PLACEMENTS } from '../machines/placements';
 import { SLOT_ROOM_PLACEMENTS } from '../machines/placements';
 import {
   BUILDING,
@@ -159,11 +160,15 @@ describe('données des salles', () => {
 describe('données des machines dans la salle des machines', () => {
   const slots = getRoom('slots');
 
-  it('expose les 10 machines de la spécification, une seule fois chacune', () => {
-    expect(SLOT_ROOM_PLACEMENTS).toHaveLength(10);
+  it('expose les 12 machines de la salle (Phase 23), une seule fois chacune', () => {
+    expect(SLOT_MACHINE_LIST).toHaveLength(10);
+    expect(SLOT_ROOM_PLACEMENTS).toHaveLength(12);
+    expect(ALL_SLOT_ROOM_PLACEMENTS).toHaveLength(12);
     const ids = SLOT_ROOM_PLACEMENTS.map((p) => p.id);
-    expect(new Set(ids).size).toBe(10);
-    expect(new Set(ids)).toEqual(new Set(SLOT_MACHINE_LIST.map((c) => c.id)));
+    expect(new Set(ids).size).toBe(12);
+    for (const id of ids) expect(getSlotConfig(id), id).not.toBeNull();
+    expect(ids.filter((id) => !['royal-five', 'double-bonus', 'expanding-crown', 'shared-jackpot'].includes(id))).toHaveLength(8);
+    for (const id of ['royal-five', 'double-bonus', 'expanding-crown', 'shared-jackpot']) expect(ids).toContain(id);
   });
 
   it('chaque machine est dans la salle, espacée des autres et dégage la porte', () => {

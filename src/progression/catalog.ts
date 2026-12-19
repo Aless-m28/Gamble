@@ -365,6 +365,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-league-first', name: 'Premier tour de piste', description: 'Enregistrer une session dans la Ligue hebdomadaire.', icon: '🏁', xp: 60, reward: 100, progress: (c) => p(c.leagueSessions, 1) },
   { id: 'ach-league-300', name: 'Semaine dorée', description: 'Atteindre 300 RC de gain net sur une semaine de Ligue.', icon: '🌟', xp: 120, reward: 300, progress: (c) => p(c.leagueBestNet, 300) },
   { id: 'ach-league-palier', name: 'Marche du podium', description: 'Réclamer un palier de la Ligue hebdomadaire.', icon: '🏅', xp: 100, reward: 250, progress: (c) => p(c.leagueTiers, 1) },
+  // Phase 23 — salle des machines refondue, 4 nouvelles machines et jackpot commun.
+  { id: 'ach-p23-slots-50', name: 'Habitué des rouleaux', description: 'Jouer 50 tours de machine à sous.', icon: '🎰', xp: 80, reward: 150, progress: (c) => p(c.games.slots?.played ?? 0, 50) },
+  { id: 'ach-p23-slots-150', name: 'Roi de la salle des machines', description: 'Jouer 150 tours de machine à sous.', icon: '🎡', xp: 140, reward: 300, progress: (c) => p(c.games.slots?.played ?? 0, 150) },
+  { id: 'ach-p23-slots-wins-10', name: 'Dix gains sur les rouleaux', description: 'Gagner 10 tours de machine à sous.', icon: '🍒', xp: 70, reward: 120, progress: (c) => p(c.games.slots?.wins ?? 0, 10) },
+  { id: 'ach-p23-slot-best-500', name: 'Gain royal sur les rouleaux', description: 'Gagner 500 RC sur un seul tour de machine à sous.', icon: '💰', xp: 90, reward: 180, progress: (c) => p(c.games.slots?.bestWin ?? 0, 500) },
+  { id: 'ach-p23-jackpot-2', name: 'Double jackpot', description: 'Décrocher 2 jackpots à la salle des machines.', icon: '🏆', xp: 120, reward: 250, progress: (c) => p(c.jackpots, 2) },
+  { id: 'ach-p23-jackpot-5', name: 'Légende du jackpot', description: 'Décrocher 5 jackpots à la salle des machines.', icon: '👑', xp: 180, reward: 500, progress: (c) => p(c.jackpots, 5) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {

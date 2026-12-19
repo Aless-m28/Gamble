@@ -254,13 +254,13 @@ export const VISUAL_BUDGET = {
   maxMeshesPerRoom: 55,
   /** Nombre maximal de triangles du décor par salle, hors machines à sous. */
   maxTrianglesPerRoom: 50_000,
-  /** Nombre maximal de lumières par salle (clé + appoint). */
-  maxLightsPerRoom: 2,
+  /** Nombre maximal de lumières par salle (clé + appoint ; 3 suspensions pour les machines). */
+  maxLightsPerRoom: 3,
   /** Nombre maximal de matériaux distincts par salle, hors machines à sous. */
   maxMaterialsPerRoom: 55,
-  /** Salle des machines : 13 machines jouables (206 tuiles animées) + décor. */
-  maxSlotsMeshes: 650,
-  maxSlotsTriangles: 240_000,
+  /** Salle des machines Phase 23 : 12 machines légères + décor, < 150 draw calls et < 150 000 triangles. */
+  maxSlotsMeshes: 150,
+  maxSlotsTriangles: 150_000,
   /** Plafond du nombre de particules DOM simultanées (VFX). */
   maxParticles: 24,
 } as const;
