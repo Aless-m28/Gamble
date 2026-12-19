@@ -5,6 +5,7 @@ import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../da
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore, type TableGameKind } from '../games/tableStore';
 import { getTable } from '../data/tables';
+import { preloadModels } from '../three/assets/ModelLibrary';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
 import { createRenderer } from '../three/core/Renderer';
@@ -175,7 +176,10 @@ export class Game {
 
   /** Construit le jeu de façon asynchrone pour laisser l'écran de chargement s'afficher. */
   static async create(canvas: HTMLCanvasElement, onProgress: (progress: number, label: string) => void): Promise<Game> {
-    onProgress(0.15, 'Initialisation du moteur graphique…');
+    onProgress(0.12, 'Initialisation du moteur graphique…');
+    await nextFrame();
+    // Modèles 3D fabriqués avec Blender (GLB compressés Draco).
+    await preloadModels((loaded, total) => onProgress(0.12 + (loaded / total) * 0.3, 'Chargement des modèles Blender…'));
     await nextFrame();
     const game = new Game(canvas, BUILD_PRESET);
     onProgress(0.55, 'Marbre, dorures et lustres…');
