@@ -9,6 +9,9 @@ export interface P12OpenState {
   tableId?: string;
 }
 
+/** Jeux du Salon Astral ouverts depuis la 3D (Phase 14). */
+export type AstralGameId = 'astral-cascade' | 'astral-bonus';
+
 export type Screen = 'menu' | 'playing';
 export type PanelId =
   | 'credits' | 'pause' | 'map' | 'online'
@@ -42,6 +45,8 @@ export interface GameUiState {
   phase4: TableInfo | null;
   /** Table Phase 13 ouverte : jeu p12 affiché par-dessus la salle. */
   p12: P12OpenState | null;
+  /** Jeu du Salon Astral ouvert (Phase 14) : Cascade Astrale 243 ou Tour de bonus Astral. */
+  astral: AstralGameId | null;
 
   // actions
   setScreen: (screen: Screen) => void;
@@ -65,6 +70,8 @@ export interface GameUiState {
   closePhase4: () => void;
   openP12: (game: P12GameId, tableId?: string) => void;
   closeP12: () => void;
+  openAstral: (game: AstralGameId) => void;
+  closeAstral: () => void;
 }
 
 const initialQualityMode: QualityMode = loadQualityMode('auto');
@@ -87,11 +94,12 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   room: null,
   phase4: null,
   p12: null,
+  astral: null,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -122,6 +130,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setRoom: (room) => set({ room }),
   openPhase4: (phase4) => set({ phase4, paused: true }),
   closePhase4: () => set({ phase4: null, paused: false }),
-  openP12: (game, tableId) => set({ p12: { game, tableId }, paused: true }),
+  openP12: (game, tableId) => set({ p12: { game, tableId }, astral: null, paused: true }),
   closeP12: () => set({ p12: null, paused: false }),
+  openAstral: (game) => set({ astral: game, p12: null, paused: true }),
+  closeAstral: () => set({ astral: null, paused: false }),
 }));

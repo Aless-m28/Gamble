@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SEASON_1, META_SHOP, PASS_ONLY_ITEMS, PASS_TIERS, PASS_XP_PER_TIER, PASS_PREMIUM_PRICE, JACKPOT_HOURS_BONUS,
-  ALBUM_CARDS, ALBUM_COMMON, QUEST_STEPS, ensureMeta, seasonAt, effectivePrice, passXpFor, passTierFor, passReward,
+  ALBUM_CARDS, ALBUM_COMMON, ALBUM_RARE, cardRarity, QUEST_STEPS, ensureMeta, seasonAt, effectivePrice, passXpFor, passTierFor, passReward,
   claimPass, buyPremiumPass, buyMetaItem, equipMetaItem, setShowcaseBio, rollAlbumCard, addAlbumCard, claimQuestStep,
   claimJackpotBonus, claimAlbumCompletion, craftCommonCard, noteBonusActivity, accountLevelServer, jackpotHoursActive,
 } from '../src/meta.js';
@@ -121,8 +121,10 @@ test('événements : bonus des heures du jackpot (18h–22h, 1 fois/jour) et qu�
   assert.equal(QUEST_STEPS.length, 5);
 });
 
-test('album : 24 cartes, tirage serveur, doublons en fragments, complétion et échange', () => {
-  assert.equal(ALBUM_CARDS.length, 24);
+test('album : 26 cartes, tirage serveur, doublons en fragments, complétion et échange', () => {
+  assert.equal(ALBUM_CARDS.length, 26);
+  assert.ok(ALBUM_RARE.includes('card-kraken-coin'), 'carte rare pirate (Phase 14)');
+  assert.equal(cardRarity('card-nebula-comet'), 'epic', 'carte épique astrale (Phase 14)');
   const u = mkUser(0, 0);
   assert.equal(addAlbumCard(u, 'inconnue').ok, false);
   const a = addAlbumCard(u, 'card-dice');
