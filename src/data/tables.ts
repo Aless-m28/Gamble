@@ -1,4 +1,5 @@
 import type { RoomId } from './rooms';
+import { P12_GAME_NAMES, type P12GameId } from '../games/p12/games';
 
 /**
  * Tables et objets interactifs des salles (hors machines à sous).
@@ -24,7 +25,8 @@ export type TableKind =
   | 'lottery'
   | 'challenge'
   | 'barstop'
-  | 'target';
+  | 'target'
+  | 'p12';
 
 export interface TableDef {
   id: string;
@@ -38,6 +40,8 @@ export interface TableDef {
   position: [number, number];
   /** Orientation du modèle (radians). */
   rotationY: number;
+  /** Jeu Phase 13 joué sur cette table (Salon Astral, Taverne du Pirate). */
+  p12Game?: P12GameId;
 }
 
 export const TABLE_LIST: readonly TableDef[] = [
@@ -179,6 +183,70 @@ export const TABLE_LIST: readonly TableDef[] = [
     rotationY: 0,
   },
 
+  // ---------------------------------------------------------------- Phase 13 : Salon Astral
+  {
+    id: 'astral-roulette-fr',
+    room: 'astral',
+    kind: 'p12',
+    p12Game: 'roulette-fr',
+    name: 'Roulette française · Salon Astral',
+    rules: 'Roulette française 37 numéros : La Partage ou En Prison sur le zéro.',
+    position: [43.4, -13],
+    rotationY: 0,
+  },
+  {
+    id: 'astral-double-exposure',
+    room: 'astral',
+    kind: 'p12',
+    p12Game: 'double-exposure',
+    name: 'Blackjack Double Exposure · Salon Astral',
+    rules: 'Les deux cartes du croupier sont visibles ; 21 sans dépasser.',
+    position: [47, -18.5],
+    rotationY: 0,
+  },
+  {
+    id: 'astral-cascade-243',
+    room: 'astral',
+    kind: 'p12',
+    p12Game: 'cascade-243',
+    name: 'Cascade 243 · Salon Astral',
+    rules: '5 rouleaux, 3 rangées, 243 façons de gagner et cascades successives.',
+    position: [50.6, -13],
+    rotationY: 0,
+  },
+
+  // ---------------------------------------------------------------- Phase 13 : Taverne du Pirate
+  {
+    id: 'taverne-kraken-dice',
+    room: 'taverne',
+    kind: 'p12',
+    p12Game: 'kraken-dice',
+    name: 'Dé du Kraken · Taverne du Pirate',
+    rules: '3 dés : Tentacule ×8, Kraken ×4, Tempête ×2, Trésor ×3.',
+    position: [57.4, -13],
+    rotationY: 0,
+  },
+  {
+    id: 'taverne-war',
+    room: 'taverne',
+    kind: 'p12',
+    p12Game: 'war',
+    name: 'Guerre de cartes · Taverne du Pirate',
+    rules: 'Une carte contre le croupier ; la plus forte gagne, égalité = bataille.',
+    position: [61, -18.5],
+    rotationY: 0,
+  },
+  {
+    id: 'taverne-baccarat-banque',
+    room: 'taverne',
+    kind: 'p12',
+    p12Game: 'baccarat-banque',
+    name: 'Baccarat Banque · Taverne du Pirate',
+    rules: 'Le plus proche de 9 gagne ; Banque 0,95:1, Joueur 1:1, Égalité 8:1.',
+    position: [64.6, -13],
+    rotationY: 0,
+  },
+
   // ---------------------------------------------------------------- Tournois
   {
     id: 'tr-stage',
@@ -309,6 +377,17 @@ export type PlayableGameKind = 'roulette' | 'blackjack' | 'baccarat' | 'poker' |
 
 const PLAYABLE_KINDS: readonly PlayableGameKind[] = ['roulette', 'blackjack', 'baccarat', 'poker', 'craps'];
 
+/** Jeu Phase 13 associé à une table (Salon Astral, Taverne du Pirate), sinon null. */
+export function p12GameOf(table: TableDef): P12GameId | null {
+  return table.p12Game ?? null;
+}
+
+export function p12TableLabel(table: TableDef): string {
+  const id = p12GameOf(table);
+  if (!id) return table.name;
+  return `Jouer à « ${P12_GAME_NAMES[id].fr} » — ${table.rules}`;
+}
+
 export function playableKind(table: TableDef): PlayableGameKind | null {
   return (PLAYABLE_KINDS as readonly string[]).includes(table.kind) ? (table.kind as PlayableGameKind) : null;
 }
@@ -331,6 +410,7 @@ export function isArcadeTableKind(kind: string): kind is ArcadeTableKind {
  * Tables jouables (Phase 4a à 4c) : « Jouer à … ». Objets décoratifs : nom + règle.
  */
 export function tablePromptLabel(table: TableDef): string {
+  if (p12GameOf(table)) return p12TableLabel(table);
   if (isPlayableTable(table) || isArcadeTableKind(table.kind)) return `Jouer à « ${table.name} » — ${table.rules}`;
   return `${table.name} — ${table.rules}`;
 }

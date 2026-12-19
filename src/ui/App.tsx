@@ -23,6 +23,7 @@ import OnlineLobby from './online/OnlineLobby';
 import { NoticeToast } from './online/parts';
 import OnlineTable from './online/OnlineTable';
 import PauseMenu from './PauseMenu';
+import P12Hub from './p12/P12Hub';
 import ProgressHub from './progression/ProgressHub';
 import ProgressToasts from './progression/ProgressToasts';
 import VfxLayer from './VfxLayer';
@@ -41,6 +42,7 @@ export default function App() {
   const screen = useGameStore((s) => s.screen);
   const panel = useGameStore((s) => s.panel);
   const phase4 = useGameStore((s) => s.phase4);
+  const p12 = useGameStore((s) => s.p12);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
   const perfVisible = useGameStore((s) => s.perfVisible);
@@ -102,6 +104,9 @@ export default function App() {
             perf: () => perf.snapshot(),
             perfReset: () => perf.resetRoomStats(),
             openHub: (tab: string) => useGameStore.getState().openPanel(tab as never),
+            p12: () => useGameStore.getState().p12,
+            openP12: (game: string, tableId?: string) => useGameStore.getState().openP12(game as never, tableId),
+            closeP12: () => useGameStore.getState().closeP12(),
           };
         }
         setGameReady(true);
@@ -139,6 +144,12 @@ export default function App() {
     store.enterGame();
     game?.teleportToRoom(roomId);
     if (!isCoarsePointer()) game?.requestPointerLock();
+  };
+
+  const closeP12 = () => {
+    const game = getCurrentGame();
+    if (game) game.closeP12();
+    else useGameStore.getState().closeP12();
   };
 
   const pickRoomFromPause = (roomId: RoomId) => {
@@ -217,6 +228,7 @@ export default function App() {
             />
           )}
           {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
+          {p12 && <P12Hub onClose={closeP12} initialGame={p12.game} />}
           {perfVisible && <PerfOverlay />}
           <NoticeToast />
         </>

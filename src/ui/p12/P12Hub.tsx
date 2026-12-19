@@ -20,19 +20,19 @@ const GAME_OPTIONS: Record<P12GameId, Array<[string, string, string]>> = {
   'cascade-243': [['main', 'Cascade 243 : 5 rouleaux, 3 rangées, 243 façons', 'Cascade 243: 5 reels, 3 rows, 243 ways']],
 };
 
-interface P12HubProps { onClose: () => void; initialTab?: Tab }
+interface P12HubProps { onClose: () => void; initialTab?: Tab; initialGame?: P12GameId }
 
 /** Hub « Nouvelles salles & jeux » : Salon Astral, Taverne du Pirate, 5 nouveaux jeux + Cascade 243, Saison 2. */
-export default function P12Hub({ onClose, initialTab = 'rooms' }: P12HubProps) {
+export default function P12Hub({ onClose, initialTab = 'rooms', initialGame }: P12HubProps) {
   const lang = usePolish((s) => s.lang);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
   const balance = useWallet((s) => s.balance);
   const xp = useProfile((s) => s.profile.xp);
-  const [tab, setTab] = useState<Tab>(initialTab);
-  const [game, setGame] = useState<P12GameId>('roulette-fr');
+  const [tab, setTab] = useState<Tab>(initialGame ? 'games' : initialTab);
+  const [game, setGame] = useState<P12GameId>(initialGame ?? 'roulette-fr');
   const [bet, setBet] = useState(50);
-  const [option, setOption] = useState('rouge');
+  const [option, setOption] = useState(() => GAME_OPTIONS[initialGame ?? 'roulette-fr'][0]![0]);
   const [last, setLast] = useState<{ ok: boolean; win: number; detail: string; error?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const log = useP12((s) => s.log);
@@ -88,7 +88,7 @@ export default function P12Hub({ onClose, initialTab = 'rooms' }: P12HubProps) {
                     <p>{L(lang, 'Machines / tables jouables', 'Playable machines / tables')} :</p>
                     <div className="p12-room__games">
                       {room.machines.map((m) => (
-                        <button key={m.id} type="button" className="btn btn--gold btn--small" onClick={() => { audio.click(); setGame(m.id); setTab('games'); }}>{m.name[lang]}</button>
+                        <button key={m.id} type="button" className="btn btn--gold btn--small" onClick={() => { audio.click(); setGame(m.id); setOption(GAME_OPTIONS[m.id][0]![0]); setLast(null); setTab('games'); }}>{m.name[lang]}</button>
                       ))}
                     </div>
                     <p className="p12-meta">{L(lang, 'Modèles GLB', 'GLB models')} : {room.models.join(', ')} · {L(lang, 'budget draw calls', 'draw-call budget')} ≤ {room.drawCallsBudget}</p>
