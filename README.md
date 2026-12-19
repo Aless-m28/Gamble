@@ -24,7 +24,7 @@ machines à sous partagées). Voir [server/README.md](server/README.md) pour le 
 
 ## État actuel — Phase 4b : poker Texas Hold’em et craps jouables (avec roulette, blackjack et baccarat)
 
-### Les 10 salles
+### Les 12 salles
 
 Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l’**Avenue Royale** (tapis de velours, lustres, piliers, enseignes lumineuses au-dessus de chaque porte, écrans d’information, bancs, PNJ qui déambulent). Chaque salle a son sol, ses murs, son éclairage, son enseigne et son ambiance propres :
 
@@ -40,8 +40,10 @@ Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l�
 | **Salon VIP** | Baccarat, velours rouge, lustres, coin salon, champagne, statue dorée, cordons |
 | **Bar Le Royale** | Comptoir, 5 tabourets, contre-bar avec 66 bouteilles instanciées, tireuses, tables hautes, juke-box, néon |
 | **Espace Social** | Fontaine des vœux animée, quatre coins salon, vitrine des trophées, écrans muraux |
+| **Salon Astral** | Station orbitale : voûte étoilée, planète, modules de sièges, lampadaires, machine Cascade 243 et roue de bonus animées, 3 tables jouables (Phase 13) |
+| **Taverne du Pirate** | Rhumerie enfumée : poutres, tonneaux, canons, comptoir de rhum, lanternes, 3 tables jouables avec dés animés (Phase 13) |
 
-- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 10 salles sur une carte et permet de **s’y téléporter instantanément**.
+- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 12 salles sur une carte (grille 9 × 3) et permet de **s’y téléporter instantanément**.
 - **HUD de salle** : nom de la salle en cours et **mini-boussole** (la flèche indique le nord du casino) en jeu.
 - **Tables et objets interactifs** : chaque table, comptoir, fontaine, vitrine, scène et l’accueil est approchable avec une invite cohérente (`E` sur PC, bouton Interagir sur mobile) affichant le nom et la règle en une ligne. Les tables de roulette, de blackjack, de baccarat, **de poker et de craps ouvrent un vrai jeu** (voir ci-dessous). Le bar, la fontaine, la vitrine, la scène, le coin salon et l’accueil ouvrent une fiche **« Disponible à la Phase 4 »** : aucun bouton factice, aucun Royal Chip engagé.
 - **PNJ décoratifs** : marcheurs dans le couloir, le hall et la salle des machines ; joueurs assis aux tables de blackjack, poker, roulette, craps, baccarat et au bar ; croupiers, barman, intervenant sur scène et invités debout. Animations simples (marche, rebond, oscillation). Ils ne bloquent pas le joueur.
@@ -134,7 +136,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/data/rooms.ts` | plan du casino : 10 salles, bornes, portes, points d’arrivée, carte du menu, `getZoneAt()` |
+| `src/data/rooms.ts` | plan du casino : 12 salles (dont Salon Astral et Taverne du Pirate), bornes, portes, points d’arrivée, carte du menu, `getZoneAt()`, `teleportDestination()` |
 | `src/data/tables.ts` | tables et objets interactifs : salle, type, nom, règle en une ligne, position |
 | `src/data/machines/placements.ts` | emplacements des 10 machines dans la salle des machines |
 
@@ -144,7 +146,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 npm test
 ```
 
-Les tests (253 tests front répartis en 24 fichiers + 42 tests serveur) couvrent : l’audio (réglages, bus, ambiances, mute), les VFX (plafonds, recyclage), puis : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
+Les tests (347 tests front répartis en 30 fichiers + 68 tests serveur) couvrent : l’audio (réglages, bus, ambiances, mute), les VFX (plafonds, recyclage), puis : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
 
 ## Économie Royal Chips
 
@@ -322,6 +324,34 @@ Tout fonctionne en solo local (`royale-casino:v2:social` dans le navigateur) ; l
 - **Serveur** : `server/src/p12.js` (roulette française, dé du Kraken, cascade, saison, `playP12Round` autoritaire) + 4 tests `server/test/p12.test.js`.
 - **Tests** : 11 tests front (`src/games/p12/__tests__/p12.test.ts`).
 
+## Phase 13 - Salles Astral et Pirate
+
+Le **Salon Astral** et la **Taverne du Pirate** sont désormais de vraies salles 3D du casino, parcourables à pied depuis l’Avenue Royale et accessibles par le plan. Les 10 salles historiques ne changent pas.
+
+- **Plan et téléportation** : `src/data/rooms.ts` contient 12 salles (`astral` et `taverne` ajoutées au nord-est, portes de 4 m sur le couloir, points d’arrivée, brume propre). Le bâtiment et l’Avenue Royale sont étendus jusqu’à x = 68 ; le plan du menu passe sur une grille 9 × 3 et la téléportation depuis le hall fonctionne comme pour les autres salles. Descriptions, noms de salles, brume et téléportation sont aussi dans le README et couverts par `src/data/__tests__/rooms.test.ts` et `src/data/__tests__/p13rooms.test.ts`.
+- **Coque et ambiance** : sol, murs lambrissés, plafond, enseignes, écrans et lumières construits par `src/three/scenes/rooms/shell.ts`, `walls.ts`, `roomBuilders.ts` et `src/three/scenes/rooms/p12Decor.ts`.
+  - **Salon Astral** : lumière principale `#8f7bff`, appoint cyan, brume et fond `#080a1e`, voûte étoilée clignotante, planète à anneaux, anneaux de plafond, modules `astral_pod`, lampadaires `astral_lamp`.
+  - **Taverne du Pirate** : lumière principale `#ffb25e` (vacillement des lanternes), brume et fond `#1a0f08`, poutres, tonneaux `pirate_barrel`, canons `pirate_cannon`, comptoir de rhum, lanternes.
+  - Ambiances sonores dédiées dans `src/audio/settings.ts` (`astral` : nappe spatiale 220/330/440/660 Hz ; `taverne` : accordéon 147/175/220/262 Hz).
+- **Décor GLB p12** : les 8 modèles générés par `tools/blender/p12.py` et la CI (`public/models/`) sont chargés par `ModelLibrary.ts` et mis en cache par le service worker : `astral_holo_table`, `astral_pod`, `astral_lamp`, `astral_cascade_slot`, `astral_bonus_wheel`, `pirate_table`, `pirate_barrel`, `pirate_cannon`. Un repli procédural équivalent est construit si un GLB est absent (développement local sans Blender).
+- **Tables 3D jouables** : chaque salle contient 3 tables 3D interactives (`src/data/tables.ts`, `kind: 'p12'`). Approcher une table et appuyer sur `E` (ou « Interagir » sur mobile) ouvre l’interface du hub p12 (`src/ui/p12/P12Hub.tsx`) par-dessus la salle, directement sur le bon jeu ; `Échap` ou « Fermer » rend la main au joueur. La logique reste `src/games/p12/games.ts` et `p12Store.ts` (monnaie virtuelle uniquement, solo local, démo gérée).
+  - **Salon Astral** : Roulette française (La Partage / En Prison), Blackjack Double Exposure, Cascade 243.
+  - **Taverne du Pirate** : Dé du Kraken, Guerre de cartes, Baccarat Banque.
+  - Le hub « 🌌 Salles & nouveaux jeux » du menu principal reste disponible comme raccourci.
+- **Animations 3D visibles** : Salon Astral = roue de bonus qui tourne (disque + jante) et 5 rouleaux de la machine Cascade 243 qui tournent puis se figent en cascade, étoiles qui scintillent ; Taverne du Pirate = 3 dés du Kraken qui roulent et rebondissent sur la table centrale, lanternes qui vacillent.
+- **Draw calls mesurés** avec le panneau `?perf=1` (outil `window.__royale.perf()`, `perfReset()` après `roomTo()`, repli procédural local sans GLB p12) :
+
+| Salle | Draw calls | Budget | Triangles | Meshes |
+| --- | ---: | ---: | ---: | ---: |
+| Salon Astral | 40–42 | ≤ 70 | ≈ 87 700 | 24 |
+| Taverne du Pirate | 28–29 | ≤ 80 | ≈ 77 100 | 18 |
+
+  Les maillages statiques sont fusionnés par matériau (`staticMerge.ts`) ; seules la roue, les rouleaux, les étoiles et les dés restent dynamiques.
+- **Captures** : `shots/p13-rooms-astral.png`, `shots/p13-rooms-pirate.png`, `shots/p13-table3d.png` (table Dé du Kraken avec dés animés et invite).
+- **Tests** : 9 nouveaux tests front (`src/data/__tests__/p13rooms.test.ts`) : présence des 2 salles dans le plan, portes et brume, carte 9 × 3, téléportation, ouverture/fermeture du hub p12, 3 tables jouables par salle reliées à `P12_ROOMS`, dégagement des tables, non-régression des tables historiques et tour joué sur chacun des 6 jeux. Total front : 347 tests / 30 fichiers ; serveur : 68 tests inchangés.
+- **Build** : `tsc -b`, `eslint`, `vitest` et `vite build` propres ; bundle `index-*.js` ≈ 1 686 kB (gzip ≈ 476 kB), CSS ≈ 160 kB (gzip ≈ 31,5 kB).
+- **Serveur multijoueur** : toujours non hébergé ; les deux salles et leurs tables fonctionnent en solo local.
+
 ## Structure du projet
 
 ```
@@ -329,7 +359,7 @@ src/
   audio/           synthétiseur Web Audio (bus, ambiances par salle, réactions, musique), réglages persistés
   config/          paramètres (qualité graphique, joueur, textes du jeu)
   data/
-    rooms.ts       plan du casino : 10 salles, portes, apparitions, carte
+    rooms.ts       plan du casino : 12 salles, portes, apparitions, carte
     tables.ts      tables et objets interactifs (nom, règle, Phase 4)
     hall.ts        point d’apparition historique du hall
     machines/      les 10 configurations + emplacements dans la salle
