@@ -12,6 +12,7 @@ import { royalDiamonds } from './royalDiamonds';
 import { lasVegasRetro } from './lasVegasRetro';
 import { wildWest } from './wildWest';
 import { atlantis } from './atlantis';
+export { ASTRAL_CASCADE_BETS, ASTRAL_CASCADE_CONFIG, type AstralCascadeConfig } from './astralCascade';
 
 /**
  * Les 10 machines de la spécification. Chaque configuration est séparée
