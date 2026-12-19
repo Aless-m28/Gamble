@@ -4,6 +4,8 @@ import { playableKind, tablePromptLabel, type TableDef } from '../../../data/tab
 import { createPlanter } from '../../models/Furniture';
 import { instantiateModel } from '../../assets/ModelLibrary';
 import type { SceneKit } from './kit';
+import { addP12Table, type P12RoomStyle } from './p12Decor';
+import { p12GameOf } from '../../../data/tables';
 import { addCrapsTable, addFeltsTable, addFountain, addRouletteTable } from './propsTables';
 
 /** Statue dorée sur socle (décor). */
@@ -105,7 +107,7 @@ export function addPendant(kit: SceneKit, x: number, z: number, y: number, accen
         const cl = mat.clone();
         (cl as THREE.MeshStandardMaterial).color.copy(tint ?? new THREE.Color(0xb5651d));
         kit.track(cl);
-        cloned.set(mat, cl);
+        cloned.set(mat, c);
         c = cl;
       }
       m.material = c;
@@ -347,10 +349,30 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       anchorY = 1.9;
       anchorZ = z + 2.1;
       break;
+    case 'p12': {
+      const style: P12RoomStyle = room.id === 'taverne' ? 'taverne' : 'astral';
+      if (table.p12Game) addP12Table(kit, x, z, table.rotationY, table.p12Game, style);
+      anchorY = 1.15;
+      break;
+    }
     case 'reception':
       anchorY = 1.2;
       anchorZ = z - 0.55;
       break;
+  }
+  const p12 = p12GameOf(table);
+  if (p12) {
+    kit.interactable(
+      {
+        id: `table-${table.id}`,
+        label: tablePromptLabel(table),
+        p12Game: p12,
+      },
+      anchorX,
+      anchorY,
+      anchorZ,
+    );
+    return;
   }
   const game = playableKind(table);
   if (game) {
