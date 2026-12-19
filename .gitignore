@@ -8,3 +8,9 @@ dist-ssr
 *.tsbuildinfo
 server/node_modules
 server/dist
+
+# Modèles Blender générés (tools/blender/build_all.py)
+public/models/
+public/draco/
+__pycache__/
+shots/
