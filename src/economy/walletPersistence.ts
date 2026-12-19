@@ -57,9 +57,24 @@ export interface TableHistoryEntry {
   balanceAfter: number;
 }
 
+/** Mouvement hors jeu : bonus, récompense, achat boutique, filet de sécurité. */
+export interface LedgerEntry {
+  id: string;
+  at: number;
+  label: string;
+  kind: 'bonus' | 'reward' | 'purchase' | 'safety';
+  /** Montant signé (positif = crédit, négatif = débit). */
+  amount: number;
+}
+
 export interface WalletSnapshot {
   version: 2;
   balance: number;
+  /** Dernier solde serveur connu (null = compte jamais synchronisé). Permet de calculer les gains hors ligne. */
+  syncedBalance: number | null;
+  /** Gains hors ligne déjà réclamés au serveur mais pas encore reflétés dans syncedBalance. */
+  pendingOffline: number;
+  ledger: LedgerEntry[];
   totalWon: number;
   totalLost: number;
   /** Cagnotte du jackpot par identifiant de machine. */
@@ -90,6 +105,9 @@ export function defaultWallet(): WalletSnapshot {
   return {
     version: 2,
     balance: GAME_INFO.startingChips,
+    syncedBalance: null,
+    pendingOffline: 0,
+    ledger: [],
     totalWon: 0,
     totalLost: 0,
     jackpots: defaultJackpots(),
@@ -198,9 +216,24 @@ export function sanitizeWallet(raw: unknown): WalletSnapshot {
   const storedLines = Math.round(finiteNumber(data.activeLines, DEFAULT_ACTIVE_LINES));
   const activeLines = Math.min(maxLines, Math.max(1, storedLines));
 
+  const ledger: LedgerEntry[] = [];
+  if (Array.isArray(data.ledger)) {
+    for (const item of data.ledger) {
+      if (!item || typeof item !== 'object') continue;
+      const e = item as Record<string, unknown>;
+      if (typeof e.id !== 'string' || typeof e.label !== 'string') continue;
+      const kind = e.kind === 'reward' || e.kind === 'purchase' || e.kind === 'safety' ? e.kind : 'bonus';
+      ledger.push({ id: e.id, at: finiteNumber(e.at, 0), label: e.label, kind, amount: Math.round(finiteNumber(e.amount, 0)) });
+      if (ledger.length >= HISTORY_LIMIT * 2) break;
+    }
+  }
+
   return {
     version: 2,
     balance,
+    syncedBalance: typeof data.syncedBalance === 'number' && Number.isFinite(data.syncedBalance) ? Math.max(0, Math.round(data.syncedBalance)) : null,
+    pendingOffline: Math.max(0, Math.round(finiteNumber(data.pendingOffline, 0))),
+    ledger,
     totalWon: Math.max(0, Math.round(finiteNumber(data.totalWon, 0))),
     totalLost: Math.max(0, Math.round(finiteNumber(data.totalLost, 0))),
     jackpots,

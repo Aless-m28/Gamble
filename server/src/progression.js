@@ -1,0 +1,456 @@
+/**
+ * Progression serveur (Phase 6) : profil, XP, succès, missions, récompense
+ * quotidienne, filet de sécurité, boutique cosmétique, classements, synchro
+ * hors ligne idempotente. Miroir des définitions du client (src/progression/catalog.ts).
+ * Le serveur fait autorité pour tout ce qui est gagné ou acheté en ligne.
+ */
+import crypto from 'node:crypto';
+
+export const START_BALANCE = 10000;
+export const OFFLINE_SYNC_CAP = 20000;
+export const SAFETY_NET_THRESHOLD = 100;
+export const SAFETY_NET_CREDIT = 200;
+export const LOGIN_BONUS = 50;
+export const AVATARS = ['fox', 'wolf', 'owl', 'tiger', 'panda', 'falcon', 'shark', 'viper', 'dragon', 'unicorn', 'lion', 'panther', 'cobra', 'phoenix'];
+export const FREE_AVATARS = ['fox', 'wolf', 'owl', 'tiger', 'panda', 'falcon', 'shark', 'viper'];
+export const PSEUDO_RE = /^[\p{L}\p{N} _.-]{2,16}$/u;
+
+export function xpForLevel(level) { const n = Math.max(1, Math.floor(level)); return 50 * (n - 1) * n; }
+export function levelFromXp(xp) { let l = 1; while (l < 100 && xp >= xpForLevel(l + 1)) l += 1; return l; }
+export function xpForGame(bet, net) {
+  const base = 8;
+  const stakeXp = Math.min(20, Math.floor(Math.max(0, bet) / 25));
+  const winXp = net > 0 ? Math.min(60, 10 + Math.floor(net / 20)) : 4;
+  return base + stakeXp + winXp;
+}
+
+export function dayKey(at = Date.now()) {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${`${d.getMonth() + 1}`.padStart(2, '0')}-${`${d.getDate()}`.padStart(2, '0')}`;
+}
+export function weekKey(at = Date.now()) {
+  const d = new Date(at);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return dayKey(d.getTime());
+}
+export function isNextDay(a, b) {
+  const pa = String(a).split('-').map(Number); const pb = String(b).split('-').map(Number);
+  if (pa.length !== 3 || pb.length !== 3 || ![pa[0], pa[1], pa[2], pb[0], pb[1], pb[2]].every(Number.isFinite)) return false;
+  return Math.round((new Date(pb[0], pb[1] - 1, pb[2]).getTime() - new Date(pa[0], pa[1] - 1, pa[2]).getTime()) / 86400000) === 1;
+}
+
+export const DAILY_REWARDS = [
+  { rc: 100, xp: 20 }, { rc: 150, xp: 25 }, { rc: 200, xp: 30 }, { rc: 300, xp: 40 }, { rc: 400, xp: 50 }, { rc: 500, xp: 60 }, { rc: 1000, xp: 100 },
+];
+export function dailyRewardForStreak(streakDay) {
+  const day = ((Math.max(1, streakDay) - 1) % 7) + 1;
+  const r = DAILY_REWARDS[day - 1] ?? { rc: 100, xp: 20 };
+  return { rc: r.rc, xp: r.xp, day };
+}
+
+// ------------------------------------------------------------------ CATALOGUE (miroir)
+export const SHOP_ITEMS = [
+  ['avatar-dragon', 'avatar', 'dragon', 1500], ['avatar-unicorn', 'avatar', 'unicorn', 1200], ['avatar-lion', 'avatar', 'lion', 900],
+  ['avatar-panther', 'avatar', 'panther', 800], ['avatar-cobra', 'avatar', 'cobra', 800], ['avatar-phoenix', 'avatar', 'phoenix', 2000],
+  ['color-gold', 'color', '#e7b64a', 0], ['color-emerald', 'color', '#39c98a', 400], ['color-sapphire', 'color', '#5b9dff', 500],
+  ['color-ruby', 'color', '#ef5a6f', 500], ['color-violet', 'color', '#a78bfa', 600], ['color-rose', 'color', '#ff8fb8', 400], ['color-cyan', 'color', '#3fd8d8', 500],
+  ['frame-classic', 'frame', 'classic', 0], ['frame-gold', 'frame', 'gold', 600], ['frame-neon', 'frame', 'neon', 800], ['frame-royal', 'frame', 'royal', 1200], ['frame-floral', 'frame', 'floral', 900],
+  ['title-new', 'title', 'title-new', 0], ['title-regular', 'title', 'title-regular', 300], ['title-roulette', 'title', 'title-roulette', 700], ['title-blackjack', 'title', 'title-blackjack', 700],
+  ['title-poker', 'title', 'title-poker', 900], ['title-slots', 'title', 'title-slots', 800], ['title-hall', 'title', 'title-hall', 1500],
+  ['emote-party', 'emote', 'party', 250], ['emote-royal', 'emote', 'royal', 400],
+  ['victory-gold', 'victory', 'gold', 500], ['victory-royal', 'victory', 'royal', 800], ['victory-fireworks', 'victory', 'fireworks', 1000],
+  ['table-classic', 'table', 'classic', 0], ['table-bordeaux', 'table', 'bordeaux', 450], ['table-night', 'table', 'night', 450], ['table-gold', 'table', 'gold', 800],
+].map(([id, category, value, price]) => ({ id, category, value, price }));
+
+export const CATEGORY_SLOT = { avatar: 'avatar', color: 'color', frame: 'frame', title: 'title', emote: 'emote', victory: 'victory', table: 'table' };
+export const STARTER_ITEMS = [...SHOP_ITEMS.filter((i) => i.price === 0).map((i) => i.id), 'emote-default'];
+export const TITLES = [
+  { id: 'title-new', label: 'Nouveau venu' }, { id: 'title-regular', label: 'Habitué du hall' }, { id: 'title-roulette', label: 'Roi de la Roulette' },
+  { id: 'title-blackjack', label: 'As du Blackjack' }, { id: 'title-poker', label: 'Requin du Poker' }, { id: 'title-slots', label: 'Chasseur de Jackpot' },
+  { id: 'title-hall', label: 'Légende du Hall' },
+  { id: 'title-croupier', label: 'Croupier en herbe', unlock: { kind: 'level', level: 5 } },
+  { id: 'title-maitre', label: 'Maître des tables', unlock: { kind: 'level', level: 10 } },
+  { id: 'title-icone', label: 'Icône du casino', unlock: { kind: 'level', level: 20 } },
+  { id: 'title-millionnaire', label: 'Millionnaire virtuel', unlock: { kind: 'achievement', id: 'ach-wealth-25000' } },
+  { id: 'title-jackpot', label: 'Élu du Jackpot', unlock: { kind: 'achievement', id: 'ach-jackpot' } },
+];
+
+export function shopItem(id) {
+  const found = SHOP_ITEMS.find((i) => i.id === id);
+  if (found) return found;
+  const t = TITLES.find((x) => x.id === id && x.unlock);
+  if (!t) return undefined;
+  return { id: t.id, category: 'title', name: t.label, price: 0, value: t.id, description: 'Titre débloqué par niveau ou succès.' };
+}
+export function titleDef(id) { return TITLES.find((t) => t.id === id); }
+export function titleLabel(id) { return titleDef(id)?.label ?? 'Nouveau venu'; }
+export function titlesUnlockedBy(level, achievements) {
+  const out = [];
+  for (const t of TITLES) {
+    if (!t.unlock) continue;
+    if (t.unlock.kind === 'level' && level >= t.unlock.level) out.push(t.id);
+    if (t.unlock.kind === 'achievement' && achievements[t.unlock.id]) out.push(t.id);
+  }
+  return out;
+}
+
+// Succès : [id, nom, icône, xp, reward, metric, target, game?]
+const ACH_RAW = [
+  ['ach-first-game', 'Première partie', '🎲', 30, 100, 'played', 1], ['ach-first-win', 'Première victoire', '🏅', 40, 0, 'wins', 1],
+  ['ach-win-1000', 'Gros gain', '💰', 60, 100, 'bestWin', 1000], ['ach-win-5000', 'Gain exceptionnel', '💎', 120, 300, 'bestWin', 5000],
+  ['ach-jackpot', 'Jackpot !', '🎰', 100, 250, 'jackpots', 1], ['ach-games-10', 'Dix parties', '🎯', 40, 0, 'played', 10],
+  ['ach-games-50', 'Cinquantaine', '🎖️', 90, 150, 'played', 50], ['ach-games-100', 'Centurion', '🏆', 180, 400, 'played', 100],
+  ['ach-level-5', 'Niveau 5', '⭐', 50, 150, 'level', 5], ['ach-level-10', 'Niveau 10', '🌟', 100, 300, 'level', 10], ['ach-level-20', 'Niveau 20', '👑', 200, 800, 'level', 20],
+  ['ach-poker-win', 'As du tapis vert', '♠️', 60, 100, 'gameWins', 1, 'poker'], ['ach-roulette-lucky', 'Roulette chanceuse', '🔴', 70, 150, 'gameWins', 5, 'roulette'],
+  ['ach-blackjack-win', 'Vingt-et-un', '🃏', 50, 0, 'gameWins', 1, 'blackjack'], ['ach-baccarat-win', 'Chance du baccara', '♦️', 50, 0, 'gameWins', 1, 'baccarat'],
+  ['ach-craps-win', 'Lanceur de dés', '🎲', 50, 0, 'gameWins', 1, 'craps'], ['ach-slots-25', 'Accro aux rouleaux', '🍒', 60, 0, 'gamePlayed', 25, 'slots'],
+  ['ach-explorer', 'Explorateur', '🧭', 80, 100, 'gamesSeen', 5], ['ach-high-roller', 'Gros joueur', '💵', 70, 0, 'maxBet', 500],
+  ['ach-wealth-25000', 'Fortune', '🪙', 150, 500, 'balance', 25000], ['ach-streak-5', 'Série de 5', '🔥', 100, 200, 'bestStreak', 5],
+  ['ach-daily-7', 'Fidèle', '📅', 100, 300, 'dailyStreak', 7], ['ach-missions-10', 'Chasseur de missions', '📜', 80, 0, 'missionsClaimed', 10],
+  ['ach-shop-first', 'Client de la boutique', '🛍️', 40, 0, 'purchases', 1], ['ach-sng-win', 'Roi du tournoi', '🥇', 120, 300, 'sngWins', 1],
+  ['ach-collector', 'Collectionneur', '🎁', 80, 0, 'owned', 8],
+];
+export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
+
+export const DAILY_MISSIONS = [
+  { id: 'd-play-3', kind: 'daily', name: 'Joueur du jour', metric: 'games', target: 3, reward: 150, xp: 30 },
+  { id: 'd-win-1', kind: 'daily', name: 'Première victoire', metric: 'wins', target: 2, reward: 200, xp: 40 },
+  { id: 'd-net-200', kind: 'daily', name: 'Bénéfice net', metric: 'netWin', target: 200, reward: 200, xp: 40 },
+  { id: 'd-new-game', kind: 'daily', name: 'Nouveau jeu', metric: 'distinctGames', target: 2, reward: 180, xp: 35 },
+  { id: 'd-slots-10', kind: 'daily', name: 'Tours de rouleaux', metric: 'slotsSpins', target: 10, reward: 120, xp: 25 },
+];
+export const WEEKLY_MISSIONS = [
+  { id: 'w-games-25', kind: 'weekly', name: 'Marathon hebdo', metric: 'games', target: 25, reward: 800, xp: 150 },
+  { id: 'w-wins-8', kind: 'weekly', name: 'Série de gagnant', metric: 'wins', target: 8, reward: 700, xp: 120 },
+  { id: 'w-net-3000', kind: 'weekly', name: 'Gros bénéfice', metric: 'netWin', target: 3000, reward: 900, xp: 160 },
+  { id: 'w-days-3', kind: 'weekly', name: 'Fidèle de la semaine', metric: 'playedDays', target: 3, reward: 600, xp: 100 },
+];
+export function missionDef(id) { return [...DAILY_MISSIONS, ...WEEKLY_MISSIONS].find((m) => m.id === id); }
+
+// ------------------------------------------------------------------ ÉTAT PAR DÉFAUT
+export function emptyProg(now = Date.now()) {
+  return {
+    xp: 0,
+    achievements: {},
+    stats: { played: 0, wins: 0, losses: 0, staked: 0, won: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, maxBet: 0, games: {} },
+    gamesSeen: [],
+    equipped: { avatar: 'fox', color: '#e7b64a', frame: 'classic', title: 'title-new', emote: '', victory: '', table: 'classic' },
+    inventory: [...STARTER_ITEMS],
+    counters: { day: dayKey(now), week: weekKey(now), daily: {}, weekly: {}, dailyGames: [], weeklyDays: [], claimedDaily: [], claimedWeekly: [] },
+    daily: { lastDay: null, streak: 0 },
+    safety: { lastDay: null },
+    history: [],
+    processedSync: [],
+    mirror: { xp: 0, achievements: [], inventory: [], equipped: null, updatedAt: 0 },
+  };
+}
+
+/** Initialise / répare le profil de progression d'un compte (migration des anciens comptes). */
+export function ensureProg(user, now = Date.now()) {
+  const base = emptyProg(now);
+  if (!user.prog || typeof user.prog !== 'object') user.prog = base;
+  const p = user.prog;
+  const src = base;
+  p.xp = Number.isFinite(p.xp) ? p.xp : 0;
+  p.achievements = p.achievements && typeof p.achievements === 'object' ? p.achievements : {};
+  p.stats = { ...src.stats, ...(p.stats && typeof p.stats === 'object' ? p.stats : {}) };
+  p.stats.games = p.stats.games && typeof p.stats.games === 'object' ? p.stats.games : {};
+  p.gamesSeen = Array.isArray(p.gamesSeen) ? p.gamesSeen : [];
+  p.equipped = { ...src.equipped, ...(p.equipped && typeof p.equipped === 'object' ? p.equipped : {}) };
+  p.inventory = Array.from(new Set([...STARTER_ITEMS, ...(Array.isArray(p.inventory) ? p.inventory : [])])).filter((id) => id === 'emote-default' || !!shopItem(id));
+  p.counters = { ...src.counters, ...(p.counters && typeof p.counters === 'object' ? p.counters : {}) };
+  p.daily = { ...src.daily, ...(p.daily && typeof p.daily === 'object' ? p.daily : {}) };
+  p.safety = { ...src.safety, ...(p.safety && typeof p.safety === 'object' ? p.safety : {}) };
+  p.history = Array.isArray(p.history) ? p.history : [];
+  p.processedSync = Array.isArray(p.processedSync) ? p.processedSync : [];
+  p.mirror = { ...src.mirror, ...(p.mirror && typeof p.mirror === 'object' ? p.mirror : {}) };
+  if (p.equipped.avatar === 'fox' && user.avatar) p.equipped.avatar = user.avatar;
+  return p;
+}
+
+export function rollover(prog, now = Date.now()) {
+  const day = dayKey(now);
+  const week = weekKey(now);
+  if (prog.counters.day !== day) {
+    prog.counters.day = day;
+    prog.counters.daily = {};
+    prog.counters.dailyGames = [];
+    prog.counters.claimedDaily = [];
+  }
+  if (prog.counters.week !== week) {
+    prog.counters.week = week;
+    prog.counters.weekly = {};
+    prog.counters.weeklyDays = [];
+    prog.counters.claimedWeekly = [];
+  }
+  return prog;
+}
+
+// ------------------------------------------------------------------ SUCCÈS / PARTIES
+function metricValue(prog, ach, user, now) {
+  const s = prog.stats;
+  const level = levelFromXp(prog.xp + (prog.mirror?.xp ?? 0));
+  switch (ach.metric) {
+    case 'played': return s.played;
+    case 'wins': return s.wins;
+    case 'bestWin': return s.bestWin;
+    case 'jackpots': return s.jackpots;
+    case 'level': return level;
+    case 'gameWins': return s.games[ach.game]?.wins ?? 0;
+    case 'gamePlayed': return s.games[ach.game]?.played ?? 0;
+    case 'gamesSeen': return prog.gamesSeen.length;
+    case 'maxBet': return s.maxBet;
+    case 'balance': return user.balance;
+    case 'bestStreak': return s.bestStreak;
+    case 'dailyStreak': return prog.daily.streak;
+    case 'missionsClaimed': return s.missionsClaimed;
+    case 'purchases': return s.purchases;
+    case 'sngWins': return s.sngWins;
+    case 'owned': return prog.inventory.length;
+    default: return 0;
+  }
+}
+
+function checkAchievements(prog, user, now) {
+  const unlocked = [];
+  let xpGained = 0;
+  let reward = 0;
+  for (const ach of ACHIEVEMENTS) {
+    if (prog.achievements[ach.id]) continue;
+    if (metricValue(prog, ach, user, now) >= ach.target) {
+      prog.achievements[ach.id] = now;
+      unlocked.push(ach);
+      xpGained += ach.xp;
+      reward += ach.reward;
+    }
+  }
+  prog.xp += xpGained;
+  return { unlocked, xpGained, reward };
+}
+
+export function missionProgress(prog, def) {
+  if (def.metric === 'distinctGames') return def.kind === 'daily' ? prog.counters.dailyGames.length : new Set(prog.counters.dailyGames).size;
+  if (def.metric === 'playedDays') return prog.counters.weeklyDays.length;
+  const map = def.kind === 'daily' ? prog.counters.daily : prog.counters.weekly;
+  return map[def.metric] ?? 0;
+}
+export function missionClaimed(prog, def) {
+  return (def.kind === 'daily' ? prog.counters.claimedDaily : prog.counters.claimedWeekly).includes(def.id);
+}
+
+/** Enregistre une partie en ligne : stats, XP, succès, missions, historique. */
+export function recordGame(user, input, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  rollover(prog, now);
+  const game = typeof input.game === 'string' ? input.game : 'other';
+  const bet = Math.max(0, Math.round(Number(input.bet) || 0));
+  const win = Math.max(0, Math.round(Number(input.win) || 0));
+  const net = win - bet;
+  const won = net > 0;
+  const lost = net < 0;
+  const s = prog.stats;
+  const gs = s.games[game] ?? { played: 0, wins: 0, losses: 0, staked: 0, won: 0, bestWin: 0 };
+  s.played += 1; s.staked += bet; s.won += win; s.bestWin = Math.max(s.bestWin, win); s.maxBet = Math.max(s.maxBet, bet);
+  if (won) { s.wins += 1; s.streak += 1; s.bestStreak = Math.max(s.bestStreak, s.streak); } else if (lost) { s.losses += 1; s.streak = 0; }
+  if (input.jackpot) s.jackpots += 1;
+  if (input.sngWin) s.sngWins += 1;
+  s.games[game] = { played: gs.played + 1, wins: gs.wins + (won ? 1 : 0), losses: gs.losses + (lost ? 1 : 0), staked: gs.staked + bet, won: gs.won + win, bestWin: Math.max(gs.bestWin, win) };
+  if (!prog.gamesSeen.includes(game)) prog.gamesSeen.push(game);
+  const xpGained = xpForGame(bet, net);
+  prog.xp += xpGained;
+  const bump = (map, metric, amount) => { map[metric] = Math.max(0, (map[metric] ?? 0) + amount); };
+  const netWin = Math.max(0, net);
+  for (const map of [prog.counters.daily, prog.counters.weekly]) {
+    bump(map, 'games', 1);
+    if (won) bump(map, 'wins', 1);
+    if (netWin > 0) bump(map, 'netWin', netWin);
+    bump(map, 'staked', bet);
+    if (game === 'slots') bump(map, 'slotsSpins', 1);
+  }
+  if (!prog.counters.dailyGames.includes(game)) prog.counters.dailyGames.push(game);
+  const today = dayKey(now);
+  if (!prog.counters.weeklyDays.includes(today)) prog.counters.weeklyDays.push(today);
+  const entry = { id: `${now.toString(36)}-${crypto.randomBytes(3).toString('hex')}`, at: now, game, label: input.label ?? game, bet, win, net, detail: input.detail ?? '' };
+  prog.history = [entry, ...prog.history].slice(0, 60);
+  const check = checkAchievements(prog, user, now);
+  const xpBefore = xpGained;
+  return { xpGained: xpBefore + check.xpGained, unlocked: check.unlocked, reward: check.reward, entry };
+}
+
+// ------------------------------------------------------------------ RÉCOMPENSES / BOUTIQUE
+export function claimDaily(user, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  rollover(prog, now);
+  const today = dayKey(now);
+  if (prog.daily.lastDay === today) return { ok: false, error: 'Récompense quotidienne déjà réclamée aujourd’hui.' };
+  const streak = prog.daily.lastDay && isNextDay(prog.daily.lastDay, today) ? prog.daily.streak + 1 : 1;
+  const reward = dailyRewardForStreak(streak);
+  prog.daily = { lastDay: today, streak };
+  prog.xp += reward.xp;
+  const check = checkAchievements(prog, user, now);
+  return { ok: true, rc: reward.rc + check.reward, xp: reward.xp + check.xpGained, day: reward.day, streak, unlocked: check.unlocked };
+}
+
+export function claimMission(user, id, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  rollover(prog, now);
+  const def = missionDef(id);
+  if (!def) return { ok: false, error: 'Mission inconnue.' };
+  if (missionClaimed(prog, def)) return { ok: false, error: 'Mission déjà réclamée.' };
+  if (missionProgress(prog, def) < def.target) return { ok: false, error: 'Mission pas encore terminée.' };
+  if (def.kind === 'daily') prog.counters.claimedDaily.push(def.id); else prog.counters.claimedWeekly.push(def.id);
+  prog.stats.missionsClaimed += 1;
+  prog.xp += def.xp;
+  const check = checkAchievements(prog, user, now);
+  return { ok: true, rc: def.reward + check.reward, xp: def.xp + check.xpGained, unlocked: check.unlocked };
+}
+
+export function claimSafety(user, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  const today = dayKey(now);
+  if (prog.safety.lastDay === today) return { ok: false, error: 'Filet de sécurité déjà utilisé aujourd’hui.' };
+  if (user.balance >= SAFETY_NET_THRESHOLD) return { ok: false, error: 'Le filet de sécurité est réservé aux soldes inférieurs à 100 RC.' };
+  prog.safety.lastDay = today;
+  return { ok: true, rc: SAFETY_NET_CREDIT };
+}
+
+export function ownsItem(prog, itemId) {
+  return itemId === 'emote-default' || prog.inventory.includes(itemId);
+}
+export function titleUnlocked(prog, titleId) {
+  const def = titleDef(titleId);
+  if (!def) return false;
+  const level = levelFromXp(prog.xp + (prog.mirror?.xp ?? 0));
+  const allAch = { ...prog.achievements, ...Object.fromEntries((prog.mirror?.achievements ?? []).map((id) => [id, 1])) };
+  return titlesUnlockedBy(level, allAch).includes(titleId);
+}
+
+/** Achat validé serveur : possède déjà → refus, solde insuffisant → refus, prix serveur uniquement. */
+export function buyItem(user, itemId, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  const item = shopItem(itemId);
+  if (!item) return { ok: false, error: 'Objet introuvable.' };
+  if (item.category === 'title' && titleDef(item.value)?.unlock) return { ok: false, error: 'Ce titre se débloque par niveau ou succès.' };
+  if (ownsItem(prog, itemId)) return { ok: false, error: 'Objet déjà possédé.' };
+  if (user.balance < item.price) return { ok: false, error: 'Solde insuffisant.' };
+  user.balance = Math.round((user.balance - item.price) * 100) / 100;
+  prog.inventory.push(itemId);
+  prog.stats.purchases += 1;
+  return { ok: true, price: item.price, item };
+}
+
+export function equipItem(user, itemId, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  if (itemId === 'emote-default') { prog.equipped.emote = ''; return { ok: true, item: null }; }
+  const item = shopItem(itemId);
+  if (!item) return { ok: false, error: 'Objet introuvable.' };
+  const slot = CATEGORY_SLOT[item.category];
+  if (!slot) return { ok: false, error: 'Objet non équipable.' };
+  if (!ownsItem(prog, itemId) && !(item.category === 'title' && titleUnlocked(prog, itemId))) {
+    return { ok: false, error: 'Achetez cet objet avant de l’équiper.' };
+  }
+  prog.equipped[slot] = item.value;
+  if (slot === 'avatar') user.avatar = item.value;
+  return { ok: true, item };
+}
+
+/**
+ * Synchronisation des gains hors ligne : idempotente par `syncId`, plafonnée.
+ * Un même identifiant de synchro n'est crédité qu'une seule fois.
+ */
+export function claimOffline(user, payload, now = Date.now()) {
+  const { syncId, delta } = payload && typeof payload === 'object' ? payload : {};
+  const prog = ensureProg(user, now);
+  if (typeof syncId !== 'string' || syncId.length < 8 || syncId.length > 64) return { ok: false, error: 'Identifiant de synchronisation invalide.' };
+  if (!Number.isFinite(delta) || delta < 0) return { ok: false, error: 'Montant invalide.' };
+  const amount = Math.min(OFFLINE_SYNC_CAP, Math.round(delta));
+  if (prog.processedSync.includes(syncId)) return { ok: true, duplicate: true, credited: 0, balance: user.balance };
+  prog.processedSync = [...prog.processedSync.slice(-19), syncId];
+  if (amount > 0) user.balance = Math.round((user.balance + amount) * 100) / 100;
+  return { ok: true, duplicate: false, credited: amount, balance: user.balance };
+}
+
+/** Miroir cosmétique + XP locale (affichage et badges des autres joueurs uniquement). */
+export function mirrorCosmetics(user, payload = {}, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  const m = prog.mirror;
+  if (Array.isArray(payload.inventory)) {
+    m.inventory = Array.from(new Set(payload.inventory.filter((id) => typeof id === 'string' && (id === 'emote-default' || !!shopItem(id))))).slice(0, 200);
+  }
+  if (Array.isArray(payload.achievements)) {
+    m.achievements = payload.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id)).slice(0, 60);
+  }
+  if (Number.isFinite(payload.xp)) m.xp = Math.max(0, Math.min(1000000, Math.round(payload.xp)));
+  if (payload.equipped && typeof payload.equipped === 'object') {
+    const e = payload.equipped;
+    const next = { ...prog.equipped };
+    const titleId = typeof e.title === 'string' ? e.title : '';
+    if (titleDef(titleId) && (titleUnlocked(prog, titleId) || m.inventory.includes(titleId))) next.title = titleId;
+    const mirrorInv = m.inventory ?? [];
+    const colorItem = SHOP_ITEMS.find((i) => i.category === 'color' && (i.id === e.color || i.value === e.color));
+    if (colorItem && (colorItem.price === 0 || mirrorInv.includes(colorItem.id))) next.color = colorItem.value;
+    const frameItem = SHOP_ITEMS.find((i) => i.category === 'frame' && (i.id === e.frame || i.value === e.frame || `frame-${e.frame}` === i.id));
+    if (frameItem && (frameItem.price === 0 || mirrorInv.includes(frameItem.id))) next.frame = frameItem.value;
+    const avatarItem = SHOP_ITEMS.find((i) => i.category === 'avatar' && i.value === e.avatar);
+    if ((FREE_AVATARS.includes(e.avatar) || (avatarItem && mirrorInv.includes(avatarItem.id))) && AVATARS.includes(e.avatar)) {
+      next.avatar = e.avatar;
+      user.avatar = e.avatar;
+    }
+    if (typeof e.victory === 'string' && (e.victory === '' || mirrorInv.includes(`victory-${e.victory}`))) next.victory = e.victory;
+    if (typeof e.table === 'string' && (e.table === 'classic' || e.table === 'table-classic' || mirrorInv.includes(`table-${e.table}`))) next.table = e.table === 'table-classic' ? 'classic' : e.table;
+    prog.equipped = next;
+  }
+  m.updatedAt = now;
+  return { ok: true };
+}
+
+/** Profil public enrichi (cosmétiques + progression) pour les autres joueurs en ligne. */
+export function publicProg(user) {
+  const prog = ensureProg(user);
+  const m = prog.mirror ?? {};
+  const totalXp = prog.xp + (m.xp ?? 0);
+  const ach = new Set([...Object.keys(prog.achievements), ...(m.achievements ?? [])]);
+  return {
+    xp: totalXp,
+    serverXp: prog.xp,
+    level: levelFromXp(totalXp),
+    title: titleLabel(prog.equipped.title),
+    titleId: prog.equipped.title,
+    frame: prog.equipped.frame,
+    color: prog.equipped.color,
+    avatar: prog.equipped.avatar || user.avatar,
+    victory: prog.equipped.victory ?? '',
+    table: prog.equipped.table ?? 'classic',
+    badges: ach.size,
+    achievements: [...ach],
+    history: prog.history.slice(0, 20).map((h) => ({ at: h.at, game: h.game, label: h.label, bet: h.bet, win: h.win, net: h.net, detail: h.detail })),
+    counters: prog.counters,
+    stats: {
+      played: prog.stats.played, wins: prog.stats.wins, losses: prog.stats.losses, staked: prog.stats.staked,
+      won: prog.stats.won, bestWin: prog.stats.bestWin, jackpots: prog.stats.jackpots, sngWins: prog.stats.sngWins,
+      games: prog.stats.games,
+    },
+  };
+}
+
+/** Classements calculés serveur : fortune, gains cumulés, victoires (global ou par jeu). */
+export function leaderboard(users, { kind = 'fortune', game = null } = {}, limit = 50) {
+  const rows = [];
+  for (const u of Object.values(users)) {
+    const prog = u.prog ? ensureProg(u) : null;
+    if (!prog) continue;
+    const m = prog.mirror ?? {};
+    const g = game ? prog.stats.games[game] : null;
+    let value;
+    if (game) value = g?.wins ?? 0;
+    else if (kind === 'fortune') value = Math.round(u.balance);
+    else if (kind === 'gains') value = prog.stats.won;
+    else value = prog.stats.wins;
+    rows.push({
+      id: u.id, name: u.pseudo, avatar: prog.equipped.avatar || u.avatar, title: titleLabel(prog.equipped.title),
+      level: levelFromXp(prog.xp + (m.xp ?? 0)), value, me: false,
+    });
+  }
+  rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  return rows.slice(0, limit);
+}

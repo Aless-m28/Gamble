@@ -10,6 +10,7 @@ import { useGameStore } from '../game/store';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useOnlineStore } from '../net/onlineStore';
+import { useProfile } from '../progression/profileStore';
 import ArcadeOverlay from './arcade/ArcadeOverlay';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
@@ -20,6 +21,8 @@ import OnlineLobby from './online/OnlineLobby';
 import { NoticeToast } from './online/parts';
 import OnlineTable from './online/OnlineTable';
 import PauseMenu from './PauseMenu';
+import ProgressHub from './progression/ProgressHub';
+import ProgressToasts from './progression/ProgressToasts';
 import PerfOverlay from './PerfOverlay';
 import Phase4Modal from './Phase4Modal';
 import SlotGame from './slot/SlotGame';
@@ -81,6 +84,8 @@ export default function App() {
             leaveTable: () => useTableStore.getState().leaveTable(),
             slotDebug: () => instance.getSlotDebug(),
             online: () => useOnlineStore.getState(),
+            progress: () => useProfile.getState(),
+            openHub: (tab: string) => useGameStore.getState().openPanel(tab as never),
           };
         }
         setGameReady(true);
@@ -148,6 +153,7 @@ export default function App() {
           <OnlineBar />
           {panel === 'online' && <OnlineLobby />}
           {panel === 'credits' && <CreditsModal />}
+          <ProgressHub />
           {panel === 'map' && (
             <MapModal
               currentRoom={null}
@@ -157,6 +163,8 @@ export default function App() {
           )}
         </>
       )}
+
+      {!error && <ProgressToasts />}
 
       {!error && screen === 'playing' && (
         <>
@@ -172,6 +180,7 @@ export default function App() {
             </>
           )}
           {panel === 'pause' && <PauseMenu />}
+          <ProgressHub />
           {panel === 'online' && <OnlineLobby />}
           {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
           {panel === 'map' && (

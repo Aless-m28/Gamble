@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { avatarAccent } from '../../net/onlineLogic';
 import { useOnlineStore, type Card, type ChatMessage, type OnlineState } from '../../net/onlineStore';
 
-export const AVATAR_EMOJI: Record<string, string> = {
-  fox: '🦊', wolf: '🐺', owl: '🦉', tiger: '🐯', panda: '🐼', falcon: '🦅', shark: '🦈', viper: '🐍',
-};
-export const AVATAR_LIST = ['fox', 'wolf', 'owl', 'tiger', 'panda', 'falcon', 'shark', 'viper'];
+import { AVATAR_EMOJI, FREE_AVATARS } from '../../progression/catalog';
+export { AVATAR_EMOJI };
+export const AVATAR_LIST = FREE_AVATARS;
 export const GAME_LABEL: Record<string, string> = {
   roulette: 'Roulette', blackjack: 'Blackjack', poker: 'Poker Texas Hold’em', baccarat: 'Baccarat', craps: 'Craps',
 };

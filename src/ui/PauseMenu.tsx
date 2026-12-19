@@ -100,6 +100,24 @@ export default function PauseMenu() {
         </section>
 
         <section className="pause-section">
+          <h3>Progression</h3>
+          <div className="pause-hub" role="group" aria-label="Progression">
+            {([
+              ['profile', '👤 Profil'],
+              ['wallet', '💰 Portefeuille'],
+              ['missions', '📜 Missions'],
+              ['leaderboard', '🏆 Classements'],
+              ['achievements', '🎖️ Succès'],
+              ['shop', '🛍️ Boutique'],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className="btn btn--ghost pause-map-btn" onClick={() => useGameStore.getState().openPanel(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="pause-section">
           <h3>Multijoueur</h3>
           <button
             type="button"

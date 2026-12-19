@@ -28,6 +28,9 @@ export class Manager {
     this.jackpots = new Map(SLOT_MACHINES.map((id) => [id, 2500 + (id.length * 137) % 900]));
     this.onTableState = () => {};
     this.onNotice = () => {};
+    /** Rappel des parties terminées (progression / XP / succès côté serveur). */
+    this.onResult = null;
+    this.roundAcc = new Map(); // tableId -> { key, game, label, players: Map(playerId -> { last, debit, credit }) }
     this.dirtyTables = new Set();
     this.bank = {
       get: (id) => {
@@ -99,7 +102,7 @@ export class Manager {
     const out = [];
     for (const [socketId, e] of this.presence) {
       if (e.room !== room || socketId === excludeSocketId || !e.who) continue;
-      out.push({ socketId, id: e.who.id, name: e.who.pseudo, avatar: e.who.avatar, level: e.who.level, x: e.x, z: e.z, yaw: e.yaw, bot: false });
+      out.push({ socketId, id: e.who.id, name: e.who.pseudo, avatar: e.who.avatar, level: e.who.level, title: e.who.title, frame: e.who.frame, color: e.who.color, badges: e.who.badges, x: e.x, z: e.z, yaw: e.yaw, bot: false });
     }
     // Les bots attablés dans la salle sont aussi visibles.
     for (const t of this.tables.values()) {
@@ -117,7 +120,8 @@ export class Manager {
       const u = this.store.getUser(playerId);
       const p = this.presence.get(socketId);
       if (!u) continue;
-      out.push({ id: u.id, pseudo: u.pseudo, avatar: u.avatar, level: u.level, balance: u.balance, room: p?.room ?? 'hall' });
+      const pub = this.store.publicProfile(u);
+      out.push({ id: u.id, pseudo: u.pseudo, avatar: u.avatar, level: pub.level, balance: u.balance, room: p?.room ?? 'hall', title: pub.title, frame: pub.frame, color: pub.color, badges: pub.badges });
     }
     return out;
   }
@@ -260,7 +264,55 @@ export class Manager {
       const t = this.tables.get(id);
       if (t) this.onTableState(t);
     }
+    this.collectTableResults();
     return broadcast;
+  }
+
+  /**
+   * Suit les variations de solde des joueurs réels assis à une table, par manche / main.
+   * À chaque changement de manche, la partie est enregistrée (mise = débits, gain = crédits).
+   * Les achats de tapis et remboursements de siège ne comptent pas comme des pertes.
+   */
+  collectTableResults() {
+    for (const [tid, t] of this.tables) {
+      const players = t.seats.filter((s) => s && !s.isBot).map((s) => s.id);
+      if (players.length === 0) continue;
+      const key = t.game === 'poker' ? `hand-${t.handNo ?? 0}` : `round-${t.roundId ?? 0}`;
+      let acc = this.roundAcc.get(tid);
+      if (!acc || acc.key !== key) {
+        if (acc) this.flushRound(tid);
+        acc = { key, game: t.game, mode: t.mode, label: t.name, finished: () => !!t.finishedAt, players: new Map() };
+        this.roundAcc.set(tid, acc);
+      }
+      for (const pid of players) {
+        const bal = this.bank.get(pid);
+        let p = acc.players.get(pid);
+        if (!p) {
+          p = { last: bal, debit: 0, credit: 0 };
+          acc.players.set(pid, p);
+          continue;
+        }
+        const delta = bal - p.last;
+        if (delta > 0) p.credit += delta;
+        else if (delta < 0) p.debit += -delta;
+        p.last = bal;
+      }
+    }
+    for (const tid of [...this.roundAcc.keys()]) {
+      if (!this.tables.has(tid)) this.flushRound(tid);
+    }
+  }
+
+  flushRound(tid) {
+    const acc = this.roundAcc.get(tid);
+    if (!acc) return;
+    this.roundAcc.delete(tid);
+    if (typeof this.onResult !== 'function') return;
+    for (const [pid, p] of acc.players) {
+      if (p.debit === 0 && p.credit === 0) continue;
+      const sngWin = acc.game === 'poker' && acc.mode === 'sng' && acc.finished() && p.credit > p.debit;
+      this.onResult(pid, { game: acc.game, label: acc.label, bet: p.debit, win: p.credit, detail: '', online: true, sngWin });
+    }
   }
 
   // ============================================================ MACHINES À SOUS
@@ -286,6 +338,13 @@ export class Manager {
     if (res.win > 0) this.bank.add(playerId, res.win);
     this.jackpots.set(machineId, res.poolAfter);
     const user = this.store.getUser(playerId);
+    if (typeof this.onResult === 'function') {
+      try {
+        this.onResult(playerId, { game: 'slots', label: machineId, bet, win: res.win, jackpot: res.jackpot, detail: '', online: true });
+      } catch (err) {
+        console.error('onResult', err);
+      }
+    }
     return { ok: true, spin: { machineId, reels: res.reels, bet, win: res.win, jackpot: res.jackpot, multiplier: res.multiplier }, player: { id: playerId, pseudo: user?.pseudo ?? 'Joueur', avatar: user?.avatar ?? 'fox' }, balance: this.bank.get(playerId), pool: res.poolAfter };
   }
 }

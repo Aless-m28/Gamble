@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { io, type Socket } from 'socket.io-client';
 import { isOnlineRoom, serverUrlFromEnv, type OnlineStatus } from './onlineLogic';
+import { useWallet } from '../economy/walletStore';
+import { useProfile } from '../progression/profileStore';
+import type { Equipped } from '../progression/catalog';
 
 export interface OnlineProfile {
   id: string;
@@ -8,6 +11,24 @@ export interface OnlineProfile {
   avatar: string;
   level: number;
   balance: number;
+  xp?: number;
+  serverXp?: number;
+  title?: string;
+  titleId?: string;
+  frame?: string;
+  color?: string;
+  badges?: number;
+  achievements?: string[];
+  history?: Array<{ at: number; game: string; label?: string; bet: number; win: number; net: number; detail?: string }>;
+  victory?: string;
+  table?: string;
+  counters?: import('../progression/profileStore').ServerCountersLike;
+  stats?: import('../progression/profileStore').ServerStatsLike;
+}
+
+interface ProgUpdate extends OnlineProfile {
+  inventory?: string[];
+  equipped?: Equipped;
 }
 
 export interface PresencePlayer {
@@ -16,6 +37,10 @@ export interface PresencePlayer {
   name: string;
   avatar: string;
   level?: string | null;
+  title?: string;
+  frame?: string;
+  color?: string;
+  badges?: number;
   x: number;
   z: number;
   yaw: number;
@@ -30,6 +55,10 @@ export interface OnlineUser {
   level: number;
   balance: number;
   room: string;
+  title?: string;
+  frame?: string;
+  color?: string;
+  badges?: number;
 }
 
 export interface TableSummary {
@@ -211,6 +240,10 @@ export interface OnlineState {
   spin: (machineId: string, bet: number) => Promise<{ ok: boolean; error?: string; win?: number; reels?: string[]; jackpot?: boolean }>;
   clearNotice: () => void;
   pushNotice: (text: string, tone?: Notice['tone']) => void;
+  /** Requête serveur avec acquittement (progression, boutique, classements). */
+  emitAck: <T = { ok: boolean; error?: string }>(event: string, payload?: unknown) => Promise<T>;
+  /** Classement serveur (joueurs réels). */
+  leaderboard: (kind: string, game: string | null) => Promise<{ ok: boolean; rows: Array<{ id: string; name: string; avatar: string; title?: string; level: number; value: number }>; error?: string }>;
 }
 
 const STORAGE_KEY = 'royale_online_session_v1';
@@ -220,6 +253,54 @@ let socket: Socket | null = null;
 let lastPresenceSent = 0;
 let pendingAuth: { pseudo: string; avatar: string } | null = null;
 let noticeSeq = 0;
+let pendingClaim: { syncId: string; delta: number; serverBalance: number } | null = null;
+
+/** Miroir de la progression serveur dans le profil local (XP en ligne, succès, historique, équipement). */
+function mergeServerProg(profile: Partial<OnlineProfile>): void {
+  if (!profile) return;
+  const prof = useProfile.getState();
+  if (Array.isArray(profile.achievements) || Array.isArray(profile.history) || typeof profile.serverXp === 'number') {
+    prof.applyServerProgress({ xp: profile.serverXp ?? 0, achievements: profile.achievements ?? [], history: profile.history, counters: profile.counters, stats: profile.stats });
+  }
+}
+
+/** Aligne le portefeuille local sur le solde serveur et réclame une seule fois les gains hors ligne. */
+function syncServerWallet(serverBalance: number | undefined): void {
+  if (typeof serverBalance !== 'number' || !Number.isFinite(serverBalance)) return;
+  const res = useWallet.getState().syncWithServer(serverBalance);
+  if (res.claim > 0 && socket) {
+    if (!pendingClaim || pendingClaim.delta !== res.claim || pendingClaim.serverBalance !== Math.round(serverBalance)) {
+      const syncId = `sync-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      pendingClaim = { syncId, delta: res.claim, serverBalance: Math.round(serverBalance) };
+      socket.emit('wallet:claim-offline', { syncId, delta: res.claim }, (ack: { ok?: boolean; balance?: number } | undefined) => {
+        if (ack && ack.ok) {
+          pendingClaim = null;
+          if (typeof ack.balance === 'number') useWallet.getState().confirmClaim(ack.balance);
+        }
+      });
+    }
+  }
+}
+
+function applyProgUpdate(data: ProgUpdate): void {
+  setProfileFields(data);
+  const prof = useProfile.getState();
+  if (Array.isArray(data.inventory)) {
+    for (const id of data.inventory) prof.grantItem(id);
+  }
+  if (data.equipped) {
+    useProfile.setState((s) => ({
+      profile: {
+        ...s.profile,
+        equipped: { ...s.profile.equipped, ...data.equipped },
+      },
+    }));
+  }
+  mergeServerProg(data);
+  syncServerWallet(data.balance);
+}
+
+let setProfileFields: (profile: OnlineProfile) => void = () => {};
 
 function loadSession(): { token: string; pseudo: string; avatar: string } | null {
   try {
@@ -261,8 +342,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     const { token, room } = get();
     if (token) {
       socket.emit('auth', { token, room: isOnlineRoom(room) ? room : 'hall' }, onAuth);
-    } else if (pendingAuth) {
-      socket.emit('auth', { pseudo: pendingAuth.pseudo, avatar: pendingAuth.avatar, room: isOnlineRoom(room) ? room : 'hall' }, onAuth);
+    } else {
+      // Première connexion : on réutilise le profil local (même pseudo, même avatar).
+      const local = useProfile.getState().profile;
+      socket.emit(
+        'auth',
+        { pseudo: pendingAuth?.pseudo ?? local.name, avatar: pendingAuth?.avatar ?? local.equipped.avatar, room: isOnlineRoom(room) ? room : 'hall' },
+        onAuth,
+      );
     }
   }
 
@@ -283,6 +370,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       table: res.table ?? get().table,
       tableId: res.table?.id ?? get().tableId,
     });
+    if (res.profile) {
+      mergeServerProg(res.profile);
+      syncServerWallet(res.profile.balance);
+      // Miroir cosmétique : les autres joueurs voient titre, cadre, couleur, badges et niveau.
+      const local = useProfile.getState().profile;
+      if (socket) socket.emit('prog:mirror', { inventory: local.inventory, equipped: local.equipped, achievements: Object.keys(local.achievements), xp: local.xp });
+    }
     if (socket) {
       socket.emit('chat:history', { room: res.room ?? get().room });
       socket.emit('slot:state');
@@ -306,7 +400,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       else set({ status: 'solo' });
     });
     socket.on('lobby', (lobby: LobbyState) => set({ lobby }));
-    socket.on('profile', (profile: OnlineProfile) => set({ profile }));
+    socket.on('profile', (profile: OnlineProfile) => {
+      set({ profile });
+      mergeServerProg(profile);
+      syncServerWallet(profile.balance);
+    });
+    socket.on('prog:update', (data: ProgUpdate) => applyProgUpdate(data));
     socket.on('room:presence', (payload: { room: string; players: PresencePlayer[] }) => {
       if (payload.room === get().room) set({ presence: payload.players });
     });
@@ -336,6 +435,15 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     socket.on('chat:error', (n: { error: string }) => set({ notice: { text: n.error, at: ++noticeSeq, tone: 'error' } }));
     return socket;
   }
+
+  setProfileFields = (profile) =>
+    set((s) => {
+      const prev = s.profile;
+      const next = { ...(prev ?? {}), ...profile } as OnlineProfile;
+      if (!profile.pseudo && prev?.pseudo) next.pseudo = prev.pseudo;
+      if (!profile.id && prev?.id) next.id = prev.id;
+      return { profile: next };
+    });
 
   return {
     initialized: false,
@@ -517,5 +625,36 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     clearNotice: () => set({ notice: null }),
     pushNotice: (text, tone = 'info') => set({ notice: { text, at: ++noticeSeq, tone } }),
+
+    emitAck: <T,>(event: string, payload: unknown = {}) =>
+      new Promise<T>((resolve) => {
+        if (!socket || !socket.connected || get().status !== 'online') {
+          resolve({ ok: false, error: 'Connexion au serveur requise.' } as unknown as T);
+          return;
+        }
+        let done = false;
+        const timer = window.setTimeout(() => {
+          if (done) return;
+          done = true;
+          resolve({ ok: false, error: 'Le serveur ne répond pas.' } as unknown as T);
+        }, 6000);
+        socket.emit(event, payload, (res: T) => {
+          if (done) return;
+          done = true;
+          window.clearTimeout(timer);
+          resolve(res ?? ({ ok: false, error: 'Pas de réponse du serveur.' } as unknown as T));
+        });
+      }),
+
+    leaderboard: (kind, game) =>
+      new Promise((resolve) => {
+        if (!socket || !socket.connected || get().status !== 'online') {
+          resolve({ ok: false, rows: [], error: 'Classement en ligne indisponible hors connexion.' });
+          return;
+        }
+        socket.emit('leaderboard:get', { kind, game }, (res: { ok: boolean; rows?: Array<{ id: string; name: string; avatar: string; title?: string; level: number; value: number }>; error?: string }) => {
+          resolve({ ok: !!res?.ok, rows: res?.rows ?? [], error: res?.error });
+        });
+      }),
   };
 });

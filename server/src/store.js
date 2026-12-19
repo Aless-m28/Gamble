@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { ensureProg, publicProg, AVATARS, FREE_AVATARS, PSEUDO_RE, START_BALANCE as PROG_START } from './progression.js';
 
-export const START_BALANCE = 10000;
-export const AVATARS = ['fox', 'wolf', 'owl', 'tiger', 'panda', 'falcon', 'shark', 'viper'];
-const PSEUDO_RE = /^[\p{L}\p{N} _.-]{2,16}$/u;
+export const START_BALANCE = PROG_START;
+export { AVATARS };
 
 /**
  * Stockage serveur des comptes dans un fichier JSON (écriture atomique).
@@ -56,6 +56,8 @@ export class Store {
     const id = `u_${crypto.randomBytes(6).toString('hex')}`;
     const token = crypto.randomBytes(24).toString('hex');
     const user = { id, pseudo, avatar, level: 1, balance: START_BALANCE, token, createdAt: now, lastSeen: now };
+    ensureProg(user, now);
+    user.prog.equipped.avatar = avatar;
     this.data.users[id] = user;
     this.data.tokens[token] = id;
     this.save();
@@ -93,7 +95,36 @@ export class Store {
     }
   }
 
+  /** Modifie le pseudo et/ou l'avatar (validés serveur ; avatar possédé uniquement). */
+  updateProfile(userId, { pseudo, avatar } = {}) {
+    const user = this.data.users[userId];
+    if (!user) return { ok: false, error: 'Compte inconnu.' };
+    if (pseudo !== undefined) {
+      const clean = typeof pseudo === 'string' ? pseudo.trim() : '';
+      if (!PSEUDO_RE.test(clean)) return { ok: false, error: 'Pseudo invalide : 2 à 16 lettres, chiffres, espaces, . _ -' };
+      const lower = clean.toLowerCase();
+      for (const u of Object.values(this.data.users)) {
+        if (u.id !== userId && u.pseudo.toLowerCase() === lower) return { ok: false, error: 'Ce pseudo est déjà utilisé. Choisissez-en un autre.' };
+      }
+      user.pseudo = clean;
+    }
+    if (avatar !== undefined) {
+      const prog = ensureProg(user);
+      const owned = FREE_AVATARS.includes(avatar) || prog.inventory.includes(`avatar-${avatar}`) || (prog.mirror?.inventory ?? []).includes(`avatar-${avatar}`);
+      if (!AVATARS.includes(avatar) || !owned) return { ok: false, error: 'Avatar non possédé.' };
+      user.avatar = avatar;
+      prog.equipped.avatar = avatar;
+    }
+    this.save();
+    return { ok: true, user };
+  }
+
   publicProfile(user) {
-    return { id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level, balance: user.balance };
+    const pp = publicProg(user);
+    return {
+      id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: pp.level, balance: user.balance,
+      xp: pp.xp, serverXp: pp.serverXp, title: pp.title, titleId: pp.titleId, frame: pp.frame, color: pp.color,
+      badges: pp.badges, achievements: pp.achievements, history: pp.history, victory: pp.victory, table: pp.table,
+    };
   }
 }

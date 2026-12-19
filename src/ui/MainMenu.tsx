@@ -67,6 +67,20 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <button type="button" className="btn btn--ghost" onClick={() => setShowChallenges(true)}>
             Défis du jour
           </button>
+          <div className="menu__hub" role="group" aria-label="Progression">
+            {([
+              ['profile', '👤 Profil'],
+              ['wallet', '💰 Portefeuille'],
+              ['missions', '📜 Missions'],
+              ['leaderboard', '🏆 Classements'],
+              ['achievements', '🎖️ Succès'],
+              ['shop', '🛍️ Boutique'],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" className="btn btn--ghost menu__hub-btn" onClick={() => useGameStore.getState().openPanel(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             className="btn btn--ghost"

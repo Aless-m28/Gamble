@@ -241,7 +241,9 @@ function Dashboard() {
             {lobby.onlineList.map((u) => (
               <li key={u.id}>
                 <AvatarBadge avatar={u.avatar} size={24} />
-                <span>{u.pseudo}</span>
+                <span style={u.color ? { color: u.color } : undefined}>{u.pseudo}</span>
+                {u.title && <small className="online-muted" title="Titre équipé">· {u.title}</small>}
+                {typeof u.badges === 'number' && u.badges > 0 && <small className="online-muted" title="Succès débloqués">🎖️ {u.badges}</small>}
                 <small className="online-muted">{ROOM_LABEL[u.room] ?? u.room}</small>
               </li>
             ))}

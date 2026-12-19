@@ -12,6 +12,10 @@ import { Manager, ROOMS } from './manager.js';
 import { ChatLimiter, filterText, filterQuick, QUICK_MESSAGES, EMOTES } from './chat.js';
 import { TABLE_GAMES } from './table.js';
 import { BOT_PROFILES } from './bots.js';
+import {
+  ensureProg, publicProg, recordGame, claimDaily, claimMission, claimSafety, buyItem, equipItem,
+  claimOffline, mirrorCosmetics, leaderboard, missionDef,
+} from './progression.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ORIGINS = [
@@ -67,6 +71,50 @@ export function createCasinoServer(options = {}) {
     if (sock && u) sock.emit('profile', store.publicProfile(u));
   }
 
+  /** Envoie la progression complète (XP, succès, équipement, inventaire, historique) au joueur. */
+  function emitProg(playerId) {
+    const sid = manager.sessions.get(playerId);
+    const u = store.getUser(playerId);
+    const sock = sid ? io.sockets.sockets.get(sid) : null;
+    if (!sock || !u) return;
+    const prog = ensureProg(u);
+    sock.emit('prog:update', { ...publicProg(u), balance: u.balance, inventory: prog.inventory, equipped: prog.equipped });
+  }
+
+  /** Notifie le joueur d'un message de progression (toast). */
+  function notice(playerId, text) {
+    const sid = manager.sessions.get(playerId);
+    const sock = sid ? io.sockets.sockets.get(sid) : null;
+    if (sock) sock.emit('notice', { text, tone: 'win' });
+  }
+
+  /** Enregistre une partie en ligne (autoritaire) : stats, XP, succès, récompenses. */
+  function applyOnlineResult(playerId, input) {
+    const user = store.getUser(playerId);
+    if (!user) return;
+    const res = recordGame(user, input, nowMs());
+    let changed = true;
+    if (res.reward > 0) {
+      const bal = store.changeBalance(playerId, res.reward);
+      if (bal.ok) changed = true;
+    }
+    if (res.unlocked.length > 0) {
+      for (const ach of res.unlocked) notice(playerId, `Succès débloqué : ${ach.name} (+${ach.xp} XP${ach.reward ? `, +${ach.reward} RC` : ''})`);
+    }
+    if (changed) {
+      store.save();
+      emitProfile(playerId);
+      emitProg(playerId);
+    }
+  }
+  manager.onResult = (playerId, input) => {
+    try {
+      applyOnlineResult(playerId, input);
+    } catch (err) {
+      console.error('onResult', err);
+    }
+  };
+
   manager.onTableState = (table) => {
     for (const [playerId, sid] of manager.sessions) {
       if (table.seatOf(playerId) < 0) continue;
@@ -82,6 +130,12 @@ export function createCasinoServer(options = {}) {
     const sock = sid ? io.sockets.sockets.get(sid) : null;
     if (sock) sock.emit('notice', { text });
   };
+
+  /** Identité publique d'un joueur (pseudo, avatar, niveau, titre, cadre, couleur, badges). */
+  function whoOf(user) {
+    const p = store.publicProfile(user);
+    return { id: p.id, pseudo: p.pseudo, avatar: p.avatar, level: p.level, title: p.title, frame: p.frame, color: p.color, badges: p.badges };
+  }
 
   function emitToRoom(room, event, payload) {
     const set = roomSets.get(room);
@@ -166,7 +220,7 @@ export function createCasinoServer(options = {}) {
         }
         const room = ROOMS.includes(payload.room) ? payload.room : 'hall';
         leaveCurrentPresenceIfAny(socket);
-        const joined = manager.joinRoom(socket.id, { id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, room);
+        const joined = manager.joinRoom(socket.id, whoOf(user), room);
         if (joined.ok) {
           socket.join(`room:${room}`);
           if (!roomSets.has(room)) roomSets.set(room, new Set());
@@ -181,6 +235,11 @@ export function createCasinoServer(options = {}) {
         if (typeof ack === 'function') ack(response);
         socket.emit('lobby', lobbyPayload());
         emitLobby();
+        const freshUser = store.getUser(playerId);
+        if (freshUser) {
+          const prog = ensureProg(freshUser);
+          socket.emit('prog:update', { ...publicProg(freshUser), balance: freshUser.balance, inventory: prog.inventory, equipped: prog.equipped });
+        }
       } catch (err) {
         console.error('auth', err);
         if (typeof ack === 'function') ack({ ok: false, error: 'Erreur serveur.' });
@@ -197,7 +256,7 @@ export function createCasinoServer(options = {}) {
       const user = store.getUser(playerId);
       if (!user) return;
       leaveCurrentPresence(socket);
-      const res = manager.joinRoom(socket.id, { id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, room);
+      const res = manager.joinRoom(socket.id, whoOf(user), room);
       if (!res.ok) {
         socket.emit('notice', { text: res.error });
         return;
@@ -274,7 +333,7 @@ export function createCasinoServer(options = {}) {
       const res = manager.createTable({
         game: payload.game, name: payload.name, isPrivate: !!payload.isPrivate,
         minBet: payload.minBet ?? 10, maxBet: payload.maxBet ?? 500, mode: payload.mode ?? 'cash',
-        owner: { id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level },
+        owner: whoOf(user),
         bots: Math.max(0, Math.min(5, Number.isInteger(payload.bots) ? payload.bots : 0)),
       });
       if (typeof ack === 'function') ack(res.ok ? { ok: true, tableId: res.table.id, code: res.code } : { ok: false, error: res.error });
@@ -304,7 +363,7 @@ export function createCasinoServer(options = {}) {
       if (!user) return;
       const seated = manager.tableOf(playerId);
       if (seated) manager.leaveTable(playerId, seated.id);
-      const res = manager.joinTable({ id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, payload);
+      const res = manager.joinTable(whoOf(user), payload);
       afterJoin(res, ack);
     });
 
@@ -315,7 +374,7 @@ export function createCasinoServer(options = {}) {
         return;
       }
       const user = store.getUser(playerId);
-      const res = manager.quickMatch({ id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: user.level }, payload);
+      const res = manager.quickMatch(whoOf(user), payload);
       afterJoin(res, ack);
     });
 
@@ -383,6 +442,122 @@ export function createCasinoServer(options = {}) {
       else socket.emit('slots:state', state);
     });
 
+    // ---- Progression, récompenses, boutique, classements (Phase 6)
+    const progEvent = (eventName, handler) => (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const now = nowMs();
+      if (!allowAction(socket.id, now)) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Trop vite !' });
+        return;
+      }
+      const user = store.getUser(playerId);
+      if (!user) return;
+      let res;
+      try {
+        res = handler(user, payload ?? {}, now);
+      } catch (err) {
+        console.error('prog', err);
+        res = { ok: false, error: 'Erreur serveur.' };
+      }
+      if (res && res.ok) {
+        store.save();
+        res.balance = user.balance;
+        emitProfile(playerId);
+        emitProg(playerId);
+        if (eventName === 'shop:buy' || eventName === 'shop:equip' || eventName === 'profile:update') emitLobby();
+      }
+      if (typeof ack === 'function') ack(res);
+      if (res && !res.ok) socket.emit('notice', { text: res.error ?? 'Action refusée.' });
+    };
+
+    socket.on('prog:daily', progEvent('prog:daily', (user, _p, now) => {
+      const res = claimDaily(user, now);
+      if (!res.ok) return res;
+      store.changeBalance(user.id, res.rc);
+      notice(user.id, `Récompense quotidienne : +${res.rc} RC · série de ${res.streak} jour${res.streak > 1 ? 's' : ''}`);
+      return res;
+    }));
+
+    socket.on('prog:mission', progEvent('prog:mission', (user, payload, now) => {
+      if (typeof payload.id !== 'string' || !missionDef(payload.id)) return { ok: false, error: 'Mission inconnue.' };
+      const res = claimMission(user, payload.id, now);
+      if (!res.ok) return res;
+      store.changeBalance(user.id, res.rc);
+      notice(user.id, `Mission réclamée : +${res.rc} RC`);
+      return res;
+    }));
+
+    socket.on('prog:safety', progEvent('prog:safety', (user, _p, now) => {
+      const res = claimSafety(user, now);
+      if (!res.ok) return res;
+      store.changeBalance(user.id, res.rc);
+      notice(user.id, `Filet de sécurité : +${res.rc} RC`);
+      return res;
+    }));
+
+    socket.on('shop:buy', progEvent('shop:buy', (user, payload, now) => {
+      if (typeof payload.itemId !== 'string') return { ok: false, error: 'Objet invalide.' };
+      const res = buyItem(user, payload.itemId, now);
+      if (!res.ok) return res;
+      const eq = equipItem(user, payload.itemId, now);
+      notice(user.id, `${res.item?.name ?? 'Objet'} acheté (−${res.price} RC)`);
+      return { ok: true, price: res.price, itemId: payload.itemId, equipped: eq.ok ? ensureProg(user).equipped : ensureProg(user).equipped, balance: user.balance };
+    }));
+
+    socket.on('shop:equip', progEvent('shop:equip', (user, payload, now) => {
+      if (typeof payload.itemId !== 'string') return { ok: false, error: 'Objet invalide.' };
+      const res = equipItem(user, payload.itemId, now);
+      if (!res.ok) return res;
+      emitLobby();
+      return { ok: true, itemId: payload.itemId, equipped: ensureProg(user).equipped };
+    }));
+
+    socket.on('profile:update', progEvent('profile:update', (user, payload) => {
+      const res = store.updateProfile(user.id, { pseudo: payload.pseudo, avatar: payload.avatar });
+      if (!res.ok) return res;
+      emitLobby();
+      return { ok: true, profile: store.publicProfile(res.user) };
+    }));
+
+    socket.on('wallet:claim-offline', progEvent('wallet:claim-offline', (user, payload, now) => {
+      const res = claimOffline(user, payload, now);
+      if (!res.ok) return res;
+      if (res.credited > 0) notice(user.id, `Gains hors ligne synchronisés : +${res.credited} RC`);
+      return res;
+    }));
+
+    socket.on('prog:mirror', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const res = mirrorCosmetics(user, payload, nowMs());
+      store.save();
+      emitProfile(playerId);
+      emitProg(playerId);
+      emitLobby();
+      if (typeof ack === 'function') ack(res);
+    });
+
+    socket.on('prog:get', (_payload, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const prog = ensureProg(user);
+      const pp = publicProg(user);
+      const res = {
+        ok: true, profile: store.publicProfile(user), prog: { ...pp, inventory: prog.inventory, equipped: prog.equipped },
+        counters: prog.counters, daily: { lastDay: prog.daily.lastDay, streak: prog.daily.streak }, safety: prog.safety,
+      };
+      if (typeof ack === 'function') ack(res);
+    });
+
+    socket.on('leaderboard:get', (payload = {}, ack) => {
+      const kind = ['fortune', 'gains', 'wins'].includes(payload.kind) ? payload.kind : 'fortune';
+      const game = typeof payload.game === 'string' && ['roulette', 'blackjack', 'baccarat', 'craps', 'poker', 'slots'].includes(payload.game) ? payload.game : null;
+      const rows = leaderboard(store.data.users, { kind, game }, 50);
+      if (typeof ack === 'function') ack({ ok: true, kind, game, rows });
+    });
+
     socket.on('disconnect', () => {
       if (!playerId) return;
       manager.detachSocket(playerId, socket.id);
@@ -395,6 +570,7 @@ export function createCasinoServer(options = {}) {
       limiter.forget(playerId);
       actionLog.delete(socket.id);
       emitLobby();
+      // Les manches en cours du joueur parti sont enregistrées au prochain tick (table vide).
     });
   });
 

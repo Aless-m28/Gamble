@@ -8,6 +8,7 @@ import {
   loadWallet,
   saveWallet,
   HISTORY_LIMIT,
+  type LedgerEntry,
   type SpinHistoryEntry,
   type TableHistoryEntry,
   type WalletSnapshot,
@@ -39,6 +40,21 @@ export interface WalletState extends WalletSnapshot {
     returned: number;
   }) => TableHistoryEntry;
   setMuted: (muted: boolean) => void;
+  /** Crédite un bonus, une récompense ou un filet de sécurité (ajouté au journal). */
+  creditChips: (amount: number, label: string, kind?: LedgerEntry['kind']) => void;
+  /** Débite un achat boutique ; renvoie false si le solde est insuffisant. */
+  spendChips: (amount: number, label: string) => boolean;
+  /**
+   * Synchronisation avec le solde serveur (serveur = source de vérité).
+   * Les gains accumulés hors ligne depuis la dernière synchro sont conservés une seule fois
+   * et renvoyés dans `claim` pour être réclamés au serveur (idempotent côté serveur).
+   * Les pertes hors ligne ne sont pas reportées : le solde serveur le plus récent gagne.
+   */
+  syncWithServer: (serverBalance: number) => { claim: number; balance: number };
+  /** Le serveur a crédité la réclamation hors ligne : on aligne la référence serveur. */
+  confirmClaim: (serverBalance: number) => void;
+  /** Le serveur fait foi (achat, récompense, mission en ligne) : le solde suit exactement, hors gains locaux non réclamés. */
+  applyServerBalance: (serverBalance: number) => void;
   /** Réinitialise le portefeuille (outil de développement). */
   resetWallet: () => void;
 }
@@ -47,6 +63,9 @@ function snapshotOf(state: WalletState): WalletSnapshot {
   return {
     version: 2,
     balance: state.balance,
+    syncedBalance: state.syncedBalance,
+    pendingOffline: state.pendingOffline,
+    ledger: state.ledger,
     totalWon: state.totalWon,
     totalLost: state.totalLost,
     jackpots: state.jackpots,
@@ -158,6 +177,57 @@ export const useWallet = create<WalletState>((set, get) => ({
 
   setMuted: (muted) => {
     set({ muted });
+    persist(get());
+  },
+
+  creditChips: (amount, label, kind = 'bonus') => {
+    const credit = Math.round(amount);
+    if (!Number.isFinite(credit) || credit <= 0) return;
+    const state = get();
+    const entry: LedgerEntry = { id: makeHistoryId(credit, Date.now()), at: Date.now(), label, kind, amount: credit };
+    set({ balance: state.balance + credit, ledger: [entry, ...state.ledger].slice(0, HISTORY_LIMIT * 2) });
+    persist(get());
+  },
+
+  spendChips: (amount, label) => {
+    const cost = Math.round(amount);
+    const state = get();
+    if (!Number.isFinite(cost) || cost <= 0 || state.balance < cost) return false;
+    const entry: LedgerEntry = { id: makeHistoryId(cost, Date.now()), at: Date.now(), label, kind: 'purchase', amount: -cost };
+    set({ balance: state.balance - cost, ledger: [entry, ...state.ledger].slice(0, HISTORY_LIMIT * 2) });
+    persist(get());
+    return true;
+  },
+
+  syncWithServer: (serverBalance) => {
+    const state = get();
+    const server = Math.max(0, Math.round(serverBalance));
+    const local = Math.round(state.balance);
+    // Part locale accumulée hors référence serveur (gains hors ligne non encore comptés).
+    const localPart = state.syncedBalance === null ? Math.max(0, local - server) : Math.max(0, local - state.syncedBalance - state.pendingOffline);
+    const pendingOffline = state.pendingOffline + localPart;
+    const balance = server + pendingOffline;
+    set({ balance, syncedBalance: server, pendingOffline });
+    persist(get());
+    return { claim: localPart, balance };
+  },
+
+  confirmClaim: (serverBalance) => {
+    const server = Math.max(0, Math.round(serverBalance));
+    const state = get();
+    const expected = (state.syncedBalance ?? server) + state.pendingOffline;
+    const pendingOffline = Math.max(0, expected - server);
+    set({ syncedBalance: server, pendingOffline, balance: server + pendingOffline });
+    persist(get());
+  },
+
+  applyServerBalance: (serverBalance) => {
+    const server = Math.max(0, Math.round(serverBalance));
+    const state = get();
+    // Le serveur fait foi ; les gains hors ligne déjà crédités par le serveur sont soldés.
+    const growth = state.syncedBalance === null ? 0 : Math.max(0, server - state.syncedBalance);
+    const pendingOffline = Math.max(0, state.pendingOffline - growth);
+    set({ balance: server + pendingOffline, syncedBalance: server, pendingOffline });
     persist(get());
   },
 

@@ -72,12 +72,12 @@ export function isOnlineRoom(room: string | null | undefined): room is (typeof O
   return typeof room === 'string' && (ONLINE_ROOMS as readonly string[]).includes(room);
 }
 
+import { AVATAR_ACCENT as AVATAR_LOOKUP } from '../progression/catalog';
 /** Couleur d'accent par avatar (utilisée pour les étiquettes et les tenues). */
-export const AVATAR_ACCENT: Record<string, string> = {
-  fox: '#ff9d4d', wolf: '#8fa8c8', owl: '#c9a36b', tiger: '#ffb347',
-  panda: '#e8e4dc', falcon: '#7fd0ff', shark: '#5c8fe0', viper: '#7ddc7d',
-};
+export { AVATAR_ACCENT } from '../progression/catalog';
 
 export function avatarAccent(avatar: string | undefined): string {
-  return AVATAR_ACCENT[avatar ?? ''] ?? '#e7b64a';
+  if (!avatar) return '#e7b64a';
+  // Les couleurs des avatars premium viennent du catalogue de progression.
+  return AVATAR_LOOKUP[avatar] ?? '#e7b64a';
 }
