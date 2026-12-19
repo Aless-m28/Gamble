@@ -1,0 +1,36 @@
+name: Finalisation Phase 15 (temporaire)
+
+on:
+  push:
+    paths:
+      - '.github/p15-apply.flag'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Appliquer les patchs Phase 15
+        run: |
+          node .github/p15-patch-hall.mjs .
+          node .github/p15-patch-game.mjs .
+          node .github/p15-patch-app.mjs .
+          node .github/p15-patch-readme.mjs .
+          rm -f .github/p14-ci.flag
+      - name: Committer et pousser sur main
+        run: |
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          git add -A
+          git rm -q .github/p14-ci.flag .github/p15-patch-hall.mjs .github/p15-patch-game.mjs .github/p15-patch-app.mjs .github/p15-patch-readme.mjs .github/p15-apply.flag .github/workflows/p15-apply.yml
+          git commit -m "feat(phase 15): camera de table, salles construites une seule fois et prechargees, README"
+          git push origin HEAD:main
