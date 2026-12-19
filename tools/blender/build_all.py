@@ -91,4 +91,4 @@ def run(parts: list[str]) -> None:
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-") and a != os.path.basename(__file__)]
-    run(args or ["slots", "tables", "props", "decor", "characters", "bonus", "p12", "p20", "p24", "p25"])
+    run(args or ["slots", "tables", "props", "decor", "characters", "bonus", "p12", "p20", "p24", "p25", "p26"])
