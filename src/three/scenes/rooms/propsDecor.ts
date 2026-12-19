@@ -107,7 +107,7 @@ export function addPendant(kit: SceneKit, x: number, z: number, y: number, accen
         const cl = mat.clone();
         (cl as THREE.MeshStandardMaterial).color.copy(tint ?? new THREE.Color(0xb5651d));
         kit.track(cl);
-        cloned.set(mat, c);
+        cloned.set(mat, cl);
         c = cl;
       }
       m.material = c;
