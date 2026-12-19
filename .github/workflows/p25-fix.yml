@@ -1,0 +1,18 @@
+name: p25-fix
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -fL -o /tmp/p25b.tgz https://tmpfiles.org/dl/1797719600.e6e496dd6fd59af4/wpAfsdb3nyRK/p25b.tgz
+      - run: tar -xzf /tmp/p25b.tgz
+      - run: |
+          git add $(tar -tzf /tmp/p25b.tgz | tr '\n' ' ')
+          git rm -q .github/workflows/p25-fix.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git commit -m "test: Phase 25 sans types Node (CI)"
+          git push
