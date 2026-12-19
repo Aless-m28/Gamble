@@ -119,9 +119,15 @@ export const TABLE_LIMITS_PRESTIGE: Partial<Record<TableGameKind, TableLimits>> 
   blackjack: { min: 50, max: 2500 },
   poker: { min: 25, max: 500000 },
 };
+/** Limites très élevées du Belvédère (Phase 26). */
+export const TABLE_LIMITS_BELVEDERE: Partial<Record<TableGameKind, TableLimits>> = {
+  roulette: { min: 50, max: 10000 },
+  blackjack: { min: 100, max: 5000 },
+  baccarat: { min: 50, max: 10000 },
+};
 
 export function tableLimitsFor(kind: TableGameKind, now?: number, tableId?: string | null): TableLimits {
-  const base = (tableId?.startsWith('prestige-') && TABLE_LIMITS_PRESTIGE[kind]) || TABLE_LIMITS[kind];
+  const base = (tableId?.startsWith('belvedere-') && TABLE_LIMITS_BELVEDERE[kind]) || (tableId?.startsWith('prestige-') && TABLE_LIMITS_PRESTIGE[kind]) || TABLE_LIMITS[kind];
   return now === undefined ? base : eventTableLimits(base, now);
 }
 

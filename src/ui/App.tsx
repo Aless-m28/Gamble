@@ -39,6 +39,9 @@ import CasinoLifeTicker from './phase19/CasinoLifeTicker';
 import { useLoyaltyStore } from '../games/phase19/loyaltyStore';
 import { useHoldemStore } from '../games/phase19/holdemStore';
 import { useTournamentStore } from '../games/phase19/tournamentStore';
+import { useRankStore } from '../games/phase26/rankStore';
+import { useDecorStore } from '../games/phase26/decorStore';
+import { useGrandTournoiStore } from '../games/phase26/grandTournoiStore';
 import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
@@ -49,6 +52,7 @@ import { useLeagueStore } from '../games/phase21/leagueStore';
 import LeaguePanel from './phase21/LeaguePanel';
 import FortuneWheelOverlay from './fortunewheel/FortuneWheelOverlay';
 import '../styles/phase25.css';
+import '../styles/phase26.css';
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -182,6 +186,9 @@ export default function App() {
               startHoldem: () => useHoldemStore.getState().start(),
               holdemAct: (action: Parameters<ReturnType<typeof useHoldemStore.getState>['act']>[0]) => useHoldemStore.getState().act(action),
               tournaments: () => useTournamentStore.getState(),
+              rank: () => useRankStore.getState(),
+              decor: () => useDecorStore.getState(),
+              grand: () => useGrandTournoiStore.getState(),
               loyalty: () => useLoyaltyStore.getState(),
               casinoLife: () => useCasinoLifeStore.getState(),
               session: () => useSessionStore.getState(),

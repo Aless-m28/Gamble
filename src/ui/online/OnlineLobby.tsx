@@ -48,7 +48,7 @@ function LoginCard() {
         <p className="online-eyebrow">{L(lang, 'Multijoueur', 'Multiplayer')}</p>
         <h2 className="online-title">{L(lang, 'Mode solo actif', 'Solo mode active')}</h2>
         <p className="online-text">
-          {L(lang, 'Ce build n’est pas relié à un serveur multijoueur (', 'This build is not connected to a multiplayer server (')}<code>VITE_SERVER_URL</code>{L(lang, ' non défini). Le casino fonctionne exactement comme avant, en solo : les 14 salles, les jeux, les défis et le portefeuille local restent disponibles.', ' is not set). The casino works exactly as before, solo: all 14 rooms, games, challenges and your local wallet remain available.')}
+          {L(lang, 'Ce build n’est pas relié à un serveur multijoueur (', 'This build is not connected to a multiplayer server (')}<code>VITE_SERVER_URL</code>{L(lang, ' non défini). Le casino fonctionne exactement comme avant, en solo : les 15 salles, les jeux, les défis et le portefeuille local restent disponibles.', ' is not set). The casino works exactly as before, solo: all 15 rooms, games, challenges and your local wallet remain available.')}
         </p>
         <p className="online-muted">{L(lang, 'Indicateur :', 'Indicator:')} {statusText(lang, 'solo', 0, false)}</p>
       </div>

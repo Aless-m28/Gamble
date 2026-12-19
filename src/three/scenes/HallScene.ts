@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { QualityPreset, QualityRuntime } from '../../config/settings';
-import { ROOM_LIST, getZoneAt, type RoomId } from '../../data/rooms';
+import { BUILDING, ROOM_LIST, getZoneAt, type RoomId } from '../../data/rooms';
+import { decorItem } from '../../games/phase26/decorations';
 import { NpcSystem } from '../models/Npc';
 import type { SlotMachine } from '../models/SlotMachine';
 import { TableGames3D } from '../models/TableGames3D';
@@ -300,6 +301,66 @@ class HallAssemblerImpl implements HallAssembler {
       warmRooms(roomId, true);
       return clock() - t0;
     };
+    // Phase 26 — décoration achetée appliquée salle par salle (2 maillages max,
+    // aucune lumière ni collision supplémentaire : budgets intacts).
+    const decorations = new Map<string, THREE.Group>();
+    const setRoomDecoration = (roomId: RoomId, itemId: string | null): void => {
+      const previous = decorations.get(roomId);
+      if (previous) {
+        previous.parent?.remove(previous);
+        decorations.delete(roomId);
+      }
+      if (!itemId) return;
+      const item = decorItem(itemId);
+      const target = roomGroups.find((r) => r.id === roomId);
+      const room = ROOM_LIST.find((r) => r.id === roomId);
+      if (!item || !target || !room) return;
+      const group = new THREE.Group();
+      group.name = `Decor_${roomId}_${itemId}`;
+      const b = room.bounds;
+      const cx = (b.minX + b.maxX) / 2;
+      const cz = (b.minZ + b.maxZ) / 2;
+      const H = BUILDING.roomHeight;
+      const makeMat = (color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation = 0, intensity = 0, roughness = 0.75, metalness = 0.1) => {
+        const m = new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity: intensity });
+        this.extras.push(m);
+        return m;
+      };
+      const addMesh = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0) => {
+        this.geos.push(geo);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        mesh.rotation.set(rx, ry, 0);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      };
+      if (item.category === 'tapis') {
+        const main = makeMat(item.color, 0, 0, 0.96);
+        const accent = makeMat(item.accent, item.accent, 0.35, 0.5, 0.5);
+        addMesh(new THREE.BoxGeometry(5.6, 0.02, 8.2), main, cx, 0.055, cz);
+        addMesh(new THREE.BoxGeometry(4.6, 0.022, 1.9), accent, cx, 0.062, cz);
+      } else if (item.category === 'luminaire') {
+        const ring = makeMat(item.accent, item.accent, 0.7, 0.3, 0.85);
+        const bulb = makeMat(item.color, item.color, 1.3, 0.35, 0);
+        addMesh(new THREE.TorusGeometry(1.25, 0.055, 8, 28), ring, cx, H - 1.85, cz, Math.PI / 2, 0);
+        addMesh(new THREE.SphereGeometry(0.26, 12, 10), bulb, cx, H - 2.05, cz);
+      } else if (item.category === 'tableau') {
+        const frame = makeMat(item.accent, item.accent, 0.25, 0.35, 0.7);
+        const canvas = makeMat(item.color, item.color, 0.4, 0.7, 0);
+        addMesh(new THREE.BoxGeometry(2.6, 1.7, 0.1), frame, cx, 3.25, b.minZ + 0.32);
+        addMesh(new THREE.BoxGeometry(2.2, 1.3, 0.04), canvas, cx, 3.25, b.minZ + 0.39);
+      } else {
+        const pot = makeMat(item.accent, 0, 0, 0.55, 0.45);
+        const leaf = makeMat(item.color, item.color, 0.15, 0.9, 0);
+        const px = b.minX + 1.3;
+        const pz = b.maxZ - 2.1;
+        addMesh(new THREE.CylinderGeometry(0.26, 0.2, 0.5, 12), pot, px, 0.25, pz);
+        addMesh(new THREE.ConeGeometry(0.62, 1.75, 10), leaf, px, 1.35, pz);
+      }
+      target.group.add(group);
+      decorations.set(roomId, group);
+    };
     // Phase 25 : dans le couloir, la salle la plus proche se prépare à l'avance.
     const warmed = new Set<string>();
 
@@ -378,6 +439,7 @@ class HallAssemblerImpl implements HallAssembler {
       timings,
       roomBuildCounts,
       prepareRoom,
+      setRoomDecoration,
       setQuality,
       update,
       dispose,

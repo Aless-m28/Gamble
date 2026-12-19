@@ -270,6 +270,15 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     kenoBestHits: getCareerSnapshot().kenoBestHits,
     sicboRolls: getCareerSnapshot().sicboRolls,
     sicboWins: getCareerSnapshot().sicboWins,
+    grandTournoisPlayed: getCareerSnapshot().grandTournoisPlayed,
+    grandTournoiTop5: getCareerSnapshot().grandTournoiTop5,
+    grandTournoiWins: getCareerSnapshot().grandTournoiWins,
+    rankUps: getCareerSnapshot().rankUps,
+    playerRank: getCareerSnapshot().playerRank,
+    belvedereVisits: getCareerSnapshot().belvedereVisits,
+    belvedereRounds: getCareerSnapshot().belvedereRounds,
+    decorationsOwned: getCareerSnapshot().decorationsOwned,
+    decorationsApplied: getCareerSnapshot().decorationsApplied,
   };
 }
 

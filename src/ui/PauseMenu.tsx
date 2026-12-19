@@ -117,7 +117,7 @@ export default function PauseMenu() {
           >
             {L(lang, 'Plan du casino · voyage rapide', 'Casino map · fast travel')}
           </button>
-          <p className="pause-hint">{L(lang, 'Le plan permet de se rendre directement dans n’importe laquelle des 14 salles.', 'The map takes you straight to any of the 14 rooms.')}</p>
+          <p className="pause-hint">{L(lang, 'Le plan permet de se rendre directement dans n’importe laquelle des 15 salles.', 'The map takes you straight to any of the 15 rooms.')}</p>
         </section>
 
         <section className="pause-section">

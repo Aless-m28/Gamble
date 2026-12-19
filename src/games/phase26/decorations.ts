@@ -1,0 +1,109 @@
+/**
+ * Phase 26 — Boutique de décorations (données pures, testables).
+ * Tapis, luminaires, tableaux et plantes s'achètent en RC ou avec une clé de
+ * coffre, s'appliquent salle par salle et restent dans la sauvegarde.
+ */
+export type DecorCategory = 'tapis' | 'luminaire' | 'tableau' | 'plante';
+export type DecorCurrency = 'rc' | 'keys';
+
+export interface DecorItem {
+  id: string;
+  category: DecorCategory;
+  nameFr: string;
+  nameEn: string;
+  descFr: string;
+  descEn: string;
+  price: number;
+  currency: DecorCurrency;
+  emoji: string;
+  /** Couleur principale utilisée par l'aperçu et le rendu 3D. */
+  color: string;
+  /** Couleur secondaire (liseré, cadre, feuillage…). */
+  accent: string;
+}
+
+export const DECOR_CATEGORIES: Array<{ id: DecorCategory; fr: string; en: string; icon: string }> = [
+  { id: 'tapis', fr: 'Tapis', en: 'Rugs', icon: '🟥' },
+  { id: 'luminaire', fr: 'Luminaires', en: 'Light fixtures', icon: '💡' },
+  { id: 'tableau', fr: 'Tableaux', en: 'Paintings', icon: '🖼️' },
+  { id: 'plante', fr: 'Plantes', en: 'Plants', icon: '🪴' },
+];
+
+export const DECOR_ITEMS: readonly DecorItem[] = [
+  // Tapis
+  { id: 'decor-tapis-rubis', category: 'tapis', nameFr: 'Tapis Rubis', nameEn: 'Ruby Rug', descFr: 'Un grand tapis rouge profond à liseré or, posé au centre de la salle.', descEn: 'A large deep-red rug with a gold border, laid in the centre of the room.', price: 350, currency: 'rc', emoji: '🟥', color: '#6e1224', accent: '#f6c453' },
+  { id: 'decor-tapis-ocean', category: 'tapis', nameFr: 'Tapis Océan', nameEn: 'Ocean Rug', descFr: 'Bleu nuit et turquoise, pour une salle fraîche et calme.', descEn: 'Midnight blue and turquoise for a cool, calm room.', price: 500, currency: 'rc', emoji: '🟦', color: '#123a5c', accent: '#5ad8ff' },
+  { id: 'decor-tapis-etoile', category: 'tapis', nameFr: 'Tapis Étoilé', nameEn: 'Starry Rug', descFr: 'Un tapis violet constellation, étoilé d’or, acheté avec une clé de coffre.', descEn: 'A purple constellation rug dusted with gold, bought with a chest key.', price: 1, currency: 'keys', emoji: '🌌', color: '#2a1a52', accent: '#ffd77a' },
+  // Luminaires
+  { id: 'decor-lustre-cristal', category: 'luminaire', nameFr: 'Lustre de Cristal', nameEn: 'Crystal Chandelier', descFr: 'Un grand lustre suspendu : anneau doré, perles de cristal et sphère chaude.', descEn: 'A large hanging chandelier: golden ring, crystal drops and a warm globe.', price: 900, currency: 'rc', emoji: '💎', color: '#ffe9c4', accent: '#e6c15c' },
+  { id: 'decor-lustre-aurore', category: 'luminaire', nameFr: 'Lustre Aurore', nameEn: 'Aurora Chandelier', descFr: 'Vert et violet lumineux, acheté avec une clé de coffre.', descEn: 'Glowing green and violet, bought with a chest key.', price: 1, currency: 'keys', emoji: '🌠', color: '#39c98a', accent: '#a78bfa' },
+  { id: 'decor-suspension-cuivre', category: 'luminaire', nameFr: 'Suspension Cuivre', nameEn: 'Copper Pendant', descFr: 'Une suspension conique en cuivre brossé, chaude et discrète.', descEn: 'A brushed-copper cone pendant, warm and understated.', price: 450, currency: 'rc', emoji: '🔶', color: '#b46a3c', accent: '#ffcf8f' },
+  // Tableaux
+  { id: 'decor-tableau-nuit', category: 'tableau', nameFr: 'Tableau Ville de Nuit', nameEn: 'Night City Painting', descFr: 'Une toile encadrée de la ville illuminée, la vue du Belvédère.', descEn: 'A framed canvas of the lit-up city, the Belvedere view.', price: 400, currency: 'rc', emoji: '🌃', color: '#16264a', accent: '#ffd77a' },
+  { id: 'decor-tableau-royal', category: 'tableau', nameFr: 'Tableau Couronne Royale', nameEn: 'Royal Crown Painting', descFr: 'Une couronne d’or sur fond pourpre, dans un cadre doré.', descEn: 'A golden crown on purple, in a gilded frame.', price: 650, currency: 'rc', emoji: '🖼️', color: '#5a1220', accent: '#f6c453' },
+  { id: 'decor-tableau-or', category: 'tableau', nameFr: 'Tableau Feuille d’Or', nameEn: 'Gold Leaf Painting', descFr: 'Une composition abstraite à la feuille d’or, achetée avec une clé de coffre.', descEn: 'An abstract gold-leaf piece, bought with a chest key.', price: 1, currency: 'keys', emoji: '✨', color: '#2a2214', accent: '#ffe08a' },
+  // Plantes
+  { id: 'decor-plante-palmier', category: 'plante', nameFr: 'Palmier d’Intérieur', nameEn: 'Indoor Palm', descFr: 'Un palmier en pot de laiton, haut et graphique.', descEn: 'A tall, graphic palm in a brass pot.', price: 300, currency: 'rc', emoji: '🌴', color: '#1f6b45', accent: '#c9a24a' },
+  { id: 'decor-plante-monstera', category: 'plante', nameFr: 'Monstera', nameEn: 'Monstera', descFr: 'De grandes feuilles vertes dans un pot de marbre noir.', descEn: 'Big green leaves in a black marble pot.', price: 350, currency: 'rc', emoji: '🪴', color: '#2f8f5c', accent: '#1a1a20' },
+  { id: 'decor-plante-bonsai', category: 'plante', nameFr: 'Bonsaï d’Or', nameEn: 'Golden Bonsai', descFr: 'Un bonsaï miniature et son pot doré, acheté avec une clé de coffre.', descEn: 'A miniature bonsai in a golden pot, bought with a chest key.', price: 1, currency: 'keys', emoji: '🌳', color: '#3d7a4e', accent: '#e6c15c' },
+];
+
+export function decorItem(id: string): DecorItem | undefined {
+  return DECOR_ITEMS.find((d) => d.id === id);
+}
+
+export function decorPriceLabel(item: DecorItem, lang: 'fr' | 'en' = 'fr'): string {
+  if (item.currency === 'keys') return `${item.price} ${lang === 'en' ? 'chest key' : 'clé de coffre'}${item.price > 1 ? 's' : ''}`;
+  return `${item.price} RC`;
+}
+
+export interface DecorState {
+  owned: string[];
+  /** Décoration appliquée par salle (RoomId -> itemId). */
+  applied: Record<string, string>;
+  /** Aperçu temporaire (non sauvegardé). */
+  preview: { roomId: string; itemId: string } | null;
+}
+
+export function defaultDecorState(): DecorState {
+  return { owned: [], applied: {}, preview: null };
+}
+
+export function sanitizeDecorState(raw: unknown): DecorState {
+  const base = defaultDecorState();
+  if (!raw || typeof raw !== 'object') return base;
+  const d = raw as Record<string, unknown>;
+  const owned = Array.isArray(d.owned) ? Array.from(new Set(d.owned.filter((x): x is string => typeof x === 'string' && !!decorItem(x)))) : [];
+  const applied: Record<string, string> = {};
+  if (d.applied && typeof d.applied === 'object') {
+    for (const [room, item] of Object.entries(d.applied as Record<string, unknown>)) {
+      if (typeof item === 'string' && owned.includes(item) && !!decorItem(item)) applied[room] = item;
+    }
+  }
+  return { owned, applied, preview: null };
+}
+
+/** Achat : vérifie prix/possession et renvoie le nouvel état ou une erreur. */
+export function buyDecor(
+  state: DecorState,
+  itemId: string,
+  funds: { rc: number; keys: number },
+): { ok: boolean; error?: string; state: DecorState; price?: number } {
+  const item = decorItem(itemId);
+  if (!item) return { ok: false, error: 'Décoration introuvable.', state };
+  if (state.owned.includes(itemId)) return { ok: false, error: 'Décoration déjà possédée.', state };
+  if (item.currency === 'keys' && funds.keys < item.price) return { ok: false, error: 'Clés de coffre insuffisantes.', state, price: item.price };
+  if (item.currency === 'rc' && funds.rc < item.price) return { ok: false, error: 'Solde insuffisant.', state, price: item.price };
+  return { ok: true, state: { ...state, owned: [...state.owned, itemId] }, price: item.price };
+}
+
+/** Applique (ou retire avec null) une décoration possédée dans une salle. */
+export function applyDecor(state: DecorState, roomId: string, itemId: string | null): { ok: boolean; error?: string; state: DecorState } {
+  if (itemId === null) {
+    const next = { ...state.applied };
+    delete next[roomId];
+    return { ok: true, state: { ...state, applied: next } };
+  }
+  if (!state.owned.includes(itemId)) return { ok: false, error: 'Achetez cette décoration avant de l’appliquer.', state };
+  return { ok: true, state: { ...state, applied: { ...state.applied, [roomId]: itemId } } };
+}

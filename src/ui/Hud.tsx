@@ -6,6 +6,7 @@ import { useBankBalance } from '../economy/bank';
 import { useGameStore } from '../game/store';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
+import RankBadge from './phase26/RankBadge';
 
 export default function Hud() {
   const lang = usePolish((s) => s.lang);
@@ -50,6 +51,7 @@ export default function Hud() {
           )}
         </div>
         <div className="hud__topright">
+          <RankBadge compact />
           <div className="wallet-pill wallet-pill--hud" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
             <span className="wallet-pill__chip" aria-hidden="true" />
             <span className="wallet-pill__value">{formatChips(balance)}</span>

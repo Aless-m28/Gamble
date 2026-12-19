@@ -2,7 +2,17 @@
 
 Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie virtuelle uniquement** : les Royal Chips sont offerts et n’ont aucune valeur réelle. Aucun dépôt, aucun retrait, aucun paiement.
 
-**Version : Phase 25 — Le Cabaret d’Or, le Keno et le Sic Bo : 14e salle de spectacle (scène, rideau, projecteurs, 5 tables rondes, balcon, deux danseuses Blender `danseuse_1`/`danseuse_2`, spectacle automatique de 40 s toutes les 6 min mené par Léo), Keno (80 numéros, 1–10 cochés, 20 tirés, RTP exact affiché et mesuré sur 100 000 tickets) et Sic Bo (3 dés, Petit/Grand, sommes, brelans, paires, simples, RTP exact et mesuré sur 100 000 lancers), mise réglable, historique, mode démo, tableau des gains ; fin des gels au changement de salle (préchauffage des salles voisines, fondu de sortie 380 ms, préparation bloquante 0,1–0,3 ms, un seul moteur 3D) ; carrière saison 4 (chapitres 31 à 40), rendez-vous du jour au cabaret, 8 nouveaux succès FR/EN et miroir serveur (monnaie virtuelle uniquement).**
+**Version : Phase 26 — Le Grand Tournoi, le rang du joueur et le Belvédère : tournoi quotidien gratuit (une inscription par jour, rotation blackjack/roulette/sic bo, 15 IA aux 4 profils, 3 manches, tapis égal de 1 000, mises 50/100/200, classement en direct, élimination à 0, primes RC 1 200/700/450/300/200 pour les 5 premiers, compte à rebours avant le prochain tournoi), rang de 30 niveaux avec XP à chaque mise (courbe en racine carrée plafonnée, seuil rang 30 à 67 860 XP), récompenses à chaque palier (RC, clés de coffre, décorations), badge dans la barre du haut et le profil ; 15e salle Le Belvédère (haute limite, baie vitrée sur la ville de nuit, luminaire suspendu, 4 tables neuves, 4 croupiers dédiés, moquette et tapis Blender `p26.py` avec repli procédural, débloquée au rang 3, 132 draw calls) ; boutique de 12 décorations (tapis, luminaires, tableaux, plantes) achetées en RC ou clés, aperçu avant achat, appliquées salle par salle et conservées ; carrière chapitres 41 à 50, 8 nouveaux succès FR/EN et miroir serveur, défis du jour du tournoi (monnaie virtuelle uniquement).**
+
+## Phase 26 — Le Grand Tournoi, le rang et le Belvédère (résumé)
+
+- **Grand Tournoi quotidien gratuit** : une inscription par jour calendaire, rotation quotidienne blackjack → roulette européenne → sic bo, **15 IA** aux profils prudent/agressif/mathématicien/bluffeur, **3 manches**, tapis de départ égal **1 000 jetons**, mises montantes **50/100/200**, classement en direct des 16 participants, élimination à 0 jeton, **primes en RC pour les 5 premiers : 1 200 / 700 / 450 / 300 / 200**. Compte à rebours HH:MM:SS avant le prochain tournoi, rejouable le lendemain sans gel. Bouton dédié au menu principal, panneau `GrandTournoiPanel`.
+- **Rang du joueur** : **30 rangs** nommés FR/EN avec emblème, XP à **chaque mise** (toutes salles, tous jeux) via la banque et `rankBus`. `xpForWager = clamp(1 + floor(sqrt(mise) × 0,85), 1, 30)` ; seuils `80(n−1)² + 20(n−1)` : rang 2 à 100 XP, rang 3 à 360 XP, rang 30 à **67 860 XP** — 2 000 mises de 50 000 RC ne donnent que 60 000 XP. Récompenses à chaque palier : `40 + 20×rang` RC, 1 clé tous les 5 rangs, décorations aux rangs 6/12/18/24/30. Badge compact dans la barre du haut, le menu et le profil. Migration des sauvegardes sans perte.
+- **Le Belvédère (15e salle)** : salle haute limite à l’est (`x 68..84`, `z −27..−3`), baie vitrée sur la ville de nuit, luminaire suspendu, colonnes de marbre, **4 tables neuves** (2 blackjacks haute limite, 1 roulette européenne, 1 baccara), **4 croupiers dédiés**, 2 joueurs et 2 invités. Moquette et tapis **Blender** (`tools/blender/p26.py`, `belvedere_carpet`/`belvedere_rug`, GLB en CI + repli procédural). Débloquée au **rang 3** (verrou dans le plan, `teleportToRoom` et refoulement). **132 draw calls / 156 274 triangles / 69 maillages** (< 200), 2 lumières, 12 obstacles.
+- **Boutique de décorations** : **12 objets** (3 tapis, 3 luminaires, 3 tableaux, 3 plantes), 8 en RC (300–900 RC) et 4 en clé de coffre, aperçu avant achat (2D + 3D temporaire non sauvegardé), application **salle par salle** sur les 15 salles, sauvegarde `royale-casino:v2:decorations` avec nettoyage des objets inconnus/applications orphelines. Rendu 3D : **2 maillages max**, aucune lumière ni collision ajoutée.
+- **Carrière saison 4 — chapitres 41 à 50** (tournoi, podium, victoire, Belvédère, tables hautes, rang, décorations), **8 nouveaux succès** (`ach-p26-*`) FR/EN + miroir serveur, **2 défis du jour** liés au tournoi (`grand-tournoi-play`, `grand-tournoi-top5`), 9 nouvelles métriques de carrière, migration sans perte.
+- **Performance** : `prepareRoom`/changement de salle avec 15 salles **≤ 0,20 ms bloquant** (objectif < 250 ms) + fondu 380 ms ; Belvédère **132 draw calls** (< 200) ; les 14 autres salles restent dans leurs budgets (hall 87, machines 158, blackjack 104, poker 153, roulette 116, craps 100, tournois 37, VIP 77, social 66, bar 53, Astral 46, taverne 33, cabaret 103 draw calls mesurés).
+- **Tests** : `npx tsc -b`, `npx eslint .`, `npx vite build` verts ; **558 tests front / 51 fichiers** et **87 tests serveur** verts (dont 17 tests tournoi/rang/boutique/carrière, 6 tests salle Belvédère, 4 tests serveur Phase 26 ; les 535 tests front et 83 serveur précédents restent verts après mise à jour des seuls compteurs 15 salles / 50 chapitres / grille 10 × 3). Détails et chiffres : [docs/PHASE26.md](docs/PHASE26.md).
 
 ## Phase 25 — Le Cabaret d’Or, le Keno et le Sic Bo (résumé)
 
@@ -61,7 +71,7 @@ machines à sous partagées). Voir [server/README.md](server/README.md) pour le 
 
 - **Indicateur permanent** dans le HUD : « Hors ligne · solo », « Connexion… », « En ligne · N joueurs » ou
   « Serveur injoignable · solo ». Sans `VITE_SERVER_URL` au build (ou si le serveur est absent), le jeu reste
-  exactement le casino solo : 14 salles, jeux, défis et portefeuille local, sans aucune régression.
+  exactement le casino solo : 15 salles, jeux, défis et portefeuille local, sans aucune régression.
 - **Accès** : bouton de l’indicateur (souris libre / mobile) ou menu pause → « Salon multijoueur ».
   Pseudo + avatar, jeton de session conservé dans le navigateur (reconnexion automatique).
 - **En jeu** : les autres joueurs de la salle apparaissent en 3D (modèle Blender `patron.glb` teinté par avatar,
@@ -73,7 +83,7 @@ machines à sous partagées). Voir [server/README.md](server/README.md) pour le 
 
 ## État actuel — Phase 4b : poker Texas Hold’em et craps jouables (avec roulette, blackjack et baccarat)
 
-### Les 14 salles
+### Les 15 salles
 
 Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l’**Avenue Royale** (tapis de velours, lustres, piliers, enseignes lumineuses au-dessus de chaque porte, écrans d’information, bancs, PNJ qui déambulent). Chaque salle a son sol, ses murs, son éclairage, son enseigne et son ambiance propres :
 
@@ -94,7 +104,7 @@ Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l�
 | **Salle Prestige** | Salon privé marbre noir et velours pourpre : 3 tables à hautes limites (blackjack, roulette, poker), croupier privé, lustres, colonnes, banquettes (Phase 20 ; accès niveau 5 ou 2 chapitres de carrière) |
 | **Le Cabaret d’Or** | Salle de spectacle : scène surélevée, rideau de velours, trois projecteurs, cinq tables rondes avec sièges et boissons, balcon, piano, deux danseuses Blender et Léo sur scène ; spectacle automatique de 40 s toutes les 6 min, 8 visiteurs assis face à la scène ; accès à la borne Keno (Espace Social) et à la borne Sic Bo (Salle des Dés) (Phase 25) |
 
-- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 14 salles sur une carte (grille 9 × 3) et permet de **s’y téléporter instantanément**.
+- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 15 salles sur une carte (grille 10 × 3) et permet de **s’y téléporter instantanément**.
 - **HUD de salle** : nom de la salle en cours et **mini-boussole** (la flèche indique le nord du casino) en jeu.
 - **Tables et objets interactifs** : chaque table, comptoir, fontaine, vitrine, scène et l’accueil est approchable avec une invite cohérente (`E` sur PC, bouton Interagir sur mobile) affichant le nom et la règle en une ligne. Les tables de roulette, de blackjack, de baccarat, **de poker et de craps ouvrent un vrai jeu** (voir ci-dessous). Le bar, la fontaine, la vitrine, la scène, le coin salon et l’accueil ouvrent une fiche **« Disponible à la Phase 4 »** : aucun bouton factice, aucun Royal Chip engagé.
 - **PNJ décoratifs** : marcheurs dans le couloir, le hall et la salle des machines ; joueurs assis aux tables de blackjack, poker, roulette, craps, baccarat et au bar ; croupiers, barman, intervenant sur scène et invités debout. Animations simples (marche, rebond, oscillation). Ils ne bloquent pas le joueur.
@@ -200,7 +210,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/data/rooms.ts` | plan du casino : 14 salles (dont Salon Astral, Taverne du Pirate, Salle Prestige et Cabaret d’Or), bornes, portes, points d’arrivée, carte du menu, `getZoneAt()`, `teleportDestination()` |
+| `src/data/rooms.ts` | plan du casino : 15 salles (dont Salon Astral, Taverne du Pirate, Salle Prestige, Cabaret d’Or et Belvédère), bornes, portes, points d’arrivée, carte du menu, `getZoneAt()`, `teleportDestination()` |
 | `src/data/tables.ts` | tables et objets interactifs : salle, type, nom, règle en une ligne, position |
 | `src/data/machines/placements.ts` | emplacements des 10 machines dans la salle des machines |
 
@@ -523,7 +533,7 @@ src/
   audio/           synthétiseur Web Audio (bus, ambiances par salle, réactions, musique), réglages persistés
   config/          paramètres (qualité graphique, joueur, textes du jeu)
   data/
-    rooms.ts       plan du casino : 14 salles, portes, apparitions, carte
+    rooms.ts       plan du casino : 15 salles, portes, apparitions, carte
     tables.ts      tables et objets interactifs (nom, règle, Phase 4)
     hall.ts        point d’apparition historique du hall
     machines/      les 10 configurations + emplacements dans la salle

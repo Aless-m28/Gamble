@@ -320,6 +320,16 @@ export interface AchievementContext extends AchievementStats {
   kenoBestHits: number;
   sicboRolls: number;
   sicboWins: number;
+  /** Phase 26 — Grand Tournoi, rang, Belvédère et décorations. */
+  grandTournoisPlayed: number;
+  grandTournoiTop5: number;
+  grandTournoiWins: number;
+  rankUps: number;
+  playerRank: number;
+  belvedereVisits: number;
+  belvedereRounds: number;
+  decorationsOwned: number;
+  decorationsApplied: number;
 }
 export interface AchievementDef {
   id: string;
@@ -407,6 +417,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p25-sicbo-first', name: 'Premier lancer Sic Bo', description: 'Lancer les trois dés au Sic Bo.', icon: '🎲', xp: 50, reward: 100, progress: (c) => p(c.sicboRolls, 1) },
   { id: 'ach-p25-sicbo-10', name: 'Adepte du Sic Bo', description: 'Lancer 10 fois les dés au Sic Bo.', icon: '🎲', xp: 90, reward: 180, progress: (c) => p(c.sicboRolls, 10) },
   { id: 'ach-p25-sicbo-wins-5', name: 'Cinq lancers gagnants', description: 'Gagner 5 lancers au Sic Bo.', icon: '🍀', xp: 130, reward: 280, progress: (c) => p(c.sicboWins, 5) },
+  // Phase 26 — Le Grand Tournoi, le rang et le Belvédère.
+  { id: 'ach-p26-tournoi-first', name: 'Premier Grand Tournoi', description: 'Jouer un Grand Tournoi quotidien.', icon: '🏟️', xp: 60, reward: 120, progress: (c) => p(c.grandTournoisPlayed, 1) },
+  { id: 'ach-p26-tournoi-podium', name: 'Podium du jour', description: 'Terminer dans le top 5 d’un Grand Tournoi.', icon: '🏅', xp: 100, reward: 220, progress: (c) => p(c.grandTournoiTop5, 1) },
+  { id: 'ach-p26-tournoi-win', name: 'Roi du Grand Tournoi', description: 'Remporter un Grand Tournoi.', icon: '👑', xp: 160, reward: 400, progress: (c) => p(c.grandTournoiWins, 1) },
+  { id: 'ach-p26-rank-5', name: 'Étoile montante', description: 'Atteindre le rang 5.', icon: '🌟', xp: 80, reward: 150, progress: (c) => p(c.playerRank, 5) },
+  { id: 'ach-p26-rank-10', name: 'As du tapis', description: 'Atteindre le rang 10.', icon: '🏅', xp: 140, reward: 300, progress: (c) => p(c.playerRank, 10) },
+  { id: 'ach-p26-belvedere-first', name: 'Vue sur la ville', description: 'Entrer au Belvédère.', icon: '🌃', xp: 70, reward: 150, progress: (c) => p(c.belvedereVisits, 1) },
+  { id: 'ach-p26-decor-buy', name: 'Décorateur du Royale', description: 'Acheter une décoration.', icon: '🛍️', xp: 60, reward: 120, progress: (c) => p(c.decorationsOwned, 1) },
+  { id: 'ach-p26-decor-apply', name: 'Une salle à soi', description: 'Appliquer une décoration dans une salle.', icon: '🖼️', xp: 80, reward: 150, progress: (c) => p(c.decorationsApplied, 1) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {

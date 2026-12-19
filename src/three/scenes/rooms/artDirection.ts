@@ -262,6 +262,22 @@ export const ROOM_ART: Record<RoomId, RoomArt> = {
     signColor: '#f1d48a',
     signSubColor: '#e6c15c',
   },
+  belvedere: {
+    name: 'Nuit vitrée',
+    fogColor: 0x050914,
+    fogDensity: 0.01,
+    wainscot: 'marble',
+    wainscotTint: 0x3e4c66,
+    upper: 0x060a16,
+    accent: '#7fb6ff',
+    accent2: '#e6c15c',
+    accentGlow: 0.4,
+    keyLight: 0xdbe9ff,
+    fillLight: 0x7fb6ff,
+    floor: { kind: 'marble', color: '#070b16' },
+    signColor: '#b8d6ff',
+    signSubColor: '#e6c15c',
+  },
 };
 
 /** Budgets visuels par salle (après fusion statique, hors PNJ et machines à sous dynamiques). */

@@ -30,6 +30,7 @@ const ROOM_IDS: RoomDef['id'][] = [
   'taverne',
   'prestige',
   'cabaret',
+  'belvedere',
 ];
 
 const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
@@ -39,10 +40,10 @@ const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
   z <= room.bounds.maxZ - margin;
 
 describe('données des salles', () => {
-  it('contient exactement les 14 salles (10 historiques + Astral + Taverne + Prestige + Cabaret)', () => {
-    expect(ROOM_LIST).toHaveLength(14);
+  it('contient exactement les 15 salles (10 historiques + Astral + Taverne + Prestige + Cabaret + Belvédère)', () => {
+    expect(ROOM_LIST).toHaveLength(15);
     expect(new Set(ROOM_LIST.map((r) => r.id))).toEqual(new Set(ROOM_IDS));
-    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(14);
+    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(15);
   });
 
   it('chaque salle a un nom, une accroche et une couleur d’accent valides', () => {
@@ -128,7 +129,7 @@ describe('données des salles', () => {
     expect(getRoom('hall').spawn).toMatchObject({ x: 0, z: 17.5, yaw: 0 });
   });
 
-  it('la carte du menu place chaque salle sur la grille 9 × 3 sans collision', () => {
+  it('la carte du menu place chaque salle sur la grille 10 × 3 sans collision', () => {
     const cells = new Set<string>();
     for (const room of ROOM_LIST) {
       const { col, row, span } = room.map;
@@ -136,7 +137,7 @@ describe('données des salles', () => {
       expect(row).toBeGreaterThanOrEqual(0);
       expect(row).toBeLessThanOrEqual(2);
       expect(span).toBeGreaterThanOrEqual(1);
-      expect(col + span).toBeLessThanOrEqual(9);
+      expect(col + span).toBeLessThanOrEqual(10);
       for (let c = col; c < col + span; c++) {
         const key = `${c}:${row}`;
         expect(cells.has(key), `${room.id} ${key}`).toBe(false);

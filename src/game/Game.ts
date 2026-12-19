@@ -28,6 +28,10 @@ import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
 import { useFortuneWheelStore } from '../games/fortunewheel/fortuneWheelStore';
 import { useCabaretStore } from '../games/cabaret/cabaretShow';
+import { useRankStore } from '../games/phase26/rankStore';
+import { isBelvedereUnlocked, BELVEDERE_RANK_REQUIRED } from '../games/phase26/rank';
+import { useDecorStore } from '../games/phase26/decorStore';
+import { useProfile } from '../progression/profileStore';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
 import { PlayerController } from './systems/PlayerController';
@@ -35,6 +39,18 @@ import { PlayerController } from './systems/PlayerController';
 const HALL_FOV = 68;
 
 /** Accès Salle Prestige : niveau 5 ou 2 chapitres de carrière terminés. */
+function belvedereUnlockedNow(): boolean {
+  return isBelvedereUnlocked(useRankStore.getState().rank);
+}
+
+function pushBelvedereLockedNotice(): void {
+  useProfile.getState().pushToast({
+    kind: 'info',
+    icon: '🌃',
+    text: `Le Belvédère ouvre au rang ${BELVEDERE_RANK_REQUIRED} (votre rang : ${useRankStore.getState().rank}).`,
+  });
+}
+
 function prestigeUnlockedNow(): boolean {
   const c = useCareerStore.getState();
   return isPrestigeUnlocked(c.metrics.level, c.completed.length);
@@ -115,6 +131,7 @@ export class Game {
   private readonly unsubscribeSlot: () => void;
   private readonly unsubscribeTable: () => void;
   private readonly unsubscribeWallet: () => void;
+  private unsubscribeDecor: () => void = () => {};
 
   private constructor(canvas: HTMLCanvasElement, preset: QualityPreset) {
     this.preset = preset;
@@ -249,6 +266,16 @@ export class Game {
     this.scene.add(hall.root);
     hall.root.add(this.onlineAvatars.group);
     this.collision = new CollisionSystem(hall.obstacles);
+    // Phase 26 — décorations achetées : appliquées salle par salle, aperçu temporaire compris.
+    const syncDecor = () => {
+      const s = useDecorStore.getState();
+      for (const room of ROOM_LIST) {
+        const item = s.preview && s.preview.roomId === room.id ? s.preview.itemId : (s.applied[room.id] ?? null);
+        hall.setRoomDecoration(room.id, item);
+      }
+    };
+    syncDecor();
+    this.unsubscribeDecor = useDecorStore.subscribe(syncDecor);
   }
 
   start(): void {
@@ -354,6 +381,16 @@ export class Game {
       if (this.elapsed - this.lastPrestigeNotice > 4) {
         this.lastPrestigeNotice = this.elapsed;
         pushPrestigeLockedNotice();
+      }
+    }
+    // Phase 26 — Belvédère verrouillé tant que le rang requis n'est pas atteint.
+    if (zone === 'belvedere' && !belvedereUnlockedNow()) {
+      const gate = getRoom('belvedere').door;
+      this.player.setPose(gate.x, 2.2, Math.PI, 0);
+      zone = 'corridor';
+      if (this.elapsed - this.lastPrestigeNotice > 4) {
+        this.lastPrestigeNotice = this.elapsed;
+        pushBelvedereLockedNotice();
       }
     }
     if (zone !== this.lastZone) {
@@ -714,6 +751,10 @@ export class Game {
       pushPrestigeLockedNotice();
       return;
     }
+    if (roomId === 'belvedere' && !belvedereUnlockedNow()) {
+      pushBelvedereLockedNotice();
+      return;
+    }
     // Phase 25 — fin des gels : la salle cible et sa voisine sont préparées
     // (matrices + lumières) avant le saut, puis un fondu couvre le passage.
     // Un seul moteur 3D reste monté : aucune scène n'est recréée.
@@ -930,6 +971,7 @@ export class Game {
     this.unsubscribeSlot();
     this.unsubscribeTable();
     this.unsubscribeWallet();
+    this.unsubscribeDecor();
     this.inputManager.exitPointerLock();
     this.inputManager.dispose();
     this.hall.root.remove(this.onlineAvatars.group);

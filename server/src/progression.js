@@ -161,6 +161,15 @@ const ACH_RAW = [
   ['ach-p25-sicbo-first', 'Premier lancer Sic Bo', '🎲', 50, 100, 'gamePlayed', 1, 'sicbo'],
   ['ach-p25-sicbo-10', 'Adepte du Sic Bo', '🎲', 90, 180, 'gamePlayed', 10, 'sicbo'],
   ['ach-p25-sicbo-wins-5', 'Cinq lancers gagnants', '🍀', 130, 280, 'gameWins', 5, 'sicbo'],
+  // Phase 26 — Le Grand Tournoi, le rang et le Belvédère.
+  ['ach-p26-tournoi-first', 'Premier Grand Tournoi', '🏟️', 60, 120, 'grandTournoisPlayed', 1],
+  ['ach-p26-tournoi-podium', 'Podium du jour', '🏅', 100, 220, 'grandTournoiTop5', 1],
+  ['ach-p26-tournoi-win', 'Roi du Grand Tournoi', '👑', 160, 400, 'grandTournoiWins', 1],
+  ['ach-p26-rank-5', 'Étoile montante', '🌟', 80, 150, 'playerRank', 5],
+  ['ach-p26-rank-10', 'As du tapis', '🏅', 140, 300, 'playerRank', 10],
+  ['ach-p26-belvedere-first', 'Vue sur la ville', '🌃', 70, 150, 'belvedereVisits', 1],
+  ['ach-p26-decor-buy', 'Décorateur du Royale', '🛍️', 60, 120, 'decorationsOwned', 1],
+  ['ach-p26-decor-apply', 'Une salle à soi', '🖼️', 80, 150, 'decorationsApplied', 1],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 

@@ -1,5 +1,5 @@
 /**
- * Plan du Royale Casino : données pures des 14 salles (10 historiques + Astral, Taverne, Prestige et Cabaret d'Or) et du couloir central.
+ * Plan du Royale Casino : données pures des 15 salles (10 historiques + Astral, Taverne, Prestige, Cabaret d'Or et Belvédère) et du couloir central.
  * Aucun import Three.js / React : utilisable par les tests, la carte du menu et la scène 3D.
  *
  * Repère : X vers l'est (droite), Z vers le sud (le joueur regarde vers -Z au départ).
@@ -22,7 +22,8 @@ export type RoomId =
   | 'astral'
   | 'taverne'
   | 'prestige'
-  | 'cabaret';
+  | 'cabaret'
+  | 'belvedere';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -60,7 +61,7 @@ export interface RoomDef {
 
 export const BUILDING = {
   minX: -40,
-  maxX: 68,
+  maxX: 84,
   minZ: -27,
   maxZ: 22,
   roomHeight: 6.5,
@@ -73,7 +74,7 @@ export const CORRIDOR = {
   id: 'corridor' as const,
   name: 'Avenue Royale',
   minX: -40,
-  maxX: 68,
+  maxX: 84,
   minZ: -3,
   maxZ: 3,
 } as const;
@@ -236,6 +237,18 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 61, z: 5.5, yaw: Math.PI },
     map: { col: 8, row: 2, span: 1 },
     fog: { color: '#0a0705', density: 0.014 },
+  },
+  {
+    id: 'belvedere',
+    name: 'Le Belvédère',
+    shortName: 'Belvédère',
+    tagline: 'La salle haute limite en haut du casino, vitrée sur la ville de nuit.',
+    accent: '#7fb6ff',
+    bounds: { minX: 68, maxX: 84, minZ: -27, maxZ: -3 },
+    door: { x: 76, width: 4, side: 'north' },
+    spawn: { x: 76, z: -5.5, yaw: 0 },
+    map: { col: 9, row: 0, span: 1 },
+    fog: { color: '#050914', density: 0.012 },
   },
 ];
 

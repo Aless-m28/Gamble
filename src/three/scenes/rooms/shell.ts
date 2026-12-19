@@ -22,6 +22,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   taverne: { main: 'TAVERNE DU PIRATE', sub: 'RHUMERIE · 3 TABLES' },
   prestige: { main: 'SALLE PRESTIGE', sub: 'ACCÈS NIVEAU 5 · 3 TABLES' },
   cabaret: { main: "LE CABARET D'OR", sub: 'SPECTACLE TOUTES LES 6 MINUTES' },
+  belvedere: { main: 'LE BELVÉDÈRE', sub: 'VUE SUR LA VILLE · 4 TABLES HAUTE LIMITE' },
 };
 
 const T = BUILDING.wallThickness;
@@ -204,7 +205,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   buildCorridorWall('north');
   buildCorridorWall('south');
 
-  for (const x of [-20, -11, -2, 8, 17, 30, 40, 54]) {
+  for (const x of [-20, -11, -2, 8, 17, 30, 40, 54, 68]) {
     kit.box(T, H, 24, wallMat, x, H / 2, -15, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.minZ, B.minZ);
   }

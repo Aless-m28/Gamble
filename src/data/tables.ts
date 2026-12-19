@@ -276,6 +276,44 @@ export const TABLE_LIST: readonly TableDef[] = [
     rotationY: 0,
   },
 
+  // ---------------------------------------------------------------- Phase 26 : Le Belvédère
+  {
+    id: 'belvedere-blackjack-1',
+    room: 'belvedere',
+    kind: 'blackjack',
+    name: 'Blackjack haute limite n°1 · Belvédère',
+    rules: '21 sans dépasser ; croupier dédié, hautes limites : 100 à 5 000 RC.',
+    position: [71.4, -14.2],
+    rotationY: 0,
+  },
+  {
+    id: 'belvedere-blackjack-2',
+    room: 'belvedere',
+    kind: 'blackjack',
+    name: 'Blackjack haute limite n°2 · Belvédère',
+    rules: '21 sans dépasser ; croupier dédié, hautes limites : 100 à 5 000 RC.',
+    position: [80.6, -14.2],
+    rotationY: 0,
+  },
+  {
+    id: 'belvedere-roulette',
+    room: 'belvedere',
+    kind: 'roulette',
+    name: 'Roulette européenne · Belvédère',
+    rules: 'Roulette européenne 37 numéros, table à hautes limites : 50 à 10 000 RC.',
+    position: [71.4, -21.2],
+    rotationY: 0,
+  },
+  {
+    id: 'belvedere-baccarat',
+    room: 'belvedere',
+    kind: 'baccarat',
+    name: 'Baccara · Belvédère',
+    rules: 'Punto Banco : le plus proche de 9 gagne ; Joueur 1:1, Banque 0,95:1, Égalité 8:1.',
+    position: [80.6, -21.2],
+    rotationY: 0,
+  },
+
   // ---------------------------------------------------------------- Tournois
   {
     id: 'tr-stage',

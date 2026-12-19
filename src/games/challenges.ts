@@ -35,6 +35,9 @@ export const CHALLENGE_POOL: readonly ChallengeDef[] = [
   { id: 'fortune-wheel-5', title: 'Lancer 5 fois la Roue de la Fortune du hall', key: 'fortune-wheel-spin', mode: 'count', target: 5, reward: 250 },
   // Phase 25 — rendez-vous du jour au Cabaret d’Or.
   { id: 'cabaret-show', title: 'Voir le spectacle du Cabaret d’Or', key: 'cabaret-show', mode: 'count', target: 1, reward: 250 },
+  // Phase 26 — défis du jour liés au Grand Tournoi.
+  { id: 'grand-tournoi-play', title: 'Participer au Grand Tournoi du jour', key: 'grand-tournoi-play', mode: 'count', target: 1, reward: 300 },
+  { id: 'grand-tournoi-top5', title: 'Terminer dans le top 5 du Grand Tournoi du jour', key: 'grand-tournoi-top5', mode: 'count', target: 1, reward: 400 },
 ];
 
 /** Clé locale du jour : AAAA-MM-JJ (heure locale du joueur). */

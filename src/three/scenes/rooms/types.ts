@@ -69,6 +69,8 @@ export interface HallBuild {
   roomBuildCounts: Record<string, number>;
   /** Phase 25 : prépare la salle cible et ses voisines (matrices + lumières) et renvoie la durée bloquante en ms. */
   prepareRoom: (roomId: RoomId) => number;
+  /** Phase 26 : applique (ou retire) une décoration achetée dans une salle. */
+  setRoomDecoration: (roomId: RoomId, itemId: string | null) => void;
   /** Applique les options de qualité sans reconstruire la scène. */
   setQuality: (runtime: QualityRuntime) => void;
   update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;

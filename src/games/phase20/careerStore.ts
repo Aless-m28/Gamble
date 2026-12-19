@@ -51,6 +51,11 @@ export interface CareerState extends CareerPersisted {
   recordCabaretShow: () => void;
   recordKeno: (info: { hits: number; net: number }) => void;
   recordSicbo: (info: { net: number }) => void;
+  /** Phase 26 — Grand Tournoi, rang, Belvédère et décorations. */
+  recordGrandTournoi: (info: { rank: number; game: string }) => void;
+  recordRank: (rank: number, promotions: number) => void;
+  recordBelvedereRound: () => void;
+  recordDecorations: (info: { owned: number; applied: number }) => void;
   /** Phase 24 — fréquentation du casino (salles et couloir). */
   recordVisit: (room: string) => void;
   recordAstral: () => void;
@@ -141,6 +146,15 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     kenoBestHits: int(d.kenoBestHits),
     sicboRolls: int(d.sicboRolls),
     sicboWins: int(d.sicboWins),
+    grandTournoisPlayed: int(d.grandTournoisPlayed),
+    grandTournoiTop5: int(d.grandTournoiTop5),
+    grandTournoiWins: int(d.grandTournoiWins),
+    rankUps: int(d.rankUps),
+    playerRank: Math.max(1, int(d.playerRank) || 1),
+    belvedereVisits: int(d.belvedereVisits),
+    belvedereRounds: int(d.belvedereRounds),
+    decorationsOwned: int(d.decorationsOwned),
+    decorationsApplied: int(d.decorationsApplied),
   };
 }
 
@@ -228,6 +242,15 @@ function syncSnapshot(s: CareerPersisted): void {
     kenoBestHits: s.metrics.kenoBestHits,
     sicboRolls: s.metrics.sicboRolls,
     sicboWins: s.metrics.sicboWins,
+    grandTournoisPlayed: s.metrics.grandTournoisPlayed,
+    grandTournoiTop5: s.metrics.grandTournoiTop5,
+    grandTournoiWins: s.metrics.grandTournoiWins,
+    rankUps: s.metrics.rankUps,
+    playerRank: s.metrics.playerRank,
+    belvedereVisits: s.metrics.belvedereVisits,
+    belvedereRounds: s.metrics.belvedereRounds,
+    decorationsOwned: s.metrics.decorationsOwned,
+    decorationsApplied: s.metrics.decorationsApplied,
   });
 }
 
@@ -343,6 +366,7 @@ export const useCareerStore = create<CareerState>((set, get) => {
           m.prestigeRounds += 1;
           m.prestigeWagered += Math.max(0, Math.round(staked));
         }
+        if (tableId.startsWith('belvedere-')) m.belvedereRounds += 1;
         if (kind === 'blackjack' && net > 0) m.blackjackNetWon += Math.round(net);
         if (kind === 'roulette' && !prestige) {
           m.rouletteRounds += 1;
@@ -438,10 +462,54 @@ export const useCareerStore = create<CareerState>((set, get) => {
       useProfile.getState().refreshAchievements();
     },
 
+    recordGrandTournoi: ({ rank, game }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        s.metrics.grandTournoisPlayed += 1;
+        addGameKey(s.metrics, 'grand-tournoi');
+        if (rank >= 1 && rank <= 5) s.metrics.grandTournoiTop5 += 1;
+        if (rank === 1) s.metrics.grandTournoiWins += 1;
+        void game;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordRank: (rank, promotions) => {
+      const nextRank = Math.max(1, Math.floor(rank));
+      const prev = get().metrics;
+      if (prev.playerRank === nextRank && prev.rankUps === promotions) return;
+      commit((s) => {
+        s.metrics.playerRank = nextRank;
+        s.metrics.rankUps = Math.max(0, Math.floor(promotions));
+        return s;
+      });
+    },
+
+    recordBelvedereRound: () => {
+      commit((s) => {
+        s.metrics.belvedereRounds += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordDecorations: ({ owned, applied }) => {
+      const prev = get().metrics;
+      if (prev.decorationsOwned === owned && prev.decorationsApplied === applied) return;
+      commit((s) => {
+        s.metrics.decorationsOwned = Math.max(0, Math.floor(owned));
+        s.metrics.decorationsApplied = Math.max(0, Math.floor(applied));
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
     recordVisit: (room) => {
       commit((s) => {
         s.metrics.casinoVisits += 1;
         if (room === 'cabaret') s.metrics.cabaretVisits += 1;
+        if (room === 'belvedere') s.metrics.belvedereVisits += 1;
         if (room !== 'corridor' && !s.metrics.visitedRooms.includes(room)) {
           s.metrics.visitedRooms = [...s.metrics.visitedRooms, room];
           s.metrics.distinctRooms = s.metrics.visitedRooms.length;

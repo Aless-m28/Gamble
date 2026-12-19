@@ -91,7 +91,7 @@ function buildCabaret(lightBudget = 3): { decor: Stats; total: Stats; root: THRE
 
 describe('Phase 25 — Le Cabaret d’Or : 14e salle, décor, danseuses et visiteurs', () => {
   it('expose la 14e salle avec porte sud, arrivée, brume et direction artistique', () => {
-    expect(ROOM_LIST).toHaveLength(14);
+    expect(ROOM_LIST).toHaveLength(15);
     const room = getRoom('cabaret');
     expect(room.name).toBe("Le Cabaret d'Or");
     expect(room.door.side).toBe('south');
@@ -103,13 +103,13 @@ describe('Phase 25 — Le Cabaret d’Or : 14e salle, décor, danseuses et visit
     const cells = new Set<string>();
     for (const r of ROOM_LIST) {
       for (let c = r.map.col; c < r.map.col + r.map.span; c++) {
-        expect(c >= 0 && c < 9).toBe(true);
+        expect(c >= 0 && c < 10).toBe(true);
         const key = `${c}:${r.map.row}`;
         expect(cells.has(key), `${r.id} ${key}`).toBe(false);
         cells.add(key);
       }
     }
-    expect(cells.size).toBeGreaterThanOrEqual(14);
+    expect(cells.size).toBeGreaterThanOrEqual(15);
   });
 
   it('les deux danseuses Blender sont déclarées dans la bibliothèque de modèles', () => {

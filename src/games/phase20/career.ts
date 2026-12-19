@@ -62,7 +62,16 @@ export type CareerMetricKey =
   | 'kenoWins'
   | 'kenoBestHits'
   | 'sicboRolls'
-  | 'sicboWins';
+  | 'sicboWins'
+  // Phase 26 — Grand Tournoi, rang, Belvédère et décorations.
+  | 'grandTournoisPlayed'
+  | 'grandTournoiTop5'
+  | 'grandTournoiWins'
+  | 'rankUps'
+  | 'belvedereVisits'
+  | 'belvedereRounds'
+  | 'decorationsOwned'
+  | 'decorationsApplied';
 
 export interface CareerMetrics {
   level: number;
@@ -113,6 +122,16 @@ export interface CareerMetrics {
   kenoBestHits: number;
   sicboRolls: number;
   sicboWins: number;
+  // Phase 26 — Grand Tournoi, rang, Belvédère et décorations.
+  grandTournoisPlayed: number;
+  grandTournoiTop5: number;
+  grandTournoiWins: number;
+  rankUps: number;
+  playerRank: number;
+  belvedereVisits: number;
+  belvedereRounds: number;
+  decorationsOwned: number;
+  decorationsApplied: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -162,6 +181,15 @@ export function emptyCareerMetrics(): CareerMetrics {
     kenoBestHits: 0,
     sicboRolls: 0,
     sicboWins: 0,
+    grandTournoisPlayed: 0,
+    grandTournoiTop5: 0,
+    grandTournoiWins: 0,
+    rankUps: 0,
+    playerRank: 1,
+    belvedereVisits: 0,
+    belvedereRounds: 0,
+    decorationsOwned: 0,
+    decorationsApplied: 0,
   };
 }
 
@@ -672,6 +700,127 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     sceneEn: "Sonia, Royale legend. The Cabaret d’Or, Keno, Sic Bo, the hall and its fourteen rooms: you have seen it all, played it all, understood it all. Five shows and the stage is yours forever.",
     objective: { metric: 'cabaretShows', target: 5, unit: 'count', fr: 'Voir 5 spectacles au Cabaret d’Or', en: 'Watch 5 shows at the Cabaret d’Or' },
     reward: { rc: 1200 },
+    accent: '#f6d77a',
+  },
+  // ---------------------------------------------------------------- Saison 4 (Phase 26) — Le Grand Tournoi, le rang et le Belvédère
+  {
+    id: 'ch41-grand-tournoi',
+    number: 41,
+    titleFr: 'Le Grand Tournoi',
+    titleEn: 'The Grand Tournament',
+    speaker: 'meneur',
+    sceneFr: "Léo, meneur du Royale. Chaque jour, un tournoi gratuit : blackjack, roulette ou sic bo selon le jour, quinze adversaires, trois manches et un tapis de départ égal. Inscrivez-vous et voyez jusqu'où vous montez.",
+    sceneEn: "Léo, Royale host. Every day, a free tournament: blackjack, roulette or sic bo depending on the day, fifteen opponents, three rounds and an equal starting stack. Enter and see how high you climb.",
+    objective: { metric: 'grandTournoisPlayed', target: 1, unit: 'count', fr: 'Jouer un Grand Tournoi', en: 'Play one Grand Tournament' },
+    reward: { rc: 1000 },
+    accent: '#f6c453',
+  },
+  {
+    id: 'ch42-podium-tournoi',
+    number: 42,
+    titleFr: 'Le podium du jour',
+    titleEn: 'The daily podium',
+    speaker: 'patron',
+    sceneFr: "Mme Royale. Les cinq premiers du Grand Tournoi repartent avec des Royal Chips. Trois manches, des mises qui montent, et le classement s'affiche en direct.",
+    sceneEn: "Mrs Royale. The top five of the Grand Tournament leave with Royal Chips. Three rounds, rising bets, and the leaderboard updates live.",
+    objective: { metric: 'grandTournoiTop5', target: 1, unit: 'count', fr: 'Terminer dans le top 5 du Grand Tournoi', en: 'Finish in the top 5 of the Grand Tournament' },
+    reward: { rc: 1100 },
+    accent: '#f6c453',
+  },
+  {
+    id: 'ch43-couronne-tournoi',
+    number: 43,
+    titleFr: 'La couronne du tournoi',
+    titleEn: 'The tournament crown',
+    speaker: 'legende',
+    sceneFr: "Sonia, légende du Royale. Gagner un Grand Tournoi, c'est battre quinze profils différents en trois manches. Remportez la première place et la couronne est à vous.",
+    sceneEn: "Sonia, Royale legend. Winning a Grand Tournament means beating fifteen different profiles in three rounds. Take first place and the crown is yours.",
+    objective: { metric: 'grandTournoiWins', target: 1, unit: 'count', fr: 'Remporter un Grand Tournoi', en: 'Win one Grand Tournament' },
+    reward: { rc: 1500 },
+    accent: '#ffd166',
+  },
+  {
+    id: 'ch44-belvedere',
+    number: 44,
+    titleFr: 'Le Belvédère',
+    titleEn: 'The Belvedere',
+    speaker: 'directeur',
+    sceneFr: "M. Diamant, directeur des opérations. Tout en haut du casino, la quinzième salle ouvre sur la ville de nuit : baie vitrée, quatre tables neuves et un lustre suspendu. Atteignez le rang requis et poussez la porte.",
+    sceneEn: "Mr Diamond, operations director. At the very top of the casino, the fifteenth room opens onto the city at night: a glass wall, four new tables and a hanging chandelier. Reach the required rank and push the door.",
+    objective: { metric: 'belvedereVisits', target: 1, unit: 'count', fr: 'Entrer au Belvédère', en: 'Enter the Belvedere' },
+    reward: { rc: 1200 },
+    accent: '#7fb6ff',
+  },
+  {
+    id: 'ch45-vue-sur-la-ville',
+    number: 45,
+    titleFr: 'Vue sur la ville',
+    titleEn: 'City view',
+    speaker: 'directeur',
+    sceneFr: "Trois manches au Belvédère : deux blackjacks à hautes limites, une roulette européenne et un baccara. Les croupiers dédiés vous attendent devant la baie vitrée.",
+    sceneEn: "Three rounds at the Belvedere: two high-limit blackjacks, one European roulette and one baccarat. Dedicated dealers await you in front of the glass wall.",
+    objective: { metric: 'belvedereRounds', target: 3, unit: 'count', fr: 'Jouer 3 manches au Belvédère', en: 'Play 3 rounds at the Belvedere' },
+    reward: { rc: 1300 },
+    accent: '#7fb6ff',
+  },
+  {
+    id: 'ch46-tables-hautes',
+    number: 46,
+    titleFr: 'Les tables hautes',
+    titleEn: 'The high tables',
+    speaker: 'croupiere',
+    sceneFr: "Inès, croupière du Royale. Dix manches au Belvédère : la vue est belle, mais les limites sont hautes. Regardez la ville entre deux donnes.",
+    sceneEn: "Inès, Royale dealer. Ten rounds at the Belvedere: the view is fine, but the limits are high. Look at the city between deals.",
+    objective: { metric: 'belvedereRounds', target: 10, unit: 'count', fr: 'Jouer 10 manches au Belvédère', en: 'Play 10 rounds at the Belvedere' },
+    reward: { rc: 1400 },
+    accent: '#7fb6ff',
+  },
+  {
+    id: 'ch47-premiere-etoile',
+    number: 47,
+    titleFr: 'Première étoile du rang',
+    titleEn: 'First rank star',
+    speaker: 'hotesse',
+    sceneFr: "Nora, hôtesse du hall. Chaque mise, dans chaque salle et à chaque jeu, fait monter votre rang. Trois promotions et votre emblème brillera dans la barre du haut.",
+    sceneEn: "Nora, hall host. Every bet, in every room and every game, raises your rank. Three promotions and your emblem will shine in the top bar.",
+    objective: { metric: 'rankUps', target: 3, unit: 'count', fr: 'Monter 3 fois de rang de joueur', en: 'Go up 3 player ranks' },
+    reward: { rc: 1300 },
+    accent: '#f6c453',
+  },
+  {
+    id: 'ch48-collectionneur-decor',
+    number: 48,
+    titleFr: 'Le collectionneur de décor',
+    titleEn: 'The decor collector',
+    speaker: 'patron',
+    sceneFr: "Mme Royale. La boutique de décorations propose tapis, luminaires, tableaux et plantes, en RC ou en clés de coffre. Achetez votre première pièce et choisissez la salle où elle brillera.",
+    sceneEn: "Mrs Royale. The decoration shop offers rugs, light fixtures, paintings and plants, in RC or chest keys. Buy your first piece and choose the room where it will shine.",
+    objective: { metric: 'decorationsOwned', target: 1, unit: 'count', fr: 'Acheter une décoration', en: 'Buy one decoration' },
+    reward: { rc: 1400 },
+    accent: '#d4a53a',
+  },
+  {
+    id: 'ch49-salle-decoree',
+    number: 49,
+    titleFr: 'Une salle décorée',
+    titleEn: 'A decorated room',
+    speaker: 'directeur',
+    sceneFr: "M. Diamant. Une décoration achetée ne suffit pas : appliquez-la salle par salle. Deux salles ornées et le casino prendra des couleurs bien à vous.",
+    sceneEn: "Mr Diamond. Buying a decoration is not enough: apply it room by room. Two decorated rooms and the casino will wear your own colours.",
+    objective: { metric: 'decorationsApplied', target: 2, unit: 'count', fr: 'Appliquer des décorations dans 2 salles', en: 'Apply decorations in 2 rooms' },
+    reward: { rc: 1500 },
+    accent: '#d4a53a',
+  },
+  {
+    id: 'ch50-legende-belvedere',
+    number: 50,
+    titleFr: 'Légende du Belvédère',
+    titleEn: 'Belvedere legend',
+    speaker: 'legende',
+    sceneFr: "Sonia, légende du Royale. Trois Grands Tournois, le Belvédère, votre rang et vos décorations : le casino est à vous. La ville brille sous vos fenêtres, et votre nom avec elle.",
+    sceneEn: "Sonia, Royale legend. Three Grand Tournaments, the Belvedere, your rank and your decorations: the casino is yours. The city shines below your windows, and so does your name.",
+    objective: { metric: 'grandTournoisPlayed', target: 3, unit: 'count', fr: 'Jouer 3 Grands Tournois', en: 'Play 3 Grand Tournaments' },
+    reward: { rc: 2000 },
     accent: '#f6d77a',
   },
 ];

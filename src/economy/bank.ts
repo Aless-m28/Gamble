@@ -4,6 +4,7 @@ import { usePolish } from '../polish/polishStore';
 import { useDemoLedger } from './demoLedger';
 import type { SpinOutcome } from '../slots/resolveSpin';
 import { useSessionStore } from './session';
+import { emitWager } from '../games/phase26/rankBus';
 
 /**
  * Banque unifiée (Phase 16) : route tous les débits et crédits de jeu vers le
@@ -39,8 +40,9 @@ export function useBankBalance(): number {
 export function bankStake(amount: number): boolean {
   const a = Math.max(0, Math.round(amount));
   if (!Number.isFinite(a) || a <= 0) return false;
-  if (isDemoActive()) return usePolish.getState().demoDebit(a);
-  return useWallet.getState().stakeChips(a);
+  const ok = isDemoActive() ? usePolish.getState().demoDebit(a) : useWallet.getState().stakeChips(a);
+  if (ok) emitWager(a);
+  return ok;
 }
 
 /** Rend une mise annulée avant règlement. */
@@ -100,9 +102,11 @@ function demoHistoryEntry(outcome: SpinOutcome, machineName: string, balanceAfte
 export function bankSpinStart(machineId: string, bet: number, contribution: number): void {
   if (isDemoActive()) {
     usePolish.getState().demoDebit(bet);
+    emitWager(bet);
     return;
   }
   useWallet.getState().applySpinStart(machineId, bet, contribution);
+  emitWager(bet);
 }
 
 /** Fin de tour d'une machine à sous : crédite le gain et enregistre l'historique. */

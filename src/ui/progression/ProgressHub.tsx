@@ -17,6 +17,7 @@ import {
 import { useOnlineStore } from '../../net/onlineStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
+import RankBadge from '../phase26/RankBadge';
 
 export const HUB_PANELS = ['profile', 'wallet', 'leaderboard', 'missions', 'achievements', 'shop'] as const;
 export type HubPanel = (typeof HUB_PANELS)[number];
@@ -199,6 +200,7 @@ function ProfileView() {
               {L(lang, 'Niveau', 'Level')} {level} · {formatChips(prog.into)} / {formatChips(prog.need)} XP · {formatChips(xp)} {L(lang, 'XP au total', 'XP total')}
             </small>
           </div>
+          <RankBadge />
           {pickingTitle && (
             <div className="prog-title-list">
               {unlockedTitles.map((id) => (

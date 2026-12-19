@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { CORRIDOR, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
 import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, isPrestigeUnlocked } from '../games/phase20/career';
 import { useCareerStore } from '../games/phase20/careerStore';
+import { BELVEDERE_RANK_REQUIRED, isBelvedereUnlocked } from '../games/phase26/rank';
+import { useRankStore } from '../games/phase26/rankStore';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
@@ -12,7 +14,7 @@ interface MapModalProps {
 }
 
 /**
- * Plan du casino : les 14 salles et l'Avenue Royale sur une grille 9 × 3.
+ * Plan du casino : les 15 salles et l'Avenue Royale sur une grille 10 × 3.
  * Un clic sur une salle y téléporte le joueur.
  */
 export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps) {
@@ -20,6 +22,8 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
   const level = useCareerStore((s) => s.metrics.level);
   const completedCount = useCareerStore((s) => s.completed.length);
   const prestigeUnlocked = isPrestigeUnlocked(level, completedCount);
+  const rank = useRankStore((s) => s.rank);
+  const belvedereUnlocked = isBelvedereUnlocked(rank);
   const [lockedNotice, setLockedNotice] = useState('');
   const pick = (roomId: RoomId) => {
     if (roomId === 'prestige' && !prestigeUnlocked) {
@@ -27,6 +31,14 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
         L(lang,
           `Salle Prestige verrouillée : atteignez le niveau ${PRESTIGE_LEVEL_REQUIRED} ou terminez ${PRESTIGE_CHAPTERS_REQUIRED} chapitres de carrière (niveau ${level}, ${completedCount} chapitre${completedCount > 1 ? 's' : ''}).`,
           `Prestige Room locked: reach level ${PRESTIGE_LEVEL_REQUIRED} or complete ${PRESTIGE_CHAPTERS_REQUIRED} career chapters (level ${level}, ${completedCount} chapter${completedCount > 1 ? 's' : ''}).`),
+      );
+      return;
+    }
+    if (roomId === 'belvedere' && !belvedereUnlocked) {
+      setLockedNotice(
+        L(lang,
+          `Belvédère verrouillé : atteignez le rang ${BELVEDERE_RANK_REQUIRED} pour ouvrir la salle haute limite (votre rang : ${rank}).`,
+          `Belvedere locked: reach rank ${BELVEDERE_RANK_REQUIRED} to open the high-limit room (your rank: ${rank}).`),
       );
       return;
     }
@@ -59,7 +71,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                 ROOM_LIST.filter((room) => room.map.row === row)
                   .sort((a, b) => a.map.col - b.map.col)
                   .map((room) => {
-                    const locked = room.id === 'prestige' && !prestigeUnlocked;
+                    const locked = (room.id === 'prestige' && !prestigeUnlocked) || (room.id === 'belvedere' && !belvedereUnlocked);
                     return (
                       <button
                         key={room.id}
@@ -77,7 +89,9 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                         <span className="casino-map__room-tag">{msg(lang, room.tagline)}</span>
                         {locked && (
                           <span className="casino-map__room-lock">
-                            {L(lang, 'Niveau 5 ou 2 chapitres de carrière', 'Level 5 or 2 career chapters')}
+                            {room.id === 'belvedere'
+                              ? L(lang, `Rang ${BELVEDERE_RANK_REQUIRED} requis`, `Rank ${BELVEDERE_RANK_REQUIRED} required`)
+                              : L(lang, 'Niveau 5 ou 2 chapitres de carrière', 'Level 5 or 2 career chapters')}
                           </span>
                         )}
                         {currentRoom === room.id && <span className="casino-map__you">{L(lang, 'Vous êtes ici', 'You are here')}</span>}

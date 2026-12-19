@@ -12,6 +12,9 @@ import SocialHub from './social/SocialHub';
 import PolishHub from './polish/PolishHub';
 import P12Hub from './p12/P12Hub';
 import Phase19Hub from './phase19/Phase19Hub';
+import RankBadge from './phase26/RankBadge';
+import GrandTournoiPanel from './phase26/GrandTournoiPanel';
+import DecorationShopPanel from './phase26/DecorationShopPanel';
 import { useMeta } from '../games/meta/metaStore';
 import ChallengesPanel from './arcade/ChallengesPanel';
 import { L, msg, t } from '../polish/polish';
@@ -35,6 +38,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const [polishTab, setPolishTab] = useState<PolishTab | null>(null);
   const [showP12, setShowP12] = useState(false);
   const [showPhase19, setShowPhase19] = useState(false);
+  const [showGrand, setShowGrand] = useState(false);
+  const [showDecor, setShowDecor] = useState(false);
   const showcase = useMeta((s) => s.showcase);
   const syncMeta = useMeta((s) => s.syncProgress);
   const passTier = useMeta((s) => s.pass.xp);
@@ -81,10 +86,13 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </span>
           <span className="brand__name">{GAME_INFO.title}</span>
         </div>
-        <div className="wallet-pill" title={lang === 'en' ? 'Virtual balance' : 'Solde virtuel'}>
-          <span className="wallet-pill__chip" aria-hidden="true" />
-          <span className="wallet-pill__value">{formatChips(balance)}</span>
-          <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
+        <div className="menu__top-right">
+          <RankBadge />
+          <div className="wallet-pill" title={lang === 'en' ? 'Virtual balance' : 'Solde virtuel'}>
+            <span className="wallet-pill__chip" aria-hidden="true" />
+            <span className="wallet-pill__value">{formatChips(balance)}</span>
+            <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
+          </div>
         </div>
       </header>
 
@@ -149,6 +157,12 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <button type="button" className="btn btn--gold p21-menu-league-btn" onClick={() => useGameStore.getState().openPanel('league')}>
             {L(lang, '🏆 Ligue hebdomadaire', '🏆 Weekly League')}
           </button>
+          <button type="button" className="btn btn--gold p26-menu-grand-btn" onClick={() => setShowGrand(true)}>
+            {L(lang, '🏟️ Grand Tournoi du jour', '🏟️ Daily Grand Tournament')}
+          </button>
+          <button type="button" className="btn btn--gold p26-menu-decor-btn" onClick={() => setShowDecor(true)}>
+            {L(lang, '🛋️ Décorations', '🛋️ Decorations')}
+          </button>
           <button type="button" className="btn btn--gold menu__bonus-btn" onClick={() => setShowBonus(true)}>
             {tr('menu.bonus')}
           </button>
@@ -201,6 +215,10 @@ export default function MainMenu({ ready }: MainMenuProps) {
       </main>
 
       {showPhase19 && <Phase19Hub onClose={() => setShowPhase19(false)} />}
+
+      {showGrand && <GrandTournoiPanel onClose={() => setShowGrand(false)} />}
+
+      {showDecor && <DecorationShopPanel onClose={() => setShowDecor(false)} />}
 
       {showBonus && <BonusHub onClose={() => setShowBonus(false)} onOpenMeta={() => { setShowBonus(false); setShowMeta(true); }} />}
 

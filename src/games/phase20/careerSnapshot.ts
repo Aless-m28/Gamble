@@ -32,6 +32,16 @@ export interface CareerSnapshot {
   kenoBestHits: number;
   sicboRolls: number;
   sicboWins: number;
+  // Phase 26 — Grand Tournoi, rang, Belvédère et décorations.
+  grandTournoisPlayed: number;
+  grandTournoiTop5: number;
+  grandTournoiWins: number;
+  rankUps: number;
+  playerRank: number;
+  belvedereVisits: number;
+  belvedereRounds: number;
+  decorationsOwned: number;
+  decorationsApplied: number;
 }
 
 const initial: CareerSnapshot = {
@@ -61,6 +71,15 @@ const initial: CareerSnapshot = {
   kenoBestHits: 0,
   sicboRolls: 0,
   sicboWins: 0,
+  grandTournoisPlayed: 0,
+  grandTournoiTop5: 0,
+  grandTournoiWins: 0,
+  rankUps: 0,
+  playerRank: 1,
+  belvedereVisits: 0,
+  belvedereRounds: 0,
+  decorationsOwned: 0,
+  decorationsApplied: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

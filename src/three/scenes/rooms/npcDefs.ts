@@ -225,6 +225,22 @@ export function createNpcDefs(): NpcDef[] {
     add({ id: 'cabaret-sitter-8', room: 'cabaret', pose: 'drink', palette: 0, variant: 4, position: [63.12, 15.49], yaw: FACE_SOUTH, phase: 2.8 });
   }
 
+  // ---------------------------------------------------------------- Le Belvédère (Phase 26)
+  {
+    // Quatre croupiers dédiés : un par table neuve.
+    add({ id: 'belvedere-dealer-bj1', room: 'belvedere', pose: 'stand', role: 'dealer', palette: 0, position: [71.4, -16.15], yaw: FACE_SOUTH, phase: 0.4 });
+    add({ id: 'belvedere-dealer-bj2', room: 'belvedere', pose: 'stand', role: 'dealer', palette: 1, position: [80.6, -16.15], yaw: FACE_SOUTH, phase: 1.2 });
+    add({ id: 'belvedere-dealer-roulette', room: 'belvedere', pose: 'stand', role: 'dealer', palette: 2, position: [71.4, -23.15], yaw: FACE_SOUTH, phase: 2.0 });
+    add({ id: 'belvedere-dealer-baccarat', room: 'belvedere', pose: 'stand', role: 'dealer', palette: 0, position: [80.6, -23.15], yaw: FACE_SOUTH, phase: 2.8 });
+    // Deux joueurs attablés et deux visiteurs qui regardent la ville.
+    const s1 = seatAt(71.4, -14.2, 1.92, Math.PI * 0.45);
+    add({ id: 'belvedere-player-1', room: 'belvedere', pose: 'sit', palette: 3, variant: 2, position: s1.position, yaw: s1.yaw, phase: 0.7 });
+    const s2 = seatAt(80.6, -21.2, 2.07, Math.PI * 0.6);
+    add({ id: 'belvedere-player-2', room: 'belvedere', pose: 'sit', palette: 5, variant: 4, position: s2.position, yaw: s2.yaw, phase: 1.7 });
+    add({ id: 'belvedere-guest-1', room: 'belvedere', pose: 'stand', palette: 4, variant: 1, position: [75.2, -25.2], yaw: FACE_NORTH, phase: 0.5 });
+    add({ id: 'belvedere-guest-2', room: 'belvedere', pose: 'stand', palette: 2, variant: 6, position: [77.0, -25.4], yaw: FACE_NORTH, phase: 2.2 });
+  }
+
   // ---------------------------------------------------------------- Salle Prestige (Phase 20)
   {
     // Croupier privé de la roulette centrale et croupier du blackjack privé.
