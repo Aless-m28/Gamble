@@ -152,6 +152,15 @@ const ACH_RAW = [
   ['ach-p24-wheel-net-500', 'Banque de la roue', '💰', 140, 300, 'wheelNetWon', 500],
   ['ach-p24-casino-100', 'Pilier du Royale', '🏛️', 120, 250, 'casinoVisits', 100],
   ['ach-p24-rooms-8', 'Tour du propriétaire', '🗺️', 100, 200, 'distinctRooms', 8],
+  // Phase 25 — Le Cabaret d'Or, le Keno et le Sic Bo.
+  ['ach-p25-cabaret-first', 'Premier rideau', '🎭', 60, 120, 'cabaretShows', 1],
+  ['ach-p25-cabaret-5', 'Habitué du Cabaret', '🎪', 120, 250, 'cabaretShows', 5],
+  ['ach-p25-keno-first', 'Premier ticket Keno', '🔢', 50, 100, 'gamePlayed', 1, 'keno'],
+  ['ach-p25-keno-10', 'Adepte du Keno', '🧮', 90, 180, 'gamePlayed', 10, 'keno'],
+  ['ach-p25-keno-hits-5', 'Cinq numéros', '🎯', 130, 280, 'kenoBestHits', 5],
+  ['ach-p25-sicbo-first', 'Premier lancer Sic Bo', '🎲', 50, 100, 'gamePlayed', 1, 'sicbo'],
+  ['ach-p25-sicbo-10', 'Adepte du Sic Bo', '🎲', 90, 180, 'gamePlayed', 10, 'sicbo'],
+  ['ach-p25-sicbo-wins-5', 'Cinq lancers gagnants', '🍀', 130, 280, 'gameWins', 5, 'sicbo'],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
@@ -176,7 +185,7 @@ export function emptyProg(now = Date.now()) {
   return {
     xp: 0,
     achievements: {},
-    stats: { played: 0, wins: 0, losses: 0, staked: 0, won: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, maxBet: 0, wheelBestMultiplier: 0, wheelNetWon: 0, casinoVisits: 0, games: {} },
+    stats: { played: 0, wins: 0, losses: 0, staked: 0, won: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, maxBet: 0, wheelBestMultiplier: 0, wheelNetWon: 0, casinoVisits: 0, cabaretShows: 0, kenoBestHits: 0, games: {} },
     roomsSeen: [],
     gamesSeen: [],
     equipped: { avatar: 'fox', color: '#e7b64a', frame: 'classic', title: 'title-new', emote: '', victory: '', table: 'classic' },
@@ -259,6 +268,8 @@ function metricValue(prog, ach, user, now) {
     case 'wheelNetWon': return s.wheelNetWon ?? 0;
     case 'casinoVisits': return s.casinoVisits ?? 0;
     case 'distinctRooms': return Array.isArray(prog.roomsSeen) ? prog.roomsSeen.length : 0;
+    case 'cabaretShows': return s.cabaretShows ?? 0;
+    case 'kenoBestHits': return s.kenoBestHits ?? 0;
     default: return 0;
   }
 }
@@ -313,6 +324,14 @@ export function recordGame(user, input, now = Date.now()) {
     const mult = Number.isFinite(rawMult) && rawMult > 0 ? rawMult : bet > 0 ? win / bet : 0;
     s.wheelBestMultiplier = Math.max(s.wheelBestMultiplier ?? 0, mult);
     if (net > 0) s.wheelNetWon = (s.wheelNetWon ?? 0) + net;
+  }
+  // Phase 25 — Cabaret, Keno et Sic Bo (miroir des succès et objectifs).
+  if (game === 'keno') {
+    const hits = Math.max(0, Math.round(Number(input.hits) || 0));
+    if (hits > (s.kenoBestHits ?? 0)) s.kenoBestHits = hits;
+  }
+  if (typeof input.cabaretShow === 'boolean' && input.cabaretShow) {
+    s.cabaretShows = (s.cabaretShows ?? 0) + 1;
   }
   // Phase 24 — fréquentation : chaque entrée dans une salle compte une visite,
   // et chaque salle distincte (hors couloir) est mémorisée.

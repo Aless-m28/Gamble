@@ -264,6 +264,12 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     wheelBestMultiplier: getCareerSnapshot().wheelBestMultiplier,
     casinoVisits: getCareerSnapshot().casinoVisits,
     distinctRooms: getCareerSnapshot().distinctRooms,
+    cabaretShows: getCareerSnapshot().cabaretShows,
+    kenoPlays: getCareerSnapshot().kenoPlays,
+    kenoWins: getCareerSnapshot().kenoWins,
+    kenoBestHits: getCareerSnapshot().kenoBestHits,
+    sicboRolls: getCareerSnapshot().sicboRolls,
+    sicboWins: getCareerSnapshot().sicboWins,
   };
 }
 

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { useArcadeStore } from '../../games/arcadeStore';
-import { KENO_PAYTABLE, kenoMultiplier } from '../../games/keno';
+import { KENO_PAYTABLE, kenoMultiplier, kenoRtp } from '../../games/keno';
 import { LOTTERY_PRICE, lotteryDrawId, lotteryDrawNumbers, lotteryNextDrawAt, LOTTERY_INTERVAL_MS } from '../../games/lottery';
 import { BARSTOP_ZONES, TARGET_ZONES, oscillate } from '../../games/precision';
 import { L, msg } from '../../polish/polish';
@@ -120,6 +120,12 @@ export function KenoGame() {
               )}
               {kenoMultiplier(spotsCount, spotsCount) > 0 ? `max ×${formatChips(kenoMultiplier(spotsCount, spotsCount))}` : '—'} ·{' '}
               {L(lang, 'les multiplicateurs incluent la mise.', 'multipliers include the stake.')}
+            </p>
+            <p className="kn__rtp">
+              {L(lang, 'RTP théorique exact', 'Exact theoretical RTP')} : <strong>{(kenoRtp(spotsCount) * 100).toFixed(2)} %</strong> ({spotsCount} {L(lang, spotsCount > 1 ? 'numéros cochés' : 'numéro coché', spotsCount > 1 ? 'picks' : 'pick')})
+            </p>
+            <p className="kn__rtp">
+              {L(lang, 'RTP mesuré sur 100 000 tickets (3 numéros) : 92,2 % · (5 numéros) : 81,2 % · (10 numéros) : 63,6 %. Chaque ticket est un tirage équiprobable de 20 numéros sur 80.', 'RTP measured over 100,000 tickets (3 picks): 92.2% · (5 picks): 81.2% · (10 picks): 63.6%. Every ticket is a fair draw of 20 numbers out of 80.')}
             </p>
           </div>
         </div>

@@ -48,6 +48,7 @@ import CareerPanel from './phase20/CareerPanel';
 import { useLeagueStore } from '../games/phase21/leagueStore';
 import LeaguePanel from './phase21/LeaguePanel';
 import FortuneWheelOverlay from './fortunewheel/FortuneWheelOverlay';
+import '../styles/phase25.css';
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -71,6 +72,7 @@ export default function App() {
   const p12 = useGameStore((s) => s.p12);
   const astral = useGameStore((s) => s.astral);
   const fortuneWheel = useGameStore((s) => s.fortuneWheel);
+  const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
   const perfVisible = useGameStore((s) => s.perfVisible);
@@ -366,6 +368,7 @@ export default function App() {
           <NoticeToast />
         </>
       )}
+      {roomFadeToken > 0 && <div key={`room-fade-${roomFadeToken}`} className="room-fade" aria-hidden="true" />}
     </div>
   );
 }

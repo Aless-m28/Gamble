@@ -313,6 +313,13 @@ export interface AchievementContext extends AchievementStats {
   wheelBestMultiplier: number;
   casinoVisits: number;
   distinctRooms: number;
+  /** Phase 25 — Cabaret d’Or, Keno et Sic Bo. */
+  cabaretShows: number;
+  kenoPlays: number;
+  kenoWins: number;
+  kenoBestHits: number;
+  sicboRolls: number;
+  sicboWins: number;
 }
 export interface AchievementDef {
   id: string;
@@ -391,6 +398,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p24-wheel-net-500', name: 'Banque de la roue', description: 'Gagner 500 RC nets à la Roue de la Fortune.', icon: '💰', xp: 140, reward: 300, progress: (c) => p(c.wheelNetWon, 500) },
   { id: 'ach-p24-casino-100', name: 'Pilier du Royale', description: 'Entrer 100 fois dans les salles du casino.', icon: '🏛️', xp: 120, reward: 250, progress: (c) => p(c.casinoVisits, 100) },
   { id: 'ach-p24-rooms-8', name: 'Tour du propriétaire', description: 'Visiter 8 salles différentes du casino.', icon: '🗺️', xp: 100, reward: 200, progress: (c) => p(c.distinctRooms, 8) },
+  // Phase 25 — Le Cabaret d’Or, le Keno et le Sic Bo.
+  { id: 'ach-p25-cabaret-first', name: 'Premier rideau', description: 'Voir un spectacle au Cabaret d’Or.', icon: '🎭', xp: 60, reward: 120, progress: (c) => p(c.cabaretShows, 1) },
+  { id: 'ach-p25-cabaret-5', name: 'Habitué du Cabaret', description: 'Voir 5 spectacles au Cabaret d’Or.', icon: '🎪', xp: 120, reward: 250, progress: (c) => p(c.cabaretShows, 5) },
+  { id: 'ach-p25-keno-first', name: 'Premier ticket Keno', description: 'Jouer un ticket de Keno.', icon: '🔢', xp: 50, reward: 100, progress: (c) => p(c.kenoPlays, 1) },
+  { id: 'ach-p25-keno-10', name: 'Adepte du Keno', description: 'Jouer 10 tickets de Keno.', icon: '🧮', xp: 90, reward: 180, progress: (c) => p(c.kenoPlays, 10) },
+  { id: 'ach-p25-keno-hits-5', name: 'Cinq numéros', description: 'Trouver 5 numéros sur un même tirage Keno.', icon: '🎯', xp: 130, reward: 280, progress: (c) => p(c.kenoBestHits, 5) },
+  { id: 'ach-p25-sicbo-first', name: 'Premier lancer Sic Bo', description: 'Lancer les trois dés au Sic Bo.', icon: '🎲', xp: 50, reward: 100, progress: (c) => p(c.sicboRolls, 1) },
+  { id: 'ach-p25-sicbo-10', name: 'Adepte du Sic Bo', description: 'Lancer 10 fois les dés au Sic Bo.', icon: '🎲', xp: 90, reward: 180, progress: (c) => p(c.sicboRolls, 10) },
+  { id: 'ach-p25-sicbo-wins-5', name: 'Cinq lancers gagnants', description: 'Gagner 5 lancers au Sic Bo.', icon: '🍀', xp: 130, reward: 280, progress: (c) => p(c.sicboWins, 5) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {

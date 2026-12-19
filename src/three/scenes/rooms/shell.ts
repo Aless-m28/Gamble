@@ -21,6 +21,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   astral: { main: 'SALON ASTRAL', sub: 'STATION ORBITALE · 3 TABLES' },
   taverne: { main: 'TAVERNE DU PIRATE', sub: 'RHUMERIE · 3 TABLES' },
   prestige: { main: 'SALLE PRESTIGE', sub: 'ACCÈS NIVEAU 5 · 3 TABLES' },
+  cabaret: { main: "LE CABARET D'OR", sub: 'SPECTACLE TOUTES LES 6 MINUTES' },
 };
 
 const T = BUILDING.wallThickness;

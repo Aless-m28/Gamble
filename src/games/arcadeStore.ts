@@ -4,6 +4,8 @@ import { browserStorage } from '../economy/walletPersistence';
 import { bank } from '../economy/bank';
 import { createRng, randomSeed, type Rng } from '../slots/rng';
 import { useChallengesStore } from './challengeStore';
+import { useCareerStore } from './phase20/careerStore';
+import { useProfile } from '../progression/profileStore';
 import { cardLabel, dealHighCard, resolveHighCard, type HighCardRound } from './highcard';
 import { kenoHits, kenoReturn, drawKeno } from './keno';
 import {
@@ -525,6 +527,8 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
       roundToken: s.roundToken + 1,
     });
     if (o.net > 0) useChallengesStore.getState().record('sicbo-win', 1);
+    useCareerStore.getState().recordSicbo({ net: o.net });
+    useProfile.getState().recordGame({ game: 'sicbo', label: 'Sic Bo', bet: o.staked, win: o.returned, detail });
   },
 
   // ============================================================ KENO
@@ -603,6 +607,8 @@ export const useArcadeStore = create<ArcadeState>((set, get) => ({
       roundToken: s.roundToken + 1,
     });
     useChallengesStore.getState().record('keno-hits', hits);
+    useCareerStore.getState().recordKeno({ hits, net: returned - s.chip });
+    useProfile.getState().recordGame({ game: 'keno', label: 'Keno', bet: s.chip, win: returned, detail });
   },
 
   // ============================================================ LOTERIE VIRTUELLE

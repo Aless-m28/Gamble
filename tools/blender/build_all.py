@@ -73,6 +73,10 @@ def run(parts: list[str]) -> None:
             import p24
 
             p24.build_all()
+        elif name == "p25":
+            import p25
+
+            p25.build_all()
         elif name == "textures":
             pass
         else:
@@ -83,4 +87,4 @@ def run(parts: list[str]) -> None:
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-") and a != os.path.basename(__file__)]
-    run(args or ["slots", "tables", "props", "decor", "characters", "bonus", "p12", "p20", "p24"])
+    run(args or ["slots", "tables", "props", "decor", "characters", "bonus", "p12", "p20", "p24", "p25"])

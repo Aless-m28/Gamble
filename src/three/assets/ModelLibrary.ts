@@ -120,6 +120,9 @@ export const MODEL_NAMES = [
   'prestige_lounge',
   'prestige_carpet',
   'prestige_wall_ornament',
+  // Phase 25 : les deux danseuses du Cabaret d'Or (tools/blender/p25.py)
+  'danseuse_1',
+  'danseuse_2',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];

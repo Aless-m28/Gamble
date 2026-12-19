@@ -33,6 +33,8 @@ export const CHALLENGE_POOL: readonly ChallengeDef[] = [
   { id: 'baccarat-rounds', title: 'Jouer 2 tours de baccarat', key: 'baccarat-round', mode: 'count', target: 2, reward: 150 },
   // Phase 24 — quête du jour dédiée à la grande Roue de la Fortune du hall.
   { id: 'fortune-wheel-5', title: 'Lancer 5 fois la Roue de la Fortune du hall', key: 'fortune-wheel-spin', mode: 'count', target: 5, reward: 250 },
+  // Phase 25 — rendez-vous du jour au Cabaret d’Or.
+  { id: 'cabaret-show', title: 'Voir le spectacle du Cabaret d’Or', key: 'cabaret-show', mode: 'count', target: 1, reward: 250 },
 ];
 
 /** Clé locale du jour : AAAA-MM-JJ (heure locale du joueur). */

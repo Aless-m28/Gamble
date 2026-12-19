@@ -33,6 +33,10 @@ export interface PerfSnapshot {
   roomStats: RoomPerfStat[];
   quality: string;
   elapsedSec: number;
+  /** Phase 25 : dernière préparation bloquante de salle (ms) et durée du fondu (ms). */
+  roomPrepMs: number;
+  roomFadeMs: number;
+  roomSwitchCount: number;
 }
 
 const WINDOW = 120;
@@ -70,6 +74,9 @@ export class PerfMonitor {
 
   room = '—';
   meshesInRoom = 0;
+  roomPrepMs = 0;
+  roomFadeMs = 0;
+  roomSwitchCount = 0;
   quality = '—';
   private readonly roomStats = new Map<string, RoomPerfStat>();
 
@@ -91,6 +98,13 @@ export class PerfMonitor {
         this.longTaskObserver = null;
       }
     }
+  }
+
+  /** Phase 25 : enregistre le coût bloquant d'un changement de salle (ms). */
+  recordRoomSwitch(prepMs: number, fadeMs: number): void {
+    this.roomPrepMs = Math.max(0, prepMs);
+    this.roomFadeMs = Math.max(0, fadeMs);
+    this.roomSwitchCount += 1;
   }
 
   /** Efface les statistiques par salle (mesures ciblées, outil de développement). */
@@ -196,6 +210,9 @@ export class PerfMonitor {
       roomStats: Array.from(this.roomStats.values()),
       quality: this.quality,
       elapsedSec: (typeof performance !== 'undefined' ? performance.now() : 0) / 1000,
+      roomPrepMs: this.roomPrepMs,
+      roomFadeMs: this.roomFadeMs,
+      roomSwitchCount: this.roomSwitchCount,
     };
   }
 

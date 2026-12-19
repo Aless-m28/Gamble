@@ -1,0 +1,31 @@
+/* Phase 25 — Cabaret d'Or, Keno, Sic Bo et fondu de passage de salle. */
+.room-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, #140f10 0%, #050406 70%);
+  opacity: 0.94;
+  animation: room-fade-out 380ms ease-out forwards;
+}
+@keyframes room-fade-out {
+  0% { opacity: 0.94; }
+  35% { opacity: 0.78; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-fade { animation-duration: 120ms; }
+}
+.sb__rtp {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  color: #d9c8a6;
+  text-align: center;
+  line-height: 1.4;
+}
+.kn__rtp {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  color: #d9c8a6;
+  line-height: 1.4;
+}

@@ -25,6 +25,13 @@ export interface CareerSnapshot {
   wheelBestMultiplier: number;
   casinoVisits: number;
   distinctRooms: number;
+  // Phase 25 — Cabaret, Keno, Sic Bo.
+  cabaretShows: number;
+  kenoPlays: number;
+  kenoWins: number;
+  kenoBestHits: number;
+  sicboRolls: number;
+  sicboWins: number;
 }
 
 const initial: CareerSnapshot = {
@@ -48,6 +55,12 @@ const initial: CareerSnapshot = {
   wheelBestMultiplier: 0,
   casinoVisits: 0,
   distinctRooms: 0,
+  cabaretShows: 0,
+  kenoPlays: 0,
+  kenoWins: 0,
+  kenoBestHits: 0,
+  sicboRolls: 0,
+  sicboWins: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

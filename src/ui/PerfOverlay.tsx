@@ -66,6 +66,9 @@ export default function PerfOverlay() {
       <div>
         {L(lang, 'Salle', 'Room')}: {snap.room} · {snap.meshesInRoom} {L(lang, 'maillages', 'meshes')}
       </div>
+      <div>
+        {L(lang, 'Passage salle', 'Room switch')}: {fmt(snap.roomPrepMs, 2)} ms {L(lang, 'bloquant', 'blocking')} · {L(lang, 'fondu', 'fade')} {Math.round(snap.roomFadeMs)} ms ({snap.roomSwitchCount})
+      </div>
       {snap.roomStats.length > 0 && (
         <div style={{ marginTop: 4, color: '#bfc7d6' }}>
           {snap.roomStats

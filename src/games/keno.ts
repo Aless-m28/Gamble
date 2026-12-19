@@ -80,6 +80,14 @@ export function kenoRtp(spots: number): number {
   return rtp;
 }
 
+/** RTP mesuré sur `rounds` tickets à `spots` numéros (mise 1 RC) — utilisé par le test 100 000 parties. */
+export function kenoMeasuredRtp(spots: number, rounds: number, rng: Rng): number {
+  const picks = Array.from({ length: spots }, (_, i) => i + 1);
+  let returned = 0;
+  for (let i = 0; i < rounds; i++) returned += kenoReturn(picks, drawKeno(rng), 1);
+  return returned / rounds;
+}
+
 export const KENO_RULES =
   'Grille de 80 numéros. Cochez de 1 à 10 numéros, choisissez votre mise, puis lancez le tirage de 20 numéros. ' +
   'Plus vous trouvez de numéros, plus le gain est élevé (par exemple 10 numéros cochés : 4 trouvés rendent 1×, 5 → 2×, 6 → 5×, 7 → 25×, 8 → 120×, 9 → 1 500×, 10 → 50 000×). ' +

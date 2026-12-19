@@ -27,6 +27,7 @@ import { L } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
 import { useFortuneWheelStore } from '../games/fortunewheel/fortuneWheelStore';
+import { useCabaretStore } from '../games/cabaret/cabaretShow';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
 import { PlayerController } from './systems/PlayerController';
@@ -357,6 +358,7 @@ export class Game {
     }
     if (zone !== this.lastZone) {
       if (zone) useCareerStore.getState().recordVisit(zone);
+      if (zone === 'cabaret') useCabaretStore.getState().enter();
       if (zone === 'prestige') useCareerStore.getState().enterPrestige();
       this.lastZone = zone;
       useGameStore.getState().setRoom(zone);
@@ -712,6 +714,12 @@ export class Game {
       pushPrestigeLockedNotice();
       return;
     }
+    // Phase 25 — fin des gels : la salle cible et sa voisine sont préparées
+    // (matrices + lumières) avant le saut, puis un fondu couvre le passage.
+    // Un seul moteur 3D reste monté : aucune scène n'est recréée.
+    const t0 = performance.now();
+    this.hall.prepareRoom(roomId);
+    const prepMs = performance.now() - t0;
     const slot = useSlotStore.getState();
     if (slot.machineId) slot.leaveMachine();
     useTableStore.getState().leaveTable();
@@ -720,6 +728,9 @@ export class Game {
     this.player.setPose(spawn.x, spawn.z, spawn.yaw, 0);
     this.lastZone = null;
     this.updateRoomIndicator();
+    const fadeMs = 380;
+    perf.recordRoomSwitch(prepMs, fadeMs);
+    useGameStore.getState().notifyRoomSwitch(prepMs);
   }
 
   /** État des rouleaux de la machine active (diagnostic). */

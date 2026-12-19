@@ -41,8 +41,8 @@ export default function CreditsModal() {
         </dl>
         <p className="modal__note">
           {L(lang,
-            'Le casino compte 13 salles reliées par l’Avenue Royale : hall, salle des machines à sous (machines jouables avec jackpot progressif), blackjack, poker, roulette, craps, tournois, salon VIP, bar, espace social, Salon Astral, Taverne du Pirate et Salle Prestige. Aucun achat, aucun gain réel.',
-            'The casino has 13 rooms linked by the Royal Avenue: hall, slot floor (playable machines with progressive jackpots), blackjack, poker, roulette, craps, tournaments, VIP lounge, bar, social lounge, Astral Lounge, Pirate Tavern and Prestige Room. No purchases, no real winnings.')}
+            'Le casino compte 14 salles reliées par l’Avenue Royale : hall, salle des machines à sous (machines jouables avec jackpot progressif), blackjack, poker, roulette, craps, tournois, salon VIP, bar, espace social, Salon Astral, Taverne du Pirate, Salle Prestige et Cabaret d’Or (spectacle automatique, Keno et Sic Bo). Aucun achat, aucun gain réel.',
+            'The casino has 14 rooms linked by the Royal Avenue: hall, slot floor (playable machines with progressive jackpots), blackjack, poker, roulette, craps, tournaments, VIP lounge, bar, social lounge, Astral Lounge, Pirate Tavern, Prestige Room and Cabaret d’Or (automatic show, Keno and Sic Bo). No purchases, no real winnings.')}
         </p>
         <div className="modal__actions">
           <button type="button" className="btn btn--gold" onClick={close}>

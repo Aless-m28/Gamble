@@ -29,7 +29,7 @@ export const DICT: Record<Lang, Record<string, string>> = {
     'menu.tier': 'palier', 'menu.social': '👥 Social', 'menu.sound': '🔊 Son', 'menu.credits': 'Crédits', 'menu.settings': '⚙️ Réglages & aide',
     'menu.virtual': 'Monnaie virtuelle uniquement.', 'menu.virtualBody': 'Les Royal Chips sont offerts et n’ont aucune valeur réelle.',
     'menu.keys': 'PC : ZQSD / WASD · Souris · E · Échap — Mobile : joystick tactile',
-    'menu.eyebrow': 'Las Vegas · 13 salles à explorer', 'menu.ticker': '♛ ROYALE CASINO · JACKPOTS VIRTUELS EN DIRECT · 13 SALLES À EXPLORER · MONNAIE 100 % VIRTUELLE · ROYAL CHIPS OFFERTS · BONNE CHANCE ·',
+    'menu.eyebrow': 'Las Vegas · 14 salles à explorer', 'menu.ticker': '♛ ROYALE CASINO · JACKPOTS VIRTUELS EN DIRECT · 14 SALLES À EXPLORER · MONNAIE 100 % VIRTUELLE · ROYAL CHIPS OFFERTS · BONNE CHANCE ·',
     'menu.tutorialBtn': '🎓 Tutoriel', 'menu.audioTitle': 'Son et musiques', 'menu.audioEyebrow': 'Royale Casino · Audio',
     'menu.challengeTitle': 'Défi du jour', 'menu.challengeEyebrow': 'Royale Casino · Défis quotidiens', 'menu.close': 'Fermer',
     'menu.demoBanner': 'MODE DÉMO — solde de démonstration', 'menu.demoBannerHint': 'aucune valeur réelle · classements désactivés',
@@ -46,7 +46,7 @@ export const DICT: Record<Lang, Record<string, string>> = {
     'menu.tier': 'tier', 'menu.social': '👥 Social', 'menu.sound': '🔊 Sound', 'menu.credits': 'Credits', 'menu.settings': '⚙️ Settings & help',
     'menu.virtual': 'Virtual currency only.', 'menu.virtualBody': 'Royal Chips are free and have no real value.',
     'menu.keys': 'PC: WASD / arrows · Mouse · E · Esc — Mobile: touch joystick',
-    'menu.eyebrow': 'Las Vegas · 13 rooms to explore', 'menu.ticker': '♛ ROYALE CASINO · LIVE VIRTUAL JACKPOTS · 13 ROOMS TO EXPLORE · 100% VIRTUAL CURRENCY · FREE ROYAL CHIPS · GOOD LUCK ·',
+    'menu.eyebrow': 'Las Vegas · 14 rooms to explore', 'menu.ticker': '♛ ROYALE CASINO · LIVE VIRTUAL JACKPOTS · 14 ROOMS TO EXPLORE · 100% VIRTUAL CURRENCY · FREE ROYAL CHIPS · GOOD LUCK ·',
     'menu.tutorialBtn': '🎓 Tutorial', 'menu.audioTitle': 'Sound & music', 'menu.audioEyebrow': 'Royale Casino · Audio',
     'menu.challengeTitle': 'Daily challenge', 'menu.challengeEyebrow': 'Royale Casino · Daily challenges', 'menu.close': 'Close',
     'menu.demoBanner': 'DEMO MODE — demo balance', 'menu.demoBannerHint': 'no real value · leaderboards off',
@@ -143,7 +143,7 @@ export function formatBytesMo(bytes: number): string { return `${(Math.max(0, by
 export interface TutorialStep { id: string; icon: string; title: { fr: string; en: string }; body: { fr: string; en: string } }
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'move', icon: '🕹️', title: { fr: 'Se déplacer', en: 'Move around' }, body: { fr: 'PC : ZQSD ou WASD, souris pour regarder, E pour interagir, Échap pour le menu. Mobile : joystick tactile à gauche, glisser à droite pour regarder.', en: 'PC: WASD or arrows, mouse to look, E to interact, Esc for the menu. Mobile: touch joystick on the left, drag on the right to look.' } },
-  { id: 'machine', icon: '🎰', title: { fr: 'Choisir une machine', en: 'Pick a machine' }, body: { fr: 'Approchez-vous d’une machine à sous ou d’une table et appuyez sur E (ou touchez « Jouer »). Le plan du casino (menu) permet de se téléporter dans les 13 salles.', en: 'Walk to a slot machine or a table and press E (or tap “Play”). The casino map (menu) lets you jump to any of the 13 rooms.' } },
+  { id: 'machine', icon: '🎰', title: { fr: 'Choisir une machine', en: 'Pick a machine' }, body: { fr: 'Approchez-vous d’une machine à sous ou d’une table et appuyez sur E (ou touchez « Jouer »). Le plan du casino (menu) permet de se téléporter dans les 14 salles.', en: 'Walk to a slot machine or a table and press E (or tap “Play”). The casino map (menu) lets you jump to any of the 14 rooms.' } },
   { id: 'round', icon: '🎲', title: { fr: 'Jouer un tour', en: 'Play a round' }, body: { fr: 'Choisissez votre mise puis lancez le tour : roulette, blackjack, poker, craps, baccara, dés, keno, roue, bingo ou poker vidéo. Tout se joue avec les Royal Chips virtuels.', en: 'Choose your bet then start the round: roulette, blackjack, poker, craps, baccarat, dice, keno, wheel, bingo or video poker. Everything uses virtual Royal Chips.' } },
   { id: 'bonus', icon: '🎁', title: { fr: 'Ouvrir le hub bonus', en: 'Open the bonus hub' }, body: { fr: 'Dans le menu, « Activités bonus » ouvre le hub : tour quotidien, missions, coffres, tournoi, pass et événements. Le pass et les objets cosmétiques se règlent dans « Pass & Événements ».', en: 'In the menu, “Bonus activities” opens the hub: daily wheel, missions, chests, tournament, pass and events. The pass and cosmetic items live in “Pass & Events”.' } },
   { id: 'shop', icon: '🛍️', title: { fr: 'Acheter en boutique', en: 'Buy in the shop' }, body: { fr: '« Boutique » dépense vos Royal Chips en objets cosmétiques : tapis de table, émotes, effets, cartes à jouer, pièces. Équipez-les puis admirez-les en 3D dans l’onglet Objets 3D du hub Social.', en: '“Shop” spends your Royal Chips on cosmetics: table felts, emotes, effects, card backs, coins. Equip them and see them in 3D in the Social hub’s Objects 3D tab.' } },

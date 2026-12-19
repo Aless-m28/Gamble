@@ -55,7 +55,14 @@ export type CareerMetricKey =
   | 'wheelNetWon'
   | 'wheelBestMultiplier'
   | 'casinoVisits'
-  | 'distinctRooms';
+  | 'distinctRooms'
+  | 'cabaretVisits'
+  | 'cabaretShows'
+  | 'kenoPlays'
+  | 'kenoWins'
+  | 'kenoBestHits'
+  | 'sicboRolls'
+  | 'sicboWins';
 
 export interface CareerMetrics {
   level: number;
@@ -98,6 +105,14 @@ export interface CareerMetrics {
   casinoVisits: number;
   visitedRooms: string[];
   distinctRooms: number;
+  // Phase 25 — Cabaret d'Or, Keno et Sic Bo.
+  cabaretVisits: number;
+  cabaretShows: number;
+  kenoPlays: number;
+  kenoWins: number;
+  kenoBestHits: number;
+  sicboRolls: number;
+  sicboWins: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -140,6 +155,13 @@ export function emptyCareerMetrics(): CareerMetrics {
     casinoVisits: 0,
     visitedRooms: [],
     distinctRooms: 0,
+    cabaretVisits: 0,
+    cabaretShows: 0,
+    kenoPlays: 0,
+    kenoWins: 0,
+    kenoBestHits: 0,
+    sicboRolls: 0,
+    sicboWins: 0,
   };
 }
 
@@ -529,6 +551,127 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     sceneEn: "You know the casino people, the twelve machines, the shared jackpot and the fifty-four sectors. Twenty spins of the great wheel, and the host will call your name every time. The hall will remember yours: that of a Wheel of Fortune legend.",
     objective: { metric: 'wheelSpins', target: 20, unit: 'count', fr: 'Lancer 20 fois la Roue de la Fortune', en: 'Spin the Wheel of Fortune 20 times' },
     reward: { rc: 1200, itemId: 'frame-legende' },
+    accent: '#f6d77a',
+  },
+  // ---------------------------------------------------------------- Saison 4 (Phase 25) — Le Cabaret d'Or, le Keno et le Sic Bo
+  {
+    id: 'ch31-rideau-se-leve',
+    number: 31,
+    titleFr: 'Le rideau se lève',
+    titleEn: 'The curtain rises',
+    speaker: 'meneur',
+    sceneFr: "Léo, meneur du Cabaret d’Or. Poussez la porte au bout de l’Avenue Royale : scène, rideau de velours, projecteurs et tables rondes. Le Cabaret d’Or vous attend pour la saison 4.",
+    sceneEn: "Léo, host of the Cabaret d’Or. Push the door at the end of the Royal Avenue: stage, velvet curtain, spotlights and round tables. The Cabaret d’Or awaits you for season 4.",
+    objective: { metric: 'cabaretVisits', target: 1, unit: 'count', fr: 'Entrer au Cabaret d’Or', en: 'Enter the Cabaret d’Or' },
+    reward: { rc: 600 },
+    accent: '#f6c453',
+  },
+  {
+    id: 'ch32-spectacle-de-leo',
+    number: 32,
+    titleFr: 'Le spectacle de Léo',
+    titleEn: 'Léo’s show',
+    speaker: 'meneur',
+    sceneFr: "Toutes les six minutes, les lumières changent, la musique monte et les Danseuses de l’Or entrent en scène pour quarante secondes. Restez pour le premier spectacle : il se rejoue sans jamais figer le jeu.",
+    sceneEn: "Every six minutes the lights change, the music rises and the Golden Dancers take the stage for forty seconds. Stay for the first show: it replays without ever freezing the game.",
+    objective: { metric: 'cabaretShows', target: 1, unit: 'count', fr: 'Voir un spectacle au Cabaret d’Or', en: 'Watch one show at the Cabaret d’Or' },
+    reward: { rc: 650 },
+    accent: '#b3203a',
+  },
+  {
+    id: 'ch33-grille-de-80',
+    number: 33,
+    titleFr: 'La grille de 80',
+    titleEn: 'The 80-number grid',
+    speaker: 'croupier',
+    sceneFr: "Marcel à la borne Keno. Quatre-vingts numéros, vingt tirés, de un à dix cochés : à vous de choisir votre risque. Cinq tickets et le tableau des gains n’aura plus de secret pour vous.",
+    sceneEn: "Marcel at the Keno machine. Eighty numbers, twenty drawn, one to ten picks: you choose your risk. Five tickets and the payout table will hold no secrets.",
+    objective: { metric: 'kenoPlays', target: 5, unit: 'count', fr: 'Jouer 5 tickets de Keno', en: 'Play 5 Keno tickets' },
+    reward: { rc: 700 },
+    accent: '#3ddc97',
+  },
+  {
+    id: 'ch34-trois-numeros',
+    number: 34,
+    titleFr: 'Trois numéros',
+    titleEn: 'Three numbers',
+    speaker: 'croupier',
+    sceneFr: "Trois numéros trouvés sur un même tirage, c’est le premier vrai frisson du Keno. Cochez peu de numéros ou beaucoup : le tirage reste le même, vingt boules sur quatre-vingts.",
+    sceneEn: "Three matched numbers on one draw is the first real thrill of Keno. Pick few or many: the draw stays the same, twenty balls out of eighty.",
+    objective: { metric: 'kenoBestHits', target: 3, unit: 'count', fr: 'Trouver 3 numéros sur un tirage Keno', en: 'Match 3 numbers in one Keno draw' },
+    reward: { rc: 750 },
+    accent: '#3ddc97',
+  },
+  {
+    id: 'ch35-gain-keno',
+    number: 35,
+    titleFr: 'Le gain du Keno',
+    titleEn: 'A Keno win',
+    speaker: 'croupier',
+    sceneFr: "Un ticket gagnant au Keno, ce n’est pas de la chance : c’est un tableau de gains vérifié et un RTP affiché. Ramenez un ticket qui rend plus qu’il n’a coûté.",
+    sceneEn: "A winning Keno ticket is not luck: it is a verified payout table and a displayed RTP. Bring back a ticket that returns more than it cost.",
+    objective: { metric: 'kenoWins', target: 1, unit: 'count', fr: 'Gagner un ticket de Keno', en: 'Win one Keno ticket' },
+    reward: { rc: 800 },
+    accent: '#ffd166',
+  },
+  {
+    id: 'ch36-trois-des',
+    number: 36,
+    titleFr: 'Les trois dés du Cabaret',
+    titleEn: 'The Cabaret dice',
+    speaker: 'croupiere',
+    sceneFr: "Inès à la table de Sic Bo. Trois dés, un tableau de gains complet : Petit, Grand, sommes, brelans, paires et simples. Cinq lancers pour apprivoiser les dés.",
+    sceneEn: "Inès at the Sic Bo table. Three dice, a full payout table: Small, Big, totals, triples, pairs and singles. Five rolls to tame the dice.",
+    objective: { metric: 'sicboRolls', target: 5, unit: 'count', fr: 'Lancer 5 fois les dés au Sic Bo', en: 'Roll the Sic Bo dice 5 times' },
+    reward: { rc: 850 },
+    accent: '#19b8c9',
+  },
+  {
+    id: 'ch37-petit-ou-grand',
+    number: 37,
+    titleFr: 'Petit ou Grand',
+    titleEn: 'Small or Big',
+    speaker: 'croupiere',
+    sceneFr: "Petit de 4 à 10, Grand de 11 à 17, 1:1, mais un brelan fait tout perdre. Deux lancers gagnants et la table vous reconnaîtra.",
+    sceneEn: "Small from 4 to 10, Big from 11 to 17, 1:1, but any triple loses it all. Two winning rolls and the table will know you.",
+    objective: { metric: 'sicboWins', target: 2, unit: 'count', fr: 'Gagner 2 lancers au Sic Bo', en: 'Win 2 Sic Bo rolls' },
+    reward: { rc: 900 },
+    accent: '#19b8c9',
+  },
+  {
+    id: 'ch38-tableau-des-gains',
+    number: 38,
+    titleFr: 'Le tableau des gains',
+    titleEn: 'The payout table',
+    speaker: 'croupiere',
+    sceneFr: "Somme 4 ou 17 à 60:1, brelan précis à 180:1, simple à 3:1 : chaque case a son RTP calculé. Quinze lancers au Sic Bo et vous lirez le tableau d’un coup d’œil.",
+    sceneEn: "Total 4 or 17 at 60:1, specific triple at 180:1, single at 3:1: every spot has its own computed RTP. Fifteen Sic Bo rolls and you will read the table at a glance.",
+    objective: { metric: 'sicboRolls', target: 15, unit: 'count', fr: 'Lancer 15 fois les dés au Sic Bo', en: 'Roll the Sic Bo dice 15 times' },
+    reward: { rc: 950 },
+    accent: '#e0362f',
+  },
+  {
+    id: 'ch39-habitué-cabaret',
+    number: 39,
+    titleFr: 'Habitué du Cabaret',
+    titleEn: 'Cabaret regular',
+    speaker: 'patron',
+    sceneFr: "Mme Royale. Trois spectacles au Cabaret d’Or : vous connaissez maintenant le rythme des lumières, la musique de Léo et les pas des Danseuses de l’Or. Le rendez-vous du jour vous attend aussi au cabaret.",
+    sceneEn: "Mrs Royale. Three shows at the Cabaret d’Or: you now know the rhythm of the lights, Léo’s music and the steps of the Golden Dancers. The daily rendezvous also awaits you at the cabaret.",
+    objective: { metric: 'cabaretShows', target: 3, unit: 'count', fr: 'Voir 3 spectacles au Cabaret d’Or', en: 'Watch 3 shows at the Cabaret d’Or' },
+    reward: { rc: 1000 },
+    accent: '#f6c453',
+  },
+  {
+    id: 'ch40-legende-cabaret',
+    number: 40,
+    titleFr: 'La légende du Cabaret',
+    titleEn: 'Cabaret legend',
+    speaker: 'legende',
+    sceneFr: "Sonia, légende du Royale. Le Cabaret d’Or, le Keno, le Sic Bo, le hall et ses quatorze salles : vous avez tout vu, tout joué, tout compris. Cinq spectacles et la scène est à vous pour toujours.",
+    sceneEn: "Sonia, Royale legend. The Cabaret d’Or, Keno, Sic Bo, the hall and its fourteen rooms: you have seen it all, played it all, understood it all. Five shows and the stage is yours forever.",
+    objective: { metric: 'cabaretShows', target: 5, unit: 'count', fr: 'Voir 5 spectacles au Cabaret d’Or', en: 'Watch 5 shows at the Cabaret d’Or' },
+    reward: { rc: 1200 },
     accent: '#f6d77a',
   },
 ];

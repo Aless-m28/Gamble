@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { audio } from '../../audio';
 import { TABLE_LIST } from '../../data/tables';
 import { formatChips, useWallet } from '../../economy/walletStore';
+import { useDemoLedger } from '../../economy/demoLedger';
 import { getCurrentGame } from '../../game/engineBridge';
 import { useGameStore } from '../../game/store';
 import { isArcadeKind, useArcadeStore, type ArcadeKind } from '../../games/arcadeStore';
@@ -105,7 +106,10 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
   const kenoDrawing = useArcadeStore((s) => s.kenoDrawing);
   const balance = useBankBalance();
   const muted = useWallet((s) => s.muted);
-  const historyAll = useWallet((s) => s.tableHistory);
+  const realHistory = useWallet((s) => s.tableHistory);
+  const demoHistory = useDemoLedger((s) => s.tableHistory);
+  const demoActive = usePolish((s) => s.demo.active);
+  const historyAll = demoActive ? demoHistory : realHistory;
 
   // Ouvre la session du jeu et la referme en quittant l'écran.
   useEffect(() => {
@@ -203,7 +207,7 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
     <div className={`arcade arcade--${kind}`}>
       <header className="slot__top table__top">
         <div className="slot__title">
-          <p className="slot__eyebrow">{roomName}</p>
+          <p className="slot__eyebrow">{roomName}{demoActive ? ` · ${L(lang, 'Mode démo', 'Demo mode')}` : ''}</p>
           <h1 className="slot__name">{msg(lang, tableName)}</h1>
         </div>
         <div className="slot__actions">
@@ -212,6 +216,22 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">Royal Chips</span>
           </div>
+          <button
+            type="button"
+            className={`slot-icon-btn${demoActive ? ' is-active' : ''}`}
+            aria-pressed={demoActive}
+            disabled={wheelSpinning || hcBusy || sicboRolling || kenoDrawing}
+            onClick={() => {
+              audio.unlock();
+              audio.click();
+              const polish = usePolish.getState();
+              if (polish.demo.active) polish.leaveDemo();
+              else polish.enterDemo();
+            }}
+            title={L(lang, 'Mode démo : solde fictif séparé du solde réel', 'Demo mode: play money separate from your real balance')}
+          >
+            {demoActive ? L(lang, 'Démo · actif', 'Demo · on') : L(lang, 'Mode démo', 'Demo mode')}
+          </button>
           <button
             type="button"
             className="slot-icon-btn"
@@ -345,6 +365,7 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
                       <tr key={entry.id} className={entry.net > 0 ? 'is-win' : 'is-lose'}>
                         <td>
                           {formatTime(lang, entry.at)}
+                          {entry.demo && <em> · {L(lang, 'démo', 'demo')}</em>}
                           <span className="history-table__detail">{gameLabel(lang, entry.game)}</span>
                         </td>
                         <td className="history-table__detail-cell">{msg(lang, entry.detail)}</td>

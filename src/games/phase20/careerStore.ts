@@ -47,6 +47,10 @@ export interface CareerState extends CareerPersisted {
   recordSlots: (info: { win: number; bet: number; jackpot: boolean }) => void;
   /** Phase 24 — tour de la Roue de la Fortune (hors mode démo local). */
   recordFortuneWheel: (info: { bet: number; returned: number; multiplier: number }) => void;
+  /** Phase 25 — Cabaret, Keno et Sic Bo. */
+  recordCabaretShow: () => void;
+  recordKeno: (info: { hits: number; net: number }) => void;
+  recordSicbo: (info: { net: number }) => void;
   /** Phase 24 — fréquentation du casino (salles et couloir). */
   recordVisit: (room: string) => void;
   recordAstral: () => void;
@@ -130,6 +134,13 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     casinoVisits: int(d.casinoVisits),
     visitedRooms: rooms,
     distinctRooms: rooms.length,
+    cabaretVisits: int(d.cabaretVisits),
+    cabaretShows: int(d.cabaretShows),
+    kenoPlays: int(d.kenoPlays),
+    kenoWins: int(d.kenoWins),
+    kenoBestHits: int(d.kenoBestHits),
+    sicboRolls: int(d.sicboRolls),
+    sicboWins: int(d.sicboWins),
   };
 }
 
@@ -211,6 +222,12 @@ function syncSnapshot(s: CareerPersisted): void {
     wheelBestMultiplier: s.metrics.wheelBestMultiplier,
     casinoVisits: s.metrics.casinoVisits,
     distinctRooms: s.metrics.visitedRooms.length,
+    cabaretShows: s.metrics.cabaretShows,
+    kenoPlays: s.metrics.kenoPlays,
+    kenoWins: s.metrics.kenoWins,
+    kenoBestHits: s.metrics.kenoBestHits,
+    sicboRolls: s.metrics.sicboRolls,
+    sicboWins: s.metrics.sicboWins,
   });
 }
 
@@ -390,9 +407,41 @@ export const useCareerStore = create<CareerState>((set, get) => {
       });
     },
 
+    recordCabaretShow: () => {
+      commit((s) => {
+        s.metrics.cabaretShows += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordKeno: ({ hits, net }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'keno');
+        s.metrics.kenoPlays += 1;
+        s.metrics.kenoBestHits = Math.max(s.metrics.kenoBestHits, Math.max(0, Math.floor(hits)));
+        if (net > 0) s.metrics.kenoWins += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordSicbo: ({ net }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'sicbo');
+        s.metrics.sicboRolls += 1;
+        if (net > 0) s.metrics.sicboWins += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
     recordVisit: (room) => {
       commit((s) => {
         s.metrics.casinoVisits += 1;
+        if (room === 'cabaret') s.metrics.cabaretVisits += 1;
         if (room !== 'corridor' && !s.metrics.visitedRooms.includes(room)) {
           s.metrics.visitedRooms = [...s.metrics.visitedRooms, room];
           s.metrics.distinctRooms = s.metrics.visitedRooms.length;

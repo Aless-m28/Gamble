@@ -211,6 +211,20 @@ export function createNpcDefs(): NpcDef[] {
     add({ id: 'social-guest', room: 'social', pose: 'stand', palette: 0, variant: 3, position: [-30.4, 14.0], yaw: look(-30.4, 14.0, -28, 13), phase: 0.8 });
   }
 
+  // ---------------------------------------------------------------- Le Cabaret d'Or (Phase 25)
+  {
+    // Léo mène le spectacle sur scène ; les visiteurs sont assis face à la scène.
+    add({ id: 'cabaret-host', room: 'cabaret', pose: 'stand', role: 'host', palette: 1, variant: 5, position: [60.15, 18.05], groundY: 0.56, yaw: FACE_NORTH, phase: 0.4 });
+    add({ id: 'cabaret-sitter-1', room: 'cabaret', pose: 'drink', palette: 0, variant: 1, position: [60.08, 10.2], yaw: FACE_SOUTH, phase: 0.3 });
+    add({ id: 'cabaret-sitter-2', room: 'cabaret', pose: 'sit', palette: 2, variant: 4, position: [58.31, 11.22], yaw: FACE_SOUTH, phase: 1.1 });
+    add({ id: 'cabaret-sitter-3', room: 'cabaret', pose: 'drink', palette: 4, variant: 2, position: [65.19, 9.18], yaw: FACE_SOUTH, phase: 1.9 });
+    add({ id: 'cabaret-sitter-4', room: 'cabaret', pose: 'sit', palette: 3, variant: 6, position: [64.04, 10.82], yaw: FACE_SOUTH, phase: 2.5 });
+    add({ id: 'cabaret-sitter-5', room: 'cabaret', pose: 'sit', palette: 1, variant: 3, position: [57.53, 13.93], yaw: FACE_SOUTH, phase: 0.8 });
+    add({ id: 'cabaret-sitter-6', room: 'cabaret', pose: 'drink', palette: 5, variant: 5, position: [59.44, 13.16], yaw: FACE_SOUTH, phase: 1.5 });
+    add({ id: 'cabaret-sitter-7', room: 'cabaret', pose: 'sit', palette: 2, variant: 1, position: [64.44, 13.12], yaw: FACE_SOUTH, phase: 2.1 });
+    add({ id: 'cabaret-sitter-8', room: 'cabaret', pose: 'drink', palette: 0, variant: 4, position: [63.12, 15.49], yaw: FACE_SOUTH, phase: 2.8 });
+  }
+
   // ---------------------------------------------------------------- Salle Prestige (Phase 20)
   {
     // Croupier privé de la roulette centrale et croupier du blackjack privé.

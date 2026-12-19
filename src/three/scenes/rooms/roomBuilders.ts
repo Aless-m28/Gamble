@@ -11,6 +11,7 @@ import { placeTable } from './propsDecor';
 import { decorateWalls } from './walls';
 import { buildAstralDecor, buildPirateDecor } from './p12Decor';
 import { buildPrestigeDecor } from './prestigeDecor';
+import { buildCabaretDecor } from './cabaretDecor';
 import { roomArt } from './artDirection';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
@@ -42,6 +43,7 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   astral: buildAstralRoom,
   taverne: buildPirateRoom,
   prestige: buildPrestigeRoom,
+  cabaret: buildCabaretRoom,
 };
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */
@@ -712,6 +714,17 @@ function buildPirateRoom(kit: SceneKit, room: RoomDef): void {
 function buildPrestigeRoom(kit: SceneKit, room: RoomDef): void {
   decorateWalls(kit, room, {});
   buildPrestigeDecor(kit, room);
+}
+
+// ============================================================ LE CABARET D'OR (Phase 25)
+function buildCabaretRoom(kit: SceneKit, room: RoomDef): void {
+  const b = room.bounds;
+  const cx = (b.minX + b.maxX) / 2;
+  decorateWalls(kit, room, {});
+  buildCabaretDecor(kit, room);
+  artLights(kit, room, 11.5);
+  roomSign(kit, room, 'LE CABARET D’OR', 'SCÈNE · DANSEUSES · SPECTACLE TOUTES LES 6 MINUTES', b.minZ + 0.34, 6.8);
+  void cx;
 }
 
 /** Liste des salles dans l'ordre de construction. */

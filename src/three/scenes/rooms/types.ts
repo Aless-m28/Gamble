@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { AABB } from '../../../game/systems/CollisionSystem';
 import type { QualityRuntime } from '../../../config/settings';
+import type { RoomId } from '../../../data/rooms';
 import type { PlayableGameKind } from '../../../data/tables';
 import type { RouletteSpin } from './props';
 import type { SlotMachine } from '../../models/SlotMachine';
@@ -66,6 +67,8 @@ export interface HallBuild {
   timings: BuildTimings;
   /** Nombre de constructions de chaque salle (doit valoir 1 : cache). */
   roomBuildCounts: Record<string, number>;
+  /** Phase 25 : prépare la salle cible et ses voisines (matrices + lumières) et renvoie la durée bloquante en ms. */
+  prepareRoom: (roomId: RoomId) => number;
   /** Applique les options de qualité sans reconstruire la scène. */
   setQuality: (runtime: QualityRuntime) => void;
   update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;

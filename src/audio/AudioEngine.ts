@@ -454,6 +454,30 @@ export class AudioEngine {
     }
   }
 
+  /** Phase 25 — courte mélodie de cabaret (40 s) jouée au début du spectacle. */
+  cabaretShow(): void {
+    if (!this.ready || !this.ambienceGain) return;
+    const melody: Array<[number, number]> = [
+      [523.25, 0], [659.25, 0.3], [783.99, 0.6], [1046.5, 0.9], [987.77, 1.3], [783.99, 1.6],
+      [659.25, 2.0], [783.99, 2.3], [1046.5, 2.6], [1318.51, 3.0], [1046.5, 3.5],
+    ];
+    for (let phrase = 0; phrase < 9; phrase++) {
+      for (const [freq, at] of melody) {
+        this.tone({
+          freq,
+          duration: 0.34,
+          type: 'triangle',
+          gain: 0.035,
+          when: 0.1 + phrase * 4.2 + at,
+          dest: this.ambienceGain,
+          attack: 0.03,
+        });
+      }
+      this.tone({ freq: 130.81, duration: 1.4, type: 'sine', gain: 0.05, when: 0.1 + phrase * 4.2, dest: this.ambienceGain, attack: 0.2 });
+      this.tone({ freq: 196.0, duration: 1.4, type: 'sine', gain: 0.035, when: 0.1 + phrase * 4.2 + 2.1, dest: this.ambienceGain, attack: 0.2 });
+    }
+  }
+
   /** Change l'ambiance de la salle (hall, slots, roulette, bar, vip…). */
   setAmbience(room: string, enabled = true): void {
     if (!enabled) {

@@ -216,6 +216,38 @@ export function resolveSicbo(bets: SicboBets, dice: SicboDice): SicboOutcome {
   return { dice, total: sicboTotal(dice), triple: isTriple(dice), lines, staked, returned, net: returned - staked };
 }
 
+/** RTP exact d'une case, par énumération des 216 lancers équiprobables. */
+export function sicboRtp(spot: SicboSpot): number {
+  let total = 0;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) {
+    const odds = sicboOdds(spot, [a, b, c]);
+    if (odds > 0) total += 1 + odds;
+  }
+  return total / 216;
+}
+
+/** RTP mesuré sur `rolls` lancers pour une mise fixe (1 RC) — utilisé par les tests 100 000 lancers. */
+export function sicboMeasuredRtp(spot: SicboSpot, rolls: number, rng: Rng): number {
+  let returned = 0;
+  for (let i = 0; i < rolls; i++) {
+    const odds = sicboOdds(spot, rollSicboDice(rng));
+    if (odds > 0) returned += 1 + odds;
+  }
+  return returned / rolls;
+}
+
+/** RTP exacts des grandes familles de mises (affichés dans l’écran Sic Bo). */
+export const SICBO_RTP_EXACT = {
+  smallBig: sicboRtp({ type: 'small' }),
+  anyTriple: sicboRtp({ type: 'anyTriple' }),
+  specificTriple: sicboRtp({ type: 'triple', value: 1 }),
+  pair: sicboRtp({ type: 'pair', value: 1 }),
+  single: sicboRtp({ type: 'single', value: 1 }),
+  sum4: sicboRtp({ type: 'sum', value: 4 }),
+  sum7: sicboRtp({ type: 'sum', value: 7 }),
+  sum9: sicboRtp({ type: 'sum', value: 9 }),
+} as const;
+
 export const SICBO_RULES =
   'Trois dés à six faces. Petit (somme 4 à 10) et Grand (somme 11 à 17) paient 1:1, mais perdent sur un brelan. ' +
   'Somme exacte : 4 ou 17 → 60:1, 5 ou 16 → 30:1, 6 ou 15 → 17:1, 7 ou 14 → 12:1, 8 ou 13 → 8:1, 9 à 12 → 6:1. ' +

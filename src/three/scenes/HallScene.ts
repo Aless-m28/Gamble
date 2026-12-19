@@ -123,7 +123,7 @@ class HallAssemblerImpl implements HallAssembler {
       const group = new THREE.Group();
       group.name = `Room_${room.id}`;
       this.root.add(group);
-      const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' ? 3 : 2 });
+      const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' || room.id === 'cabaret' ? 3 : 2 });
       buildRoom(kit, room);
       for (const fn of kit.animations) this.roomAnimations.push({ roomId: room.id, fn });
       // Fusions : mobilier/décor statiques par matériau, puis parties statiques de chaque machine.
@@ -265,11 +265,43 @@ class HallAssemblerImpl implements HallAssembler {
         for (const light of r.lights) light.visible = zone === r.id;
       }
       for (const light of corridorLights) light.visible = zone === 'corridor';
+      if (zone === 'corridor') {
+        for (const room of ROOM_LIST) {
+          if (warmed.has(room.id) || Math.abs(room.door.x - x) > CORRIDOR_VIEW_RANGE) continue;
+          warmed.add(room.id);
+          warmRooms(room.id, false);
+        }
+      }
       for (const ref of reflectorsByZone) {
         ref.object.visible = this.runtime.floorReflection && zone !== null && ref.zones.includes(zone);
       }
       npcs.setZone(zone);
     };
+
+    /** Phase 25 : préchauffe les matrices et lumières de la salle et de ses voisines. */
+    const warmRooms = (roomId: RoomId, includeNeighbors: boolean): void => {
+      const target = ROOM_LIST.find((r) => r.id === roomId);
+      if (!target) return;
+      const ids = new Set<string>([roomId]);
+      if (includeNeighbors) {
+        const near = ROOM_LIST.filter((r) => r.id !== roomId && r.door.side === target.door.side)
+          .sort((a, b) => Math.abs(a.door.x - target.door.x) - Math.abs(b.door.x - target.door.x))
+          .slice(0, 1);
+        for (const r of near) ids.add(r.id);
+      }
+      for (const r of roomGroups) {
+        if (!ids.has(r.id)) continue;
+        r.group.updateMatrixWorld(true);
+        for (const light of r.lights) light.updateMatrixWorld(true);
+      }
+    };
+    const prepareRoom = (roomId: RoomId): number => {
+      const t0 = clock();
+      warmRooms(roomId, true);
+      return clock() - t0;
+    };
+    // Phase 25 : dans le couloir, la salle la plus proche se prépare à l'avance.
+    const warmed = new Set<string>();
 
     const setQuality = (next: QualityRuntime) => {
       this.runtime.floorReflection = next.floorReflection;
@@ -345,6 +377,7 @@ class HallAssemblerImpl implements HallAssembler {
       visualStats,
       timings,
       roomBuildCounts,
+      prepareRoom,
       setQuality,
       update,
       dispose,

@@ -51,6 +51,9 @@ export interface GameUiState {
   astral: AstralGameId | null;
   /** Phase 24 — Roue de la Fortune du hall ouverte. */
   fortuneWheel: boolean;
+  /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
+  roomFadeToken: number;
+  lastRoomPrepMs: number;
 
   // actions
   setScreen: (screen: Screen) => void;
@@ -78,6 +81,7 @@ export interface GameUiState {
   closeAstral: () => void;
   openFortuneWheel: () => void;
   closeFortuneWheel: () => void;
+  notifyRoomSwitch: (prepMs: number) => void;
 }
 
 const initialQualityMode: QualityMode = loadQualityMode('auto');
@@ -102,6 +106,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   p12: null,
   astral: null,
   fortuneWheel: false,
+  roomFadeToken: 0,
+  lastRoomPrepMs: 0,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
@@ -143,4 +149,5 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   closeAstral: () => set({ astral: null, paused: false }),
   openFortuneWheel: () => set({ fortuneWheel: true, paused: true, panel: null }),
   closeFortuneWheel: () => set({ fortuneWheel: false, paused: false }),
+  notifyRoomSwitch: (prepMs) => set((st) => ({ roomFadeToken: st.roomFadeToken + 1, lastRoomPrepMs: Math.max(0, prepMs) })),
 }));
