@@ -11,6 +11,7 @@ import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useOnlineStore } from '../net/onlineStore';
 import { useProfile } from '../progression/profileStore';
+import { perf } from '../game/perf/perfMonitor';
 import ArcadeOverlay from './arcade/ArcadeOverlay';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
@@ -23,6 +24,7 @@ import OnlineTable from './online/OnlineTable';
 import PauseMenu from './PauseMenu';
 import ProgressHub from './progression/ProgressHub';
 import ProgressToasts from './progression/ProgressToasts';
+import VfxLayer from './VfxLayer';
 import PerfOverlay from './PerfOverlay';
 import Phase4Modal from './Phase4Modal';
 import SlotGame from './slot/SlotGame';
@@ -48,6 +50,11 @@ export default function App() {
   useEffect(() => {
     useOnlineStore.getState().init();
   }, []);
+
+  // Ambiance du hall dans le menu (démarre réellement après le premier geste, via audio.unlock()).
+  useEffect(() => {
+    if (screen === 'menu') audio.setAmbience('hall');
+  }, [screen]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -85,6 +92,8 @@ export default function App() {
             slotDebug: () => instance.getSlotDebug(),
             online: () => useOnlineStore.getState(),
             progress: () => useProfile.getState(),
+            perf: () => perf.snapshot(),
+            perfReset: () => perf.resetRoomStats(),
             openHub: (tab: string) => useGameStore.getState().openPanel(tab as never),
           };
         }
@@ -165,6 +174,7 @@ export default function App() {
       )}
 
       {!error && <ProgressToasts />}
+      {!error && <VfxLayer />}
 
       {!error && screen === 'playing' && (
         <>

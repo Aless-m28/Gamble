@@ -19,6 +19,7 @@ import { useOnlineStore } from '../net/onlineStore';
 import { perf } from './perf/perfMonitor';
 import { autoQualityDecision, createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
 import { useGameStore } from './store';
+import { audio } from '../audio';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
 import { PlayerController } from './systems/PlayerController';
@@ -280,6 +281,8 @@ export class Game {
     if (zone !== this.lastZone) {
       this.lastZone = zone;
       useGameStore.getState().setRoom(zone);
+      // Ambiance sonore propre à la salle (hall, machines, tables, bar, VIP…).
+      audio.setAmbience(zone ?? 'corridor');
     }
     // Présence en ligne : envoie la position (au plus 8 fois par seconde) à la salle courante.
     useOnlineStore.getState().syncPresence(zone, this.player.position.x, this.player.position.y, this.player.yaw);

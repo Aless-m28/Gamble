@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { useWallet } from '../economy/walletStore';
+import { audio } from '../audio';
+import { emitVfx } from '../vfx/vfxStore';
 import { browserStorage, type StorageLike } from '../economy/walletPersistence';
 import { achieveRewardLabel } from './labels';
 import {
@@ -334,6 +336,10 @@ export const useProfile = create<ProfileState>((set, get) => ({
   },
 
   pushToast: (toast) => {
+    // Réaction sonore dédiée (succès, niveau, mission, récompense).
+    audio.notify(toast.kind === 'achievement' || toast.kind === 'level' || toast.kind === 'mission' || toast.kind === 'reward' ? toast.kind : 'info');
+    if (toast.kind === 'achievement') emitVfx('achievement');
+    else if (toast.kind === 'level') emitVfx('level');
     const id = ++toastSeq;
     set((s) => ({ toasts: [...s.toasts.slice(-3), { ...toast, id }] }));
   },

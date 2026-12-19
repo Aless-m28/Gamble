@@ -4,6 +4,7 @@ import { formatChips, useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 import { isCoarsePointer } from '../game/input/InputManager';
+import AudioPanel from './AudioPanel';
 import ChallengesPanel from './arcade/ChallengesPanel';
 
 interface MainMenuProps {
@@ -15,6 +16,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const label = useGameStore((s) => s.loadingLabel);
   const balance = useWallet((s) => s.balance);
   const [showChallenges, setShowChallenges] = useState(false);
+  const [showAudio, setShowAudio] = useState(false);
 
   const play = () => {
     if (!ready) return;
@@ -38,6 +40,13 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
         </div>
       </header>
+
+      <div className="menu__led" aria-hidden="true">
+        <div className="menu__led-track">
+          <span>♛ ROYALE CASINO · JACKPOTS VIRTUELS EN DIRECT · 10 SALLES À EXPLORER · MONNAIE 100 % VIRTUELLE · ROYAL CHIPS OFFERTS · BONNE CHANCE ·</span>
+          <span>♛ ROYALE CASINO · JACKPOTS VIRTUELS EN DIRECT · 10 SALLES À EXPLORER · MONNAIE 100 % VIRTUELLE · ROYAL CHIPS OFFERTS · BONNE CHANCE ·</span>
+        </div>
+      </div>
 
       <main className="menu__center">
         <p className="menu__eyebrow">Las Vegas · 10 salles à explorer</p>
@@ -81,6 +90,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
               </button>
             ))}
           </div>
+          <button type="button" className="btn btn--ghost" onClick={() => setShowAudio(true)}>
+            🔊 Son
+          </button>
           <button
             type="button"
             className="btn btn--ghost"
@@ -101,6 +113,24 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </div>
         )}
       </main>
+
+      {showAudio && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-audio-title">
+          <div className="modal__card modal__card--wide slot-modal">
+            <p className="modal__eyebrow">Royale Casino · Audio</p>
+            <h2 id="menu-audio-title" className="modal__title">
+              Son et musiques
+            </h2>
+            <div className="modal__rule" aria-hidden="true" />
+            <AudioPanel />
+            <div className="modal__actions">
+              <button type="button" className="btn btn--gold" onClick={() => setShowAudio(false)}>
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showChallenges && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-challenge-title">

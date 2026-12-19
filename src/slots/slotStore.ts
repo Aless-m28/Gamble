@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { audio } from '../audio';
+import { emitVfx } from '../vfx/vfxStore';
 import { getSlotConfig } from '../data/machines';
 import { useWallet } from '../economy/walletStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
@@ -147,9 +148,15 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
 
     if (outcome.jackpotHit) {
       audio.jackpot();
+      emitVfx('jackpot', { amount: outcome.totalWin });
     } else if (outcome.totalWin > 0) {
-      if (outcome.totalWin >= outcome.bet * 12) audio.winBig();
-      else audio.winSmall();
+      if (outcome.totalWin >= outcome.bet * 12) {
+        audio.winBig();
+        emitVfx('bigwin', { amount: outcome.totalWin });
+      } else {
+        audio.winSmall();
+        emitVfx('win', { amount: outcome.totalWin });
+      }
     } else {
       audio.lose();
     }

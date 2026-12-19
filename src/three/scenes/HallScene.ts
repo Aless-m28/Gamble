@@ -137,16 +137,29 @@ export function buildHall(
   const visibleRooms = new Set<string>();
   let lastX = 0;
   let lastZ = 0;
+  // Cache de visibilité (Phase 7) : on ne recalcule les groupes et lumières que
+  // quand la salle change (ou, dans le couloir, tous les 25 cm).
+  let visZone: string | null = null;
+  let visX = Infinity;
+  let visZ = Infinity;
 
   /**
    * N'affiche que la salle du joueur (ou, dans le couloir, les salles dont la
    * porte est proche) et n'allume que ses lumières : budget constant, shaders
    * uniformes.
    */
-  const updateVisibility = (x: number, z: number) => {
+  const updateVisibility = (x: number, z: number, force = false) => {
+    const zone = getZoneAt(x, z);
+    if (!force && zone === visZone && (zone !== 'corridor' || (Math.abs(x - visX) < 0.25 && Math.abs(z - visZ) < 0.25))) {
+      lastX = x;
+      lastZ = z;
+      return;
+    }
     lastX = x;
     lastZ = z;
-    const zone = getZoneAt(x, z);
+    visZone = zone;
+    visX = x;
+    visZ = z;
     visibleRooms.clear();
     for (const r of roomGroups) {
       let visible: boolean;
@@ -169,7 +182,7 @@ export function buildHall(
   const setQuality = (next: QualityRuntime) => {
     runtime.floorReflection = next.floorReflection;
     runtime.reflectionInterval = next.reflectionInterval;
-    updateVisibility(lastX, lastZ);
+    updateVisibility(lastX, lastZ, true);
   };
 
   const update = (dt: number, elapsed: number, playerX?: number, playerZ?: number) => {
@@ -211,7 +224,7 @@ export function buildHall(
   };
 
   // Première application : la salle d'apparition (hall) est filtrée dès la construction.
-  updateVisibility(0, 12);
+  updateVisibility(0, 12, true);
 
   return { root, obstacles, interactables, machines, tableGames, roulettes, shadowLight, meshCounts, setQuality, update, dispose };
 }

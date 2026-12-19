@@ -3,6 +3,8 @@ import { io, type Socket } from 'socket.io-client';
 import { isOnlineRoom, serverUrlFromEnv, type OnlineStatus } from './onlineLogic';
 import { useWallet } from '../economy/walletStore';
 import { useProfile } from '../progression/profileStore';
+import { audio } from '../audio';
+import { emitVfx } from '../vfx/vfxStore';
 import type { Equipped } from '../progression/catalog';
 
 export interface OnlineProfile {
@@ -283,7 +285,10 @@ function syncServerWallet(serverBalance: number | undefined): void {
 }
 
 function applyProgUpdate(data: ProgUpdate): void {
+  const before = useProfile.getState().profile.achievements;
   setProfileFields(data);
+  const fresh = (data.achievements ?? []).filter((id) => !before[id]);
+  if (fresh.length > 0) audio.notify('achievement');
   const prof = useProfile.getState();
   if (Array.isArray(data.inventory)) {
     for (const id of data.inventory) prof.grantItem(id);
@@ -426,6 +431,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       set({ slots: { jackpots: state.jackpots, machines: state.machines, minBet: state.minBet, maxBet: state.maxBet } });
     });
     socket.on('slots:win', (win: { player: { pseudo: string; avatar: string }; machineId: string; win: number; jackpot: boolean; reels: string[] }) => {
+      // Son synchronisé avec le résultat diffusé par le serveur (jackpot, gros gain ou petit gain).
+      if (win.jackpot) { audio.jackpot(); emitVfx('jackpot', { amount: win.win }); }
+      else if (win.win >= 250) { audio.winBig(); emitVfx('bigwin', { amount: win.win }); }
+      else { audio.winSmall(); emitVfx('win', { amount: win.win }); }
       set({
         lastSlotWin: win,
         notice: { text: win.jackpot ? `🎉 Jackpot ! ${win.player.pseudo} gagne ${Math.round(win.win)} RC sur ${win.machineId}` : `${win.player.pseudo} gagne ${Math.round(win.win)} RC`, at: ++noticeSeq, tone: 'win' },

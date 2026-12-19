@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { audio } from '../audio';
 import { QUALITY_MODE_ORDER, QUALITY_PRESETS, type QualityMode } from '../config/settings';
-import { useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
+import AudioPanel from './AudioPanel';
 import ChallengesPanel from './arcade/ChallengesPanel';
 
 export default function PauseMenu() {
@@ -11,13 +10,7 @@ export default function PauseMenu() {
   const qualityMode = useGameStore((s) => s.qualityMode);
   const perfVisible = useGameStore((s) => s.perfVisible);
   const isTouch = useGameStore((s) => s.isTouch);
-  const muted = useWallet((s) => s.muted);
   const [showChallenges, setShowChallenges] = useState(false);
-
-  const toggleSound = () => {
-    audio.unlock();
-    useWallet.getState().setMuted(!muted);
-  };
 
   const resume = () => getCurrentGame()?.resume();
 
@@ -74,29 +67,7 @@ export default function PauseMenu() {
 
         <section className="pause-section">
           <h3>Son</h3>
-          <div className="pause-sound">
-            <button
-              type="button"
-              className={`quality-btn${!muted ? ' is-active' : ''}`}
-              aria-pressed={!muted}
-              onClick={() => {
-                if (!muted) toggleSound();
-              }}
-            >
-              Son activé
-            </button>
-            <button
-              type="button"
-              className={`quality-btn${muted ? ' is-active' : ''}`}
-              aria-pressed={muted}
-              onClick={() => {
-                if (muted) toggleSound();
-              }}
-            >
-              Muet
-            </button>
-          </div>
-          <p className="pause-hint">Rouleaux, gains, jackpot et musique d’ambiance sont synthétisés dans le navigateur.</p>
+          <AudioPanel />
         </section>
 
         <section className="pause-section">

@@ -93,6 +93,11 @@ export class PerfMonitor {
     }
   }
 
+  /** Efface les statistiques par salle (mesures ciblées, outil de développement). */
+  resetRoomStats(): void {
+    this.roomStats.clear();
+  }
+
   /** À appeler une fois par image, juste après le rendu. */
   recordFrame(frameMs: number, renderer: THREE.WebGLRenderer | null): void {
     const now = typeof performance !== 'undefined' ? performance.now() : 0;

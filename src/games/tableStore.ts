@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { audio } from '../audio';
+import { emitVfx } from '../vfx/vfxStore';
 import { getRoom } from '../data/rooms';
 import { getTable } from '../data/tables';
 import { useWallet } from '../economy/walletStore';
@@ -576,8 +577,13 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     audio.rouletteDrop();
     setTimeout(() => {
       if (evaluation.totalReturned > 0) {
-        if (evaluation.totalReturned >= s.roulettePendingStake * 5) audio.winBig();
-        else audio.winSmall();
+        if (evaluation.totalReturned >= s.roulettePendingStake * 5) {
+          audio.winBig();
+          emitVfx('bigwin', { amount: evaluation.totalReturned - s.roulettePendingStake });
+        } else {
+          audio.winSmall();
+          emitVfx('win', { amount: evaluation.totalReturned - s.roulettePendingStake });
+        }
       } else {
         audio.lose();
       }
@@ -1381,7 +1387,10 @@ function finalizePokerHand(hand: PokerHand): void {
     return;
   }
   const netChips = winnings - (human?.totalBet ?? 0);
-  if (netChips > 0) audio.winSmall();
+  if (netChips > 0) {
+    audio.winSmall();
+    emitVfx('win', { amount: netChips });
+  }
   else if (human?.folded || (human?.totalBet ?? 0) > winnings) audio.lose();
   else audio.chip();
   useTableStore.setState({
@@ -1425,8 +1434,13 @@ function settleBlackjack(round: BlackjackRound): void {
     returned: round.totalReturned,
   });
   if (net > 0) {
-    if (round.hands.some((h) => h.result === 'blackjack')) audio.winBig();
-    else audio.winSmall();
+    if (round.hands.some((h) => h.result === 'blackjack')) {
+      audio.winBig();
+      emitVfx('bigwin', { amount: net });
+    } else {
+      audio.winSmall();
+      if (net > 0) emitVfx('win', { amount: net });
+    }
   } else if (net === 0) audio.chip();
   else audio.lose();
   const anyBlackjack = round.hands.some((h) => h.result === 'blackjack');

@@ -144,7 +144,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 npm test
 ```
 
-157 tests couvrent : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
+Les tests (253 tests front répartis en 24 fichiers + 42 tests serveur) couvrent : l’audio (réglages, bus, ambiances, mute), les VFX (plafonds, recyclage), puis : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
 
 ## Économie Royal Chips
 
@@ -163,11 +163,86 @@ npm run build      # build de production
 
 Déploiement : chaque push sur `main` déclenche `.github/workflows/deploy.yml`, qui vérifie les types, lance les tests, construit le site et le publie sur GitHub Pages (source : GitHub Actions).
 
+## Phase 7 — Finition : audio, VFX, optimisation, responsive
+
+### Audio (100 % synthèse WebAudio, aucun fichier audio)
+
+Tous les sons sont générés par code (oscillateurs + bruit filtré) dans `src/audio/AudioEngine.ts` : **0 fichier audio**, **0 dépendance externe**.
+
+- **Bus séparés** : général (master), musique, effets, ambiance, avec réglages persistés (`royale-casino:v2:audio`) et coupure du son (déjà dans le portefeuille). Réglables depuis le menu principal (bouton « 🔊 Son ») et le menu pause.
+- **Ambiance par salle** : 11 thèmes (`hall`, `corridor`, `slots`, `blackjack`, `poker`, `roulette`, `craps`, `tournaments`, `vip`, `social`, `bar`) — pad lent + souffle filtré + événements lointains (jetons, cloches, verres). Un seul timer et une seule nappe de bruit, recyclés à chaque changement de salle.
+- **Machines à sous** : musique propre à chaque machine (WebAudio, boucle de croches), rouleaux, arrêts, gain, gros gain, jackpot.
+- **Tables** : jetons, cartes distribuées / retournées, roue de la roulette, lancer et chute des dés, gains et pertes.
+- **Réactions** : succès, niveau, mission, récompense (toasts de progression) et résultats `slots:win` diffusés par le serveur en multijoueur (jackpot / gros gain / gain).
+- **Politique navigateur** : le contexte audio n’est créé qu’après le premier clic / touche ; sans WebAudio ou dans un environnement de test, le moteur reste silencieux sans erreur.
+
+### VFX (`src/vfx/`, `src/ui/VfxLayer.tsx`)
+
+- Confettis / pièces / étoiles / étincelles en CSS animé (`transform` + `opacity`), flash lumineux, texte flottant (« +X RC », « GROS GAIN ! », « JACKPOT ! », « Succès débloqué ! »).
+- **Plafonds** : 36 particules DOM au maximum par événement (18 en jackpot sur mobile, 12 en gros gain…), 6 événements simultanés, suppression automatique après ~1,5 s (recyclage).
+- Déclencheurs : règlement des machines à sous, gains de table (roulette, blackjack, poker), toasts de progression, résultats `slots:win` du serveur.
+- Enseigne LED défilante dans le menu, respect de `prefers-reduced-motion`.
+
+### Optimisation — chiffres mesurés
+
+Mesures relevées dans le navigateur (build de développement, `window.__royale.perfReset()` puis `roomTo(salle)`, une trame stabilisée par salle, panneau `?perf=1` actif) :
+
+| Salle | Draw calls | Triangles | Meshes |
+| --- | ---: | ---: | ---: |
+| Hall | 285 | 301 270 | 86 |
+| Machines à sous | 595 | 421 678 | 577 |
+| Blackjack | 88 | 154 890 | 45 |
+| Poker | 164 | 329 268 | 112 |
+| Roulette | 104 | 152 892 | 48 |
+| Craps | 95 | 130 164 | 32 |
+| Tournois | 56 | 106 106 | 22 |
+| VIP | 168 | 196 380 | 77 |
+| Social | 89 | 165 974 | 51 |
+| Bar | 95 | 152 654 | 83 |
+
+- **Avant / après Phase 7** : la scène 3D n’a pas été alourdie ; le seul changement de rendu est le **cache de visibilité** dans `HallScene.ts` (`updateVisibility`) : groupes et lumières ne sont recalculés que lors d’un changement de salle, ou tous les 25 cm dans le couloir, au lieu de chaque image.
+- Acquis conservés : qualité **Auto** par défaut, plafonds de pixel ratio, reflets limités, ombres statiques, `?perf=1`.
+- Pas de nouvelle allocation par image dans la boucle de rendu ; les particules VFX sont des nœuds DOM éphémères supprimés par timer (aucune fuite).
+- `perf.resetRoomStats()` + `window.__royale.perf()` / `perfReset()` (mode dev uniquement) permettent de refaire les mesures.
+
+### Responsive PC + mobile
+
+- Testé en 390 × 844 (portrait tactile), 844 × 390 (paysage) et bureau : menu, hub de progression, panneau audio, monde 3D, HUD tactile (joystick, pause, interaction), barre en ligne.
+- Correctifs Phase 7 (`src/styles/phase7.css`) : safe areas `env(safe-area-inset-*)` (menu, joystick, pause, interaction, toasts), enseigne LED dans le flux sur mobile, hub plein écran avec bouton fermer 42 px et titres compacts, barre en ligne placée entre le titre et le bouton pause en portrait (sans recouvrir le joystick), menu défilable en paysage, zones tactiles ≥ 44 px pour les réglages audio.
+
+### Poids du build
+
+`npm run build` : `index-*.js` ≈ 1 476 kB (gzip ≈ 409 kB), `index-*.css` ≈ 119 kB (gzip ≈ 24 kB), 40 modèles GLB ≈ 4,9 Mo, total `dist/` ≈ 8,5 Mo.
+
+## Déployer le serveur multijoueur (Render gratuit, pas-à-pas)
+
+> **État actuel : le serveur n’est pas hébergé.** Le site public fonctionne en solo / progression locale ; le mode en ligne reste « Serveur injoignable · solo » tant que `VITE_SERVER_URL` n’est pas défini.
+
+1. Pousser le dépôt sur GitHub (déjà fait : `Aless-m28/Gamble`).
+2. Sur [render.com](https://render.com), créer un compte gratuit, puis **New → Web Service**.
+3. Choisir **Build and deploy from a Git repository**, sélectionner le dépôt `Gamble`.
+4. Renseigner :
+   - **Root Directory** : `server`
+   - **Runtime** : `Node`
+   - **Build Command** : `npm ci`
+   - **Start Command** : `npm start`
+   - **Instance Type** : Free
+5. Dans **Environment**, ajouter :
+   - `ALLOWED_ORIGINS` = `https://aless-m28.github.io` (CORS : le serveur n’accepte que les origines listées ici, séparées par des virgules ; ajouter aussi l’URL de prévisualisation si besoin)
+   - `DATA_FILE` = `/var/data/db.json` (ajouter un disque persistant gratuit si disponible, sinon les données restent en mémoire du disque Render et sont perdues au redéploiement)
+   - `PORT` est fourni automatiquement par Render (ne pas le fixer).
+6. Déployer, puis copier l’URL fournie par Render (par ex. `https://gamble-server.onrender.com`). Vérifier `https://<url>/health` → `{"ok":true,...}`.
+7. Dans GitHub : **Settings → Secrets and variables → Actions → Variables → New repository variable** : nom `VITE_SERVER_URL`, valeur l’URL Render (sans slash final).
+8. Relancer le workflow : **Actions → Deploy to GitHub Pages → Run workflow** (ou pousser un commit sur `main`). Le build injecte `VITE_SERVER_URL` ; le site public passe alors « En ligne ».
+9. Le serveur gratuit Render s’endort après ~15 min d’inactivité : le premier réveil peut prendre ~30 s.
+
+CORS : le serveur autorise les origines de `ALLOWED_ORIGINS` et les requêtes sans origine (santé, tests). Avec `https://aless-m28.github.io`, le site GitHub Pages est autorisé ; Socket.IO passe par WebSocket sur la même origine autorisée.
+
 ## Structure du projet
 
 ```
 src/
-  audio/           synthétiseur Web Audio (rouleaux, gains, jackpot, musique)
+  audio/           synthétiseur Web Audio (bus, ambiances par salle, réactions, musique), réglages persistés
   config/          paramètres (qualité graphique, joueur, textes du jeu)
   data/
     rooms.ts       plan du casino : 10 salles, portes, apparitions, carte
@@ -187,7 +262,10 @@ src/
       HallScene.ts assemblage général (structure, salles, PNJ, animations)
       rooms/       kit de construction, structure, murs, props, 10 salles, PNJ
     utils/         export GLB (GLTFExporter)
+  vfx/             logique pure des particules (plafonds, recyclage) et store VFX
   ui/
+    VfxLayer.tsx   couche d’effets visuels (confettis, flashs, textes flottants)
+    AudioPanel.tsx réglages audio (général, musique, effets, ambiance, coupure)
     MapModal.tsx   plan du casino avec téléportation rapide
     Phase4Modal.tsx fiche « Disponible à la Phase 4 »
     slot/          écran de jeu : SlotGame, SlotControls, PaytableModal, HistoryModal

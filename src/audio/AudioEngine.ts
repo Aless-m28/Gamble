@@ -1,4 +1,5 @@
 import type { SlotMusicDef } from '../slots/types';
+import { ambienceTheme, channelGain, clampVolume, DEFAULT_AUDIO_SETTINGS, type AudioVolumes } from './settings';
 
 /**
  * Synthétiseur Web Audio du casino : rouleaux, clics, gains, jackpot et musique
@@ -18,6 +19,8 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private musicGain: GainNode | null = null;
+  private effectGain: GainNode | null = null;
+  private ambienceGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted: boolean;
   private musicTimer: number | null = null;
@@ -26,9 +29,58 @@ export class AudioEngine {
   private currentMusic: SlotMusicDef | null = null;
   private spinVoice: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private masterVolume = 0.7;
+  private musicVolume = 0.55;
+  private effectsVolume = 0.8;
+  private ambienceVolume = 0.5;
+  // Ambiance de salle : un seul timer et une seule nappe de bruit, recyclés à chaque changement de salle.
+  private ambienceTimer: number | null = null;
+  private ambienceRoom: string | null = null;
+  private ambienceNextTime = 0;
+  private ambienceStep = 0;
+  private ambienceAir: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
-  constructor(initialMuted = false) {
-    this.muted = initialMuted;
+  constructor(initial: boolean | AudioVolumes = false) {
+    if (typeof initial === 'boolean') {
+      this.muted = initial;
+    } else {
+      this.muted = initial.muted;
+      this.masterVolume = clampVolume(initial.master, DEFAULT_AUDIO_SETTINGS.master);
+      this.musicVolume = clampVolume(initial.music, DEFAULT_AUDIO_SETTINGS.music);
+      this.effectsVolume = clampVolume(initial.effects, DEFAULT_AUDIO_SETTINGS.effects);
+      this.ambienceVolume = clampVolume(initial.ambience, DEFAULT_AUDIO_SETTINGS.ambience);
+    }
+  }
+
+  private volumes(): AudioVolumes {
+    return { muted: this.muted, master: this.masterVolume, music: this.musicVolume, effects: this.effectsVolume, ambience: this.ambienceVolume };
+  }
+
+  /** Applique les volumes séparés (général, musique, effets, ambiance) et le muet. */
+  setVolumes(next: Partial<AudioVolumes>): void {
+    if (typeof next.muted === 'boolean') this.muted = next.muted;
+    if (next.master !== undefined) this.masterVolume = clampVolume(next.master, DEFAULT_AUDIO_SETTINGS.master);
+    if (next.music !== undefined) this.musicVolume = clampVolume(next.music, DEFAULT_AUDIO_SETTINGS.music);
+    if (next.effects !== undefined) this.effectsVolume = clampVolume(next.effects, DEFAULT_AUDIO_SETTINGS.effects);
+    if (next.ambience !== undefined) this.ambienceVolume = clampVolume(next.ambience, DEFAULT_AUDIO_SETTINGS.ambience);
+    this.applyVolumes();
+  }
+
+  /** Volumes effectifs actuels (utile aux tests et au panneau de réglages). */
+  getVolumes(): AudioVolumes {
+    return this.volumes();
+  }
+
+  private applyVolumes(): void {
+    if (!this.ctx) return;
+    const v = this.volumes();
+    const t = this.ctx.currentTime;
+    const set = (node: GainNode | null, value: number) => {
+      if (node) node.gain.setTargetAtTime(value, t, 0.02);
+    };
+    set(this.master, channelGain(v, 'master'));
+    set(this.musicGain, channelGain(v, 'music'));
+    set(this.effectGain, channelGain(v, 'effects'));
+    set(this.ambienceGain, channelGain(v, 'ambience'));
   }
 
   /** Crée / réveille le contexte audio. À appeler sur un geste utilisateur (clic, touche). */
@@ -39,12 +91,19 @@ export class AudioEngine {
         const Ctor = audioContextCtor();
         if (!Ctor) return;
         this.ctx = new Ctor();
+        const v = this.volumes();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.muted ? 0 : this.masterVolume;
+        this.master.gain.value = channelGain(v, 'master');
         this.master.connect(this.ctx.destination);
-        this.musicGain = this.ctx.createGain();
-        this.musicGain.gain.value = 0.55;
-        this.musicGain.connect(this.master);
+        const bus = (channel: 'music' | 'effects' | 'ambience') => {
+          const g = this.ctx!.createGain();
+          g.gain.value = channelGain(v, channel);
+          g.connect(this.master!);
+          return g;
+        };
+        this.musicGain = bus('music');
+        this.effectGain = bus('effects');
+        this.ambienceGain = bus('ambience');
         // Buffer de bruit blanc réutilisé pour les rouleaux et les percussions.
         const length = Math.floor(this.ctx.sampleRate * 1.2);
         const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
@@ -62,9 +121,7 @@ export class AudioEngine {
 
   setMuted(muted: boolean): void {
     this.muted = muted;
-    if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.02);
-    }
+    this.applyVolumes();
   }
 
   isMuted(): boolean {
@@ -97,7 +154,7 @@ export class AudioEngine {
     env.gain.exponentialRampToValueAtTime(gain, start + Math.min(attack, duration * 0.4));
     env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     osc.connect(env);
-    env.connect(dest ?? this.master);
+    env.connect(dest ?? this.effectGain ?? this.master);
     osc.start(start);
     osc.stop(start + duration + 0.03);
   }
@@ -117,7 +174,7 @@ export class AudioEngine {
     env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     src.connect(filter);
     filter.connect(env);
-    env.connect(opts.dest ?? this.master);
+    env.connect(opts.dest ?? this.effectGain ?? this.master);
     src.start(start);
     src.stop(start + duration + 0.03);
   }
@@ -154,7 +211,7 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.effectGain ?? this.master);
     src.start();
     this.spinVoice = { source: src, gain };
     // Léger tic-tac mécanique pendant la rotation.
@@ -290,7 +347,7 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.effectGain ?? this.master);
     src.start(now);
     src.stop(now + durationSec + 0.05);
   }
@@ -369,5 +426,128 @@ export class AudioEngine {
 
   get playingMusic(): boolean {
     return this.musicTimer !== null;
+  }
+
+  /** Réactions de progression : succès, niveau, mission, récompense. */
+  notify(kind: 'achievement' | 'level' | 'mission' | 'reward' | 'info'): void {
+    if (!this.ready) return;
+    if (kind === 'achievement') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        this.tone({ freq, duration: 0.26, type: 'triangle', gain: 0.17, when: i * 0.075 });
+        this.tone({ freq: freq * 2, duration: 0.2, type: 'sine', gain: 0.06, when: i * 0.075 });
+      });
+      this.coinShimmer(0.34, 4);
+    } else if (kind === 'level') {
+      [392.0, 523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        this.tone({ freq, duration: 0.24, type: 'sawtooth', gain: 0.06, when: i * 0.06 });
+        this.tone({ freq: freq * 2, duration: 0.2, type: 'sine', gain: 0.05, when: i * 0.06 });
+      });
+      this.tone({ freq: 1318.51, duration: 0.5, type: 'triangle', gain: 0.12, when: 0.32 });
+    } else if (kind === 'mission') {
+      [587.33, 783.99, 880.0].forEach((freq, i) => this.tone({ freq, duration: 0.2, type: 'triangle', gain: 0.14, when: i * 0.08 }));
+    } else if (kind === 'reward') {
+      this.tone({ freq: 880, duration: 0.14, type: 'triangle', gain: 0.14 });
+      this.tone({ freq: 1174.66, duration: 0.18, type: 'triangle', gain: 0.14, when: 0.09 });
+      this.coinShimmer(0.16, 5);
+    } else {
+      this.tone({ freq: 1046.5, duration: 0.12, type: 'sine', gain: 0.08 });
+    }
+  }
+
+  /** Change l'ambiance de la salle (hall, slots, roulette, bar, vip…). */
+  setAmbience(room: string, enabled = true): void {
+    if (!enabled) {
+      this.stopAmbience();
+      return;
+    }
+    if (this.ambienceRoom === room && this.ambienceTimer !== null) return;
+    this.stopAmbience();
+    this.ambienceRoom = room;
+    if (!this.ctx || !this.ambienceGain) return;
+    const theme = ambienceTheme(room);
+    // Nappe de souffle douce, bouclée et atténuée (un seul nœud, recyclé).
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = theme.airHz;
+      filter.Q.value = 0.4;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.05 * theme.gain;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ambienceGain);
+      src.start();
+      this.ambienceAir = { source: src, gain };
+    }
+    this.ambienceNextTime = this.ctx.currentTime + 0.15;
+    this.ambienceStep = 0;
+    const tick = () => {
+      if (!this.ctx || !this.ambienceGain || this.ambienceRoom !== room) return;
+      const now = this.ctx.currentTime;
+      // Planifie les notes et événements lointains jusqu'à 1,2 s à l'avance.
+      while (this.ambienceNextTime < now + 1.2) {
+        if (this.muted || this.ambienceVolume <= 0) {
+          this.ambienceNextTime += 1.5;
+          continue;
+        }
+        const when = Math.max(0, this.ambienceNextTime - now);
+        const beat = 1.5;
+        if (this.ambienceStep % 4 === 0) {
+          // Accord de pad lent, très discret.
+          theme.pad.forEach((freq, i) => {
+            this.tone({ freq, duration: beat * 3.4, type: theme.wave, gain: 0.028 * theme.gain, when: when + i * 0.04, attack: 0.9, dest: this.ambienceGain! });
+          });
+        }
+        // Événement lointain aléatoire (jeton, cloche, verre…).
+        const ev = theme.events[Math.floor(Math.random() * theme.events.length)] ?? theme.events[0]!;
+        const evWhen = when + 0.35 + Math.random() * 0.7;
+        if (ev.type === 'chip') {
+          this.tone({ freq: ev.freq, duration: 0.07, type: 'triangle', gain: 0.018 * theme.gain, when: evWhen, dest: this.ambienceGain });
+          this.noise({ duration: 0.035, gain: 0.016 * theme.gain, freq: ev.freq, q: 4, when: evWhen, dest: this.ambienceGain });
+        } else if (ev.type === 'bell') {
+          this.tone({ freq: ev.freq, duration: 0.5, type: 'sine', gain: 0.016 * theme.gain, when: evWhen, dest: this.ambienceGain });
+          this.tone({ freq: ev.freq * 2, duration: 0.32, type: 'sine', gain: 0.008 * theme.gain, when: evWhen, dest: this.ambienceGain });
+        } else if (ev.type === 'glass') {
+          this.tone({ freq: ev.freq, duration: 0.22, type: 'triangle', gain: 0.014 * theme.gain, when: evWhen, dest: this.ambienceGain });
+        } else if (ev.type === 'hum') {
+          this.tone({ freq: ev.freq, duration: 0.9, type: 'sine', gain: 0.02 * theme.gain, when: evWhen, dest: this.ambienceGain, attack: 0.4 });
+        } else {
+          this.tone({ freq: ev.freq, duration: 0.45, type: 'sine', gain: 0.016 * theme.gain, when: evWhen, dest: this.ambienceGain, attack: 0.12 });
+        }
+        this.ambienceNextTime += beat;
+        this.ambienceStep += 1;
+      }
+    };
+    tick();
+    this.ambienceTimer = window.setInterval(tick, 350);
+  }
+
+  stopAmbience(): void {
+    if (this.ambienceTimer !== null) {
+      window.clearInterval(this.ambienceTimer);
+      this.ambienceTimer = null;
+    }
+    this.ambienceRoom = null;
+    if (this.ambienceAir && this.ctx) {
+      const { source, gain } = this.ambienceAir;
+      try {
+        gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+      } catch {
+        // nœud déjà libéré
+      }
+      try {
+        source.stop(this.ctx.currentTime + 0.4);
+      } catch {
+        // source déjà arrêtée
+      }
+      this.ambienceAir = null;
+    }
+  }
+
+  get playingAmbience(): string | null {
+    return this.ambienceTimer !== null ? this.ambienceRoom : null;
   }
 }
