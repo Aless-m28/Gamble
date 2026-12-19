@@ -3,6 +3,7 @@ import type { SpinHistoryEntry, TableHistoryEntry, LedgerEntry } from './walletP
 import { usePolish } from '../polish/polishStore';
 import { useDemoLedger } from './demoLedger';
 import type { SpinOutcome } from '../slots/resolveSpin';
+import { useSessionStore } from './session';
 
 /**
  * Banque unifiée (Phase 16) : route tous les débits et crédits de jeu vers le
@@ -106,6 +107,7 @@ export function bankSpinStart(machineId: string, bet: number, contribution: numb
 
 /** Fin de tour d'une machine à sous : crédite le gain et enregistre l'historique. */
 export function bankSpinSettle(outcome: SpinOutcome, machineName: string): SpinHistoryEntry {
+  useSessionStore.getState().record(outcome.bet, outcome.totalWin);
   if (isDemoActive()) {
     if (outcome.totalWin > 0) usePolish.getState().demoCredit(outcome.totalWin);
     const entry = demoHistoryEntry(outcome, machineName, usePolish.getState().demo.balance);
@@ -126,6 +128,7 @@ export type TableRoundInput = {
 
 /** Règle une partie de table : crédite le retour et enregistre l'historique du bon solde. */
 export function bankSettleTableRound(round: TableRoundInput): TableHistoryEntry {
+  useSessionStore.getState().record(round.staked, round.returned);
   if (isDemoActive()) {
     const returned = Math.max(0, Math.round(round.returned));
     const staked = Math.max(0, Math.round(round.staked));

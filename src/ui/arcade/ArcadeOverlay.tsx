@@ -13,6 +13,7 @@ import { LOTTERY_RULES } from '../../games/lottery';
 import { SICBO_RULES } from '../../games/sicbo';
 import { WHEEL_RULES } from '../../games/wheel';
 import { CHALLENGES_RULES } from '../../games/challenges';
+import { arcadeRtpKey, rtpLine } from '../../games/rtp';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import type { TableInfo } from '../../three/scenes/rooms/types';
@@ -140,6 +141,23 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
     return () => window.clearTimeout(id);
   }, [kenoDrawing]);
 
+  useEffect(() => {
+    const onLeave = () => {
+      const st = useArcadeStore.getState();
+      if (st.wheelSpinning) st.finishWheel();
+      if (st.hcBusy) st.finishHighCard();
+      if (st.sicboRolling) st.finishSicbo();
+      if (st.kenoDrawing) st.finishKeno();
+      if (st.precState === 'running') st.stopPrecision();
+      st.close();
+      const game = getCurrentGame();
+      if (game) game.closePhase4();
+      else useGameStore.getState().closePhase4();
+    };
+    window.addEventListener('royale-leave-table', onLeave);
+    return () => window.removeEventListener('royale-leave-table', onLeave);
+  }, [kind]);
+
   if (!kind) return null;
 
   const close = () => {
@@ -157,13 +175,17 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
 
   const quit = () => {
     audio.unlock();
-    if (useArcadeStore.getState().busy) {
-      useArcadeStore.setState({ notice: 'Impossible de quitter pendant une animation : attendez la fin.' });
-      audio.error();
-      return;
-    }
+    // Phase 18 : on peut quitter à tout moment ; une animation en cours est
+    // réglée immédiatement (gain crédité) avant de fermer l'écran.
+    const st = useArcadeStore.getState();
+    if (st.wheelSpinning) st.finishWheel();
+    if (st.hcBusy) st.finishHighCard();
+    if (st.sicboRolling) st.finishSicbo();
+    if (st.kenoDrawing) st.finishKeno();
+    if (st.precState === 'running') st.stopPrecision();
     close();
   };
+
 
   const openOverlay = (o: 'rules' | 'history') => {
     audio.unlock();
@@ -250,6 +272,7 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
             </h2>
             <div className="modal__rule" aria-hidden="true" />
             <p className="table-rules__text">{rulesFor(kind, lang)}</p>
+            <p className="table-rules__rtp">{rtpLine(arcadeRtpKey(kind), lang)}</p>
             <div className="modal__actions">
               <button
                 type="button"

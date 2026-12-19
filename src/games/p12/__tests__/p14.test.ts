@@ -56,7 +56,7 @@ describe('Phase 14 — configuration et moteur pur de Cascade Astrale 243', () =
       expect(res.steps[i]!.win).toBeGreaterThan(0);
     }
     const known = astralCascadeCheck(SINGLE_GRID, 3);
-    expect(known.win).toBe(15); // 3 planètes × 5 RC × multiplicateur 3
+    expect(known.win).toBe(0.03); // 1 planète × 0,009 RC × multiplicateur 3, arrondi à 0,01
     expect(known.hits.map((h) => h.symbol)).toEqual(['planete']);
   });
 
@@ -131,7 +131,7 @@ describe('Phase 14 — moteur pur du Tour de bonus Astral', () => {
     expect(spinAstralBonus('or', fixedRng(idx(m3Idx))).payout).toBe(300);
     const jp = spinAstralBonus('argent', fixedRng(idx(jpIdx)));
     expect(jp.jackpot).toBe(true);
-    expect(jp.payout).toBe(1000);
+    expect(jp.payout).toBe(120);
     const lost = spinAstralBonus('or', fixedRng(idx(lostIdx)));
     expect(lost.payout).toBe(0);
     expect(lost.net).toBe(-100);
@@ -148,7 +148,7 @@ describe('Phase 14 — moteur pur du Tour de bonus Astral', () => {
       const spin = spinAstralBonus('bronze', fixedRng(idx(i)));
       expect(spin.sectorIndex).toBe(i);
       expect(kindAt(i)).toBe(ASTRAL_WHEEL_SECTORS[i]!.kind);
-      expect(spin.payout).toBe(astralSectorPayout(ASTRAL_WHEEL_SECTORS[i]!, 25, 500));
+      expect(spin.payout).toBe(astralSectorPayout(ASTRAL_WHEEL_SECTORS[i]!, 25, 60));
       expect(spin.net).toBe(spin.payout - 25);
     }
     expect(astralWheelAngle(0)).not.toBe(astralWheelAngle(1));

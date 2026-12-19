@@ -5,7 +5,7 @@ import { randomInt, type Rng } from '../slots/rng';
  * 37 numéros (0 à 36), règle de la perte simple : le zéro fait perdre
  * toutes les mises, y compris les chances simples (pas de mise en prison).
  * Paiements (gain net pour 1 chip misé) : plein 35:1, cheval 17:1,
- * transversale et carré 8:1, douzaine et colonne 2:1, chances simples 1:1.
+ * transversale 11:1 et carré 8:1, douzaine et colonne 2:1, chances simples 1:1.
  */
 
 export const ROULETTE_NUMBERS = 37;
@@ -38,7 +38,7 @@ export type RouletteBetType =
 export const ROULETTE_PAYOUTS: Readonly<Record<RouletteBetType, number>> = {
   straight: 35,
   split: 17,
-  street: 8,
+  street: 11,
   corner: 8,
   red: 1,
   black: 1,
@@ -269,5 +269,5 @@ export function evaluateRoulette(bets: readonly RouletteBet[], result: number): 
 
 /** Texte de la règle du jeu (affiché dans l'interface et l'historique). */
 export const ROULETTE_RULES =
-  'Roulette européenne à 37 numéros. Plein 35:1, cheval 17:1, transversale et carré 8:1, douzaine et colonne 2:1, chances simples 1:1. ' +
+  'Roulette européenne à 37 numéros. Plein 35:1, cheval 17:1, transversale 11:1 et carré 8:1, douzaine et colonne 2:1, chances simples 1:1. ' +
   ZERO_RULE_TEXT;

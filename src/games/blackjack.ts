@@ -308,6 +308,30 @@ export function playDealer(round: BlackjackRound, rng: Rng): BlackjackRound {
   return next;
 }
 
+/**
+ * Phase 18 — étape de croupier : retourne la carte cachée, tire UNE carte si le
+ * total est inférieur à 17, puis règle la main dès que le croupier reste (17+).
+ * Permet une annonce progressive des totaux (une carte toutes les ~900 ms).
+ */
+export function dealerStep(round: BlackjackRound, rng: Rng): BlackjackRound {
+  if (round.phase !== 'dealer') return round;
+  const next = cloneRound(round);
+  next.holeHidden = false;
+  next.dealerBlackjack = isBlackjack(next.dealer);
+  if (!next.dealerBlackjack && handValue(next.dealer).total < 17) {
+    next.dealer.push(drawCard(next.shoe, rng));
+  }
+  if (next.dealerBlackjack || handValue(next.dealer).total >= 17) {
+    settle(next);
+  }
+  return next;
+}
+
+/** Vrai si le croupier doit encore tirer une carte (pour l'interface pas-à-pas). */
+export function dealerMustDraw(round: BlackjackRound): boolean {
+  return round.phase === 'dealer' && !isBlackjack(round.dealer) && handValue(round.dealer).total < 17;
+}
+
 function settle(round: BlackjackRound): void {
   const dealerValue = handValue(round.dealer);
   const dealerBust = dealerValue.total > 21;

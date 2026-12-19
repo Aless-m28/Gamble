@@ -38,7 +38,7 @@ export const goldenFortune: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'crown', row: 1, contributionRate: 0.05, seed: 7500 },
+  jackpot: { symbol: 'crown', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#1f8a4c',
     accentEmissive: '#2ee07a',

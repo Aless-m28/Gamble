@@ -38,7 +38,7 @@ export const ancientEgypt: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'scarab', row: 1, contributionRate: 0.05, seed: 11000 },
+  jackpot: { symbol: 'scarab', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#c9881a',
     accentEmissive: '#ffd45e',

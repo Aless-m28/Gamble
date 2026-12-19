@@ -4,6 +4,7 @@ import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { usePolish } from '../../polish/polishStore';
 import { L } from '../../polish/polish';
+import { rtpLine } from '../../games/rtp';
 import { ASTRAL_CASCADE_CONFIG } from '../../data/machines/astralCascade';
 import { astralCascadeMultiplier } from '../../games/p12/astralCascade';
 import { useAstralCascade, type AstralCascadeOutcome } from '../../games/p12/astralStore';
@@ -48,6 +49,8 @@ export default function AstralCascadeGame({ onClose }: { onClose: () => void }) 
         <h2 id="astral-cascade-title" className="modal__title">{L(lang, '🪐 Cascade Astrale 243', '🪐 Astral Cascade 243')}</h2>
         <div className="modal__rule" aria-hidden="true" />
         <p className="polish-hint">{L(lang, 'Machine à sous du Salon Astral : 5 rouleaux, 3 rangées, 243 façons. Chaque cascade gagnante retire les symboles, fait tomber les autres et augmente le multiplicateur (×1 → ×8). 4 cascades = jackpot cosmique. Monnaie virtuelle uniquement.', 'Astral Lounge slot machine: 5 reels, 3 rows, 243 ways. Each winning cascade removes symbols, drops the others and raises the multiplier (×1 → ×8). 4 cascades = cosmic jackpot. Virtual currency only.')}</p>
+
+        <p className="table-rules__rtp">{rtpLine('astralCascade', lang)}</p>
 
         <div className="astral-grid" aria-label={L(lang, 'Grille des 5 rouleaux', '5-reel grid')}>
           {Array.from({ length: ASTRAL_CASCADE_CONFIG.grid.rows }, (_, r) => (

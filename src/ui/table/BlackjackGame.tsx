@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
@@ -42,8 +43,17 @@ export function PlayingCard({ card, hidden = false, delay = 0 }: { card: Card; h
       style={delay > 0 ? { animationDelay: `${delay}ms` } : undefined}
       aria-label={L(lang, `${card.rank} de ${suitName}`, `${card.rank} of ${suitName}`)}
     >
-      <span className="pcard__rank">{card.rank}</span>
-      <span className="pcard__suit">{card.suit}</span>
+      <span className="pcard__corner pcard__corner--tl" aria-hidden="true">
+        <span>{card.rank}</span>
+        <span>{card.suit}</span>
+      </span>
+      <span className="pcard__suit pcard__suit--center" aria-hidden="true">
+        {card.suit}
+      </span>
+      <span className="pcard__corner pcard__corner--br" aria-hidden="true">
+        <span>{card.rank}</span>
+        <span>{card.suit}</span>
+      </span>
     </span>
   );
 }
@@ -54,6 +64,13 @@ function resultLabel(lang: Lang, hand: BlackjackHand): { text: string; cls: stri
   if (hand.result === 'win') return { text: L(lang, 'Gagné', 'Win'), cls: 'is-win' };
   if (hand.result === 'push') return { text: L(lang, 'Égalité', 'Push'), cls: 'is-push' };
   return { text: L(lang, 'Perdu', 'Lost'), cls: 'is-lose' };
+}
+
+/** Nombre de cartes initiales révélées : la donne est déjà passée à 4 une fois terminée. */
+function dealtCount(round: { hands: { cards: unknown[] }[] } | null, revealed: number): number {
+  if (!round) return 4;
+  if ((round.hands[0]?.cards.length ?? 0) > 2) return 4;
+  return Math.min(4, revealed);
 }
 
 /** Blackjack complet : sabot 6 jeux, assurance, tirer/rester/doubler/séparer, croupier 16/17. */
@@ -69,8 +86,31 @@ export default function BlackjackGame() {
   const active = round ? activeHand(round) : null;
   const activeIdx = round?.active ?? 0;
   const dealerTotal = round ? handValue(round.dealer) : null;
-  const showDealerTotal = round && !round.holeHidden;
+  const roundToken = useTableStore((s) => s.roundToken);
   const busy = phase === 'dealer';
+
+  // Phase 18 — distribution carte par carte : les 4 cartes initiales sont
+  // révélées une à une (environ 420 ms d'intervalle) avec le son du sabot.
+  // Les actions ne s'ouvrent qu'une fois la donne terminée.
+  const [revealState, setRevealState] = useState<{ token: number; count: number }>({ token: -1, count: 0 });
+  const busyHit = (round?.hands[0]?.cards.length ?? 0) > 2;
+  const revealed = !round ? 0 : busyHit ? 4 : revealState.token === roundToken ? revealState.count : 0;
+  useEffect(() => {
+    if (!round || busyHit) return;
+    let count = 0;
+    const id = window.setInterval(() => {
+      count += 1;
+      setRevealState({ token: roundToken, count });
+      if (count <= 4) audio.cardDeal();
+      if (count >= 4) window.clearInterval(id);
+    }, 420);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roundToken]);
+  const dealDone = !round || revealed >= 4 || busyHit;
+  const orderKeys = round ? ['d-0', 'p-0-0', 'd-1', 'p-0-1'] : [];
+  const visibleKeys = new Set(orderKeys.slice(0, dealtCount(round, revealed)));
+  const isRevealed = (key: string, index: number) => !round ? true : visibleKeys.has(key) || (round.hands[0]?.cards.length ?? 0) > 2 || index > 1;
 
   const deal = () => {
     audio.unlock();
@@ -95,15 +135,20 @@ export default function BlackjackGame() {
             <section className="bj__side" aria-label={L(lang, 'Main du croupier', 'Dealer’s hand')}>
               <header className="bj__side-head">
                 <h2 className="bj__side-title">{L(lang, 'Croupier', 'Dealer')}</h2>
-                <span className="bj__total">
-                  {showDealerTotal && dealerTotal
+                <span className="bj__total" aria-live="polite">
+                  {dealDone && !round.holeHidden && dealerTotal
                     ? `${dealerTotal.total}${dealerTotal.soft ? L(lang, ' souple', ' soft') : ''}`
                     : '?'}
                 </span>
               </header>
               <div className="bj__cards">
                 {round.dealer.map((card, i) => (
-                  <PlayingCard key={`d-${i}`} card={card} hidden={i === 1 && round.holeHidden} delay={i * 90} />
+                  <PlayingCard
+                    key={`d-${i}`}
+                    card={card}
+                    hidden={(i === 1 && round.holeHidden) || !isRevealed(`d-${i}`, i)}
+                    delay={i * 90}
+                  />
                 ))}
               </div>
             </section>
@@ -128,7 +173,12 @@ export default function BlackjackGame() {
                     </div>
                     <div className="bj__cards">
                       {hand.cards.map((card, i) => (
-                        <PlayingCard key={`p-${h}-${i}`} card={card} delay={i * 90} />
+                        <PlayingCard
+                          key={`p-${h}-${i}`}
+                          card={card}
+                          delay={i * 90}
+                          hidden={h === 0 && i <= 1 && !isRevealed(`p-${h}-${i}`, i)}
+                        />
                       ))}
                     </div>
                     <div className="bj__hand-foot">
@@ -172,7 +222,7 @@ export default function BlackjackGame() {
           </p>
         )}
 
-        {phase === 'insurance' && round && (
+        {phase === 'insurance' && round && dealDone && (
           <div className="bj__insurance" role="alertdialog" aria-label={L(lang, 'Assurance', 'Insurance')}>
             <p>
               {L(
@@ -207,7 +257,7 @@ export default function BlackjackGame() {
           </div>
         )}
 
-        {phase === 'player' && round && active && (
+        {phase === 'player' && round && active && dealDone && (
           <>
             <p className="bj__rules-line">
               {round.hands.length > 1 ? L(lang, `Main ${activeIdx + 1} sur ${round.hands.length} · `, `Hand ${activeIdx + 1} of ${round.hands.length} · `) : ''}
@@ -254,7 +304,8 @@ export default function BlackjackGame() {
           </>
         )}
 
-        {busy && <p className="bj__rules-line bj__rules-line--center">{L(lang, 'Le croupier joue…', 'Dealer is playing…')}</p>}
+        {busy && <p className="bj__rules-line bj__rules-line--center">{L(lang, 'Le croupier retourne sa carte et tire une carte à la fois…', 'The dealer reveals the hole card and draws one card at a time…')}</p>}
+        {!dealDone && phase !== 'idle' && phase !== 'settled' && <p className="bj__rules-line bj__rules-line--center">{L(lang, 'Distribution des cartes…', 'Dealing cards…')}</p>}
 
         {(phase === 'idle' || phase === 'settled') && (
           <>

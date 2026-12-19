@@ -14,7 +14,7 @@ export const LOTTERY_MAX = 49;
 export const LOTTERY_HISTORY_LIMIT = 40;
 
 /** Gains fixes en RC par nombre de numéros trouvés (billet à 20 RC). */
-export const LOTTERY_PRIZES: Readonly<Record<number, number>> = { 3: 50, 4: 1000, 5: 100000 };
+export const LOTTERY_PRIZES: Readonly<Record<number, number>> = { 3: 500, 4: 25000, 5: 9000000 };
 
 export interface LotteryTicket {
   id: string;
@@ -185,5 +185,5 @@ export function saveLotteryTickets(storage: StorageLike | null, tickets: readonl
 export const LOTTERY_RULES =
   'Chaque billet coûte 20 RC et porte 5 numéros entre 1 et 49 (choisis à la main ou automatiques). ' +
   'Un tirage a lieu toutes les 5 minutes : les 5 numéros sortants sont calculés par le moteur à partir de l’heure du tirage, identiques pour tout le monde. ' +
-  'Gains : 3 numéros trouvés → 50 RC, 4 numéros → 1 000 RC, 5 numéros → 100 000 RC. Moins de 3 numéros : billet perdu. ' +
+  'Gains : 3 numéros trouvés → 500 RC, 4 numéros → 25 000 RC, 5 numéros → 9 000 000 RC (RTP 50,4 %). Moins de 3 numéros : billet perdu. ' +
   'Les billets en attente et l’historique sont conservés dans ce navigateur.';

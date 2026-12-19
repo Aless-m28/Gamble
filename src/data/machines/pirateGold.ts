@@ -38,7 +38,7 @@ export const pirateGold: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'skull', row: 1, contributionRate: 0.05, seed: 7000 },
+  jackpot: { symbol: 'skull', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#c8102e',
     accentEmissive: '#ff3a44',

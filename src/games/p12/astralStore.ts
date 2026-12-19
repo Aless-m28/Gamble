@@ -12,6 +12,7 @@ import { browserStorage } from '../../economy/walletPersistence';
 import { useWallet } from '../../economy/walletStore';
 import { useMeta } from '../meta/metaStore';
 import { usePolish } from '../../polish/polishStore';
+import { useSessionStore } from '../../economy/session';
 import { useProfile } from '../../progression/profileStore';
 import { describeAstralCascade, playAstralCascade } from './astralCascade';
 import { describeAstralBonus, spinAstralBonus, type AstralBonusLevelId } from './astralBonus';
@@ -148,6 +149,7 @@ export const useAstralCascade = create<AstralCascadeState>((set, get) => {
         bestCascade: Math.max(get().bestCascade, result.cascades),
         jackpots: get().jackpots + (result.jackpot ? 1 : 0),
       });
+      useSessionStore.getState().record(b, result.totalWin);
       if (result.totalWin > 0) audio.notify(result.jackpot ? 'reward' : 'info'); else audio.click();
       return {
         ok: true, bet: b, win: result.totalWin, cascades: result.cascades, maxMultiplier: result.maxMultiplier,
@@ -306,6 +308,7 @@ export const useAstralBonus = create<AstralBonusState>((set, get) => {
         jackpots: get().jackpots + (spin.jackpot ? 1 : 0),
         freeSpin: spin.freeSpin,
       });
+      useSessionStore.getState().record(free ? 0 : spin.bet, spin.payout);
       if (spin.payout > 0) audio.notify(spin.jackpot ? 'reward' : 'info'); else audio.click();
       return {
         ok: true, level: spin.level, bet: spin.bet, win: spin.payout, net: spin.net,

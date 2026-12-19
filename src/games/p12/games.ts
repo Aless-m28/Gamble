@@ -155,9 +155,11 @@ export function playBaccaratBanque(bet: number, side: BanqueBet, rng: Rng): Bacc
   const b = Math.max(1, Math.round(bet));
   const outcome = pt > bt ? 'joueur' : bt > pt ? 'banque' : 'egalite';
   let win = 0;
-  if (side === outcome) {
-    if (outcome === 'egalite') win = b * 9;
-    else if (outcome === 'joueur') win = b * 2;
+  if (outcome === 'egalite') {
+    // Égalité : les mises Joueur et Banque sont rendues (push), la mise Égalité paie 8:1.
+    win = side === 'egalite' ? b * 9 : b;
+  } else if (side === outcome) {
+    if (outcome === 'joueur') win = b * 2;
     else win = Math.floor(b * 1.95);
   }
   return { player, banquier, playerTotal: pt, banquierTotal: bt, win, net: win - b, outcome };
@@ -176,7 +178,7 @@ export function playWar(bet: number, rng: Rng, simpleTie = false): WarResult {
   if (simpleTie) return { player: p, dealer: d, tie: true, war: false, playerWar: [], dealerWar: [], win: b, net: 0, outcome: 'egalite' };
   const pw = shoe.slice(2, 4); const dw = shoe.slice(4, 6);
   const wv = (cards: Card[]) => val(cards[1]!);
-  if (wv(pw) > wv(dw)) return { player: p, dealer: d, tie: true, war: true, playerWar: pw, dealerWar: dw, win: b * 4, net: b * 3, outcome: 'gagne' };
+  if (wv(pw) > wv(dw)) return { player: p, dealer: d, tie: true, war: true, playerWar: pw, dealerWar: dw, win: b * 2, net: b, outcome: 'gagne' };
   if (wv(pw) < wv(dw)) return { player: p, dealer: d, tie: true, war: true, playerWar: pw, dealerWar: dw, win: 0, net: -b, outcome: 'perdu' };
   return { player: p, dealer: d, tie: true, war: true, playerWar: pw, dealerWar: dw, win: b, net: 0, outcome: 'egalite' };
 }
@@ -200,11 +202,10 @@ export function playKrakenDice(bet: number, wager: KrakenBet, rng: Rng): KrakenR
   const double6 = ((d1 === d2 || d1 === d3 || d2 === d3) && (d1 === 6 || d2 === 6 || d3 === 6) && !triple);
   const b = Math.max(1, Math.round(bet));
   let kind: KrakenResult['kind'] = 'rien'; let multiplier = 0;
-  if (triple && d1 === 6) { kind = 'kraken'; multiplier = 12; }
-  else if (triple && wager === 'tentacule') { kind = 'tentacule'; multiplier = 8; }
-  else if (wager === 'kraken' && (sum === 12 || sum === 15)) { kind = 'kraken'; multiplier = 4; }
-  else if (wager === 'tempete' && (sum >= 16 || sum <= 5)) { kind = 'tempete'; multiplier = 2; }
-  else if (wager === 'tresor' && double6) { kind = 'tresor'; multiplier = 3; }
+  if (wager === 'tentacule' && triple) { kind = 'tentacule'; multiplier = d1 === 6 ? 40 : 34; }
+  else if (wager === 'kraken' && (sum === 12 || sum === 15)) { kind = 'kraken'; multiplier = 6; }
+  else if (wager === 'tempete' && (sum >= 16 || sum <= 5)) { kind = 'tempete'; multiplier = 10; }
+  else if (wager === 'tresor' && double6) { kind = 'tresor'; multiplier = 7; }
   const win = multiplier * b;
   return { d1, d2, d3, sum, kind, multiplier, win, net: win - b };
 }
@@ -212,11 +213,11 @@ export function playKrakenDice(bet: number, wager: KrakenBet, rng: Rng): KrakenR
 // ------------------------------------------------------------------ MACHINE À SOUS CASCADE 243
 export interface CascadeSymbol { id: string; weight: number; pay: [number, number, number, number, number] }
 export const CASCADE_SYMBOLS: readonly CascadeSymbol[] = [
-  { id: 'ankh', weight: 2, pay: [0, 0, 20, 80, 300] },
-  { id: 'comete', weight: 4, pay: [0, 0, 12, 40, 150] },
-  { id: 'cristal', weight: 7, pay: [0, 0, 8, 25, 90] },
-  { id: 'planete', weight: 10, pay: [0, 0, 5, 15, 50] },
-  { id: 'etoile', weight: 14, pay: [0, 4, 12, 30, 100] },
+  { id: 'ankh', weight: 2, pay: [0, 0, 0.022, 0.074, 0.22] },
+  { id: 'comete', weight: 4, pay: [0, 0, 0.017, 0.055, 0.165] },
+  { id: 'cristal', weight: 7, pay: [0, 0, 0.013, 0.04, 0.11] },
+  { id: 'planete', weight: 10, pay: [0, 0, 0.009, 0.03, 0.083] },
+  { id: 'etoile', weight: 14, pay: [0, 0.007, 0.011, 0.033, 0.092] },
 ];
 export const CASCADE_COLS = 5; export const CASCADE_ROWS = 3;
 export type CascadeGrid = string[][]; // [col][row]
@@ -240,8 +241,8 @@ export function cascadeWays(grid: CascadeGrid, cascade = 1): { win: number; hits
       cols += 1; ways *= count;
     }
     if (cols >= 3) {
-      const pay = sym.pay[cols - 1]! * cascade;
-      win += ways * pay;
+      const pay = Math.round(sym.pay[cols - 1]! * cascade * 100) / 100;
+      win += Math.round(ways * pay * 100) / 100;
       hits.push({ symbol: sym.id, cols, ways, pay });
     }
   }
@@ -266,7 +267,8 @@ export function playCascade(bet: number, rng: Rng): CascadeResult {
     total += res.win; spins += 1; cascade = Math.min(8, cascade + 1);
     grid = cascadeDrop(grid, res.hits.map((h) => h.symbol), rng);
   }
-  return { bet: b, spins, totalWin: total, net: total - b, finalGrid: grid, cascades: Math.max(0, spins) };
+  const totalWin = Math.round(total * b);
+  return { bet: b, spins, totalWin, net: totalWin - b, finalGrid: grid, cascades: Math.max(0, spins) };
 }
 
 // ------------------------------------------------------------------ SALLES THÉMATIQUES

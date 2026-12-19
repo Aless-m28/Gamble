@@ -135,31 +135,34 @@ describe('guerre de cartes', () => {
 describe('dé du Kraken', () => {
   it('triplet, kraken, tempête, trésor et perte', () => {
     // rng 0.999 -> dé 6
-    const royal = playKrakenDice(10, 'kraken', fixed(0.99));
+    // Kraken royal : 666 avec la mise Tentacule (×40).
+    const royal = playKrakenDice(10, 'tentacule', fixed(0.99));
     expect([royal.d1, royal.d2, royal.d3]).toEqual([6, 6, 6]);
-    expect(royal.kind).toBe('kraken');
-    expect(royal.multiplier).toBe(12);
-    expect(royal.win).toBe(120);
-    // triplet de 1 avec tentacule : rng 0 -> dé 1
+    expect(royal.kind).toBe('tentacule');
+    expect(royal.multiplier).toBe(40);
+    expect(royal.win).toBe(400);
+    // triplet de 1 avec tentacule : rng 0 -> dé 1 (×34)
     const tent = playKrakenDice(10, 'tentacule', fixed(0));
     expect(tent.sum).toBe(3);
-    expect(tent.win).toBe(80);
-    // triforce : 2+5+5=12 avec kraken
+    expect(tent.multiplier).toBe(34);
+    expect(tent.win).toBe(340);
+    // triforce : 2+5+5=12 avec kraken (×6)
     const vals = [0.2, 0.7, 0.7];
     const seqRng = seq(vals);
     const k = playKrakenDice(10, 'kraken', seqRng);
     expect(k.sum).toBe(2 + 5 + 5);
-    expect(k.multiplier).toBe(4);
-    expect(k.win).toBe(40);
-    // tempête : 6+6+6 = 18 mais triplet -> kraken; prenons 6+6+5=17
+    expect(k.multiplier).toBe(6);
+    expect(k.win).toBe(60);
+    // tempête : 6+6+5=17 (×10)
     const storm = playKrakenDice(10, 'tempete', seq([0.9, 0.9, 0.7]));
     expect(storm.sum).toBe(17);
     expect(storm.kind).toBe('tempete');
-    expect(storm.win).toBe(20);
-    // trésor : 6+6+3 = 15 (double + 6) avec tresor
+    expect(storm.win).toBe(100);
+    // trésor : 6+6+3 = 15 (un double + un 6) avec tresor (×7)
     const tr = playKrakenDice(10, 'tresor', seq([0.9, 0.9, 0.4]));
     expect(tr.kind).toBe('tresor');
-    expect(tr.win).toBe(30);
+    expect(tr.multiplier).toBe(7);
+    expect(tr.win).toBe(70);
     // rien : 1+2+3=6 avec kraken
     const none = playKrakenDice(10, 'kraken', seq([0.05, 0.2, 0.4]));
     expect(none.kind).toBe('rien');
@@ -173,10 +176,10 @@ describe('machine à sous Cascade 243', () => {
     expect(cascadeWeightTotal()).toBe(37);
     const grid = Array.from({ length: 5 }, () => ['ankh', 'ankh', 'planete']);
     const res = cascadeWays(grid, 1);
-    // ankh sur 5 colonnes : 2*2*2*2*2 = 32 façons × 300 = 9600 ; planete 1 façon × 50
-    expect(res.hits.find((h) => h.symbol === 'ankh')).toMatchObject({ cols: 5, ways: 32, pay: 300 });
-    expect(res.win).toBe(32 * 300 + 50);
-    expect(cascadeWays(grid, 2).hits[0]!.pay).toBe(600);
+    // ankh sur 5 colonnes : 2^5 = 32 façons × 0,22 RC = 7,04 ; planete 1 façon × 0,083 RC.
+    expect(res.hits.find((h) => h.symbol === 'ankh')).toMatchObject({ cols: 5, ways: 32, pay: 0.22 });
+    expect(res.win).toBe(7.12); // chaque paiement est arrondi à 0,01 RC
+    expect(cascadeWays(grid, 2).hits[0]!.pay).toBe(0.44);
     const g2: string[][] = [['etoile', 'planete', 'cristal'], ['etoile', 'comete', 'planete'], ['etoile', 'cristal', 'ankh'], ['planete', 'etoile', 'comete'], ['planete', 'etoile', 'cristal']];
     const w2 = cascadeWays(g2, 1);
     expect(w2.hits.find((h) => h.symbol === 'etoile')?.cols).toBe(5);

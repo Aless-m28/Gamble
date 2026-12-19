@@ -4,6 +4,7 @@ import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { usePolish } from '../../polish/polishStore';
 import { L } from '../../polish/polish';
+import { rtpLine } from '../../games/rtp';
 import {
   ASTRAL_BONUS_LEVELS, ASTRAL_WHEEL_SECTORS, astralBonusLevel, astralWheelAngle,
   type AstralBonusLevelId, type AstralSectorKind,
@@ -80,6 +81,7 @@ export default function AstralBonusWheel({ onClose }: { onClose: () => void }) {
         <h2 id="astral-bonus-title" className="modal__title">{L(lang, '🎡 Tour de bonus Astral', '🎡 Astral Bonus Wheel')}</h2>
         <div className="modal__rule" aria-hidden="true" />
         <p className="polish-hint">{L(lang, 'Roue de 12 secteurs : petits gains ×1,5, multi ×2 et ×3, jackpot astral, tour perdu et relance gratuite (le tour suivant ne coûte rien). 3 niveaux de mise. Monnaie virtuelle uniquement.', 'Wheel of 12 sectors: small wins ×1.5, ×2 and ×3 multipliers, astral jackpot, lost round and free respin (next round costs nothing). 3 stake levels. Virtual currency only.')}</p>
+        <p className="table-rules__rtp">{rtpLine('astralBonus', lang)}</p>
 
         <div className="astral-wheel-wrap">
           <div className="astral-wheel-pointer" aria-hidden="true">▼</div>

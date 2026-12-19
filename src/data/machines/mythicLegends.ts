@@ -38,7 +38,7 @@ export const mythicLegends: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'crown', row: 1, contributionRate: 0.05, seed: 15000 },
+  jackpot: { symbol: 'crown', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#2a8a6a',
     accentEmissive: '#6fe8b0',

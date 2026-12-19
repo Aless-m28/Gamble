@@ -67,12 +67,12 @@ describe('Loterie virtuelle — moteur', () => {
     expect(isValidLotteryPick([1.5, 2, 3, 4, 5])).toBe(false);
   });
 
-  it('gains fixes : 3 → 50, 4 → 1 000, 5 → 100 000, sinon 0', () => {
+  it('gains fixes : 3 → 500, 4 → 25 000, 5 → 9 000 000, sinon 0', () => {
     expect(lotteryPrize(0)).toBe(0);
     expect(lotteryPrize(2)).toBe(0);
-    expect(lotteryPrize(3)).toBe(50);
-    expect(lotteryPrize(4)).toBe(1000);
-    expect(lotteryPrize(5)).toBe(100000);
+    expect(lotteryPrize(3)).toBe(500);
+    expect(lotteryPrize(4)).toBe(25000);
+    expect(lotteryPrize(5)).toBe(9000000);
   });
 
   it('un billet se règle uniquement après son tirage, avec le bon gain', () => {
@@ -93,7 +93,7 @@ describe('Loterie virtuelle — moteur', () => {
     expect(win.resolved).toBe(true);
     expect(win.drawNumbers).toEqual(draw);
     expect(win.hits).toBe(5);
-    expect(win.prize).toBe(100000);
+    expect(win.prize).toBe(9000000);
     const expectedHits = lotteryHits(three.numbers, draw);
     expect(after.tickets[1]!.hits).toBe(expectedHits);
     expect(after.tickets[1]!.prize).toBe(lotteryPrize(expectedHits));

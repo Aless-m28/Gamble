@@ -109,7 +109,7 @@ describe('Phase 14 — stores des jeux astraux (portefeuille unifié, journaux, 
     // Jackpot : carte d'album offerte et gagnant crédité.
     const jp = useAstralBonus.getState().play('argent', at(jpIdx));
     expect(jp.jackpot).toBe(true);
-    expect(jp.win).toBe(1000);
+    expect(jp.win).toBe(120);
     expect(jp.cardId).toBeTruthy();
     expect(useAstralBonus.getState().jackpots).toBe(1);
     const hist = useProfile.getState().profile.history;

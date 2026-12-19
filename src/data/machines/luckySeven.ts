@@ -38,7 +38,7 @@ export const luckySeven: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'seven', row: 1, contributionRate: 0.05, seed: 6000 },
+  jackpot: { symbol: 'seven', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#7a3cf0',
     accentEmissive: '#b07bff',

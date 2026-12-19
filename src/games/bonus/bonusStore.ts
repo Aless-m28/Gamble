@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { audio } from '../../audio';
 import { browserStorage, type StorageLike } from '../../economy/walletPersistence';
 import { bank } from '../../economy/bank';
+import { useSessionStore } from '../../economy/session';
 import { isDemoActive } from '../../economy/bank';
 import { useOnlineStore } from '../../net/onlineStore';
 import { useProfile } from '../../progression/profileStore';
@@ -288,6 +289,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       const { hand } = drawVideoPoker(vp.hand, vp.held, vp.deck);
       const payout = videoPokerPayout(hand, vp.bet);
       const label = videoPokerLabel(payout.hand);
+      useSessionStore.getState().record(vp.bet, payout.win);
       audio.cardFlip();
       if (payout.win > 0) {
         bank().settleTableRound({

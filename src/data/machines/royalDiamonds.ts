@@ -38,7 +38,7 @@ export const royalDiamonds: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'diamond', row: 1, contributionRate: 0.05, seed: 10000 },
+  jackpot: { symbol: 'diamond', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#3aa8e0',
     accentEmissive: '#8fe6ff',

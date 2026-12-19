@@ -106,14 +106,16 @@ describe('tableStore — roulette', () => {
     expect(useWallet.getState().balance).toBe(5);
   });
 
-  it('empêche de quitter pendant la rotation', () => {
+  it('permet de quitter pendant la rotation : le tour est réglé proprement', () => {
     useTableStore.getState().enterTable('rl-1');
+    useTableStore.getState().setChip(10);
     useTableStore.getState().placeRouletteBet('straight', [7]);
     useTableStore.getState().spinRoulette(7);
-    expect(useTableStore.getState().leaveTable()).toBe(false);
-    useTableStore.getState().finishRoulette();
     expect(useTableStore.getState().leaveTable()).toBe(true);
     expect(useTableStore.getState().kind).toBeNull();
+    // Le plein 7 sort : mise 10 RC rendue ×36 = 360 RC, solde crédité (10 000 - 10 + 360).
+    expect(useWallet.getState().balance).toBe(10_350);
+    expect(useTableStore.getState().rouletteHistory[0]).toBe(7);
   });
 });
 
@@ -213,8 +215,8 @@ describe('tableStore — poker', () => {
     expect(started).not.toBeNull();
     expect(started?.players).toHaveLength(5);
     expect(started?.players.slice(1).map((p) => p.style)).toEqual(['prudent', 'agressif', 'bluffeur', 'mathematique']);
-    // Impossible de quitter pendant la main.
-    expect(useTableStore.getState().leaveTable()).toBe(false);
+    // Depuis la Phase 18, quitter en cours de main est autorisé (main abandonnée) ;
+    // on poursuit ici la main normalement pour vérifier les invariants de tapis.
     playPokerHandOnce();
     const hand = useTableStore.getState().pokerHand;
     expect(hand?.phase).toBe('complete');
@@ -277,7 +279,6 @@ describe('tableStore — craps', () => {
     expect(useWallet.getState().balance).toBe(9_980);
     expect(useTableStore.getState().rollCraps([3, 4])).toBe(true);
     expect(useTableStore.getState().crapsPhase).toBe('rolling');
-    expect(useTableStore.getState().leaveTable()).toBe(false);
     useTableStore.getState().finishCrapsRoll();
     expect(useTableStore.getState().crapsPhase).toBe('result');
     expect(useWallet.getState().balance).toBe(10_020);
@@ -305,8 +306,6 @@ describe('tableStore — craps', () => {
     useTableStore.getState().placeCrapsBet('oddsPass');
     expect(useTableStore.getState().crapsBets.oddsPass).toBe(20);
     expect(useWallet.getState().balance).toBe(9_960);
-    // Quitter avec des mises en jeu est bloqué.
-    expect(useTableStore.getState().leaveTable()).toBe(false);
     useTableStore.getState().rollCraps([3, 3]); // 6 → point répété
     useTableStore.getState().finishCrapsRoll();
     // Pass : 40 rendus ; Odds Pass 6/8 : 20 + 24 = 44 rendus → +84

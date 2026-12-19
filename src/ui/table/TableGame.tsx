@@ -7,7 +7,8 @@ import { BACCARAT_RULES } from '../../games/baccarat';
 import { CRAPS_RULES } from '../../games/craps';
 import { POKER_RULES } from '../../games/poker';
 import { ROULETTE_RULES } from '../../games/roulette';
-import { useTableStore, type TableGameKind } from '../../games/tableStore';
+import { tableLimitsFor, useTableStore, type TableGameKind } from '../../games/tableStore';
+import { rtpLine } from '../../games/rtp';
 import { useChallengesStore } from '../../games/challengeStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -17,6 +18,7 @@ import CrapsGame from './CrapsGame';
 import PokerGame from './PokerGame';
 import RouletteGame from './RouletteGame';
 import TableHistory from './TableHistory';
+import TableCompanions from './TableCompanions';
 
 /** Règles complètes affichées dans la modale « Règles » (FR). */
 function rulesText(kind: TableGameKind): string {
@@ -30,7 +32,7 @@ function rulesText(kind: TableGameKind): string {
 /** Règles complètes en anglais (traduction naturelle, pas mot à mot). */
 const RULES_EN: Record<TableGameKind, string> = {
   roulette:
-    'European roulette with 37 numbers. Straight 35:1, split 17:1, street and corner 8:1, dozen and column 2:1, even-money bets 1:1. ' +
+    'European roulette with 37 numbers. Straight 35:1, split 17:1, street 11:1 and corner 8:1, dozen and column 2:1, even-money bets 1:1. ' +
     'Single-zero rule: zero loses every bet, including red/black, odd/even and low/high (no en prison).',
   blackjack:
     'Six-deck shoe. The dealer hits on 16 and stands on 17. A natural blackjack pays 3:2. Insurance pays 2:1. ' +
@@ -84,13 +86,14 @@ export default function TableGame() {
     return () => window.clearTimeout(id);
   }, [kind, rouletteSpinToken]);
 
-  // Blackjack : le croupier joue dès que le joueur a terminé ses mains.
+  // Blackjack : le croupier retourne sa carte cachée puis tire UNE carte à la fois
+  // (environ une carte toutes les 950 ms) avant d'annoncer le résultat.
   const bjRound = useTableStore((s) => s.bjRound);
   useEffect(() => {
     if (kind !== 'blackjack' || !bjRound || bjRound.phase !== 'dealer') return;
     const id = window.setTimeout(() => {
-      useTableStore.getState().bjStepDealer();
-    }, 850);
+      useTableStore.getState().bjDealerStep();
+    }, 950);
     return () => window.clearTimeout(id);
   }, [kind, bjRound]);
 
@@ -152,6 +155,12 @@ export default function TableGame() {
     return () => window.clearTimeout(id);
   }, [kind, crapsRollToken]);
 
+  useEffect(() => {
+    const onLeave = () => useTableStore.getState().leaveTable();
+    window.addEventListener('royale-leave-table', onLeave);
+    return () => window.removeEventListener('royale-leave-table', onLeave);
+  }, []);
+
   if (!kind) return null;
 
   const toggleMute = () => {
@@ -162,18 +171,11 @@ export default function TableGame() {
 
   const quit = () => {
     audio.unlock();
-    const ok = useTableStore.getState().leaveTable();
-    if (!ok) {
-      const message =
-        kind === 'poker'
-          ? L(lang, 'Impossible de quitter pendant une main : attendez la fin du coup.', 'You can’t leave mid-hand: wait for the hand to finish.')
-          : kind === 'craps'
-            ? L(lang, 'Impossible de quitter : un lancer ou des mises sont en cours.', 'You can’t leave: a roll or bets are in progress.')
-            : L(lang, 'La partie est en cours : attendez la fin du tour pour quitter.', 'The round is in progress: wait for it to finish to leave.');
-      useTableStore.setState({ notice: message });
-      audio.error();
-    }
+    // Phase 18 : on peut quitter la table à tout moment ; le magasin règle
+    // proprement le tour en cours (gain crédité) ou abandonne la main engagée.
+    useTableStore.getState().leaveTable();
   };
+
 
   const openOverlay = (o: 'rules' | 'history') => {
     audio.unlock();
@@ -187,6 +189,9 @@ export default function TableGame() {
         <div className="slot__title">
           <p className="slot__eyebrow">{msg(lang, roomName)}</p>
           <h1 className="slot__name">{msg(lang, tableName)}</h1>
+          <p className="table__limits">
+            {L(lang, 'Limites', 'Limits')} : {formatChips(tableLimitsFor(kind).min)} – {formatChips(tableLimitsFor(kind).max)} RC
+          </p>
         </div>
 
         <div className="slot__actions">
@@ -234,6 +239,8 @@ export default function TableGame() {
         </div>
       )}
 
+      <TableCompanions kind={kind} />
+
       {kind === 'roulette' && <RouletteGame />}
       {kind === 'blackjack' && <BlackjackGame />}
       {kind === 'baccarat' && <BaccaratGame />}
@@ -249,6 +256,7 @@ export default function TableGame() {
             </h2>
             <div className="modal__rule" aria-hidden="true" />
             <p className="table-rules__text">{lang === 'en' ? RULES_EN[kind] : rulesText(kind)}</p>
+            <p className="table-rules__rtp">{rtpLine(kind, lang)}</p>
             <div className="modal__actions">
               <button
                 type="button"

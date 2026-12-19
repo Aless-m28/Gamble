@@ -38,7 +38,7 @@ export const cosmicJackpot: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'blackhole', row: 1, contributionRate: 0.05, seed: 12000 },
+  jackpot: { symbol: 'blackhole', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#6a4df0',
     accentEmissive: '#9f8aff',

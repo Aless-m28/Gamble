@@ -38,7 +38,7 @@ export const dragonTreasure: SlotMachineConfig = {
   ],
   betSteps: STANDARD_BET_STEPS,
   defaultBetPerLine: 10,
-  jackpot: { symbol: 'dragon', row: 1, contributionRate: 0.05, seed: 8000 },
+  jackpot: { symbol: 'dragon', row: 1, contributionRate: 0.05, seed: 300 },
   theme: {
     accent: '#c8102e',
     accentEmissive: '#ff5a2a',

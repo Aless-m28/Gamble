@@ -3,6 +3,7 @@ import { audio } from '../../audio';
 import { browserStorage, type StorageLike } from '../../economy/walletPersistence';
 import { useWallet } from '../../economy/walletStore';
 import { useProfile } from '../../progression/profileStore';
+import { useSessionStore } from '../../economy/session';
 import { shopItem } from '../../progression/catalog';
 import { usePolish } from '../../polish/polishStore';
 import {
@@ -70,6 +71,7 @@ export const useP12 = create<P12State>((set, get) => {
       useProfile.getState().recordGame({ game, label: game, bet: b, win, detail });
       const entry: P12LogEntry = { id: `p12-${Date.now().toString(36)}-${++seq}`, game, bet: b, win, detail, at: Date.now(), demo };
       persist({ log: [...get().log, entry].slice(-30), plays: get().plays + 1 });
+      useSessionStore.getState().record(b, win);
       if (win > 0) audio.notify('reward'); else audio.click();
       return { game, bet: b, win, detail, demo, ok: true };
     },

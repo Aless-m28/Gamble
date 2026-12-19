@@ -1,0 +1,181 @@
+/* ============================ Phase 18 — simulation de casino & jeu responsable */
+
+.session-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 0.65rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  max-width: calc(100vw - 1.2rem);
+  padding: 0.38rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(12, 10, 20, 0.88);
+  border: 1px solid rgba(247, 220, 138, 0.35);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  font-size: 0.78rem;
+  color: #f7efe0;
+}
+
+.session-bar__net.is-up { color: #8ff0b0; }
+.session-bar__net.is-down { color: #ff9c9c; }
+.session-bar__budget { color: #f2d9a0; }
+
+.session-bar__btn {
+  border: 1px solid rgba(247, 220, 138, 0.45);
+  border-radius: 999px;
+  background: rgba(247, 220, 138, 0.12);
+  color: #ffe9a8;
+  padding: 0.22rem 0.6rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.session-bar__btn:hover { background: rgba(247, 220, 138, 0.25); }
+.session-bar__btn--reload { background: rgba(143, 240, 176, 0.16); border-color: rgba(143, 240, 176, 0.5); color: #b9ffd0; }
+.session-bar__btn--leave { background: rgba(255, 120, 120, 0.14); border-color: rgba(255, 140, 140, 0.5); color: #ffc0c0; }
+
+.session-alert {
+  position: fixed;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  max-width: min(92vw, 760px);
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.8rem;
+  font-size: 0.85rem;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.session-alert.is-warning { background: #4a3608; border: 1px solid #f2c14e; color: #ffe9a8; }
+.session-alert.is-reached { background: #5a1010; border: 1px solid #ff8c8c; color: #ffd4d4; }
+
+.session-flash {
+  position: fixed;
+  bottom: 3.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.7rem;
+  background: #173a26;
+  border: 1px solid #6fdc98;
+  color: #c8ffdd;
+  font-size: 0.85rem;
+}
+
+.session-modal__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 0.8rem 0;
+}
+.session-modal__label { display: block; margin-bottom: 0.35rem; font-weight: 600; color: #f2d9a0; }
+.session-modal__quick { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.45rem; }
+.session-modal__input {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  margin-bottom: 0.45rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(247, 220, 138, 0.35);
+  background: rgba(10, 8, 18, 0.8);
+  color: #f7efe0;
+}
+.session-modal__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0.6rem 0;
+  font-size: 0.88rem;
+  color: #e9e2d2;
+}
+
+/* Joueurs IA autour des tables */
+.companions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.7rem;
+  background: rgba(10, 8, 18, 0.55);
+  border: 1px solid rgba(247, 220, 138, 0.2);
+}
+.companions__title { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: #f2d9a0; }
+.companions__list { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.companion {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.5rem;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  min-width: 190px;
+  transition: border-color 0.2s, background 0.2s;
+}
+.companion--won { border-color: rgba(143, 240, 176, 0.55); background: rgba(143, 240, 176, 0.08); }
+.companion--lost { border-color: rgba(255, 150, 150, 0.4); }
+.companion--busted { opacity: 0.55; }
+.companion__avatar {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #5a3b8a, #2a1a48);
+  color: #ffe9a8;
+  font-weight: 700;
+  font-size: 0.7rem;
+  flex: none;
+}
+.companion__body { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.companion__name { color: #f7efe0; }
+.companion__name em { color: #c9b8e8; font-style: normal; font-size: 0.7rem; }
+.companion__stack { color: #d8cfbe; font-size: 0.7rem; }
+.companion__reaction { color: #ffe9a8; font-size: 0.7rem; }
+.companion__net.is-up { color: #8ff0b0; }
+.companion__net.is-down { color: #ff9c9c; }
+
+.table__limits { margin: 0.15rem 0 0; font-size: 0.78rem; color: #f2d9a0; }
+.table-rules__rtp { margin: 0.55rem 0 0; font-size: 0.82rem; color: #ffe9a8; font-weight: 600; }
+.roulette__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  margin: 0.35rem 0;
+  font-size: 0.8rem;
+  color: #e9e2d2;
+}
+.roulette__stat strong { color: #ffe9a8; }
+.roulette__rtp { margin: 0.3rem 0 0; font-size: 0.76rem; color: #f2d9a0; }
+
+/* Cartes lisibles : coins + enseigne centrale */
+.pcard { overflow: hidden; }
+.pcard__corner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0.9;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.pcard__corner--tl { top: 0.22rem; left: 0.28rem; }
+.pcard__corner--br { bottom: 0.22rem; right: 0.28rem; transform: rotate(180deg); }
+.pcard__suit--center { font-size: 1.9rem; margin-top: 0; opacity: 0.92; }
+
+@media (max-width: 720px) {
+  .session-bar { bottom: 0.35rem; padding: 0.3rem 0.45rem; font-size: 0.7rem; border-radius: 0.8rem; }
+  .session-bar__btn { font-size: 0.68rem; padding: 0.2rem 0.45rem; }
+  .companion { min-width: 150px; }
+}

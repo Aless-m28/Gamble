@@ -82,7 +82,7 @@ describe('roulette — paiements', () => {
     expect(ROULETTE_PAYOUTS.straight).toBe(35);
     expect(ROULETTE_PAYOUTS.split).toBe(17);
     expect(ROULETTE_PAYOUTS.corner).toBe(8);
-    expect(ROULETTE_PAYOUTS.street).toBe(8);
+    expect(ROULETTE_PAYOUTS.street).toBe(11);
     expect(ROULETTE_PAYOUTS.dozen).toBe(2);
     expect(ROULETTE_PAYOUTS.column).toBe(2);
     expect(ROULETTE_PAYOUTS.red).toBe(1);
@@ -95,10 +95,10 @@ describe('roulette — paiements', () => {
     expect(evaluateRoulette([bet('straight', [17], 10)], 18).totalReturned).toBe(0);
   });
 
-  it('cheval 17:1, carré et transversale 8:1', () => {
+  it('cheval 17:1, carré 8:1 et transversale 11:1', () => {
     expect(evaluateRoulette([bet('split', [17, 20], 10)], 20).totalReturned).toBe(180);
     expect(evaluateRoulette([bet('corner', [1, 2, 4, 5], 10)], 5).totalReturned).toBe(90);
-    expect(evaluateRoulette([bet('street', [1, 2, 3], 10)], 2).totalReturned).toBe(90);
+    expect(evaluateRoulette([bet('street', [1, 2, 3], 10)], 2).totalReturned).toBe(120);
   });
 
   it('douzaine et colonne 2:1', () => {

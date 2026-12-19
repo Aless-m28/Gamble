@@ -67,13 +67,14 @@ export function playAstralCascade(bet: number, rng: Rng, config: AstralCascadeCo
     grid = cascadeDrop(grid, res.hits.map((h) => h.symbol), rng);
   }
   const cascades = steps.length;
+  const totalWin = Math.round(total * b);
   return {
     bet: b,
     steps,
     cascades,
     maxMultiplier: cascades > 0 ? steps[cascades - 1]!.multiplier : 0,
-    totalWin: total,
-    net: total - b,
+    totalWin,
+    net: totalWin - b,
     finalGrid: grid,
     jackpot: cascades >= config.jackpotCascades,
   };

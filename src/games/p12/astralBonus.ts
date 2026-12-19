@@ -19,9 +19,9 @@ export interface AstralBonusLevel {
 }
 
 export const ASTRAL_BONUS_LEVELS: readonly AstralBonusLevel[] = [
-  { id: 'bronze', label: { fr: 'Bronze · 25 RC', en: 'Bronze · 25 RC' }, bet: 25, jackpot: 500, color: '#cd7f32' },
-  { id: 'argent', label: { fr: 'Argent · 50 RC', en: 'Silver · 50 RC' }, bet: 50, jackpot: 1000, color: '#c0c7d4' },
-  { id: 'or', label: { fr: 'Or · 100 RC', en: 'Gold · 100 RC' }, bet: 100, jackpot: 2500, color: '#ffd45e' },
+  { id: 'bronze', label: { fr: 'Bronze · 25 RC', en: 'Bronze · 25 RC' }, bet: 25, jackpot: 60, color: '#cd7f32' },
+  { id: 'argent', label: { fr: 'Argent · 50 RC', en: 'Silver · 50 RC' }, bet: 50, jackpot: 120, color: '#c0c7d4' },
+  { id: 'or', label: { fr: 'Or · 100 RC', en: 'Gold · 100 RC' }, bet: 100, jackpot: 240, color: '#ffd45e' },
 ];
 
 export type AstralSectorKind = 'gain' | 'mult2' | 'mult3' | 'jackpot' | 'lost' | 'respin';
@@ -37,17 +37,17 @@ export interface AstralWheelSector {
 /** 12 secteurs dans le sens horaire à partir du haut de la roue. */
 export const ASTRAL_WHEEL_SECTORS: readonly AstralWheelSector[] = [
   { id: 'gain-1', kind: 'gain', label: { fr: 'Petit gain ×1,5', en: 'Small win ×1.5' }, mult: 1.5 },
-  { id: 'mult2-1', kind: 'mult2', label: { fr: 'Multi ×2', en: 'Multi ×2' }, mult: 2 },
   { id: 'lost-1', kind: 'lost', label: { fr: 'Tour perdu', en: 'Lost round' }, mult: 0 },
   { id: 'gain-2', kind: 'gain', label: { fr: 'Petit gain ×1,5', en: 'Small win ×1.5' }, mult: 1.5 },
-  { id: 'respin-1', kind: 'respin', label: { fr: 'Relance gratuite', en: 'Free respin' }, mult: 0 },
-  { id: 'mult3-1', kind: 'mult3', label: { fr: 'Multi ×3', en: 'Multi ×3' }, mult: 3 },
-  { id: 'gain-3', kind: 'gain', label: { fr: 'Petit gain ×1,5', en: 'Small win ×1.5' }, mult: 1.5 },
-  { id: 'jackpot-1', kind: 'jackpot', label: { fr: 'Jackpot astral', en: 'Astral jackpot' }, mult: 0 },
-  { id: 'gain-4', kind: 'gain', label: { fr: 'Petit gain ×1,5', en: 'Small win ×1.5' }, mult: 1.5 },
-  { id: 'mult2-2', kind: 'mult2', label: { fr: 'Multi ×2', en: 'Multi ×2' }, mult: 2 },
   { id: 'lost-2', kind: 'lost', label: { fr: 'Tour perdu', en: 'Lost round' }, mult: 0 },
-  { id: 'respin-2', kind: 'respin', label: { fr: 'Relance gratuite', en: 'Free respin' }, mult: 0 },
+  { id: 'respin-1', kind: 'respin', label: { fr: 'Relance gratuite', en: 'Free respin' }, mult: 0 },
+  { id: 'mult2-1', kind: 'mult2', label: { fr: 'Multi ×2', en: 'Multi ×2' }, mult: 2 },
+  { id: 'lost-3', kind: 'lost', label: { fr: 'Tour perdu', en: 'Lost round' }, mult: 0 },
+  { id: 'jackpot-1', kind: 'jackpot', label: { fr: 'Jackpot astral', en: 'Astral jackpot' }, mult: 0 },
+  { id: 'lost-4', kind: 'lost', label: { fr: 'Tour perdu', en: 'Lost round' }, mult: 0 },
+  { id: 'mult3-1', kind: 'mult3', label: { fr: 'Multi ×3', en: 'Multi ×3' }, mult: 3 },
+  { id: 'lost-5', kind: 'lost', label: { fr: 'Tour perdu', en: 'Lost round' }, mult: 0 },
+  { id: 'lost-6', kind: 'lost', label: { fr: 'Tour perdu', en: 'Lost round' }, mult: 0 },
 ];
 
 export const ASTRAL_WHEEL_SECTORS_COUNT = ASTRAL_WHEEL_SECTORS.length;

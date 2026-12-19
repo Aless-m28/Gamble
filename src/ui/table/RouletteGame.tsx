@@ -9,6 +9,8 @@ import {
   totalRouletteBet,
   type RouletteBetType,
 } from '../../games/roulette';
+import { rouletteStats } from '../../games/rouletteStats';
+import { rtpLine } from '../../games/rtp';
 import { ROULETTE_CHIPS, useTableStore, type RouletteMatMode } from '../../games/tableStore';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -123,7 +125,7 @@ export default function RouletteGame() {
       : mode === 'split'
         ? L(lang, 'Cheval 17:1 — touchez un numéro, la paire voisine est jouée.', 'Split 17:1 — tap a number and the adjacent pair is bet.')
         : mode === 'street'
-          ? L(lang, 'Transversale 8:1 — les 3 numéros de la colonne.', 'Street 8:1 — the 3 numbers in the row.')
+          ? L(lang, 'Transversale 11:1 — les 3 numéros de la colonne.', 'Street 11:1 — the 3 numbers in the row.')
           : L(lang, 'Carré 8:1 — le bloc de 4 numéros autour du numéro touché.', 'Corner 8:1 — the block of 4 numbers around the tapped number.');
 
   const colorLabel = (n: number) => colorLabelFor(lang, n);
@@ -144,6 +146,29 @@ export default function RouletteGame() {
         ) : (
           <p className="roulette__hint">{spinning ? L(lang, 'La bille tourne…', 'The ball is spinning…') : spinningText}</p>
         )}
+        <div className="roulette__stats" aria-live="polite">
+          {(() => {
+            const st = rouletteStats(history);
+            if (st.spins === 0) return null;
+            return (
+              <>
+                <span className="roulette__stat">
+                  {L(lang, 'Dernier', 'Last')} : <strong>{st.last ?? '—'}</strong>
+                </span>
+                <span className="roulette__stat">
+                  {L(lang, 'Chaud', 'Hot')} :{' '}
+                  <strong>{st.hot.filter((x) => x.count > 0).map((x) => `${x.number}×${x.count}`).join(', ') || '—'}</strong>
+                </span>
+                <span className="roulette__stat">
+                  {L(lang, 'Froid', 'Cold')} : <strong>{st.cold.map((x) => x.number).join(', ')}</strong>
+                </span>
+                <span className="roulette__stat">
+                  {L(lang, 'Rouge / Noir / Zéro', 'Red / Black / Zero')} : {st.reds} / {st.blacks} / {st.greens}
+                </span>
+              </>
+            );
+          })()}
+        </div>
         <div className="roulette__history" aria-label={L(lang, 'Derniers tirages', 'Latest numbers')}>
           {history.length === 0 ? (
             <span className="roulette__history-empty">{L(lang, 'Derniers tirages : —', 'Latest numbers: —')}</span>
@@ -158,6 +183,7 @@ export default function RouletteGame() {
             </>
           )}
         </div>
+        <p className="roulette__rtp">{rtpLine('roulette', lang)}</p>
       </div>
 
       <section className="roulette__panel" aria-label={L(lang, 'Tapis de roulette', 'Roulette layout')}>

@@ -5,6 +5,7 @@ import { formatChips } from '../../economy/walletStore';
 import { useProfile } from '../../progression/profileStore';
 import { usePolish } from '../../polish/polishStore';
 import { L } from '../../polish/polish';
+import { rtpLine } from '../../games/rtp';
 import {
   P12_AMBIENCES, P12_GAME_NAMES, P12_ROOMS, SEASON2_NAME, SEASON2_REWARDS, type P12GameId,
 } from '../../games/p12/games';
@@ -18,7 +19,7 @@ const GAME_OPTIONS: Record<P12GameId, Array<[string, string, string]>> = {
   'double-exposure': [['main', 'Laisser jouer la stratégie de base', 'Let the basic strategy play']],
   'baccarat-banque': [['joueur', 'Joueur (1:1)', 'Player (1:1)'], ['banque', 'Banque (0,95:1)', 'Banker (0.95:1)'], ['egalite', 'Égalité (8:1)', 'Tie (8:1)']],
   war: [['main', 'Une carte contre le croupier (1:1)', 'One card vs the dealer (1:1)']],
-  'kraken-dice': [['tentacule', 'Tentacule : triplet ×8', 'Tentacle: triple ×8'], ['kraken', 'Kraken : somme 12 ou 15 ×4', 'Kraken: sum 12 or 15 ×4'], ['tempete', 'Tempête : ≤5 ou ≥16 ×2', 'Storm: ≤5 or ≥16 ×2'], ['tresor', 'Trésor : double + 6 ×3', 'Treasure: pair + 6 ×3']],
+  'kraken-dice': [['tentacule', 'Tentacule : triplet ×34 (666 ×40)', 'Tentacle: triple ×34 (666 ×40)'], ['kraken', 'Kraken : somme 12 ou 15 ×6', 'Kraken: sum 12 or 15 ×6'], ['tempete', 'Tempête : ≤5 ou ≥16 ×10', 'Storm: ≤5 or ≥16 ×10'], ['tresor', 'Trésor : un double + un 6 ×7', 'Treasure: a pair + a 6 ×7']],
   'cascade-243': [['main', 'Cascade 243 : 5 rouleaux, 3 rangées, 243 façons', 'Cascade 243: 5 reels, 3 rows, 243 ways']],
 };
 
@@ -128,6 +129,7 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
               )}
               <div className="p12-table">
                 <h3>{P12_GAME_NAMES[game][lang]}</h3>
+                <p className="table-rules__rtp">{rtpLine(({ 'roulette-fr': 'rouletteFr', 'double-exposure': 'doubleExposure', 'baccarat-banque': 'baccaratBanque', war: 'war', 'kraken-dice': 'krakenDice', 'cascade-243': 'astralCascade' } as Record<string, string>)[game] ?? '', lang)}</p>
                 <div className="polish-row">
                   <span>{L(lang, 'Mise (RC)', 'Bet (RC)')}</span>
                   <div className="polish-choice">

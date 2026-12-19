@@ -1,5 +1,6 @@
 import { formatChips } from '../../economy/walletStore';
 import { topMultiplier } from '../../slots/engine';
+import { theoreticalSlotRtp } from '../../slots/rtp';
 import type { SlotMachineConfig } from '../../slots/types';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -96,6 +97,8 @@ export default function PaytableModal({ config, activeLines, onClose }: Paytable
             })}
           </div>
         </section>
+
+        <p className="table-rules__rtp">{L(lang, `RTP théorique : lignes ${(theoreticalSlotRtp(config, activeLines).lines * 100).toFixed(1)} % · jackpot ${(theoreticalSlotRtp(config, activeLines).jackpot * 100).toFixed(1)} % · total ${(theoreticalSlotRtp(config, activeLines).total * 100).toFixed(1)} % (mise par défaut, jackpot de départ).`, `Theoretical RTP: lines ${(theoreticalSlotRtp(config, activeLines).lines * 100).toFixed(1)}% · jackpot ${(theoreticalSlotRtp(config, activeLines).jackpot * 100).toFixed(1)}% · total ${(theoreticalSlotRtp(config, activeLines).total * 100).toFixed(1)}% (default bet, seeded jackpot).`)}</p>
 
         <section className="slot-jackpot-rule">
           <h3 className="slot-modal__heading">{L(lang, 'Jackpot progressif', 'Progressive jackpot')}</h3>

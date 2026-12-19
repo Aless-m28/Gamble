@@ -34,6 +34,8 @@ import Phase4Modal from './Phase4Modal';
 import SlotGame from './slot/SlotGame';
 import TableGame from './table/TableGame';
 import TouchControls from './TouchControls';
+import SessionBar from './SessionBar';
+import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
 import { L, msg } from '../polish/polish';
 
@@ -184,6 +186,23 @@ export default function App() {
           <strong>🧪 {L(lang, 'MODE DÉMO', 'DEMO MODE')}</strong>
           <span>{L(lang, 'solde de démonstration', 'demo balance')} : {demoBalance.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC</span>
           <span>· {L(lang, 'aucune valeur réelle · hors classements', 'no real value · out of leaderboards')}</span>
+          <button
+            type="button"
+            className="btn btn--gold"
+            onClick={() => {
+              useSessionStore.getState().reloadDemo();
+              audio.winSmall();
+            }}
+          >
+            {L(lang, `Recharger +${DEMO_RELOAD_AMOUNT} RC démo (gratuit)`, `Reload +${DEMO_RELOAD_AMOUNT} demo RC (free)`)}
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => window.dispatchEvent(new CustomEvent('royale-open-session'))}
+          >
+            {L(lang, 'Budget de session', 'Session budget')}
+          </button>
           <button type="button" className="btn btn--gold" onClick={() => usePolish.getState().leaveDemo()}>{L(lang, 'Passer en compte complet', 'Switch to full account')}</button>
         </div>
       )}
@@ -220,6 +239,7 @@ export default function App() {
       )}
 
       {!error && <ProgressToasts />}
+      {!error && (screen === 'playing' || screen === 'menu') && <SessionBar />}
       {!error && <VfxLayer />}
 
       {!error && screen === 'playing' && (

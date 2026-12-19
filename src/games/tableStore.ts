@@ -20,6 +20,7 @@ import {
   canDouble,
   canSplit,
   createBlackjackShoe,
+  dealerStep,
   declineInsurance,
   handValue,
   playDealer,
@@ -91,6 +92,26 @@ export type TableOverlay = 'history' | 'rules' | null;
 export const ROULETTE_CHIPS = [5, 10, 25, 50, 100, 250] as const;
 export const BLACKJACK_CHIPS = [10, 25, 50, 100, 250, 500] as const;
 export const BACCARAT_CHIPS = [20, 40, 100, 200, 500] as const;
+
+/**
+ * Phase 18 — Limites de table affichées (minimum et maximum par tour, en RC).
+ * Comme dans un vrai casino, une mise sous le minimum ou au-dessus du maximum
+ * est refusée avec un message clair.
+ */
+export interface TableLimits {
+  min: number;
+  max: number;
+}
+export const TABLE_LIMITS: Readonly<Record<TableGameKind, TableLimits>> = {
+  roulette: { min: 5, max: 1000 },
+  blackjack: { min: 10, max: 500 },
+  baccarat: { min: 20, max: 1000 },
+  poker: { min: 10, max: 100000 },
+  craps: { min: 10, max: 1000 },
+};
+export function tableLimitsFor(kind: TableGameKind): TableLimits {
+  return TABLE_LIMITS[kind];
+}
 
 export type RouletteMatMode = 'straight' | 'split' | 'corner' | 'street';
 
@@ -202,6 +223,7 @@ interface TableSessionState {
   bjDouble: () => void;
   bjSplit: () => void;
   bjStepDealer: () => void;
+  bjDealerStep: () => void;
   bjClearRound: () => void;
 
   // Baccarat
@@ -405,11 +427,29 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
 
   leaveTable: () => {
     const s = get();
-    if (s.roulettePhase === 'spinning' || s.baPhase === 'dealing' || (s.bjRound && (s.bjRound.phase === 'dealer' || s.bjBusy))) {
-      return false;
+    // Phase 18 — on peut quitter une table à tout moment. Les mises déjà
+    // engagées sont réglées proprement (tour en cours mené à son terme, ou
+    // abandonné pour le poker / les mises encore en jeu au craps).
+    if (s.kind === 'roulette' && s.roulettePhase === 'spinning') get().finishRoulette();
+    if (s.kind === 'baccarat' && s.baPhase === 'dealing') get().finishBaccarat();
+    if (s.kind === 'craps') {
+      if (s.crapsPhase === 'rolling') get().finishCrapsRoll();
+      const cr = get();
+      const remaining = crapsAtRisk(cr.crapsBets);
+      if (remaining > 0) bank().refundChips(remaining);
     }
-    // Poker : impossible de quitter pendant une main ; un Sit & Go en cours est abandonné (inscription perdue).
-    if (s.kind === 'poker' && s.pokerHand && s.pokerHand.phase === 'betting') return false;
+    if (s.kind === 'blackjack' && s.bjRound && s.bjRound.phase !== 'settled') {
+      // Main en cours abandonnée : la mise engagée est perdue, comme un joueur qui se lève.
+      const r = s.bjRound;
+      bank().settleTableRound({
+        game: 'blackjack',
+        tableId: s.tableId ?? '',
+        tableName: s.tableName,
+        detail: 'Main abandonnée en quittant la table',
+        staked: r.totalStaked,
+        returned: 0,
+      });
+    }
     if (s.kind === 'poker' && s.pokerBuyInPaid) {
       bank().settleTableRound({
         game: 'poker',
@@ -419,9 +459,19 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
         staked: POKER_SNG_BUY_IN,
         returned: 0,
       });
+    } else if (s.kind === 'poker' && s.pokerMode === 'cash' && s.pokerHand && s.pokerHand.phase === 'betting') {
+      const human = s.pokerHand.players[0];
+      if (human && human.totalBet > 0) {
+        bank().settleTableRound({
+          game: 'poker',
+          tableId: s.tableId ?? '',
+          tableName: s.tableName,
+          detail: `Main #${s.pokerHand.handNumber} abandonnée en quittant la table`,
+          staked: human.totalBet,
+          returned: 0,
+        });
+      }
     }
-    // Craps : impossible de quitter pendant le lancer ou tant que des mises sont en jeu.
-    if (s.kind === 'craps' && (s.crapsPhase === 'rolling' || crapsAtRisk(s.crapsBets) > 0)) return false;
     set({
       tableId: null,
       kind: null,
@@ -465,6 +515,11 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (!isValidRouletteBet(type, numbers)) return;
     const wallet = bank();
     const current = totalRouletteBet(s.rouletteBets);
+    if (current + s.chip > TABLE_LIMITS.roulette.max) {
+      set({ notice: `Mise maximale de la table atteinte (${TABLE_LIMITS.roulette.max} RC par tour).` });
+      audio.error();
+      return;
+    }
     if (current + s.chip > wallet.balance) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
       audio.error();
@@ -537,6 +592,11 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const totalBet = totalRouletteBet(s.rouletteBets);
     if (totalBet <= 0) {
       set({ notice: 'Placez au moins un jeton sur le tapis avant de lancer la bille.' });
+      audio.error();
+      return false;
+    }
+    if (totalBet < TABLE_LIMITS.roulette.min || totalBet > TABLE_LIMITS.roulette.max) {
+      set({ notice: `Mise hors limites de la table (${TABLE_LIMITS.roulette.min} à ${TABLE_LIMITS.roulette.max} RC).` });
       audio.error();
       return false;
     }
@@ -764,6 +824,16 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     settleBlackjack(next);
   },
 
+  bjDealerStep: () => {
+    const s = get();
+    const round = s.bjRound;
+    if (s.kind !== 'blackjack' || !round || round.phase !== 'dealer') return;
+    const next = dealerStep(round, rng);
+    set({ bjRound: next, bjShoe: next.shoe, roundToken: s.roundToken + 1 });
+    audio.cardFlip();
+    if (next.phase === 'settled') settleBlackjack(next);
+  },
+
   bjClearRound: () => {
     const s = get();
     if (s.kind !== 'blackjack') return;
@@ -777,6 +847,11 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'baccarat' || s.baPhase === 'dealing') return;
     const wallet = bank();
     const current = baccaratTotalBets(s.baBetting);
+    if (current + s.chip > TABLE_LIMITS.baccarat.max) {
+      set({ notice: `Mise maximale de la table atteinte (${TABLE_LIMITS.baccarat.max} RC par tour).` });
+      audio.error();
+      return;
+    }
     if (current + s.chip > wallet.balance) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
       audio.error();
@@ -851,6 +926,11 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const totalBet = baccaratTotalBets(s.baBetting);
     if (totalBet <= 0) {
       set({ notice: 'Placez au moins un jeton sur Joueur, Banque ou Égalité.' });
+      audio.error();
+      return false;
+    }
+    if (totalBet < TABLE_LIMITS.baccarat.min || totalBet > TABLE_LIMITS.baccarat.max) {
+      set({ notice: `Mise hors limites de la table (${TABLE_LIMITS.baccarat.min} à ${TABLE_LIMITS.baccarat.max} RC).` });
       audio.error();
       return false;
     }
@@ -1143,6 +1223,11 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     }
     const amount = s.chip;
     const wallet = bank();
+    if (crapsAtRisk(s.crapsBets) + amount > TABLE_LIMITS.craps.max) {
+      set({ notice: `Mise maximale de la table atteinte (${TABLE_LIMITS.craps.max} RC par tour).` });
+      audio.error();
+      return;
+    }
     if (amount > wallet.balance || !wallet.stakeChips(amount)) {
       set({ notice: 'Solde insuffisant pour ajouter ce jeton.' });
       audio.error();

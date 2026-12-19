@@ -153,6 +153,10 @@ export const MESSAGES_GAME_EN: Record<string, string> = {
     'Odds Don’t: only when a point is established and a Don’t Pass bet is in play.',
   'Placez au moins une mise (Pass, Don’t Pass, Come, Odds ou Place) avant de lancer les dés.':
     'Place at least one bet (Pass, Don’t Pass, Come, Odds or Place) before rolling the dice.',
+  'Mise maximale de la table atteinte (1000 RC par tour).': 'Table maximum bet reached (1,000 RC per round).',
+  'Mise maximale de la table atteinte (500 RC par tour).': 'Table maximum bet reached (500 RC per round).',
+  'Main abandonnée en quittant la table': 'Hand abandoned when leaving the table',
+  'Solde de démo insuffisant.': 'Not enough demo credits.',
 
   // Règles
   '21 sans dépasser ; le croupier tire à 16 et reste à 17 ; blackjack naturel 3:2.':
@@ -207,8 +211,8 @@ export const MESSAGES_GAME_EN: Record<string, string> = {
   // Règles complètes des jeux
   'Sabot de 6 jeux. Le croupier tire à 16 et reste à 17. Blackjack naturel payé 3:2. Assurance pays 2:1. Double et split autorisés (jusqu’à 4 mains, as séparés = une carte). Règle européenne sans trou noir : sans assurance, le croupier ne vérifie sa carte cachée qu’à la fin.':
     'Six-deck shoe. The dealer hits on 16 and stands on 17. Natural blackjack pays 3:2. Insurance pays 2:1. Double and split allowed (up to 4 hands, split aces get one card). European no-hole-card rule: without insurance, the dealer checks the hole card only at the end.',
-  'Roulette européenne à 37 numéros. Plein 35:1, cheval 17:1, transversale et carré 8:1, douzaine et colonne 2:1, chances simples 1:1. Règle de la perte simple : le zéro fait perdre toutes les mises, y compris rouge/noir, pair/impair, manque/passe (pas de mise en prison).':
-    '37-number European roulette. Straight 35:1, split 17:1, street and corner 8:1, dozen and column 2:1, even-money bets 1:1. Single zero rule: zero loses all bets, including red/black, even/odd, low/high (no en prison).',
+  'Roulette européenne à 37 numéros. Plein 35:1, cheval 17:1, transversale 11:1 et carré 8:1, douzaine et colonne 2:1, chances simples 1:1. Règle de la perte simple : le zéro fait perdre toutes les mises, y compris rouge/noir, pair/impair, manque/passe (pas de mise en prison).':
+    '37-number European roulette. Straight 35:1, split 17:1, street 11:1 and corner 8:1, dozen and column 2:1, even-money bets 1:1. Single zero rule: zero loses all bets, including red/black, even/odd, low/high (no en prison).',
   'Règle de la perte simple : le zéro fait perdre toutes les mises, y compris rouge/noir, pair/impair, manque/passe (pas de mise en prison).':
     'Single zero rule: zero loses all bets, including red/black, even/odd, low/high (no en prison).',
   'Baccarat Punto Banco : le Joueur et le Banquier reçoivent 2 cartes, la 3e suit la table de tirage fixe. Le plus proche de 9 gagne. Joueur 1:1, Banque 0,95:1 (commission 5 %), Égalité 8:1. En cas d’Égalité, les mises Joueur et Banque sont rendues.':
@@ -229,8 +233,8 @@ export const MESSAGES_GAME_EN: Record<string, string> = {
     'A target is placed at random on the bar, then a cursor oscillates. Stop the cursor on the target. Dead centre (Perfect): ×6 return; Excellent: ×3; Good: ×2; anywhere else: bet lost. Target and speed change on every throw: 10, 20, 50 or 100 RC per game.',
   'Grille de 80 numéros. Cochez de 1 à 10 numéros, choisissez votre mise, puis lancez le tirage de 20 numéros. Plus vous trouvez de numéros, plus le gain est élevé (par exemple 10 numéros cochés : 4 trouvés rendent 1×, 5 → 2×, 6 → 5×, 7 → 25×, 8 → 120×, 9 → 1 500×, 10 → 50 000×). Un ticket sans gain perd sa mise. Le tableau complet des gains est affiché dans l’écran Keno.':
     '80-number grid. Pick 1 to 10 numbers, choose your bet, then run the 20-number draw. The more numbers you hit, the bigger the payout (for example with 10 picks: 4 hits return 1×, 5 → 2×, 6 → 5×, 7 → 25×, 8 → 120×, 9 → 1,500×, 10 → 50,000×). A ticket with no win loses its stake. The full paytable is shown on the Keno screen.',
-  'Chaque billet coûte 20 RC et porte 5 numéros entre 1 et 49 (choisis à la main ou automatiques). Un tirage a lieu toutes les 5 minutes : les 5 numéros sortants sont calculés par le moteur à partir de l’heure du tirage, identiques pour tout le monde. Gains : 3 numéros trouvés → 50 RC, 4 numéros → 1 000 RC, 5 numéros → 100 000 RC. Moins de 3 numéros : billet perdu. Les billets en attente et l’historique sont conservés dans ce navigateur.':
-    'Each ticket costs 20 RC and carries 5 numbers between 1 and 49 (chosen by hand or at random). A draw takes place every 5 minutes: the 5 winning numbers are computed by the engine from the draw time, identical for everyone. Payouts: 3 hits → 50 RC, 4 hits → 1,000 RC, 5 hits → 100,000 RC. Fewer than 3 hits: losing ticket. Pending tickets and history are kept in this browser.',
+  'Chaque billet coûte 20 RC et porte 5 numéros entre 1 et 49 (choisis à la main ou automatiques). Un tirage a lieu toutes les 5 minutes : les 5 numéros sortants sont calculés par le moteur à partir de l’heure du tirage, identiques pour tout le monde. Gains : 3 numéros trouvés → 500 RC, 4 numéros → 25 000 RC, 5 numéros → 9 000 000 RC (RTP 50,4 %). Moins de 3 numéros : billet perdu. Les billets en attente et l’historique sont conservés dans ce navigateur.':
+    'Each ticket costs 20 RC and carries 5 numbers between 1 and 49 (chosen by hand or at random). A draw takes place every 5 minutes: the 5 winning numbers are computed by the engine from the draw time, identical for everyone. Payouts: 3 hits → 500 RC, 4 hits → 25,000 RC, 5 hits → 9,000,000 RC (50.4% RTP). Fewer than 3 hits: losing ticket. Pending tickets and history are kept in this browser.',
   'Un nouveau défi chaque jour (renouvelé à minuit, heure locale). Sa progression se remplit automatiquement en jouant aux jeux concernés. Une fois l’objectif atteint, réclamez la récompense en Royal Chips : elle est créditée une seule fois par défi. La progression et la réclamation sont sauvegardées dans ce navigateur.':
     'A new challenge every day (resets at midnight, local time). Its progress fills automatically as you play the relevant games. Once the goal is reached, claim the Royal Chips reward: it is credited only once per challenge. Progress and claims are saved in this browser.',
 
@@ -308,6 +312,11 @@ export const MESSAGE_PATTERNS_GAME_EN: Array<[RegExp, string]> = [
   [/^Jouer à « (.+) »$/, 'Play “$1”'],
   [/^Jouer à « (.+) » — (.+)$/, 'Play “$1” — $2'],
   [/^(.+) — (.+)$/, '$1 — $2'],
+
+  // Limites de table (Phase 18)
+  [/^Mise maximale de la table atteinte \((\d+) RC par tour\)\.$/, 'Table maximum bet reached ($1 RC per round).'],
+  [/^Mise hors limites de la table \((\d+) à (\d+) RC\)\.$/, 'Bet outside the table limits ($1 to $2 RC).'],
+  [/^Main #(\d+) abandonnée en quittant la table$/, 'Hand #$1 abandoned when leaving the table'],
 
   // Roulette
   [/^(\d+) vert$/, '$1 green'],
@@ -503,3 +512,25 @@ for (let i = 0; i < RANK_FR_SINGULAR.length; i++) {
     MESSAGES_GAME_EN[`Double paire (${fp} et ${fp2})`] = `Two pair, ${ep} and ${ep2}`;
   }
 }
+
+// ------------------------------------------------------------------ Phase 18 : joueurs IA & réactions
+Object.assign(MESSAGES_GAME_EN, {
+  'prudent': 'cautious',
+  'audacieux': 'bold',
+  'mathématicien': 'mathematician',
+  'chanceux': 'lucky',
+  'nocturne': 'night owl',
+  'Oui !': 'Yes!',
+  'Bravo !': 'Bravo!',
+  'Encore !': 'Again!',
+  'Superbe !': 'Superb!',
+  'Ça paie !': 'It pays!',
+  'Soupir…': 'Sigh…',
+  'Tant pis.': 'Oh well.',
+  'Encore perdu ?': 'Lost again?',
+  'Oh non…': 'Oh no…',
+  'La prochaine est la bonne.': 'Next one is the one.',
+  'Je n’ai plus rien… je quitte la table.': 'I’m out of chips… I’m leaving the table.',
+  'Tapis vide, bonne chance à vous.': 'Tapped out, good luck to you.',
+  'C’est fini pour moi ce soir.': 'That’s it for me tonight.',
+});
