@@ -2,7 +2,18 @@
 
 Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie virtuelle uniquement** : les Royal Chips sont offerts et n’ont aucune valeur réelle. Aucun dépôt, aucun retrait, aucun paiement.
 
-**Version : Phase 24 — Les gens du casino et la Roue de la Fortune : 6 visiteurs Blender (visiteur_1 à visiteur_6), visiteurs qui circulent dans le hall et la salle des machines, joueurs assis aux tables, croupiers derrière chaque table de blackjack, roulette, baccarat et craps, barman au comptoir ; grande Roue de la Fortune 3D de 54 secteurs dans le hall (RTP mathématique 97,22 %, mesuré sur 100 000 tours), meneur Léo qui annonce le résultat, mise réglable, historique, mode démo ; carrière saison 3 (chapitres 21 à 30), quête du jour de la roue, 8 nouveaux succès FR/EN et miroir serveur (monnaie virtuelle uniquement).**
+**Version : Phase 25 — Le Cabaret d’Or, le Keno et le Sic Bo : 14e salle de spectacle (scène, rideau, projecteurs, 5 tables rondes, balcon, deux danseuses Blender `danseuse_1`/`danseuse_2`, spectacle automatique de 40 s toutes les 6 min mené par Léo), Keno (80 numéros, 1–10 cochés, 20 tirés, RTP exact affiché et mesuré sur 100 000 tickets) et Sic Bo (3 dés, Petit/Grand, sommes, brelans, paires, simples, RTP exact et mesuré sur 100 000 lancers), mise réglable, historique, mode démo, tableau des gains ; fin des gels au changement de salle (préchauffage des salles voisines, fondu de sortie 380 ms, préparation bloquante 0,1–0,3 ms, un seul moteur 3D) ; carrière saison 4 (chapitres 31 à 40), rendez-vous du jour au cabaret, 8 nouveaux succès FR/EN et miroir serveur (monnaie virtuelle uniquement).**
+
+## Phase 25 — Le Cabaret d’Or, le Keno et le Sic Bo (résumé)
+
+- **Le Cabaret d’Or (14e salle)** : scène surélevée, rideau de velours animé, trois projecteurs colorés, cinq tables rondes en marbre noir avec sièges et boissons (collisions), balcon, piano et micro ; deux danseuses stylisées Blender (`tools/blender/p25.py`, `danseuse_1.glb` et `danseuse_2.glb`, repli procédural) et Léo sur scène ; huit visiteurs assis face à la scène. **Spectacle automatique** : cycle de 6 min, spectacle de 40 s, premier 4 s après l’entrée, musique WebAudio de Léo, lumières et rideaux animés, danse, salut ; piloté par l’horloge, sans boucle bloquante. Budget : **115 draw calls / 62 590 triangles / 58 maillages** (< 200) ; décor statique fusionné 44 maillages / 13 442 triangles / 3 lumières.
+- **Keno** : grille de **80 numéros**, **1 à 10** cochés, **20** tirés, gains par correspondances (table complète accessible), RTP exact affiché dynamiquement (3 numéros 90,19 %, 5 : 79,67 %, 10 : 64,63 %) et **RTP mesuré sur 100 000 tickets** (92,20 % / 81,16 % / 63,55 %) ; mise 10–100 RC, tirage animé, historique, mode démo.
+- **Sic Bo** : **3 dés**, Petit/Grand (1:1, perdent sur brelan), sommes 4–17 (60:1 à 6:1), brelan tous 30:1, brelan précis 180:1, paire précise 10:1, simple numéro 1:1/2:1/3:1 ; tableau des gains par famille avec **RTP exact** (Petit/Grand 97,22 %, brelan tous 86,11 %, brelan précis 83,80 %, paire 81,48 %, simple 92,13 %, somme 4 84,72 %, somme 7 90,28 %, somme 9 81,02 %) et **RTP mesuré sur 100 000 lancers** ; dés animés au résultat exact, mise réglable, historique, mode démo.
+- **Fin des gels au changement de salle** : `HallBuild.prepareRoom` préchauffe matrices et lumières de la salle cible et d’une voisine (et des salles à ±12 m dans le couloir) ; `Game.teleportToRoom` saute une fois la cible prête, mesure la préparation et affiche un **fondu de 380 ms** (`.room-fade`) ; **un seul moteur 3D** reste monté. Préparation bloquante mesurée sur le site déployé : **0,10–0,30 ms** (objectif < 250 ms) sur 6 changements enchaînés.
+- **Carrière saison 4** : chapitres **31 à 40** (Cabaret d’Or, Keno, Sic Bo : visites, spectacles, tickets, 3 numéros trouvés, gain Keno, lancers et gains Sic Bo, tableau des gains, 3 puis 5 spectacles), récompenses 600 à 1 200 RC ; **rendez-vous du jour au cabaret** (« Voir le spectacle du Cabaret d’Or », 250 RC) ; métriques `cabaretVisits`, `cabaretShows`, `kenoPlays`, `kenoWins`, `kenoBestHits`, `sicboRolls`, `sicboWins` ; sauvegardes existantes compatibles (reprise sans perte).
+- **8 nouveaux succès** FR/EN (Premier rideau, Habitué du Cabaret, Premier ticket Keno, Adepte du Keno, Cinq numéros, Premier lancer Sic Bo, Adepte du Sic Bo, Cinq lancers gagnants) + miroir serveur et migration des anciens profils.
+- **Performance** : hall **82 draw calls** (< 200), salle des machines **146** (< 150, marge 4), cabaret **115** (< 200), Keno **33** (< 180), Sic Bo **70** (< 180). Les 13 anciennes salles, les 12 jeux, la carrière et la Ligue restent verts.
+- **Tests** : `npx tsc -b`, `npx eslint .`, `npx vite build` verts ; **535 tests front / 49 fichiers** et **83 tests serveur** verts (dont RTP Keno et Sic Bo mesurés sur 100 000 parties/lancers, cycle du spectacle, 40 chapitres, 8 succès, décor et PNJ du cabaret, métriques de passage de salle, script Blender `p25.py`). Détails : [docs/PHASE25.md](docs/PHASE25.md).
 
 ## Phase 24 — Les gens du casino et la Roue de la Fortune (résumé)
 
@@ -23,7 +34,7 @@ Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie vi
 
 ## Phase 22 — Direction artistique minimaliste (résumé)
 
-- **13 salles, une identité chacune** : noir profond + 2 accents, beaucoup de vide, moins d'objets mais plus grands, matières sobres (marbre, laiton, velours, verre fumé), 1 lumière conique contrastée + 1 appoint (2 lumières max par salle), brume légère par salle, une seule enseigne 3D au style uniforme. Tables jouables et collisions conservées.
+- **14 salles, une identité chacune** : noir profond + 2 accents, beaucoup de vide, moins d'objets mais plus grands, matières sobres (marbre, laiton, velours, verre fumé), 1 lumière conique contrastée + 1 appoint (2 lumières max par salle), brume légère par salle, une seule enseigne 3D au style uniforme. Tables jouables et collisions conservées.
 - **Netteté** : MSAA 4× sur les cibles post-traitement, bloom adouci (0,10–0,15), exposition 0,96, caméra near 0,14 / far 88, textures d'enseignes sans scanlines, texte 3D uniforme, particules réduites de 36 à 24.
 - **Interface** : HUD minimal qui s'efface après 3,6 s d'inactivité, typographie plus grande, moins de cadres, voile de transition doux entre menus et salles, sons d'interface plus doux.
 - **Performance** : mesures runtime avant/après sur le site déployé — total des 13 salles 1 899 → 1 411 draw calls (−25,7 %) et 3 202 902 → 1 684 196 triangles (−47,4 %) ; salle Slots 836 → 600 draw calls et 672 800 → 500 356 triangles (parties fixes des rouleaux fusionnées, −117 draw calls). 2 lumières max par salle.
@@ -50,7 +61,7 @@ machines à sous partagées). Voir [server/README.md](server/README.md) pour le 
 
 - **Indicateur permanent** dans le HUD : « Hors ligne · solo », « Connexion… », « En ligne · N joueurs » ou
   « Serveur injoignable · solo ». Sans `VITE_SERVER_URL` au build (ou si le serveur est absent), le jeu reste
-  exactement le casino solo : 13 salles, jeux, défis et portefeuille local, sans aucune régression.
+  exactement le casino solo : 14 salles, jeux, défis et portefeuille local, sans aucune régression.
 - **Accès** : bouton de l’indicateur (souris libre / mobile) ou menu pause → « Salon multijoueur ».
   Pseudo + avatar, jeton de session conservé dans le navigateur (reconnexion automatique).
 - **En jeu** : les autres joueurs de la salle apparaissent en 3D (modèle Blender `patron.glb` teinté par avatar,
@@ -62,7 +73,7 @@ machines à sous partagées). Voir [server/README.md](server/README.md) pour le 
 
 ## État actuel — Phase 4b : poker Texas Hold’em et craps jouables (avec roulette, blackjack et baccarat)
 
-### Les 13 salles
+### Les 14 salles
 
 Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l’**Avenue Royale** (tapis de velours, lustres, piliers, enseignes lumineuses au-dessus de chaque porte, écrans d’information, bancs, PNJ qui déambulent). Chaque salle a son sol, ses murs, son éclairage, son enseigne et son ambiance propres :
 
@@ -81,8 +92,9 @@ Le casino est un bâtiment 3D de 80 m × 49 m relié par un couloir central, l�
 | **Salon Astral** | Station orbitale : voûte étoilée, planète, modules de sièges, lampadaires, machine Cascade 243 et roue de bonus animées, 3 tables jouables (Phase 13) |
 | **Taverne du Pirate** | Rhumerie enfumée : poutres, tonneaux, canons, comptoir de rhum, lanternes, 3 tables jouables avec dés animés (Phase 13) |
 | **Salle Prestige** | Salon privé marbre noir et velours pourpre : 3 tables à hautes limites (blackjack, roulette, poker), croupier privé, lustres, colonnes, banquettes (Phase 20 ; accès niveau 5 ou 2 chapitres de carrière) |
+| **Le Cabaret d’Or** | Salle de spectacle : scène surélevée, rideau de velours, trois projecteurs, cinq tables rondes avec sièges et boissons, balcon, piano, deux danseuses Blender et Léo sur scène ; spectacle automatique de 40 s toutes les 6 min, 8 visiteurs assis face à la scène ; accès à la borne Keno (Espace Social) et à la borne Sic Bo (Salle des Dés) (Phase 25) |
 
-- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 13 salles sur une carte (grille 9 × 3) et permet de **s’y téléporter instantanément**.
+- **Plan du casino** : bouton « Plan du casino » dans le menu principal et dans la pause. Il affiche les 14 salles sur une carte (grille 9 × 3) et permet de **s’y téléporter instantanément**.
 - **HUD de salle** : nom de la salle en cours et **mini-boussole** (la flèche indique le nord du casino) en jeu.
 - **Tables et objets interactifs** : chaque table, comptoir, fontaine, vitrine, scène et l’accueil est approchable avec une invite cohérente (`E` sur PC, bouton Interagir sur mobile) affichant le nom et la règle en une ligne. Les tables de roulette, de blackjack, de baccarat, **de poker et de craps ouvrent un vrai jeu** (voir ci-dessous). Le bar, la fontaine, la vitrine, la scène, le coin salon et l’accueil ouvrent une fiche **« Disponible à la Phase 4 »** : aucun bouton factice, aucun Royal Chip engagé.
 - **PNJ décoratifs** : marcheurs dans le couloir, le hall et la salle des machines ; joueurs assis aux tables de blackjack, poker, roulette, craps, baccarat et au bar ; croupiers, barman, intervenant sur scène et invités debout. Animations simples (marche, rebond, oscillation). Ils ne bloquent pas le joueur.
@@ -188,7 +200,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/data/rooms.ts` | plan du casino : 12 salles (dont Salon Astral et Taverne du Pirate), bornes, portes, points d’arrivée, carte du menu, `getZoneAt()`, `teleportDestination()` |
+| `src/data/rooms.ts` | plan du casino : 14 salles (dont Salon Astral, Taverne du Pirate, Salle Prestige et Cabaret d’Or), bornes, portes, points d’arrivée, carte du menu, `getZoneAt()`, `teleportDestination()` |
 | `src/data/tables.ts` | tables et objets interactifs : salle, type, nom, règle en une ligne, position |
 | `src/data/machines/placements.ts` | emplacements des 10 machines dans la salle des machines |
 
@@ -198,7 +210,7 @@ Le serveur autoritaire pourra réutiliser `resolveSpin()` tel quel. Côté clien
 npm test
 ```
 
-Les tests (**519 tests front répartis en 47 fichiers + 79 tests serveur** après la Phase 24, dont 13 tests `phase24.test.ts` : 54 secteurs et RTP 97,22 % mesuré sur 100 000 tours, mode démo séparé, mise et historique, carrière saison 3 et compatibilité, quête du jour, 8 succès et traductions ; 7 tests `phase24.test.ts` des salles : variantes Blender, rôles, absence de collision des PNJ avec les tables, machines et roue ; et 4 tests serveur Phase 24 : 8 succès en miroir, métriques roue/fréquentation, migration des anciens profils, script Blender `p24.py`) couvrent : l’audio (réglages, bus, ambiances, mute), les VFX (plafonds, recyclage), puis : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
+Les tests (**535 tests front répartis en 49 fichiers + 83 tests serveur** après la Phase 25, dont 11 tests `phase25.test.ts` : Keno et Sic Bo RTP exacts et mesurés sur 100 000 parties/lancers, cycle du spectacle, carrière 31–40, 8 succès, défi du jour ; 5 tests `phase25.test.ts` des salles : 14e salle, danseuses Blender, Léo et 8 visiteurs, budget et collisions du cabaret, métriques de passage de salle ; et 4 tests serveur Phase 25 : 8 succès en miroir, métriques cabaret/Keno/Sic Bo, migration des anciens profils, script Blender `p25.py`) couvrent : l’audio (réglages, bus, ambiances, mute), les VFX (plafonds, recyclage), puis : la logique des machines (configurations, mises, rouleaux, lignes, jackpot, déterminisme, portefeuille, RTP sur 60 000 tours), les données des 10 salles (unicité, pas de chevauchement, portes dans les murs et non bloquées, points d’apparition, carte 7 × 3, `getZoneAt`), les emplacements des 10 machines et les tables interactives ; les moteurs de table (roulette, blackjack, baccarat, **poker** : catégories, kickers, roue, tours de mise, relances, all-in, pots secondaires, partage du pot, simulation de bots ; **craps** : come-out, point, 7-out, Come/Don't Come, Odds Pass/Don't, Place 6/8, paiements) et l’intégration au magasin de table et au portefeuille (débits, crédits, historique, blocage de sortie pendant une animation).
 
 ## Économie Royal Chips
 
@@ -511,7 +523,7 @@ src/
   audio/           synthétiseur Web Audio (bus, ambiances par salle, réactions, musique), réglages persistés
   config/          paramètres (qualité graphique, joueur, textes du jeu)
   data/
-    rooms.ts       plan du casino : 12 salles, portes, apparitions, carte
+    rooms.ts       plan du casino : 14 salles, portes, apparitions, carte
     tables.ts      tables et objets interactifs (nom, règle, Phase 4)
     hall.ts        point d’apparition historique du hall
     machines/      les 10 configurations + emplacements dans la salle
