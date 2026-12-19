@@ -27,7 +27,7 @@ function LoginCard() {
         <h2 className="online-title">Mode solo actif</h2>
         <p className="online-text">
           Ce build n’est pas relié à un serveur multijoueur (<code>VITE_SERVER_URL</code> non défini). Le casino fonctionne
-          exactement comme avant, en solo : les 10 salles, les jeux, les défis et le portefeuille local restent disponibles.
+          exactement comme avant, en solo : les 12 salles, les jeux, les défis et le portefeuille local restent disponibles.
         </p>
         <p className="online-muted">Indicateur : {statusLabel('solo', 0, false)}</p>
       </div>
