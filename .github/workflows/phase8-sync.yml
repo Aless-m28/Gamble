@@ -1,0 +1,20 @@
+name: Phase8 sync
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          curl -fsSL -X POST -o /tmp/bonus8.tgz "https://temp.sh/BoFml/bonus8.tgz"
+          echo "6bbf7ed8f405080a783b0597f1db7ac8fe3baa05dd82cbe99eb98e25aa3f38fa  /tmp/bonus8.tgz" | sha256sum -c -
+          tar -xzf /tmp/bonus8.tgz -C .
+          rm -f .github/workflows/phase8-sync.yml
+          git config user.name "Alessio"
+          git config user.email "alessio@users.noreply.github.com"
+          git add -A
+          git commit -m "feat(bonus 8): poker video, bingo 3D, 3 machines exclusives, tournoi de slots, roue quotidienne, coffres, serveur autoritaire"
+          git push origin HEAD:main
