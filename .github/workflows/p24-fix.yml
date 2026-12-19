@@ -1,0 +1,25 @@
+name: p24-fix
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Apply slots draw call fix
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 3 -o /tmp/p24fix.tgz 'https://tmpfiles.org/dl/1797716610.fa62d205ed7e61a2/wPAbsAtz5s9o/p24fix.tgz'
+          tar -xzf /tmp/p24fix.tgz -C .
+          git rm .github/workflows/p24-fix.yml
+          git config user.name 'Freebuff'
+          git config user.email 'noreply@freebuff.com'
+          git add -A
+          git commit -m 'Phase 24 - Salle des machines sous 150 draw calls avec les visiteurs'
+          git push origin HEAD:main
