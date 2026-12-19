@@ -37,7 +37,7 @@ export default function CreditsModal() {
           </div>
         </dl>
         <p className="modal__note">
-          Phase 3 — Le casino compte 10 salles reliées par l’Avenue Royale : hall, salle des machines à sous
+          Phase 3 — Le casino compte 10 salles historiques reliées par l’Avenue Royale (plus le Salon Astral et la Taverne du Pirate en Phase 13) : hall, salle des machines à sous
           (10 machines jouables avec jackpot progressif), blackjack, poker, roulette, craps, tournois, salon VIP, bar
           et espace social. Les jeux de table arrivent à la Phase 4. Aucun achat, aucun gain réel.
         </p>
