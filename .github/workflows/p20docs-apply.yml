@@ -1,0 +1,28 @@
+name: Appliquer docs Phase 20 (temporaire)
+
+on:
+  push:
+    paths:
+      - '.github/p20docs-apply.flag'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extraire README et docs
+        run: |
+          curl -fsSL -m 120 'https://tmpfiles.org/dl/1797699559.62481f750db77399/wWAmsdnL4sbj/p20docs.tar.xz' -o /tmp/p20docs.tar.xz
+          echo 'f7668817ab2bc4041e021c6c45867475beddb0467b7d97e356094dcfe7095cf0  /tmp/p20docs.tar.xz' | sha256sum -c -
+          tar -xJf /tmp/p20docs.tar.xz -C .
+          git config user.name 'Aless-m28'
+          git config user.email 'malessio869@gmail.com'
+          git rm -r --ignore-unmatch .github/workflows/p20docs-apply.yml .github/p20docs-apply.flag .github/p20-ci.flag
+          git add -A
+          git commit -m 'Phase 20 - Documentation finale (GLB reels, draw calls, poids)'
+          git push
