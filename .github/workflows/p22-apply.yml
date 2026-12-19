@@ -2,7 +2,7 @@ name: p22-apply
 on:
   push:
     paths:
-      - '.github/p22-apply-diag2.flag'
+      - '.github/p22-apply-diag3.flag'
 permissions:
   contents: write
 jobs:
@@ -23,7 +23,7 @@ jobs:
             sha256sum /tmp/p22.tar.xz
             echo "0d13cb7b2575e53f313f6250d8349bcd6ce857e4931bae8d9fffee46400c1341  /tmp/p22.tar.xz" | sha256sum -c -
             tar -xJf /tmp/p22.tar.xz
-            git rm --ignore-unmatch .github/workflows/p22-apply.yml .github/p22-apply.flag .github/p22-apply-diag.flag .github/p22-apply-diag2.flag
+            git rm --ignore-unmatch .github/workflows/p22-apply.yml .github/p22-apply.flag .github/p22-apply-diag.flag .github/p22-apply-diag2.flag .github/p22-apply-diag3.flag
             git config user.name "Aless-m28"
             git config user.email "aless-m28@users.noreply.github.com"
             git add -A
@@ -38,7 +38,6 @@ jobs:
           git reset --hard HEAD
           git clean -fd
           cp /tmp/diag-copy.txt diag-p22.txt
-          git checkout -B p22-diag
           git add -f diag-p22.txt
           git -c user.name="Aless-m28" -c user.email="aless-m28@users.noreply.github.com" commit -m "diag p22"
-          git push --force origin HEAD:refs/heads/p22-diag
+          git push origin HEAD:main
