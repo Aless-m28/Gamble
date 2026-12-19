@@ -1,5 +1,5 @@
 /* Royale Casino — service worker (Phase bonus 11) : app shell, GLB et assets hors ligne. */
-const VERSION = 'royale-casino-v13-1';
+const VERSION = 'royale-casino-v14-0';
 const SHELL_CACHE = VERSION + '-shell';
 const ASSET_CACHE = VERSION + '-assets';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png'];

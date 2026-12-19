@@ -50,7 +50,7 @@ test('PWA : manifest installable et service worker avec les GLB (dont les 8 modÃ
   assert.ok(sizes.includes('192x192'));
   assert.ok(sizes.includes('512x512'));
   const sw = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('royale-casino-v13'));
+  assert.ok(sw.includes('royale-casino-v14'));
   assert.ok((sw.match(/\.\/models\/[a-z0-9_-]+\.glb/g) ?? []).length >= 48);
   assert.ok(sw.includes("req.mode === 'navigate'"));
   assert.ok(sw.includes('./draco/draco_decoder.wasm'));
