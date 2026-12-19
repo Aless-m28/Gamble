@@ -2,7 +2,7 @@ name: p22-apply
 on:
   push:
     paths:
-      - '.github/p22-apply-go.flag'
+      - '.github/p22-apply-go2.flag'
 permissions:
   contents: write
 jobs:
@@ -12,15 +12,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Apply Phase 22 archive
+      - name: Apply Phase 22 patch
         run: |
           set -euo pipefail
-          curl -fL "https://tmpfiles.org/dl/1797706129.e38ca63d811c1571/whACs6TTqY4L/p22-code.tar.xz" -o /tmp/p22.tar.xz
-          echo "0d13cb7b2575e53f313f6250d8349bcd6ce857e4931bae8d9fffee46400c1341  /tmp/p22.tar.xz" | sha256sum -c -
-          tar -xJf /tmp/p22.tar.xz
-          git rm --ignore-unmatch .github/workflows/p22-apply.yml .github/p22-apply.flag .github/p22-apply-diag.flag .github/p22-apply-diag2.flag .github/p22-apply-diag3.flag .github/p22-apply-go.flag diag-p22.txt
+          cat .github/p22patch/p-* | base64 -d > /tmp/p22.patch.xz
+          echo "db557d29a0866fa096ff0c2af16420876c7b4725f02fa3dfabcbfb58a30efac1  /tmp/p22.patch.xz" | sha256sum -c -
+          xz -dc /tmp/p22.patch.xz > /tmp/p22.patch
+          git apply --verbose /tmp/p22.patch
+          rm -rf .github/p22patch
+          git rm --ignore-unmatch .github/workflows/p22-apply.yml .github/p22-apply-go2.flag .github/p22-apply-go.flag .github/p22-apply-diag.flag .github/p22-apply-diag2.flag .github/p22-apply-diag3.flag .github/p22-apply.flag diag-p22.txt
           git config user.name "Aless-m28"
           git config user.email "aless-m28@users.noreply.github.com"
           git add -A
-          git commit -m "Phase 22 - Direction artistique minimaliste (code, tests, docs)"
+          git commit -m "Phase 22 - Direction artistique minimaliste (code, tests)"
           git push origin HEAD:main
