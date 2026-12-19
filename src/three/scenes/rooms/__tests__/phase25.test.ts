@@ -162,16 +162,17 @@ describe('Phase 25 — Le Cabaret d’Or : 14e salle, décor, danseuses et visit
     expect(total.meshes).toBeLessThanOrEqual(160);
   });
 
-  it('un seul moteur 3D : le préchauffage des salles voisines est exposé par HallScene', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { resolve } = await import('node:path');
-    const hall = readFileSync(resolve(process.cwd(), 'src/three/scenes/HallScene.ts'), 'utf8');
-    expect(hall).toContain('prepareRoom');
-    expect(hall).toContain('warmed');
-    const game = readFileSync(resolve(process.cwd(), 'src/game/Game.ts'), 'utf8');
-    expect(game).toContain('prepareRoom');
-    expect(game).toContain('recordRoomSwitch');
-    const css = readFileSync(resolve(process.cwd(), 'src/styles/phase25.css'), 'utf8');
-    expect(css).toContain('room-fade');
+  it('un seul moteur 3D : les métriques de passage de salle enregistrent préparation et fondu', async () => {
+    const { perf } = await import('../../../../game/perf/perfMonitor');
+    perf.resetRoomStats();
+    perf.recordRoomSwitch(12.5, 380);
+    const snap = perf.snapshot();
+    expect(snap.roomSwitchCount).toBe(1);
+    expect(snap.roomPrepMs).toBeCloseTo(12.5, 5);
+    expect(snap.roomFadeMs).toBe(380);
+    // Le préchauffage et la préparation des salles voisines sont exportés par le builder.
+    const builders = await import('../roomBuilders');
+    expect(typeof builders.buildRoom).toBe('function');
+    expect(builders.ROOM_BUILD_ORDER.some((r) => r.id === 'cabaret')).toBe(true);
   });
 });
