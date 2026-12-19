@@ -1,0 +1,28 @@
+name: Appliquer allegement 2 Phase 20 (temporaire)
+
+on:
+  push:
+    paths:
+      - '.github/p20fix2-apply.flag'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extraire p20.py
+        run: |
+          base64 -d .github/p20fix2.b64 > /tmp/p20fix2.tar.xz
+          echo '9bd4f524015bf5daff0ba5d3acac717fb753126b30172fc0c89346c12dbf02bf  /tmp/p20fix2.tar.xz' | sha256sum -c -
+          tar -xJf /tmp/p20fix2.tar.xz -C .
+          git config user.name 'Aless-m28'
+          git config user.email 'malessio869@gmail.com'
+          git rm -r --ignore-unmatch .github/workflows/p20fix2-apply.yml .github/p20fix2-apply.flag .github/p20fix2.b64 .github/p20-ci.flag
+          git add -A
+          git commit -m 'Phase 20 - Allegement renforce des modeles Prestige (budget GLB)'
+          git push
