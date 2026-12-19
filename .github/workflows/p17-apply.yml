@@ -1,0 +1,30 @@
+name: Appliquer Phase 17 (temporaire)
+
+on:
+  push:
+    paths:
+      - '.github/p17-apply.flag'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extraire les fichiers Phase 17
+        run: |
+          cat .github/p17-data/d*.txt | base64 -d > /tmp/p17.tar.xz
+          tar -xJf /tmp/p17.tar.xz -C .
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          git rm -r --ignore-unmatch .github/p17-data .github/p17-apply.flag .github/p17-apply.yml .github/p16-ci.flag
+          git add -A
+          git commit -m "Phase 17 - Modeles detailles et roulette"
+          echo "phase17-$(git rev-parse --short HEAD)" > .github/p17-ci.flag
+          git add .github/p17-ci.flag
+          git commit -m "Phase 17 - declenchement CI"
+          git push
