@@ -36,6 +36,7 @@ export const DICT: Record<Lang, Record<string, string>> = {
     'menu.settingsTitle': 'Réglages & aide', 'menu.settingsEyebrow': 'Royale Casino · Polish & PWA',
     'hud.demo': 'Démo', 'common.close': 'Fermer', 'common.back': 'Retour', 'common.next': 'Suivant', 'common.prev': 'Précédent',
     'common.finish': 'Terminer', 'common.skip': 'Passer', 'common.restart': 'Relancer', 'common.yes': 'Oui', 'common.no': 'Non',
+    'menu.p12': '🌌 Salles & nouveaux jeux', 'menu.p12season': '🎁 Saison 2',
   },
   en: {
     'menu.play': 'Play', 'menu.loading': 'Loading…', 'menu.map': 'Casino map', 'menu.challenges': 'Daily challenges',
@@ -52,6 +53,7 @@ export const DICT: Record<Lang, Record<string, string>> = {
     'menu.settingsTitle': 'Settings & help', 'menu.settingsEyebrow': 'Royale Casino · Polish & PWA',
     'hud.demo': 'Demo', 'common.close': 'Close', 'common.back': 'Back', 'common.next': 'Next', 'common.prev': 'Previous',
     'common.finish': 'Finish', 'common.skip': 'Skip', 'common.restart': 'Restart', 'common.yes': 'Yes', 'common.no': 'No',
+    'menu.p12': '🌌 Rooms & new games', 'menu.p12season': '🎁 Season 2',
   },
 };
 

@@ -312,6 +312,16 @@ Tout fonctionne en solo local (`royale-casino:v2:social` dans le navigateur) ; l
 - **Tests** : 14 tests front Phase bonus 11 (`src/polish/__tests__/polish.test.ts`) et 3 tests serveur (`server/test/polish.test.js`).
 - **Limites honnêtes** : le service worker ne s’enregistre qu’en build de production ; l’installation native dépend du navigateur ; la traduction FR/EN couvre le menu, les hubs récents et les nouveaux écrans, pas encore tous les libellés internes des 3D/tables historiques ; le mode démo affiche un solde séparé et exclut le joueur des classements, mais les tables continuent d’utiliser le portefeuille local existant ; le serveur n’est toujours pas hébergé.
 
+## Phase bonus 12 — Nouvelles salles et nouveaux jeux
+
+- **Salles thématiques** : `Salon Astral` (spatial : lumière `#8f7bff`, brume `#080a1e`, nappe 220/330/440/660 Hz, 3 tables) et `Taverne du Pirate` (lumière `#ffb25e`, brume `#1a0f08`, accordéon 147/175/220/262 Hz, 3 tables), définies dans `src/games/p12/games.ts` (`P12_ROOMS`, `P12_AMBIENCES`) avec budget de draw calls (≤ 70 et ≤ 80). 6 modèles GLB ajoutés dans `public/models/` (astral_holo_table, astral_pod, astral_lamp, pirate_table, pirate_barrel, pirate_cannon). Accès depuis le menu « 🌌 Salles & nouveaux jeux » (onglet Nouvelles salles, boutons de lancement de chaque table). Limite : ce sont des salles définies en données et jouables via le hub ; elles n'ont pas encore de coque 3D complète ni de raccord au plan/à la téléportation du hall.
+- **6 nouveaux jeux complets** (`src/games/p12/games.ts`, `src/games/p12/p12Store.ts`, hub `src/ui/p12/P12Hub.tsx`) : Roulette française (La Partage / En Prison), Blackjack Double Exposure, Baccarat Banque (commission 5 %), Guerre de cartes (avec bataille), Dé du Kraken (dé original : tentacule, kraken, tempête, trésor, Kraken royal ×12), machine à sous Cascade 243 (5×3, 243 façons, cascades). Mise, gains, historique, XP/succès/missions via `recordGame`, son de gain/perte, 3D via les modèles de salle.
+- **Mode démo corrigé pour les nouveaux jeux** : en mode démo, les mises des nouveaux jeux débitent le solde de démo et les gains le créditent (vérifié : `demo: true` dans le journal). Limite : les tables et machines historiques ne sont pas encore branchées sur le solde de démo.
+- **Saison 2 « Croisière Astrale »** : 6 paliers d'XP (300 RC, tapis Nébuleuse, émote Comète, 800 RC, effet Tempête du Kraken, titre Légende Astrale) réclamables dans l'onglet Saison 2. Limite : les cosmétiques sont enregistrés dans `royale-casino:v2:p12` et crédités, mais pas encore équipés dans les scènes 3D.
+- **Traductions** : les nouveaux écrans et les noms des nouveaux jeux sont FR/EN ; la traduction complète des libellés historiques des tables/slots 3D reste partielle.
+- **Serveur** : `server/src/p12.js` (roulette française, dé du Kraken, cascade, saison, `playP12Round` autoritaire) + 4 tests `server/test/p12.test.js`.
+- **Tests** : 11 tests front (`src/games/p12/__tests__/p12.test.ts`).
+
 ## Structure du projet
 
 ```

@@ -1,0 +1,25 @@
+/* Phase bonus 12 — Nouvelles salles & nouveaux jeux */
+.modal--p12 .p12-card { max-width: 1020px; width: min(96vw, 1020px); max-height: 92vh; overflow-y: auto; }
+.p12-tabs, .p12-games { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.p12-panel { min-height: 280px; color: #f2ead6; font-size: 0.95rem; line-height: 1.55; }
+.p12-panel h3 { color: #ffd77a; margin: 6px 0 6px; font-size: 1.15rem; }
+.p12-rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.p12-room { padding: 14px 16px; border-radius: 14px; border: 1px solid #d4a53a; background: rgba(255, 255, 255, 0.04); }
+.p12-room--astral { background: radial-gradient(circle at 20% 0%, rgba(143, 123, 255, 0.28), rgba(8, 10, 30, 0.85)); }
+.p12-room--taverne { background: radial-gradient(circle at 20% 0%, rgba(255, 178, 94, 0.26), rgba(26, 15, 8, 0.9)); }
+.p12-room__games { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.p12-meta { color: #cfc6b0; font-size: 0.82rem; }
+.p12-table { margin-top: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(212, 165, 58, 0.35); background: rgba(255, 255, 255, 0.04); }
+.p12-result { margin-top: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(212, 165, 58, 0.4); background: rgba(7, 7, 11, 0.6); }
+.p12-result.is-win { border-color: #68d391; background: rgba(40, 120, 70, 0.25); }
+.p12-log { margin: 10px 0 0 18px; padding: 0; font-size: 0.84rem; color: #cfc6b0; }
+.p12-season__bar { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin: 10px 0 6px; }
+.p12-season__bar span { display: block; height: 100%; background: linear-gradient(90deg, #8f7bff, #ffd77a); }
+.p12-rewards { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.p12-rewards li { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
+.p12-rewards li.is-ready { border-color: #ffd77a; background: rgba(212, 165, 58, 0.14); }
+.p12-rewards li.is-claimed { border-color: #68d391; color: #b9f5cf; }
+@media (max-width: 430px) {
+  .p12-tabs .bonus-tab, .p12-games .bonus-tab { flex: 1 1 44%; font-size: 0.8rem; }
+  .p12-room__games .btn { flex: 1 1 100%; }
+}

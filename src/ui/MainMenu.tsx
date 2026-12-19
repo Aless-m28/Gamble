@@ -9,6 +9,7 @@ import BonusHub from './bonus/BonusHub';
 import MetaHub from './meta/MetaHub';
 import SocialHub from './social/SocialHub';
 import PolishHub from './polish/PolishHub';
+import P12Hub from './p12/P12Hub';
 import { useMeta } from '../games/meta/metaStore';
 import ChallengesPanel from './arcade/ChallengesPanel';
 import { t } from '../polish/polish';
@@ -30,6 +31,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const [showMeta, setShowMeta] = useState(false);
   const [showSocial, setShowSocial] = useState(false);
   const [polishTab, setPolishTab] = useState<PolishTab | null>(null);
+  const [showP12, setShowP12] = useState(false);
   const showcase = useMeta((s) => s.showcase);
   const syncMeta = useMeta((s) => s.syncProgress);
   const passTier = useMeta((s) => s.pass.xp);
@@ -147,6 +149,12 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <button type="button" className="btn btn--ghost menu__social-btn" onClick={() => setShowSocial(true)}>
             {tr('menu.social')}
           </button>
+          <button type="button" className="btn btn--ghost" onClick={() => setShowP12(true)}>
+            {tr('menu.p12')}
+          </button>
+          <button type="button" className="btn btn--ghost" onClick={() => setShowP12(true)}>
+            {tr('menu.p12season')}
+          </button>
           <button type="button" className="btn btn--ghost" onClick={() => setPolishTab('tutorial')}>
             {tr('menu.tutorialBtn')}
           </button>
@@ -185,6 +193,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
       {showMeta && <MetaHub onClose={() => setShowMeta(false)} />}
 
       {showSocial && <SocialHub onClose={() => setShowSocial(false)} />}
+
+      {showP12 && <P12Hub onClose={() => setShowP12(false)} />}
 
       {polishTab && <PolishHub initialTab={polishTab} onClose={() => setPolishTab(null)} />}
 
