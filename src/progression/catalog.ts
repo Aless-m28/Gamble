@@ -5,17 +5,19 @@
  * Le serveur possède un miroir de ces définitions dans server/src/progression.js.
  */
 
-export type GameKey = 'roulette' | 'blackjack' | 'baccarat' | 'craps' | 'poker' | 'slots' | 'arcade' | 'challenge' | 'other';
+export type GameKey = 'roulette' | 'blackjack' | 'baccarat' | 'craps' | 'poker' | 'slots' | 'arcade' | 'challenge' | 'astral-cascade' | 'astral-bonus' | 'other';
 
 export const GAME_LABELS: Record<string, string> = {
   roulette: 'Roulette', blackjack: 'Blackjack', baccarat: 'Baccarat', craps: 'Craps', poker: 'Poker Texas Hold’em',
   slots: 'Machines à sous', wheel: 'Roue de la fortune', highcard: 'Carte haute', sicbo: 'Sic Bo', keno: 'Keno',
   lottery: 'Loterie', precision: 'Précision', challenge: 'Défi du jour', arcade: 'Arcade', other: 'Autres',
+  'astral-cascade': 'Cascade Astrale 243', 'astral-bonus': 'Tour de bonus Astral',
 };
 
 export function normalizeGame(raw: string): GameKey {
   if (raw === 'roulette' || raw === 'blackjack' || raw === 'baccarat' || raw === 'craps' || raw === 'poker' || raw === 'slots') return raw;
   if (raw === 'challenge') return 'challenge';
+  if (raw === 'astral-cascade' || raw === 'astral-bonus') return raw;
   if (raw === 'wheel' || raw === 'highcard' || raw === 'sicbo' || raw === 'keno' || raw === 'lottery' || raw === 'precision') return 'arcade';
   return 'other';
 }
@@ -79,6 +81,8 @@ export interface ShopItem {
   /** Valeur d'équipement (identifiant d'avatar, couleur, classe CSS, libellé…). */
   value: string;
   emoji?: string;
+  /** Objet exclusif de la Saison 2 : non achetable, obtenu en réclamant un palier. */
+  seasonOnly?: boolean;
 }
 
 export const SHOP_CATEGORIES: Array<{ id: ShopCategory; label: string; equippedKey?: keyof Equipped }> = [
@@ -125,12 +129,14 @@ export const FRAMES: Array<{ id: string; label: string; value: string }> = [
 export const EMOTE_PACKS: Array<{ id: string; label: string; value: string; emotes: string[] }> = [
   { id: 'emote-party', label: 'Émotes fête', value: 'party', emotes: ['🥳', '🎉', '🎊', '🍾', '🎁'] },
   { id: 'emote-royal', label: 'Émotes royales', value: 'royal', emotes: ['👑', '💎', '🏆', '♛', '✨'] },
+  { id: 'emote-comet', label: 'Émotes Comète', value: 'comet', emotes: ['☄️', '🌠', '✨', '🌌', '💫'] },
 ];
 
 export const VICTORY_ANIMATIONS: Array<{ id: string; label: string; value: string; description: string }> = [
   { id: 'victory-gold', label: 'Pluie d’or', value: 'gold', description: 'Une pluie de pièces dorées à chaque gain.' },
   { id: 'victory-royal', label: 'Éclat royal', value: 'royal', description: 'Un halo royal autour de la table.' },
   { id: 'victory-fireworks', label: 'Feux d’artifice', value: 'fireworks', description: 'Des feux d’artifice multicolores.' },
+  { id: 'effect-kraken', label: 'Tempête du Kraken', value: 'kraken', description: 'Éclairs et pluie tropicale autour de la table.' },
 ];
 
 export const TABLE_THEMES: Array<{ id: string; label: string; value: string; felt: string; description: string }> = [
@@ -138,6 +144,7 @@ export const TABLE_THEMES: Array<{ id: string; label: string; value: string; fel
   { id: 'table-bordeaux', label: 'Bordeaux royal', value: 'bordeaux', felt: '#4a1224', description: 'Un tapis bordeaux profond.' },
   { id: 'table-night', label: 'Bleu nuit', value: 'night', felt: '#10224a', description: 'Un tapis bleu nuit étoilé.' },
   { id: 'table-gold', label: 'Or et noir', value: 'gold', felt: '#2a2214', description: 'Un tapis noir et or.' },
+  { id: 'table-nebula', label: 'Tapis Nébuleuse', value: 'nebula', felt: '#241a5e', description: 'Un tapis nébuleux constellé d’étoiles.' },
 ];
 
 export const SHOP_ITEMS: ShopItem[] = [
@@ -173,15 +180,18 @@ export const SHOP_ITEMS: ShopItem[] = [
   // Émotes
   { id: 'emote-party', category: 'emote', name: 'Émotes fête', description: '5 émotes festives pour le chat.', price: 250, value: 'party', emoji: '🥳' },
   { id: 'emote-royal', category: 'emote', name: 'Émotes royales', description: '5 émotes royales pour le chat.', price: 400, value: 'royal', emoji: '👑' },
+  { id: 'emote-comet', category: 'emote', name: 'Émotes Comète', description: '5 émotes astrales, récompense de la Saison 2.', price: 0, value: 'comet', emoji: '☄️', seasonOnly: true },
   // Animations de victoire
   { id: 'victory-gold', category: 'victory', name: 'Pluie d’or', description: 'Une pluie de pièces à chaque gain.', price: 500, value: 'gold', emoji: '🪙' },
   { id: 'victory-royal', category: 'victory', name: 'Éclat royal', description: 'Un halo royal autour de la table.', price: 800, value: 'royal', emoji: '✨' },
   { id: 'victory-fireworks', category: 'victory', name: 'Feux d’artifice', description: 'Des feux d’artifice multicolores.', price: 1000, value: 'fireworks', emoji: '🎆' },
+  { id: 'effect-kraken', category: 'victory', name: 'Tempête du Kraken', description: 'Éclairs et pluie tropicale, récompense de la Saison 2.', price: 0, value: 'kraken', emoji: '🌩️', seasonOnly: true },
   // Tapis de table
   { id: 'table-classic', category: 'table', name: 'Vert classique', description: 'Le tapis vert d’origine.', price: 0, value: 'classic' },
   { id: 'table-bordeaux', category: 'table', name: 'Bordeaux royal', description: 'Un tapis bordeaux profond.', price: 450, value: 'bordeaux' },
   { id: 'table-night', category: 'table', name: 'Bleu nuit', description: 'Un tapis bleu nuit.', price: 450, value: 'night' },
   { id: 'table-gold', category: 'table', name: 'Or et noir', description: 'Un tapis noir et or.', price: 800, value: 'gold' },
+  { id: 'table-nebula', category: 'table', name: 'Tapis Nébuleuse', description: 'Un tapis constellé, récompense de la Saison 2.', price: 0, value: 'nebula', seasonOnly: true },
 ];
 
 export function shopItem(id: string): ShopItem | undefined {
@@ -196,8 +206,8 @@ export function shopItem(id: string): ShopItem | undefined {
   };
 }
 
-/** Objets gratuits possédés au départ. */
-export const STARTER_ITEMS = SHOP_ITEMS.filter((i) => i.price === 0).map((i) => i.id).concat(['emote-default']);
+/** Objets gratuits possédés au départ (hors récompenses exclusives de saison). */
+export const STARTER_ITEMS = SHOP_ITEMS.filter((i) => i.price === 0 && !i.seasonOnly).map((i) => i.id).concat(['emote-default']);
 
 export interface Equipped {
   avatar: string;
@@ -310,6 +320,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-shop-first', name: 'Client de la boutique', description: 'Acheter un objet cosmétique.', icon: '🛍️', xp: 40, progress: (c) => p(c.purchases, 1) },
   { id: 'ach-sng-win', name: 'Roi du tournoi', description: 'Remporter un Sit & Go.', icon: '🥇', xp: 120, reward: 300, progress: (c) => p(c.sngWins, 1) },
   { id: 'ach-collector', name: 'Collectionneur', description: 'Posséder 8 objets cosmétiques.', icon: '🎁', xp: 80, progress: (c) => p(c.owned, 8) },
+  { id: 'ach-astral-cascade-win', name: 'Pluie d’étoiles', description: 'Gagner un tour à Cascade Astrale 243.', icon: '🪐', xp: 60, reward: 120, progress: (c) => p(c.games['astral-cascade']?.wins ?? 0, 1) },
+  { id: 'ach-astral-cascade-5', name: 'Cascade cosmique', description: 'Jouer 5 tours à Cascade Astrale 243.', icon: '🌠', xp: 70, progress: (c) => p(c.games['astral-cascade']?.played ?? 0, 5) },
+  { id: 'ach-astral-wheel-3', name: 'Roue des astres', description: 'Jouer 3 tours au Tour de bonus Astral.', icon: '🎡', xp: 60, reward: 100, progress: (c) => p(c.games['astral-bonus']?.played ?? 0, 3) },
+  { id: 'ach-astral-regular', name: 'Habitué du Salon Astral', description: 'Jouer 10 tours à Cascade Astrale 243 ou au Tour de bonus Astral.', icon: '🌌', xp: 90, reward: 150, progress: (c) => p((c.games['astral-cascade']?.played ?? 0) + (c.games['astral-bonus']?.played ?? 0), 10) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {
@@ -317,7 +331,7 @@ export function achievementDef(id: string): AchievementDef | undefined {
 }
 
 // ------------------------------------------------------------------ MISSIONS
-export type MissionMetric = 'games' | 'wins' | 'netWin' | 'slotsSpins' | 'staked' | 'distinctGames' | 'playedDays';
+export type MissionMetric = 'games' | 'wins' | 'netWin' | 'slotsSpins' | 'astralPlays' | 'staked' | 'distinctGames' | 'playedDays';
 export interface MissionDef {
   id: string;
   kind: 'daily' | 'weekly';
@@ -336,6 +350,7 @@ export const DAILY_MISSIONS: MissionDef[] = [
   { id: 'd-net-200', kind: 'daily', name: 'Bénéfice net', description: 'Gagner 200 RC nets aujourd’hui.', metric: 'netWin', target: 200, reward: 200, xp: 40, icon: '💰' },
   { id: 'd-new-game', kind: 'daily', name: 'Nouveau jeu', description: 'Essayer 2 jeux différents aujourd’hui.', metric: 'distinctGames', target: 2, reward: 180, xp: 35, icon: '🧭' },
   { id: 'd-slots-10', kind: 'daily', name: 'Tours de rouleaux', description: 'Lancer 10 tours de machine à sous.', metric: 'slotsSpins', target: 10, reward: 120, xp: 25, icon: '🎰' },
+  { id: 'd-astral-3', kind: 'daily', name: 'Croisière astrale', description: 'Jouer 3 tours à Cascade Astrale 243 ou au Tour de bonus Astral.', metric: 'astralPlays', target: 3, reward: 180, xp: 35, icon: '🌌' },
 ];
 
 export const WEEKLY_MISSIONS: MissionDef[] = [

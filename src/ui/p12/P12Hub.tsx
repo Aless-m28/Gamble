@@ -8,6 +8,7 @@ import {
   P12_AMBIENCES, P12_GAME_NAMES, P12_ROOMS, SEASON2_NAME, SEASON2_REWARDS, type P12GameId,
 } from '../../games/p12/games';
 import { p12SeasonState, useP12 } from '../../games/p12/p12Store';
+import type { AstralGameId } from '../../game/store';
 
 type Tab = 'rooms' | 'games' | 'season';
 
@@ -20,10 +21,10 @@ const GAME_OPTIONS: Record<P12GameId, Array<[string, string, string]>> = {
   'cascade-243': [['main', 'Cascade 243 : 5 rouleaux, 3 rangées, 243 façons', 'Cascade 243: 5 reels, 3 rows, 243 ways']],
 };
 
-interface P12HubProps { onClose: () => void; initialTab?: Tab; initialGame?: P12GameId }
+interface P12HubProps { onClose: () => void; initialTab?: Tab; initialGame?: P12GameId; onOpenAstral?: (game: AstralGameId) => void }
 
-/** Hub « Nouvelles salles & jeux » : Salon Astral, Taverne du Pirate, 5 nouveaux jeux + Cascade 243, Saison 2. */
-export default function P12Hub({ onClose, initialTab = 'rooms', initialGame }: P12HubProps) {
+/** Hub « Salles & nouveaux jeux » : Salon Astral, Taverne du Pirate, jeux p12, Cascade Astrale 243, Tour de bonus Astral (Phase 14) et Saison 2. */
+export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onOpenAstral }: P12HubProps) {
   const lang = usePolish((s) => s.lang);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
@@ -91,6 +92,15 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame }: P
                         <button key={m.id} type="button" className="btn btn--gold btn--small" onClick={() => { audio.click(); setGame(m.id); setOption(GAME_OPTIONS[m.id][0]![0]); setLast(null); setTab('games'); }}>{m.name[lang]}</button>
                       ))}
                     </div>
+                    {room.id === 'astral' && onOpenAstral && (
+                      <div className="p12-room__games">
+                        <button type="button" className="btn btn--ghost btn--small" onClick={() => { audio.click(); onOpenAstral('astral-cascade'); }}>{L(lang, '🪐 Cascade Astrale 243 (machine 3D)', '🪐 Astral Cascade 243 (3D machine)')}</button>
+                        <button type="button" className="btn btn--ghost btn--small" onClick={() => { audio.click(); onOpenAstral('astral-bonus'); }}>{L(lang, '🎡 Tour de bonus Astral (roue 3D)', '🎡 Astral Bonus Wheel (3D wheel)')}</button>
+                      </div>
+                    )}
+                    {room.id === 'astral' && (
+                      <p className="polish-hint">{L(lang, 'Phase 14 : la machine Cascade Astrale 243 (GLB astral_cascade_slot) et la roue Tour de bonus Astral (GLB astral_bonus_wheel) sont cliquables dans la salle 3D.', 'Phase 14: the Astral Cascade 243 machine (astral_cascade_slot GLB) and the Astral Bonus Wheel (astral_bonus_wheel GLB) are clickable in the 3D room.')}</p>
+                    )}
                     <p className="p12-meta">{L(lang, 'Modèles GLB', 'GLB models')} : {room.models.join(', ')} · {L(lang, 'budget draw calls', 'draw-call budget')} ≤ {room.drawCallsBudget}</p>
                   </article>
                 );
@@ -105,6 +115,16 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame }: P
                   <button key={g} type="button" role="tab" aria-selected={game === g} className={`bonus-tab${game === g ? ' is-active' : ''}`} onClick={() => { audio.click(); setGame(g); setOption(GAME_OPTIONS[g][0]![0]); setLast(null); }}>{P12_GAME_NAMES[g][lang]}</button>
                 ))}
               </div>
+              {onOpenAstral && (
+                <div className="p12-table">
+                  <h3>{L(lang, 'Phase 14 · Jeux astraux dédiés', 'Phase 14 · Dedicated astral games')}</h3>
+                  <p className="polish-hint">{L(lang, 'Deux jeux complets avec leur propre interface, ouverts depuis la machine ou la roue 3D du Salon Astral. Gains crédités dans le portefeuille unifié, journal et historique dédiés.', 'Two full games with their own interface, opened from the 3D machine or wheel in the Astral Lounge. Winnings credited to the unified wallet, dedicated log and history.')}</p>
+                  <div className="p12-room__games">
+                    <button type="button" className="btn btn--gold btn--small" onClick={() => { audio.click(); onOpenAstral('astral-cascade'); }}>{L(lang, '🪐 Cascade Astrale 243 — 243 façons, multi croissant ×1 → ×8', '🪐 Astral Cascade 243 — 243 ways, rising multiplier ×1 → ×8')}</button>
+                    <button type="button" className="btn btn--gold btn--small" onClick={() => { audio.click(); onOpenAstral('astral-bonus'); }}>{L(lang, '🎡 Tour de bonus Astral — 3 mises, roue de 12 secteurs', '🎡 Astral Bonus Wheel — 3 stakes, 12-sector wheel')}</button>
+                  </div>
+                </div>
+              )}
               <div className="p12-table">
                 <h3>{P12_GAME_NAMES[game][lang]}</h3>
                 <div className="polish-row">
@@ -146,6 +166,7 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame }: P
             <section aria-label={L(lang, 'Saison 2 et event de fin d’année', 'Season 2 and year-end event')}>
               <h3>{SEASON2_NAME[lang]}</h3>
               <p>{L(lang, 'Event de fin d’année : gagnez de l’XP dans toutes les salles (y compris le Salon Astral et la Taverne du Pirate) pour monter les paliers et débloquer des cosmétiques exclusifs : tapis Nébuleuse, émote Comète, effet Tempête du Kraken et titre Légende Astrale.', 'Year-end event: earn XP in every room (including the Astral Lounge and the Pirate Tavern) to climb tiers and unlock exclusive cosmetics: Nebula felt, Comet emote, Kraken Storm effect and Astral Legend title.')}</p>
+              <p className="polish-hint">{L(lang, 'Phase 14 : le tapis Nébuleuse, l’émote Comète et l’effet Tempête du Kraken sont ajoutés à votre inventaire et équipés au moment de la réclamation : ils apparaissent en 3D dans le Salon Astral et la Taverne du Pirate. Vous pouvez les rééquiper depuis la boutique.', 'Phase 14: the Nebula felt, Comet emote and Kraken Storm effect are added to your inventory and equipped when claimed: they show up in 3D in the Astral Lounge and Pirate Tavern. You can re-equip them from the shop.')}</p>
               <div className="p12-season__bar" aria-hidden="true"><span style={{ width: `${Math.round(season.progress.ratio * 100)}%` }} /></div>
               <p className="p12-meta">{L(lang, 'Palier', 'Tier')} {season.progress.tier} / {SEASON2_REWARDS.length} · {xp} XP{season.progress.nextXp ? ` · ${L(lang, 'prochain palier', 'next tier')} ${season.progress.nextXp} XP` : ''}</p>
               <ul className="p12-rewards">

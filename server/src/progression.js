@@ -60,10 +60,15 @@ export const SHOP_ITEMS = [
   ['emote-party', 'emote', 'party', 250], ['emote-royal', 'emote', 'royal', 400],
   ['victory-gold', 'victory', 'gold', 500], ['victory-royal', 'victory', 'royal', 800], ['victory-fireworks', 'victory', 'fireworks', 1000],
   ['table-classic', 'table', 'classic', 0], ['table-bordeaux', 'table', 'bordeaux', 450], ['table-night', 'table', 'night', 450], ['table-gold', 'table', 'gold', 800],
-].map(([id, category, value, price]) => ({ id, category, value, price }));
+].map(([id, category, value, price]) => ({ id, category, value, price })).concat([
+  // Phase 14 : cosmétiques exclusifs de la Saison 2 (obtenus par palier, non achetables).
+  { id: 'emote-comet', category: 'emote', value: 'comet', price: 0, seasonOnly: true },
+  { id: 'effect-kraken', category: 'victory', value: 'kraken', price: 0, seasonOnly: true },
+  { id: 'table-nebula', category: 'table', value: 'nebula', price: 0, seasonOnly: true },
+]);
 
 export const CATEGORY_SLOT = { avatar: 'avatar', color: 'color', frame: 'frame', title: 'title', emote: 'emote', victory: 'victory', table: 'table' };
-export const STARTER_ITEMS = [...SHOP_ITEMS.filter((i) => i.price === 0).map((i) => i.id), 'emote-default'];
+export const STARTER_ITEMS = [...SHOP_ITEMS.filter((i) => i.price === 0 && !i.seasonOnly).map((i) => i.id), 'emote-default'];
 export const TITLES = [
   { id: 'title-new', label: 'Nouveau venu' }, { id: 'title-regular', label: 'Habitué du hall' }, { id: 'title-roulette', label: 'Roi de la Roulette' },
   { id: 'title-blackjack', label: 'As du Blackjack' }, { id: 'title-poker', label: 'Requin du Poker' }, { id: 'title-slots', label: 'Chasseur de Jackpot' },
@@ -109,6 +114,10 @@ const ACH_RAW = [
   ['ach-daily-7', 'Fidèle', '📅', 100, 300, 'dailyStreak', 7], ['ach-missions-10', 'Chasseur de missions', '📜', 80, 0, 'missionsClaimed', 10],
   ['ach-shop-first', 'Client de la boutique', '🛍️', 40, 0, 'purchases', 1], ['ach-sng-win', 'Roi du tournoi', '🥇', 120, 300, 'sngWins', 1],
   ['ach-collector', 'Collectionneur', '🎁', 80, 0, 'owned', 8],
+  ['ach-astral-cascade-win', 'Pluie d’étoiles', '🪐', 60, 120, 'gameWins', 1, 'astral-cascade'],
+  ['ach-astral-cascade-5', 'Cascade cosmique', '🌠', 70, 0, 'gamePlayed', 5, 'astral-cascade'],
+  ['ach-astral-wheel-3', 'Roue des astres', '🎡', 60, 100, 'gamePlayed', 3, 'astral-bonus'],
+  ['ach-astral-regular', 'Habitué du Salon Astral', '🌌', 90, 150, 'astralPlays', 10],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
@@ -118,6 +127,7 @@ export const DAILY_MISSIONS = [
   { id: 'd-net-200', kind: 'daily', name: 'Bénéfice net', metric: 'netWin', target: 200, reward: 200, xp: 40 },
   { id: 'd-new-game', kind: 'daily', name: 'Nouveau jeu', metric: 'distinctGames', target: 2, reward: 180, xp: 35 },
   { id: 'd-slots-10', kind: 'daily', name: 'Tours de rouleaux', metric: 'slotsSpins', target: 10, reward: 120, xp: 25 },
+  { id: 'd-astral-3', kind: 'daily', name: 'Croisière astrale', metric: 'astralPlays', target: 3, reward: 180, xp: 35 },
 ];
 export const WEEKLY_MISSIONS = [
   { id: 'w-games-25', kind: 'weekly', name: 'Marathon hebdo', metric: 'games', target: 25, reward: 800, xp: 150 },
@@ -198,6 +208,7 @@ function metricValue(prog, ach, user, now) {
     case 'level': return level;
     case 'gameWins': return s.games[ach.game]?.wins ?? 0;
     case 'gamePlayed': return s.games[ach.game]?.played ?? 0;
+    case 'astralPlays': return (s.games['astral-cascade']?.played ?? 0) + (s.games['astral-bonus']?.played ?? 0);
     case 'gamesSeen': return prog.gamesSeen.length;
     case 'maxBet': return s.maxBet;
     case 'balance': return user.balance;
@@ -266,6 +277,7 @@ export function recordGame(user, input, now = Date.now()) {
     if (netWin > 0) bump(map, 'netWin', netWin);
     bump(map, 'staked', bet);
     if (game === 'slots') bump(map, 'slotsSpins', 1);
+    if (game === 'astral-cascade' || game === 'astral-bonus') bump(map, 'astralPlays', 1);
   }
   if (!prog.counters.dailyGames.includes(game)) prog.counters.dailyGames.push(game);
   const today = dayKey(now);
@@ -331,6 +343,7 @@ export function buyItem(user, itemId, now = Date.now()) {
   const item = shopItem(itemId);
   if (!item) return { ok: false, error: 'Objet introuvable.' };
   if (item.category === 'title' && titleDef(item.value)?.unlock) return { ok: false, error: 'Ce titre se débloque par niveau ou succès.' };
+  if (item.seasonOnly) return { ok: false, error: 'Objet exclusif à la Saison 2 (récompense de palier).' };
   if (ownsItem(prog, itemId)) return { ok: false, error: 'Objet déjà possédé.' };
   if (user.balance < item.price) return { ok: false, error: 'Solde insuffisant.' };
   user.balance = Math.round((user.balance - item.price) * 100) / 100;
@@ -396,7 +409,7 @@ export function mirrorCosmetics(user, payload = {}, now = Date.now()) {
       next.avatar = e.avatar;
       user.avatar = e.avatar;
     }
-    if (typeof e.victory === 'string' && (e.victory === '' || mirrorInv.includes(`victory-${e.victory}`))) next.victory = e.victory;
+    if (typeof e.victory === 'string' && (e.victory === '' || mirrorInv.includes(`victory-${e.victory}`) || mirrorInv.includes(`effect-${e.victory}`))) next.victory = e.victory;
     if (typeof e.table === 'string' && (e.table === 'classic' || e.table === 'table-classic' || mirrorInv.includes(`table-${e.table}`))) next.table = e.table === 'table-classic' ? 'classic' : e.table;
     prog.equipped = next;
   }

@@ -59,7 +59,7 @@ function Meta3DStage({ felt, effect, emote, name }: { felt: string; effect: stri
     head.position.set(0, 1.72, 0); scene.add(head);
     // Effet lié au joueur (halo coloré / tempête)
     if (effect !== 'none') {
-      const color = effect === 'tempest' ? 0x9fd0ff : effect === 'royal' ? 0xffd45e : 0xe7b64a;
+      const color = effect === 'kraken' ? 0x4fc3ff : effect === 'tempest' ? 0x9fd0ff : effect === 'royal' ? 0xffd45e : 0xe7b64a;
       const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.045, 10, 40), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.9 }));
       halo.rotation.x = Math.PI / 2; halo.position.y = 0.25; scene.add(halo);
       for (let i = 0; i < 9; i++) {
@@ -397,15 +397,16 @@ export default function SocialHub({ onClose }: { onClose: () => void }) {
           {tab === 'stage' && (
             <div className="social-stagewrap">
               <h4>Objets méta visibles en 3D (scène Three.js réelle)</h4>
-              <p className="meta-small">Le tapis équipé colore la feutrine des tables 3D (salles Blackjack, Poker, Roulette et table de démonstration). L’émote s’affiche en bulle au-dessus du personnage et l’effet (or, royal, tempête) entoure le joueur.</p>
+              <p className="meta-small">Le tapis équipé colore la feutrine des tables 3D (salles Blackjack, Poker, Roulette et table de démonstration). L’émote s’affiche en bulle au-dessus du personnage et l’effet (or, royal, tempête, Tempête du Kraken) entoure le joueur. En Phase 14, le tapis Nébuleuse, l’émote Comète (☄️) et l’effet Tempête du Kraken s’affichent aussi dans les salles Salon Astral et Taverne du Pirate quand ils sont équipés.</p>
               <Meta3DStage key={stageTick} felt={stageFelt} effect={stageEffect} emote={stageEmote} name={profile.name} />
               <div className="social-row">
                 <label>Tapis <select value={stageFelt} onChange={(e) => setStageFelt(e.target.value)} aria-label="Tapis 3D">
                   <option value="#0f5a38">Vert classique</option><option value="#4a1224">Bordeaux royal</option><option value="#10224a">Bleu nuit</option><option value="#2a2214">Or et noir</option>
                   <option value="#0d3a66">Tapis Océan</option><option value="#7a2c4a">Tapis Crépuscule</option><option value="#1e1a52">Tapis Galaxie</option><option value="#0f6a4a">Tapis Émeraude</option>
+                  <option value="#241a5e">Tapis Nébuleuse (Saison 2)</option>
                 </select></label>
-                <label>Émote <select value={stageEmote} onChange={(e) => setStageEmote(e.target.value)} aria-label="Émote 3D">{['😀', '😂', '😮', '😎', '🤑', '👏', '🔥', '🍀'].map((e) => <option key={e} value={e}>{e}</option>)}</select></label>
-                <label>Effet <select value={stageEffect} onChange={(e) => setStageEffect(e.target.value)} aria-label="Effet 3D"><option value="none">Aucun</option><option value="gold">Pluie d’or</option><option value="royal">Éclat royal</option><option value="tempest">Tempête</option></select></label>
+                <label>Émote <select value={stageEmote} onChange={(e) => setStageEmote(e.target.value)} aria-label="Émote 3D">{['😀', '😂', '😮', '😎', '🤑', '👏', '🔥', '🍀', '☄️'].map((e) => <option key={e} value={e}>{e}</option>)}</select></label>
+                <label>Effet <select value={stageEffect} onChange={(e) => setStageEffect(e.target.value)} aria-label="Effet 3D"><option value="none">Aucun</option><option value="gold">Pluie d’or</option><option value="royal">Éclat royal</option><option value="tempest">Tempête</option><option value="kraken">Tempête du Kraken (Saison 2)</option></select></label>
                 <button type="button" className="btn btn--gold btn--sm" onClick={() => { s.react(stageEmote); setStageTick((t) => t + 1); }}>Tester en 3D</button>
               </div>
               <p className="meta-small">Équipement actuel : tapis « {showcase.table} », titre « {showcase.title} ». Les objets achetés dans Saison & Pass s’équipent depuis la vitrine ; la feutrine 3D lit le tapis équipé au chargement des salles.</p>

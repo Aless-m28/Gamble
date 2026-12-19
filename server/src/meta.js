@@ -11,7 +11,7 @@ export const PASS_XP_PER_TIER = 150;
 export const PASS_MAX_XP = PASS_TIERS * PASS_XP_PER_TIER;
 export const PASS_PREMIUM_PRICE = 1500;
 export const JACKPOT_HOURS_BONUS = 80;
-export const ALBUM_OWNED_CAP = 24;
+export const ALBUM_OWNED_CAP = 26;
 export const CRAFT_COST = 40;
 export const SEASON_DISCOUNT_PCT = 20;
 
@@ -35,10 +35,12 @@ export const PASS_ONLY_ITEMS = ['coin-prism', 'banner-galaxy', 'back-cosmos', 'f
 export const FREE_ITEMS = ['coin-gold', 'back-classic'];
 
 export const ALBUM_COMMON = ['card-ace-spades', 'card-ace-hearts', 'card-ace-diamonds', 'card-ace-clubs', 'card-dice', 'card-chip', 'card-cherry', 'card-bell', 'card-fox', 'card-clover'];
-export const ALBUM_RARE = ['card-seven', 'card-crown', 'card-diamond', 'card-phoenix', 'card-sphinx', 'card-wheel', 'card-pirate'];
-const ALBUM_EPIC = ['card-dragon', 'card-galaxy', 'card-bingo', 'card-tiger', 'card-mermaid'];
+export const ALBUM_RARE = ['card-seven', 'card-crown', 'card-diamond', 'card-phoenix', 'card-sphinx', 'card-wheel', 'card-pirate', 'card-kraken-coin'];
+const ALBUM_EPIC = ['card-dragon', 'card-galaxy', 'card-bingo', 'card-tiger', 'card-mermaid', 'card-nebula-comet'];
 const ALBUM_LEGENDARY = ['card-joker', 'card-royal-flush'];
 export const ALBUM_CARDS = [...ALBUM_COMMON, ...ALBUM_RARE, ...ALBUM_EPIC, ...ALBUM_LEGENDARY];
+export const ALBUM_RARE_IDS = ALBUM_RARE;
+export const ALBUM_EPIC_IDS = ALBUM_EPIC;
 export const ALBUM_TOTAL = ALBUM_CARDS.length;
 const ALBUM_WEIGHTS = { common: 60, rare: 25, epic: 12, legendary: 3 };
 const DUPE_FRAGMENTS = { common: 5, rare: 10, epic: 20, legendary: 40 };

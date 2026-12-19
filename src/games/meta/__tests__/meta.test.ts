@@ -272,9 +272,11 @@ describe('boutique étendue', () => {
 });
 
 describe('album de cartes', () => {
-  it('24 cartes réparties en 4 raretés avec poids et doublons', () => {
-    expect(ALBUM_TOTAL).toBe(24);
-    expect(new Set(ALBUM_CARDS.map((c) => c.id)).size).toBe(24);
+  it('26 cartes réparties en 4 raretés avec poids et doublons', () => {
+    expect(ALBUM_TOTAL).toBe(26);
+    expect(new Set(ALBUM_CARDS.map((c) => c.id)).size).toBe(26);
+    expect(ALBUM_CARDS.find((c) => c.id === 'card-kraken-coin')?.rarity).toBe('rare');
+    expect(ALBUM_CARDS.find((c) => c.id === 'card-nebula-comet')?.rarity).toBe('epic');
     for (const r of Object.keys(RARITIES) as Array<keyof typeof RARITIES>) {
       expect(ALBUM_CARDS.filter((c) => c.rarity === r).length).toBeGreaterThan(0);
     }

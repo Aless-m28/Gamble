@@ -269,6 +269,11 @@ export class Game {
       this.inputManager.exitPointerLock();
       return;
     }
+    if (target.astralGame) {
+      useGameStore.getState().openAstral(target.astralGame);
+      this.inputManager.exitPointerLock();
+      return;
+    }
     if (target.game && target.gameId) {
       useTableStore.getState().enterTable(target.gameId);
       this.inputManager.exitPointerLock();
@@ -502,6 +507,7 @@ export class Game {
       s.panel === null &&
       s.phase4 === null &&
       s.p12 === null &&
+      s.astral === null &&
       this.slotMachineId === null &&
       this.activeTableId === null;
     if (enabled === this.active) return;
@@ -517,6 +523,10 @@ export class Game {
     const store = useGameStore.getState();
     if (store.phase4) {
       this.closePhase4();
+      return;
+    }
+    if (store.astral) {
+      this.closeAstral();
       return;
     }
     if (store.p12) {
@@ -567,6 +577,12 @@ export class Game {
   /** Ferme la table Phase 13 (hub p12) et rend la main au joueur. */
   closeP12(): void {
     useGameStore.getState().closeP12();
+    if (!isCoarsePointer()) this.inputManager.requestPointerLock();
+  }
+
+  /** Ferme le jeu du Salon Astral (Phase 14) et rend la main au joueur. */
+  closeAstral(): void {
+    useGameStore.getState().closeAstral();
     if (!isCoarsePointer()) this.inputManager.requestPointerLock();
   }
 

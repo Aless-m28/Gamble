@@ -313,6 +313,7 @@ export function applyGame(profileIn: ProfileData, input: GameInput, now: number 
     if (netWin > 0) bump(map, 'netWin', netWin);
     bump(map, 'staked', bet);
     if (game === 'slots') bump(map, 'slotsSpins', 1);
+    if (game === 'astral-cascade' || game === 'astral-bonus') bump(map, 'astralPlays', 1);
   }
   if (!counters.dailyGames.includes(game)) counters.dailyGames.push(game);
   const today = dayKey(now);
@@ -421,6 +422,7 @@ export function buyItem(profile: ProfileData, itemId: string, balance: number): 
   const item = shopItem(itemId);
   if (!item) return { ok: false, error: 'Objet introuvable.', profile, price: 0 };
   if (item.category === 'title' && TITLES.find((t) => t.id === item.value)?.unlock) return { ok: false, error: 'Ce titre se débloque par niveau ou succès.', profile, price: 0 };
+  if (item.seasonOnly) return { ok: false, error: 'Objet exclusif à la Saison 2 (récompense de palier).', profile, price: 0 };
   if (ownsItem(profile, itemId)) return { ok: false, error: 'Objet déjà possédé.', profile, price: 0 };
   if (balance < item.price) return { ok: false, error: 'Solde insuffisant.', profile, price: item.price };
   const next: ProfileData = { ...profile, inventory: [...profile.inventory, itemId], stats: { ...profile.stats, purchases: profile.stats.purchases + 1 } };

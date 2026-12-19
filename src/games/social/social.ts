@@ -298,8 +298,9 @@ export interface Table3DLook { felt: string; effect: string; emote: string; name
 const TABLE_FELT_3D: Record<string, string> = {
   'table-classic': '#0f5a38', 'table-bordeaux': '#4a1224', 'table-night': '#10224a', 'table-gold': '#2a2214',
   'table-ocean': '#0d3a66', 'table-sunset': '#7a2c4a', 'table-galaxy': '#1e1a52', 'table-emerald': '#0f6a4a',
+  'table-nebula': '#241a5e',
 };
-export const EMOTE_BUBBLE_EMOJI = ['😀', '😂', '😮', '😎', '🤑', '👏', '🔥', '🍀'];
+export const EMOTE_BUBBLE_EMOJI = ['😀', '😂', '😮', '😎', '🤑', '👏', '🔥', '🍀', '☄️'];
 export function tableFelt3D(equippedTable: string): string {
   return TABLE_FELT_3D[equippedTable] ?? TABLE_FELT_3D[`table-${equippedTable}`] ?? TABLE_FELT_3D['table-classic']!;
 }
@@ -309,7 +310,7 @@ export function tableFelt3D(equippedTable: string): string {
  * démonstration 3D et par les tables Three (feutrine).
  */
 export function meta3DLook(input: { table?: string; effect?: string; emote?: string; name?: string }): Table3DLook {
-  const effect = input.effect === 'victory-tempest' || input.effect === 'tempest' ? 'tempest' : input.effect === 'victory-royal' || input.effect === 'royal' ? 'royal' : input.effect === 'victory-gold' || input.effect === 'gold' ? 'gold' : 'none';
+  const effect = input.effect === 'effect-kraken' || input.effect === 'kraken' ? 'kraken' : input.effect === 'victory-tempest' || input.effect === 'tempest' ? 'tempest' : input.effect === 'victory-royal' || input.effect === 'royal' ? 'royal' : input.effect === 'victory-gold' || input.effect === 'gold' ? 'gold' : 'none';
   return {
     felt: tableFelt3D(input.table ?? 'table-classic'),
     effect,
