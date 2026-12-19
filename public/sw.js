@@ -1,5 +1,5 @@
 /* Royale Casino — service worker (Phase bonus 11) : app shell, GLB et assets hors ligne. */
-const VERSION = 'royale-casino-v11-1';
+const VERSION = 'royale-casino-v11-2';
 const SHELL_CACHE = VERSION + '-shell';
 const ASSET_CACHE = VERSION + '-assets';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './favicon.svg', './icons/icon-192.png', './icons/icon-512.png'];
@@ -15,7 +15,7 @@ self.addEventListener('install', (event) => {
     const all = [...MODELS, ...DRACO];
     for (let i = 0; i < all.length; i += 6) {
       await Promise.all(all.slice(i, i + 6).map(async (name) => {
-        const url = MODELS.includes(name) ? './models/' + name : './draco/' + name;
+        const url = name; // chemins déjà préfixés ./models/... ou ./draco/...
         try { const res = await fetch(url, { cache: 'reload' }); if (res.ok) await assets.put(url, res); } catch { /* hors ligne pendant l'installation */ }
       }));
     }
