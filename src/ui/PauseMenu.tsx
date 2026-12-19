@@ -111,7 +111,7 @@ export default function PauseMenu() {
           >
             Plan du casino · voyage rapide
           </button>
-          <p className="pause-hint">Le plan permet de se rendre directement dans n’importe laquelle des 10 salles.</p>
+          <p className="pause-hint">Le plan permet de se rendre directement dans n’importe laquelle des 12 salles.</p>
         </section>
 
         <section className="pause-section">
