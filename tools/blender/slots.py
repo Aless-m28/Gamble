@@ -29,6 +29,10 @@ THEMES = [
     ("neon-nights", "#e0248a", "#ff4dd2", "#0c0a18", "#100c20", "#ff5ad9", "neon"),
     ("pirate-gold", "#c8102e", "#ff3a44", "#0a101c", "#0b1220", "#ffd45e", "pirate"),
     ("royal-diamonds", "#3aa8e0", "#8fe6ff", "#0a1220", "#0b1424", "#9fdcff", "diamond"),
+    # Phase bonus 8 : trois machines exclusives (mêmes gabarits, thèmes distincts).
+    ("las-vegas-retro", "#e0248a", "#ff4dd2", "#160a12", "#1c0d18", "#ff6ad9", "neon"),
+    ("wild-west", "#c96a1a", "#ffb45e", "#1a0f08", "#1f120a", "#ffc27a", "fortune"),
+    ("atlantis", "#1a8ab0", "#6ae6ff", "#06121e", "#081826", "#7aeaff", "diamond"),
 ]
 
 

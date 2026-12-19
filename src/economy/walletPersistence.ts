@@ -43,7 +43,11 @@ export interface TableHistoryEntry {
     | 'keno'
     | 'lottery'
     | 'precision'
-    | 'challenge';
+    | 'challenge'
+    | 'videopoker'
+    | 'bingo'
+    | 'tournament'
+    | 'chest';
   tableId: string;
   tableName: string;
   /** Résumé court du tour (numéro sorti, main du joueur, résultat…). */

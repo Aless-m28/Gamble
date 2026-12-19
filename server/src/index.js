@@ -12,6 +12,7 @@ import { Manager, ROOMS } from './manager.js';
 import { ChatLimiter, filterText, filterQuick, QUICK_MESSAGES, EMOTES } from './chat.js';
 import { TABLE_GAMES } from './table.js';
 import { BOT_PROFILES } from './bots.js';
+import { TOURNAMENT_ENTRY_FEE, dayKey, playBingo, playTournament, spinDailyWheel } from './bonus.js';
 import {
   ensureProg, publicProg, recordGame, claimDaily, claimMission, claimSafety, buyItem, equipItem,
   claimOffline, mirrorCosmetics, leaderboard, missionDef,
@@ -440,6 +441,66 @@ export function createCasinoServer(options = {}) {
       const state = manager.slotsState();
       if (typeof ack === 'function') ack({ ok: true, ...state });
       else socket.emit('slots:state', state);
+    });
+
+    // ---- Phase bonus 8 : bingo, tournoi de machines, roue quotidienne (autoritaire)
+    socket.on('bingo:play', (payload = {}, ack) => {
+      const fail = (error) => {
+        if (typeof ack === 'function') ack({ ok: false, error });
+      };
+      if (!requireAuth()) return fail('Authentifiez-vous pour jouer en ligne.');
+      const now = nowMs();
+      if (!allowAction(socket.id, now)) return fail('Trop vite !');
+      const bet = payload?.bet;
+      const res = playBingo(bet, manager.rng);
+      if (!res.ok) return fail(res.error);
+      if (manager.bank.get(playerId) < bet) return fail('Solde insuffisant.');
+      manager.bank.add(playerId, res.win - bet);
+      const balance = manager.bank.get(playerId);
+      if (typeof ack === 'function') ack({ ok: true, ticket: res.ticket, drawn: res.drawn, result: res.result, multiplier: res.multiplier, win: res.win, balance });
+      emitProfile(playerId);
+    });
+
+    socket.on('tournament:enter', (payload = {}, ack) => {
+      const fail = (error) => {
+        if (typeof ack === 'function') ack({ ok: false, error });
+      };
+      if (!requireAuth()) return fail('Authentifiez-vous pour jouer en ligne.');
+      const now = nowMs();
+      if (!allowAction(socket.id, now)) return fail('Trop vite !');
+      if (manager.bank.get(playerId) < TOURNAMENT_ENTRY_FEE) return fail('Solde insuffisant pour l’inscription au tournoi.');
+      const user = manager.store.getUser(playerId);
+      const res = playTournament({ slotId: payload?.slotId, playerName: payload?.playerName || user?.pseudo || 'Joueur', rng: manager.rng });
+      if (!res.ok) return fail(res.error);
+      manager.bank.add(playerId, res.outcome.reward - TOURNAMENT_ENTRY_FEE);
+      const balance = manager.bank.get(playerId);
+      if (typeof manager.onResult === 'function') {
+        try {
+          manager.onResult(playerId, { game: 'slots', label: 'tournoi', bet: TOURNAMENT_ENTRY_FEE, win: res.outcome.reward, jackpot: false, detail: `Tournoi — rang ${res.outcome.rank}`, online: true });
+        } catch (err) {
+          console.error('onResult', err);
+        }
+      }
+      if (typeof ack === 'function') ack({ ok: true, score: res.score, spins: res.spins, outcome: res.outcome, balance });
+      emitProfile(playerId);
+    });
+
+    const wheelDays = new Map();
+    socket.on('bonus:wheel', (_payload = {}, ack) => {
+      const fail = (error) => {
+        if (typeof ack === 'function') ack({ ok: false, error });
+      };
+      if (!requireAuth()) return fail('Authentifiez-vous pour jouer en ligne.');
+      const now = nowMs();
+      if (!allowAction(socket.id, now)) return fail('Trop vite !');
+      const today = dayKey(now);
+      if (wheelDays.get(playerId) === today) return fail('La roue est déjà tournée aujourd’hui. Revenez demain !');
+      const res = spinDailyWheel(manager.rng);
+      wheelDays.set(playerId, today);
+      if (res.prize.kind === 'rc') manager.bank.add(playerId, res.prize.amount);
+      const balance = manager.bank.get(playerId);
+      if (typeof ack === 'function') ack({ ok: true, index: res.index, prize: res.prize, balance, day: today });
+      emitProfile(playerId);
     });
 
     // ---- Progression, récompenses, boutique, classements (Phase 6)

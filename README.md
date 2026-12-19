@@ -238,6 +238,29 @@ Mesures relevées dans le navigateur (build de développement, `window.__royale.
 
 CORS : le serveur autorise les origines de `ALLOWED_ORIGINS` et les requêtes sans origine (santé, tests). Avec `https://aless-m28.github.io`, le site GitHub Pages est autorisé ; Socket.IO passe par WebSocket sur la même origine autorisée.
 
+## Phase bonus 8 — Nouveaux jeux et tables
+
+Sept activités supplémentaires, toutes 100 % virtuelles (Royal Chips), sans bouton factice. Accessibles depuis le menu principal : **🎁 Activités bonus** (`src/ui/bonus/BonusHub.tsx`, `src/styles/bonus.css`). Chaque activité dépense/crédite le portefeuille, déclenche l'audio (bus existants) et les VFX, et alimente le profil (XP, succès, missions, historique, niveau).
+
+| Activité | Règles | Logique pure | Serveur (autoritaire) |
+| --- | --- | --- | --- |
+| **Poker vidéo · Jacks or Better** | 5 cartes, tenir/relancer, table complète (quinte royale ×250 → paire de Valets ×1) | `src/games/bonus/videoPoker.ts` | solo |
+| **Bingo 3D · 75 boules** | Carton 5×5 (B/I/N/G/O, centre offert), 35 boules, ligne ×4, double ligne ×15, carton plein ×150, machine à boules animée | `src/games/bonus/bingo.ts` | `bingo:play` (carton, boules et gain tirés serveur) |
+| **Machines exclusives** | 3 nouvelles machines : **Las Vegas Retro**, **Wild West**, **Atlantide** — rouleaux 3D, 5 lignes, jackpot progressif, musique propre | `src/data/machines/{lasVegasRetro,wildWest,atlantis}.ts` | solo (mêmes règles que les 10 machines) |
+| **Tournoi de machines à sous** | Inscription 100 RC, 10 tours, 5 bots, classement, récompenses 500/250/120/60/30 RC | `src/games/bonus/slotsTournament.ts` | `tournament:enter` (10 tours résolus serveur) |
+| **Roue de la fortune quotidienne** | 8 secteurs (20 à 500 RC ou clé de coffre), 1 tour par jour calendaire local, anti-abus par date persistée, compte à rebours | `src/games/bonus/dailyWheel.ts` | `bonus:wheel` (garde 1 tour/jour par joueur) |
+| **Coffres virtuels** | Bronze 150 RC / Argent 400 RC / Or 1000 RC, ou avec 1–2 clés ; gains 40 à 1 600 RC + titres cosmétiques exclusifs conservés dans l'inventaire | `src/games/bonus/chests.ts` | solo (débit/crédit locaux) |
+| **3 machines à sous bonus** | Voir « Machines exclusives » ci-dessus (3 activités jouables à part entière) | — | — |
+
+- **Multijoueur** : en ligne (`status === 'online'`), le hub appelle les événements Socket.IO `bingo:play`, `tournament:enter`, `bonus:wheel` (serveur `server/src/bonus.js`, tests `server/test/bonus.test.js`) ; le serveur tire cartons, boules, rouleaux et segment de roue, tient les soldes et renvoie `balance`. Hors ligne ou serveur injoignable, tout fonctionne en solo local (contre bots pour le tournoi).
+- **Modèles Blender** : `tools/blender/bonus.py` (exécuté par `build_all.py` et par la CI) génère `video_poker.glb`, `bingo_machine.glb`, `daily_wheel.glb` ; `tools/blender/slots.py` ajoute `slot_las-vegas-retro.glb`, `slot_wild-west.glb`, `slot_atlantis.glb` (13 machines à sous + 3 modèles bonus, soit 46 GLB au total avec les 30 autres modèles). Le rendu procédural sert de repli si un GLB manque.
+- **Sauvegarde inventaire** : `royale-casino:v2:bonus` (clés, cosmétiques, coffres ouverts, jour de roue, records de tournoi, victoires bingo/poker vidéo), assainie au chargement.
+
+### Ajouts de la Phase bonus 8 aux chiffres
+
+- 6 nouveaux GLB (3 machines à sous, machine de poker vidéo, machine à boules de bingo, roue quotidienne) : 40 → 46 GLB générés par la CI.
+- Bundle : voir le poids du build ci-dessus (Phase 7 : JS ≈ 1,51 Mo / gzip ≈ 420 ko, CSS ≈ 135 ko / gzip ≈ 27 ko après la Phase bonus 8).
+
 ## Structure du projet
 
 ```

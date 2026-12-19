@@ -13,6 +13,7 @@ import './styles/phase3.css';
 import './styles/online.css';
 import './styles/progression.css';
 import './styles/phase7.css';
+import './styles/bonus.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Élément #root introuvable');

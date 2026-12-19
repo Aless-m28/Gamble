@@ -12,6 +12,7 @@ import { useTableStore } from '../games/tableStore';
 import { useOnlineStore } from '../net/onlineStore';
 import { useProfile } from '../progression/profileStore';
 import { perf } from '../game/perf/perfMonitor';
+import { useBonusStore } from '../games/bonus/bonusStore';
 import ArcadeOverlay from './arcade/ArcadeOverlay';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
@@ -92,6 +93,7 @@ export default function App() {
             slotDebug: () => instance.getSlotDebug(),
             online: () => useOnlineStore.getState(),
             progress: () => useProfile.getState(),
+            bonus: () => useBonusStore.getState(),
             perf: () => perf.snapshot(),
             perfReset: () => perf.resetRoomStats(),
             openHub: (tab: string) => useGameStore.getState().openPanel(tab as never),

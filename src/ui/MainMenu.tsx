@@ -5,6 +5,7 @@ import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 import { isCoarsePointer } from '../game/input/InputManager';
 import AudioPanel from './AudioPanel';
+import BonusHub from './bonus/BonusHub';
 import ChallengesPanel from './arcade/ChallengesPanel';
 
 interface MainMenuProps {
@@ -17,6 +18,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const balance = useWallet((s) => s.balance);
   const [showChallenges, setShowChallenges] = useState(false);
   const [showAudio, setShowAudio] = useState(false);
+  const [showBonus, setShowBonus] = useState(false);
 
   const play = () => {
     if (!ready) return;
@@ -90,6 +92,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
               </button>
             ))}
           </div>
+          <button type="button" className="btn btn--gold menu__bonus-btn" onClick={() => setShowBonus(true)}>
+            🎁 Activités bonus
+          </button>
           <button type="button" className="btn btn--ghost" onClick={() => setShowAudio(true)}>
             🔊 Son
           </button>
@@ -113,6 +118,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </div>
         )}
       </main>
+
+      {showBonus && <BonusHub onClose={() => setShowBonus(false)} />}
 
       {showAudio && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-audio-title">
