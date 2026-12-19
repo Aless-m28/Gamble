@@ -9,6 +9,7 @@ import {
   createRouletteWheelTexture,
 } from '../../materials/roomTextures';
 import { instantiateModel } from '../../assets/ModelLibrary';
+import { tableFelt3D } from '../../../games/social/social';
 import type { SceneKit } from './kit';
 import {
   POKER_NPC_PALETTES,
@@ -36,7 +37,7 @@ export function addFeltsTable(
   const isPoker = kind === 'poker';
   const isBaccarat = kind === 'baccarat';
   const radius = isPoker ? 1.5 : isBaccarat ? 1.45 : 1.3;
-  const feltColor = kind === 'blackjack' ? '#0b5c38' : kind === 'poker' ? '#123f7a' : '#6d1020';
+  const feltColor = roomFelt(kind);
   const feltTex = kit.track(createFeltTexture(feltColor));
   feltTex.repeat.set(2, 2);
   const feltMat = kit.mat({ map: feltTex, roughness: 0.95, metalness: 0 });
@@ -355,4 +356,21 @@ export function addFountain(kit: SceneKit, x: number, z: number): { water: THREE
   jet.userData.dynamic = true;
   kit.obstacleAt(x, z, 2.45, 2.45);
   return { water, jet };
+}
+
+
+/** Phase bonus 10 : la feutrine 3D des tables lit le tapis cosmétique équipé (profil local). */
+function roomFelt(kind: string): string {
+  try {
+    const raw = (globalThis as { localStorage?: { getItem(k: string): string | null } }).localStorage?.getItem('royale-casino:v2:profile');
+    const parsed = raw ? (JSON.parse(raw) as { equipped?: { table?: string } }) : null;
+    const equipped = parsed?.equipped?.table;
+    const id = equipped === 'classic' ? 'table-classic' : equipped ? `table-${equipped}` : '';
+    if (id) {
+      const base = kind === 'blackjack' ? '#0b5c38' : kind === 'poker' ? '#123f7a' : '#6d1020';
+      const mod = tableFelt3D(id);
+      return mod === '#0f5a38' ? base : mod;
+    }
+  } catch { /* profil illisible : feutrine par défaut */ }
+  return kind === 'blackjack' ? '#0b5c38' : kind === 'poker' ? '#123f7a' : '#6d1020';
 }

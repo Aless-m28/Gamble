@@ -18,6 +18,11 @@ import {
   claimAlbumCompletion, craftCommonCard, noteBonusActivity, ensureMeta, seasonAt, passXpFor, passTierFor,
 } from './meta.js';
 import {
+  ensureSocial, sendFriendRequest, receiveFriendRequest, respondFriendRequest, removeFriend, inviteFriend, respondInvite,
+  moderateChat, makeReaction, addSpectator, removeSpectator, aggregateBoard, saveReplay, loadReplayByCode, meta3DLook,
+} from './social.js';
+import { friendCodeFor } from './social.js';
+import {
   ensureProg, publicProg, recordGame, claimDaily, claimMission, claimSafety, buyItem, equipItem,
   claimOffline, mirrorCosmetics, leaderboard, missionDef,
 } from './progression.js';
@@ -630,6 +635,105 @@ export function createCasinoServer(options = {}) {
         claimedFree: meta.claimedFree, claimedPremium: meta.claimedPremium, albumClaimed: meta.albumClaimed, questClaimed: meta.quest.claimed ?? [],
       };
       if (typeof ack === 'function') ack(state);
+    });
+
+    // ---- Phase bonus 10 : social (amis, invitations, chat, spectateurs, classements, replay, méta 3D)
+    const socialEvent = (eventName, handler) => progEvent(eventName, handler);
+    socket.on('social:friend-request', socialEvent('social:friend-request', (user, payload, now) => sendFriendRequest(user, payload, now)));
+    socket.on('social:friend-respond', socialEvent('social:friend-respond', (user, payload, now) => respondFriendRequest(user, String(payload?.requestId ?? ''), payload?.accept === true, now)));
+    socket.on('social:friend-remove', socialEvent('social:friend-remove', (user, payload) => removeFriend(user, String(payload?.friendId ?? ''))));
+    socket.on('social:invite', socialEvent('social:invite', (user, payload, now) => inviteFriend(user, payload, now)));
+    socket.on('social:invite-respond', socialEvent('social:invite-respond', (user, payload) => respondInvite(user, String(payload?.inviteId ?? ''), payload?.accept === true)));
+    socket.on('social:dm', (payload = {}, ack) => {
+      // Transfert d'une demande d'ami ou d'une invitation à un joueur connecté (pseudo/code).
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const target = String(payload?.to ?? '').trim().toLowerCase();
+      for (const other of store.users.values()) {
+        if (other.id === user.id) continue;
+        if ((other.pseudo || '').toLowerCase() === target || friendCodeFor(other.pseudo || '') === target.toUpperCase()) {
+          const res = payload?.kind === 'invite' ? inviteFriend(user, { toName: other.pseudo, toCode: friendCodeFor(other.pseudo || ''), game: payload?.game }, nowMs()) : sendFriendRequest(user, { code: friendCodeFor(other.pseudo || '') }, nowMs());
+          if (res.ok && payload?.kind !== 'invite') receiveFriendRequest(other, { name: user.pseudo, code: friendCodeFor(user.pseudo || '') }, nowMs());
+          if (res.ok) { store.save(); emitProfile(other.id); }
+          if (typeof ack === 'function') ack(res);
+          return;
+        }
+      }
+      if (typeof ack === 'function') ack({ ok: false, error: 'Joueur introuvable en ligne.' });
+    });
+    socket.on('social:chat', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const res = moderateChat(user, payload?.text, nowMs());
+      if (!res.ok) { if (typeof ack === 'function') ack(res); return; }
+      store.save();
+      const room = String(payload?.room ?? 'hall').slice(0, 30);
+      const msg = { from: user.pseudo || 'Joueur', text: res.text, at: nowMs(), room };
+      io.to(`room:${room}`).emit('social:chat:message', msg);
+      if (typeof ack === 'function') ack({ ok: true, message: msg });
+    });
+    socket.on('social:reaction', (payload = {}) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const rx = makeReaction(String(payload?.emoji ?? '👍'), user.pseudo || 'Joueur', nowMs());
+      const room = String(payload?.room ?? 'hall').slice(0, 30);
+      io.to(`room:${room}`).emit('social:reaction:new', rx);
+    });
+    socket.on('table:spectate', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const tableId = String(payload?.tableId ?? '').slice(0, 40);
+      const res = addSpectator(user, tableId, user.pseudo || `Spectateur`, nowMs());
+      if (res.ok) {
+        store.save();
+        io.to(`table:${tableId}`).emit('table:spectators', { tableId, spectators: res.spectators });
+        io.to(`table:${tableId}`).emit('table:state', { tableId, spectator: true, hidden: false, ...(manager.tableState ? manager.tableState(tableId) : {}) });
+      }
+      if (typeof ack === 'function') ack(res);
+    });
+    socket.on('table:unspectate', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const tableId = String(payload?.tableId ?? '').slice(0, 40);
+      const res = removeSpectator(user, tableId, payload?.spectatorId ? String(payload.spectatorId) : undefined);
+      if (res.ok) { store.save(); io.to(`table:${tableId}`).emit('table:spectators', { tableId, spectators: res.spectators }); }
+      if (typeof ack === 'function') ack(res);
+    });
+    socket.on('social:board', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const entries = [];
+      for (const u of store.users.values()) {
+        for (const h of (u.prog?.history ?? [])) entries.push({ at: h.at, room: h.game, game: h.game, name: u.pseudo || 'Joueur', bet: h.bet || 0, win: h.win || 0 });
+      }
+      const rows = aggregateBoard(entries, { room: String(payload?.room ?? 'toutes'), game: String(payload?.game ?? 'tous'), range: String(payload?.range ?? 'week'), now: nowMs() });
+      if (typeof ack === 'function') ack({ ok: true, rows });
+    });
+    socket.on('social:replay-save', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const res = saveReplay(user, payload, nowMs());
+      if (res.ok) { store.save(); emitProfile(playerId); }
+      if (typeof ack === 'function') ack(res);
+    });
+    socket.on('social:replay-load', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const res = loadReplayByCode(user, payload?.code);
+      if (typeof ack === 'function') ack(res);
+    });
+    socket.on('social:state', (_payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const user = store.getUser(playerId);
+      if (!user) return;
+      const s = ensureSocial(user);
+      if (typeof ack === 'function') ack({ ok: true, friends: s.friends, requests: s.requests, invites: s.invites, replays: s.replays.map((r) => ({ id: r.id, game: r.game, at: r.at, bet: r.bet, win: r.win })), look: meta3DLook({ table: 'table-classic' }), code: friendCodeFor(user.pseudo || 'Joueur') });
     });
 
     socket.on('prog:mirror', (payload = {}, ack) => {

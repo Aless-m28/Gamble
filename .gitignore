@@ -16,5 +16,4 @@ server/data
 public/models/
 public/draco/
 __pycache__/
-# Captures de vérification navigateur (phases 7, bonus 8 et bonus 9)
 shots/

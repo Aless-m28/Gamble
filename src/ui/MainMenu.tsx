@@ -7,6 +7,7 @@ import { isCoarsePointer } from '../game/input/InputManager';
 import AudioPanel from './AudioPanel';
 import BonusHub from './bonus/BonusHub';
 import MetaHub from './meta/MetaHub';
+import SocialHub from './social/SocialHub';
 import { useMeta } from '../games/meta/metaStore';
 import ChallengesPanel from './arcade/ChallengesPanel';
 
@@ -22,6 +23,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const [showAudio, setShowAudio] = useState(false);
   const [showBonus, setShowBonus] = useState(false);
   const [showMeta, setShowMeta] = useState(false);
+  const [showSocial, setShowSocial] = useState(false);
   const showcase = useMeta((s) => s.showcase);
   const syncMeta = useMeta((s) => s.syncProgress);
   const passTier = useMeta((s) => s.pass.xp);
@@ -114,6 +116,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <button type="button" className="btn btn--ghost menu__meta-btn" onClick={() => setShowMeta(true)}>
             🎫 Pass & Événements {Math.floor(passTier / 150) > 0 ? `· palier ${Math.floor(passTier / 150)}` : ''}
           </button>
+          <button type="button" className="btn btn--ghost menu__social-btn" onClick={() => setShowSocial(true)}>
+            👥 Social
+          </button>
           <button type="button" className="btn btn--ghost" onClick={() => setShowAudio(true)}>
             🔊 Son
           </button>
@@ -141,6 +146,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
       {showBonus && <BonusHub onClose={() => setShowBonus(false)} onOpenMeta={() => { setShowBonus(false); setShowMeta(true); }} />}
 
       {showMeta && <MetaHub onClose={() => setShowMeta(false)} />}
+
+      {showSocial && <SocialHub onClose={() => setShowSocial(false)} />}
 
       {showAudio && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-audio-title">

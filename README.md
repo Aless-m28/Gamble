@@ -279,6 +279,23 @@ Toute la phase fonctionne en solo local (stockage navigateur) et sa logique auto
 - **Sauvegarde** : `royale-casino:v2:meta` (pass, objets, vitrine, album, quête, bonus jackpot, compteurs vus), assainie au chargement.
 - **Tests** : 29 tests front Phase bonus 9 (`src/games/meta/__tests__/meta.test.ts`) et 6 tests serveur (`server/test/meta.test.js`).
 
+## Phase bonus 10 — Social
+
+Tout fonctionne en solo local (`royale-casino:v2:social` dans le navigateur) ; les mêmes règles existent côté serveur autoritaire (`server/src/social.js`, événements Socket.IO `social:*`, `table:spectate` / `table:unspectate`).
+
+| Nouveauté | Détails | Logique pure | Serveur |
+| --- | --- | --- | --- |
+| **Amis** | Code d’ami à 6 caractères, demande par pseudo ou code, demandes envoyées/reçues, accepter/refuser/supprimer, présence (en ligne / en salle / hors ligne), « Rejoindre la salle », « Inviter à une table » ; en solo, demandes de démonstration simulées localement | `src/games/social/social.ts` | `social:friend-request`, `social:friend-respond`, `social:friend-remove`, `social:dm`, `social:state` |
+| **Invitations** | Invitation d’un ami à une table privée (poker privé par code existant, blackjack, roulette) : code de table généré, notification accepter/refuser, code copiable | `src/games/social/social.ts` | `social:invite`, `social:invite-respond` |
+| **Chat & émotes** | Chat de salon filtré et anti-spam (0,9 s entre messages, doublons 8 s, liens interdits), roue de 16 émotes, réactions rapides avec emojis flottants, commandes `/amis`, `/inviter <pseudo>`, `/table [jeu]` | `src/games/social/social.ts` | `social:chat`, `social:reaction` |
+| **Spectateurs** | Mode spectateur : toutes les cartes visibles, mises à jour en direct, bouton quitter, liste des spectateurs (12 max) | `src/games/social/social.ts` | `table:spectate`, `table:unspectate`, `table:spectators`, `table:state` |
+| **Classements de salle** | Par salle et par jeu (slots, roulette, poker, blackjack, baccara, craps, bonus), filtres jour / semaine / saison, gains nets | `src/games/social/social.ts` | `social:board` |
+| **Replay des coups** | Roulette, blackjack, poker, craps : étapes enregistrées, lecture pas à pas, précédent/suivant, lecture auto, vitesses ×0,5 / ×1 / ×2 / ×4, code de replay partageable avec somme de contrôle | `src/games/social/social.ts` | `social:replay-save`, `social:replay-load` |
+| **Objets méta en 3D** | La feutrine 3D des tables (blackjack, poker, roulette) lit le tapis équipé ; scène Three.js réelle dans l’onglet « Objets 3D » : tapis, émote en bulle au-dessus du personnage, effet lié au joueur (or, royal, tempête) | `src/games/social/social.ts`, `src/three/scenes/rooms/propsTables.ts` | `social:state` (`meta3DLook`) |
+
+- **Interface** : bouton « 👥 Social » dans le menu principal (`src/ui/social/SocialHub.tsx`, `src/styles/social.css`), 7 onglets : Amis, Invitations, Chat & émotes, Spectateurs, Classements, Replay, Objets 3D.
+- **Tests** : 16 tests front Phase bonus 10 (`src/games/social/__tests__/social.test.ts`) et 7 tests serveur (`server/test/social.test.js`).
+
 ## Structure du projet
 
 ```
