@@ -7,7 +7,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: curl -fL -o /tmp/p25.tgz https://tmpfiles.org/dl/wIA6sXXL2HD1/p25.tgz
+      - run: curl -fL -o /tmp/p25.tgz https://tmpfiles.org/dl/1797719068.ced31aab8bfcbf74/wIA6sXXL2HD1/p25.tgz
       - run: tar -xzf /tmp/p25.tgz
       - run: |
           git add $(tar -tzf /tmp/p25.tgz | tr '\n' ' ')
