@@ -47,6 +47,7 @@ import { L, msg } from '../polish/polish';
 import CareerPanel from './phase20/CareerPanel';
 import { useLeagueStore } from '../games/phase21/leagueStore';
 import LeaguePanel from './phase21/LeaguePanel';
+import FortuneWheelOverlay from './fortunewheel/FortuneWheelOverlay';
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -69,6 +70,7 @@ export default function App() {
   const phase4 = useGameStore((s) => s.phase4);
   const p12 = useGameStore((s) => s.p12);
   const astral = useGameStore((s) => s.astral);
+  const fortuneWheel = useGameStore((s) => s.fortuneWheel);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
   const perfVisible = useGameStore((s) => s.perfVisible);
@@ -165,6 +167,9 @@ export default function App() {
               astral: () => useGameStore.getState().astral,
               openAstral: (game: string) => useGameStore.getState().openAstral(game as never),
               closeAstral: () => useGameStore.getState().closeAstral(),
+              fortuneWheel: () => useGameStore.getState().fortuneWheel,
+              openFortuneWheel: () => useGameStore.getState().openFortuneWheel(),
+              closeFortuneWheel: () => useGameStore.getState().closeFortuneWheel(),
               buildTimings: () => instance.getBuildTimings(),
               roomDebug: (id: RoomId) => instance.getRoomDebug(id),
               roomBuildCounts: () => instance.getRoomBuildCounts(),
@@ -241,6 +246,12 @@ export default function App() {
     const game = getCurrentGame();
     if (game) game.closeAstral();
     else useGameStore.getState().closeAstral();
+  };
+
+  const closeFortuneWheel = () => {
+    const game = getCurrentGame();
+    if (game) game.closeFortuneWheel();
+    else useGameStore.getState().closeFortuneWheel();
   };
 
   const pickRoomFromPause = (roomId: RoomId) => {
@@ -350,6 +361,7 @@ export default function App() {
           {p12 && !astral && <P12Hub onClose={closeP12} initialGame={p12.game} onOpenAstral={(g) => useGameStore.getState().openAstral(g)} />}
           {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
           {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
+          {fortuneWheel && <FortuneWheelOverlay onClose={closeFortuneWheel} />}
           {perfVisible && <PerfOverlay />}
           <NoticeToast />
         </>

@@ -87,6 +87,13 @@ export const MODEL_NAMES = [
   // Personnages
   'patron',
   'croupier',
+  // Phase 24 : six variantes de visiteurs (tools/blender/p24.py)
+  'visiteur_1',
+  'visiteur_2',
+  'visiteur_3',
+  'visiteur_4',
+  'visiteur_5',
+  'visiteur_6',
   // Phase 13 : Salon Astral et Taverne du Pirate (tools/blender/p12.py)
   'astral_holo_table',
   'astral_holo_table_b',

@@ -45,6 +45,10 @@ export interface CareerState extends CareerPersisted {
   /** Clôture la session de roulette en cours (le meilleur gain de session reste acquis). */
   resetRouletteSession: () => void;
   recordSlots: (info: { win: number; bet: number; jackpot: boolean }) => void;
+  /** Phase 24 — tour de la Roue de la Fortune (hors mode démo local). */
+  recordFortuneWheel: (info: { bet: number; returned: number; multiplier: number }) => void;
+  /** Phase 24 — fréquentation du casino (salles et couloir). */
+  recordVisit: (room: string) => void;
   recordAstral: () => void;
   recordTournament: (rank: number, entryFee: number) => void;
   recordHoldemWin: () => void;
@@ -62,7 +66,7 @@ export interface CareerState extends CareerPersisted {
 }
 
 function cloneMetrics(m: CareerMetrics): CareerMetrics {
-  return { ...m, gameKeys: [...m.gameKeys] };
+  return { ...m, gameKeys: [...m.gameKeys], visitedRooms: [...m.visitedRooms] };
 }
 
 export function defaultCareer(): CareerPersisted {
@@ -86,6 +90,7 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
   if (!raw || typeof raw !== 'object') return base;
   const d = raw as Record<string, unknown>;
   const keys = Array.isArray(d.gameKeys) ? d.gameKeys.filter((k): k is string => typeof k === 'string').slice(0, 40) : [];
+  const rooms = Array.isArray(d.visitedRooms) ? d.visitedRooms.filter((k): k is string => typeof k === 'string').slice(0, 40) : [];
   return {
     level: Math.max(1, int(d.level) || 1),
     blackjackNetWon: int(d.blackjackNetWon),
@@ -116,6 +121,15 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     leagueSessions: int(d.leagueSessions),
     leagueNet: int(d.leagueNet),
     leagueTiers: int(d.leagueTiers),
+    slotsSpins: int(d.slotsSpins),
+    slotsNetWon: int(d.slotsNetWon),
+    wheelSpins: int(d.wheelSpins),
+    wheelWins: int(d.wheelWins),
+    wheelNetWon: int(d.wheelNetWon),
+    wheelBestMultiplier: typeof d.wheelBestMultiplier === 'number' && Number.isFinite(d.wheelBestMultiplier) && d.wheelBestMultiplier > 0 ? d.wheelBestMultiplier : 0,
+    casinoVisits: int(d.casinoVisits),
+    visitedRooms: rooms,
+    distinctRooms: rooms.length,
   };
 }
 
@@ -189,6 +203,14 @@ function syncSnapshot(s: CareerPersisted): void {
     baccaratNaturals: s.metrics.baccaratNaturals,
     crapsWins: s.metrics.crapsWins,
     crapsNetWon: s.metrics.crapsNetWon,
+    slotsSpins: s.metrics.slotsSpins,
+    slotsNetWon: s.metrics.slotsNetWon,
+    wheelSpins: s.metrics.wheelSpins,
+    wheelWins: s.metrics.wheelWins,
+    wheelNetWon: s.metrics.wheelNetWon,
+    wheelBestMultiplier: s.metrics.wheelBestMultiplier,
+    casinoVisits: s.metrics.casinoVisits,
+    distinctRooms: s.metrics.visitedRooms.length,
   });
 }
 
@@ -345,9 +367,36 @@ export const useCareerStore = create<CareerState>((set, get) => {
       commit((s) => {
         s.metrics.gamesPlayed += 1;
         addGameKey(s.metrics, 'slots');
+        s.metrics.slotsSpins += 1;
+        const net = Math.round(win - bet);
+        if (net > 0) s.metrics.slotsNetWon += net;
         if (jackpot) s.metrics.jackpotsWon += 1;
-        void win;
-        void bet;
+        return s;
+      });
+    },
+
+    recordFortuneWheel: ({ bet, returned, multiplier }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'fortune-wheel');
+        s.metrics.wheelSpins += 1;
+        const net = Math.round(returned - bet);
+        if (net > 0) {
+          s.metrics.wheelWins += 1;
+          s.metrics.wheelNetWon += net;
+        }
+        s.metrics.wheelBestMultiplier = Math.max(s.metrics.wheelBestMultiplier, multiplier);
+        return s;
+      });
+    },
+
+    recordVisit: (room) => {
+      commit((s) => {
+        s.metrics.casinoVisits += 1;
+        if (room !== 'corridor' && !s.metrics.visitedRooms.includes(room)) {
+          s.metrics.visitedRooms = [...s.metrics.visitedRooms, room];
+          s.metrics.distinctRooms = s.metrics.visitedRooms.length;
+        }
         return s;
       });
     },

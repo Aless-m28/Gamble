@@ -256,6 +256,14 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     leagueNet: getLeagueSnapshot().totalNet,
     leagueBestNet: getLeagueSnapshot().bestWeekNet,
     leagueTiers: getLeagueSnapshot().tiersClaimed,
+    slotsSpins: getCareerSnapshot().slotsSpins,
+    slotsNetWon: getCareerSnapshot().slotsNetWon,
+    wheelSpins: getCareerSnapshot().wheelSpins,
+    wheelWins: getCareerSnapshot().wheelWins,
+    wheelNetWon: getCareerSnapshot().wheelNetWon,
+    wheelBestMultiplier: getCareerSnapshot().wheelBestMultiplier,
+    casinoVisits: getCareerSnapshot().casinoVisits,
+    distinctRooms: getCareerSnapshot().distinctRooms,
   };
 }
 

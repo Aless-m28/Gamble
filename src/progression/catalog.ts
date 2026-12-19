@@ -5,17 +5,18 @@
  * Le serveur possède un miroir de ces définitions dans server/src/progression.js.
  */
 
-export type GameKey = 'roulette' | 'blackjack' | 'baccarat' | 'craps' | 'poker' | 'slots' | 'arcade' | 'challenge' | 'astral-cascade' | 'astral-bonus' | 'other';
+export type GameKey = 'roulette' | 'blackjack' | 'baccarat' | 'craps' | 'poker' | 'slots' | 'fortune-wheel' | 'arcade' | 'challenge' | 'astral-cascade' | 'astral-bonus' | 'other';
 
 export const GAME_LABELS: Record<string, string> = {
   roulette: 'Roulette', blackjack: 'Blackjack', baccarat: 'Baccarat', craps: 'Craps', poker: 'Poker Texas Hold’em',
-  slots: 'Machines à sous', wheel: 'Roue de la fortune', highcard: 'Carte haute', sicbo: 'Sic Bo', keno: 'Keno',
+  slots: 'Machines à sous', wheel: 'Roue de la fortune', 'fortune-wheel': 'Roue de la Fortune', highcard: 'Carte haute', sicbo: 'Sic Bo', keno: 'Keno',
   lottery: 'Loterie', precision: 'Précision', challenge: 'Défi du jour', arcade: 'Arcade', other: 'Autres',
   'astral-cascade': 'Cascade Astrale 243', 'astral-bonus': 'Tour de bonus Astral',
 };
 
 export function normalizeGame(raw: string): GameKey {
   if (raw === 'roulette' || raw === 'blackjack' || raw === 'baccarat' || raw === 'craps' || raw === 'poker' || raw === 'slots') return raw;
+  if (raw === 'fortune-wheel') return 'fortune-wheel';
   if (raw === 'challenge') return 'challenge';
   if (raw === 'astral-cascade' || raw === 'astral-bonus') return raw;
   if (raw === 'wheel' || raw === 'highcard' || raw === 'sicbo' || raw === 'keno' || raw === 'lottery' || raw === 'precision') return 'arcade';
@@ -303,6 +304,15 @@ export interface AchievementContext extends AchievementStats {
   leagueNet: number;
   leagueBestNet: number;
   leagueTiers: number;
+  /** Phase 24 — Roue de la Fortune, machines et fréquentation. */
+  slotsSpins: number;
+  slotsNetWon: number;
+  wheelSpins: number;
+  wheelWins: number;
+  wheelNetWon: number;
+  wheelBestMultiplier: number;
+  casinoVisits: number;
+  distinctRooms: number;
 }
 export interface AchievementDef {
   id: string;
@@ -372,6 +382,15 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p23-slot-best-500', name: 'Gain royal sur les rouleaux', description: 'Gagner 500 RC sur un seul tour de machine à sous.', icon: '💰', xp: 90, reward: 180, progress: (c) => p(c.games.slots?.bestWin ?? 0, 500) },
   { id: 'ach-p23-jackpot-2', name: 'Double jackpot', description: 'Décrocher 2 jackpots à la salle des machines.', icon: '🏆', xp: 120, reward: 250, progress: (c) => p(c.jackpots, 2) },
   { id: 'ach-p23-jackpot-5', name: 'Légende du jackpot', description: 'Décrocher 5 jackpots à la salle des machines.', icon: '👑', xp: 180, reward: 500, progress: (c) => p(c.jackpots, 5) },
+  // Phase 24 — Roue de la Fortune, fréquentation et gens du casino.
+  { id: 'ach-p24-wheel-first', name: 'Premier tour de roue', description: 'Jouer un tour à la Roue de la Fortune du hall.', icon: '🎡', xp: 50, reward: 100, progress: (c) => p(c.games['fortune-wheel']?.played ?? 0, 1) },
+  { id: 'ach-p24-wheel-10', name: 'Adepte de la roue', description: 'Jouer 10 tours à la Roue de la Fortune.', icon: '🎠', xp: 80, reward: 150, progress: (c) => p(c.games['fortune-wheel']?.played ?? 0, 10) },
+  { id: 'ach-p24-wheel-50', name: 'Maître de la roue', description: 'Jouer 50 tours à la Roue de la Fortune.', icon: '🏵️', xp: 150, reward: 350, progress: (c) => p(c.games['fortune-wheel']?.played ?? 0, 50) },
+  { id: 'ach-p24-wheel-wins-5', name: 'Cinq gains sur la roue', description: 'Gagner 5 tours à la Roue de la Fortune.', icon: '💫', xp: 90, reward: 180, progress: (c) => p(c.games['fortune-wheel']?.wins ?? 0, 5) },
+  { id: 'ach-p24-wheel-x5', name: 'Le multiplicateur ×5', description: 'Décrocher un multiplicateur ×5 ou plus à la Roue de la Fortune.', icon: '✨', xp: 120, reward: 250, progress: (c) => p(c.wheelBestMultiplier, 5) },
+  { id: 'ach-p24-wheel-net-500', name: 'Banque de la roue', description: 'Gagner 500 RC nets à la Roue de la Fortune.', icon: '💰', xp: 140, reward: 300, progress: (c) => p(c.wheelNetWon, 500) },
+  { id: 'ach-p24-casino-100', name: 'Pilier du Royale', description: 'Entrer 100 fois dans les salles du casino.', icon: '🏛️', xp: 120, reward: 250, progress: (c) => p(c.casinoVisits, 100) },
+  { id: 'ach-p24-rooms-8', name: 'Tour du propriétaire', description: 'Visiter 8 salles différentes du casino.', icon: '🗺️', xp: 100, reward: 200, progress: (c) => p(c.distinctRooms, 8) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {

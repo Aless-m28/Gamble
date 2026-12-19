@@ -157,8 +157,10 @@ class HallAssemblerImpl implements HallAssembler {
     // ---------------------------------------------------------------- PNJ
     const npcKit = new SceneKit({ ...this.shared, root: this.root });
     const npcs = new NpcSystem(npcKit, createNpcDefs());
-    const npcGroups = this.root.children.filter((child) => child.name.startsWith('Npc_'));
-    for (const npcGroup of npcGroups) mergeStaticMeshes(npcGroup, this.geos);
+    // Les PNJ fixes de chaque salle sont dans un conteneur NpcStatic_<salle> :
+    // une seule fusion par matériau pour toute la salle (budget de draw calls).
+    const npcStaticGroups = this.root.children.filter((child) => child.name.startsWith('NpcStatic_'));
+    for (const npcGroup of npcStaticGroups) mergeStaticMeshes(npcGroup, this.geos);
 
     // ---------------------------------------------------------------- DIAGNOSTIC (maillages par zone)
     const countMeshes = (obj: THREE.Object3D): number => {

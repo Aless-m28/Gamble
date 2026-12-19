@@ -16,6 +16,15 @@ export interface CareerSnapshot {
   baccaratNaturals: number;
   crapsWins: number;
   crapsNetWon: number;
+  // Phase 24 — Roue de la Fortune, machines et fréquentation.
+  slotsSpins: number;
+  slotsNetWon: number;
+  wheelSpins: number;
+  wheelWins: number;
+  wheelNetWon: number;
+  wheelBestMultiplier: number;
+  casinoVisits: number;
+  distinctRooms: number;
 }
 
 const initial: CareerSnapshot = {
@@ -31,6 +40,14 @@ const initial: CareerSnapshot = {
   baccaratNaturals: 0,
   crapsWins: 0,
   crapsNetWon: 0,
+  slotsSpins: 0,
+  slotsNetWon: 0,
+  wheelSpins: 0,
+  wheelWins: 0,
+  wheelNetWon: 0,
+  wheelBestMultiplier: 0,
+  casinoVisits: 0,
+  distinctRooms: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

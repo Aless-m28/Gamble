@@ -2,10 +2,17 @@ import type { NpcDef } from '../../models/Npc';
 import { getRoom } from '../../../data/rooms';
 
 /**
- * Définition des PNJ décoratifs par salle : marcheurs dans le couloir et le hall,
- * joueurs assis aux tables et au bar, croupiers et barmans debout.
- * Positions calculées à partir des données des tables pour rester cohérentes.
+ * Définition des PNJ décoratifs par salle (Phase 24) : les gens du casino.
+ * - Visiteurs (6 variantes Blender) qui circulent dans le hall et la salle des machines.
+ * - Joueurs assis aux tables de blackjack, poker, roulette, craps et baccarat.
+ * - Croupiers debout derrière CHAQUE table de blackjack, roulette, baccarat et craps.
+ * - Barman derrière le comptoir ; clients assis au bar (dont certains lèvent leur verre).
+ * - Meneur de la Roue de la Fortune dans le hall.
+ * Les chemins de marche restent dans les allées : aucun segment ne traverse
+ * une table, une machine à sous, une colonne ou la roue (vérifié par test).
  */
+
+const HALL_WHEEL = { x: -10.8, z: 7.2, half: 1.5 };
 
 /** Siège d'une table ronde : position et orientation vers le centre. */
 function seatAt(tableX: number, tableZ: number, radius: number, angle: number): { position: [number, number]; yaw: number } {
@@ -15,112 +22,209 @@ function seatAt(tableX: number, tableZ: number, radius: number, angle: number): 
   return { position: [x, z], yaw };
 }
 
+/** Orientations utiles. */
+const FACE_NORTH = Math.PI; // toward -Z (table / machine)
+const FACE_SOUTH = 0; // toward +Z (players)
+
 export function createNpcDefs(): NpcDef[] {
   const defs: NpcDef[] = [];
   const add = (def: NpcDef) => defs.push(def);
-  const bj = getRoom('blackjack').spawn;
-  const pk = getRoom('poker').spawn;
-  const rl = getRoom('roulette').spawn;
-  const cr = getRoom('craps').spawn;
-  const tr = getRoom('tournaments').spawn;
-  const vip = getRoom('vip').spawn;
-  const bar = getRoom('bar').spawn;
-  const social = getRoom('social').spawn;
-  void bj;
-  void pk;
-  void rl;
-  void cr;
-  void tr;
-  void vip;
-  void bar;
-  void social;
+  const look = (x: number, z: number, tx: number, tz: number): number => Math.atan2(tx - x, tz - z);
+  void getRoom;
 
   // ---------------------------------------------------------------- Couloir
-  add({ id: 'corridor-a', room: 'corridor', pose: 'walk', palette: 0, path: [[-33, 0], [33, 0]], speed: 1.25, phase: 0 });
-  add({ id: 'corridor-b', room: 'corridor', pose: 'walk', palette: 3, path: [[24, 1.3], [-24, 1.3]], speed: 0.95, phase: 1.7 });
+  add({ id: 'corridor-a', room: 'corridor', pose: 'walk', palette: 0, variant: 1, path: [[-33, 0], [33, 0]], speed: 1.25, phase: 0 });
+  add({ id: 'corridor-b', room: 'corridor', pose: 'walk', palette: 3, variant: 4, path: [[24, 1.3], [-24, 1.3]], speed: 0.95, phase: 1.7 });
 
   // ---------------------------------------------------------------- Hall
-  add({ id: 'hall-walker', room: 'hall', pose: 'walk', palette: 1, path: [[-10, 10.5], [-10, 16.6], [10, 16.6], [10, 10.5]], speed: 1.05, phase: 0.8 });
+  // Visiteurs qui circulent autour du tapis central (cols ±5.6, réception z 20.3 et roue x -10.8).
   add({
-    id: 'hall-guest',
+    id: 'hall-walker-1',
+    room: 'hall',
+    pose: 'walk',
+    palette: 2,
+    variant: 3,
+    path: [[-4.2, 16.6], [4.2, 16.6], [4.2, 10.2], [-4.2, 10.2]],
+    speed: 1.05,
+    phase: 0.8,
+  });
+  add({
+    id: 'hall-walker-2',
+    room: 'hall',
+    pose: 'walk',
+    palette: 4,
+    variant: 2,
+    path: [[7.2, 16.2], [14.2, 16.2], [14.2, 19.6], [8.2, 19.6]],
+    speed: 0.95,
+    phase: 2.4,
+  });
+  add({
+    id: 'hall-walker-3',
+    room: 'hall',
+    pose: 'walk',
+    palette: 5,
+    variant: 6,
+    path: [[-14.4, 17.0], [-8.0, 17.0], [-8.0, 20.2], [-14.4, 20.2]],
+    speed: 1.0,
+    phase: 4.1,
+  });
+  // Badauds debout qui regardent la Roue de la Fortune.
+  add({
+    id: 'hall-guest-1',
     room: 'hall',
     pose: 'stand',
-    palette: 2,
-    position: [2.9, 19.3],
-    yaw: Math.atan2(-2.9, 1.0),
+    palette: 0,
+    variant: 1,
+    position: [-8.3, 8.7],
+    yaw: look(-8.3, 8.7, HALL_WHEEL.x, HALL_WHEEL.z),
     phase: 0.4,
+  });
+  add({
+    id: 'hall-guest-2',
+    room: 'hall',
+    pose: 'stand',
+    palette: 3,
+    variant: 5,
+    position: [-13.2, 9.0],
+    yaw: look(-13.2, 9.0, HALL_WHEEL.x, HALL_WHEEL.z),
+    phase: 1.6,
+  });
+  // Léo, meneur de la Roue de la Fortune, debout à côté de la roue, face aux visiteurs.
+  add({
+    id: 'hall-host',
+    room: 'hall',
+    pose: 'stand',
+    role: 'host',
+    palette: 1,
+    variant: 1,
+    position: [-8.0, 6.2],
+    yaw: look(-8.0, 6.2, 0, 17.5),
+    phase: 2.2,
   });
 
   // ---------------------------------------------------------------- Machines à sous
+  // Deux visiteurs dans les allées entre les rangées (aucune machine traversée).
   add({
-    id: 'slots-player',
+    id: 'slots-walker-1',
     room: 'slots',
     pose: 'walk',
     palette: 4,
-    path: [[-32.25, -9], [-32.25, -22.5]],
+    variant: 3,
+    path: [[-34.8, -10.8], [-34.8, -22.6]],
     speed: 0.9,
     phase: 2.1,
   });
+  add({
+    id: 'slots-walker-2',
+    room: 'slots',
+    pose: 'walk',
+    palette: 1,
+    variant: 2,
+    path: [[-37.2, -13.2], [-21.6, -13.2], [-21.6, -20.3], [-37.2, -20.3]],
+    speed: 0.85,
+    phase: 0.5,
+  });
+  // Joueur assis au stool de l'îlot central, face à la machine « Royal Five ».
+  add({
+    id: 'slots-player-1',
+    room: 'slots',
+    pose: 'sit',
+    palette: 0,
+    variant: 4,
+    position: [-27.3, -15.15],
+    yaw: FACE_NORTH,
+    phase: 0.9,
+  });
 
-  // ---------------------------------------------------------------- Blackjack
+  // ---------------------------------------------------------------- Blackjack (3 tables, 3 croupiers)
   {
-    const s1 = seatAt(-17.2, -11.5, 1.92, Math.PI * 0.36);
-    add({ id: 'bj-player-1', room: 'blackjack', pose: 'sit', palette: 0, position: s1.position, yaw: s1.yaw, phase: 0.2 });
-    const s2 = seatAt(-17.2, -11.5, 1.92, Math.PI * 0.72);
-    add({ id: 'bj-player-2', room: 'blackjack', pose: 'sit', palette: 5, position: s2.position, yaw: s2.yaw, phase: 1.1 });
-    add({ id: 'bj-dealer', room: 'blackjack', pose: 'stand', palette: 1, position: [-13.4, -18.95], yaw: 0, phase: 0.6 });
+    const t1 = [-17.2, -11.5] as const;
+    const t2 = [-13.4, -17.0] as const;
+    const t3 = [-17.2, -22.5] as const;
+    const s1 = seatAt(t1[0], t1[1], 1.92, Math.PI * 0.36);
+    add({ id: 'bj-player-1', room: 'blackjack', pose: 'sit', palette: 0, variant: 1, position: s1.position, yaw: s1.yaw, phase: 0.2 });
+    const s2 = seatAt(t1[0], t1[1], 1.92, Math.PI * 0.72);
+    add({ id: 'bj-player-2', room: 'blackjack', pose: 'sit', palette: 5, variant: 5, position: s2.position, yaw: s2.yaw, phase: 1.1 });
+    const s3 = seatAt(t2[0], t2[1], 1.92, Math.PI * 0.55);
+    add({ id: 'bj-player-3', room: 'blackjack', pose: 'sit', palette: 2, variant: 3, position: s3.position, yaw: s3.yaw, phase: 2.0 });
+    const s4 = seatAt(t3[0], t3[1], 1.92, Math.PI * 0.5);
+    add({ id: 'bj-player-4', room: 'blackjack', pose: 'sit', palette: 3, variant: 2, position: s4.position, yaw: s4.yaw, phase: 0.7 });
+    add({ id: 'bj-dealer-1', room: 'blackjack', pose: 'stand', role: 'dealer', palette: 0, position: [t1[0], t1[1] - 1.75], yaw: FACE_SOUTH, phase: 0.3 });
+    add({ id: 'bj-dealer-2', room: 'blackjack', pose: 'stand', role: 'dealer', palette: 1, position: [t2[0], t2[1] - 1.75], yaw: FACE_SOUTH, phase: 1.4 });
+    add({ id: 'bj-dealer-3', room: 'blackjack', pose: 'stand', role: 'dealer', palette: 2, position: [t3[0], t3[1] - 1.75], yaw: FACE_SOUTH, phase: 2.5 });
   }
 
-  // ---------------------------------------------------------------- Poker
+  // ---------------------------------------------------------------- Poker (joueurs assis)
   {
-    const s1 = seatAt(-8.4, -11.5, 2.12, Math.PI * 0.24);
-    add({ id: 'pk-player-1', room: 'poker', pose: 'sit', palette: 2, position: s1.position, yaw: s1.yaw, phase: 0.5 });
-    const s2 = seatAt(-8.4, -11.5, 2.12, Math.PI * 0.48);
-    add({ id: 'pk-player-2', room: 'poker', pose: 'sit', palette: 3, position: s2.position, yaw: s2.yaw, phase: 1.5 });
+    const p1 = [-8.4, -11.5] as const;
+    const p2 = [-4.6, -17.5] as const;
+    const p3 = [-8.4, -22.5] as const;
+    const s1 = seatAt(p1[0], p1[1], 2.12, Math.PI * 0.24);
+    add({ id: 'pk-player-1', room: 'poker', pose: 'sit', palette: 2, variant: 3, position: s1.position, yaw: s1.yaw, phase: 0.5 });
+    const s2 = seatAt(p1[0], p1[1], 2.12, Math.PI * 0.48);
+    add({ id: 'pk-player-2', room: 'poker', pose: 'sit', palette: 3, variant: 4, position: s2.position, yaw: s2.yaw, phase: 1.5 });
+    const s3 = seatAt(p2[0], p2[1], 2.12, Math.PI * 0.5);
+    add({ id: 'pk-player-3', room: 'poker', pose: 'sit', palette: 1, variant: 1, position: s3.position, yaw: s3.yaw, phase: 2.3 });
+    const s4 = seatAt(p3[0], p3[1], 2.12, Math.PI * 0.5);
+    add({ id: 'pk-player-4', room: 'poker', pose: 'sit', palette: 4, variant: 5, position: s4.position, yaw: s4.yaw, phase: 0.9 });
   }
 
-  // ---------------------------------------------------------------- Roulette
+  // ---------------------------------------------------------------- Roulette (3 tables, 3 croupiers)
   {
-    add({ id: 'rl-player-1', room: 'roulette', pose: 'sit', palette: 4, position: [0.1, -10.5], yaw: Math.PI, phase: 0.9 });
-    add({ id: 'rl-croupier', room: 'roulette', pose: 'stand', palette: 0, position: [3.0, -22.85], yaw: 0, phase: 1.2 });
+    const r1 = [0.6, -12.0] as const;
+    const r2 = [5.4, -12.0] as const;
+    const r3 = [3.0, -21.0] as const;
+    add({ id: 'rl-player-1', room: 'roulette', pose: 'sit', palette: 4, variant: 2, position: [r1[0] - 0.5, r1[1] + 1.5], yaw: FACE_NORTH, phase: 0.9 });
+    add({ id: 'rl-player-2', room: 'roulette', pose: 'sit', palette: 0, variant: 6, position: [r2[0] + 0.5, r2[1] + 1.5], yaw: FACE_NORTH, phase: 1.7 });
+    add({ id: 'rl-player-3', room: 'roulette', pose: 'sit', palette: 2, variant: 1, position: [r3[0] + 0.2, r3[1] + 1.5], yaw: FACE_NORTH, phase: 2.6 });
+    add({ id: 'rl-dealer-1', room: 'roulette', pose: 'stand', role: 'dealer', palette: 0, position: [r1[0], r1[1] - 1.85], yaw: FACE_SOUTH, phase: 0.2 });
+    add({ id: 'rl-dealer-2', room: 'roulette', pose: 'stand', role: 'dealer', palette: 1, position: [r2[0], r2[1] - 1.85], yaw: FACE_SOUTH, phase: 1.2 });
+    add({ id: 'rl-dealer-3', room: 'roulette', pose: 'stand', role: 'dealer', palette: 2, position: [r3[0], r3[1] - 1.85], yaw: FACE_SOUTH, phase: 2.2 });
   }
 
-  // ---------------------------------------------------------------- Craps
+  // ---------------------------------------------------------------- Craps (2 tables, 2 croupiers)
   {
-    add({ id: 'cr-player-1', room: 'craps', pose: 'sit', palette: 5, position: [12.7, -11.62], yaw: Math.PI, phase: 0.3 });
+    const c1 = [12.5, -13.0] as const;
+    const c2 = [12.5, -22.0] as const;
+    add({ id: 'cr-player-1', room: 'craps', pose: 'sit', palette: 5, variant: 3, position: [c1[0] + 0.2, c1[1] + 1.38], yaw: FACE_NORTH, phase: 0.3 });
+    add({ id: 'cr-player-2', room: 'craps', pose: 'sit', palette: 3, variant: 6, position: [c2[0] + 0.2, c2[1] + 1.38], yaw: FACE_NORTH, phase: 1.9 });
+    add({ id: 'craps-dealer-1', room: 'craps', pose: 'stand', role: 'dealer', palette: 0, position: [c1[0], c1[1] - 1.6], yaw: FACE_SOUTH, phase: 0.6 });
+    add({ id: 'craps-dealer-2', room: 'craps', pose: 'stand', role: 'dealer', palette: 1, position: [c2[0], c2[1] - 1.6], yaw: FACE_SOUTH, phase: 1.6 });
   }
 
   // ---------------------------------------------------------------- Tournois
-  add({ id: 'tr-speaker', room: 'tournaments', pose: 'stand', palette: 1, position: [22.7, -24.2], groundY: 0.56, yaw: 0, phase: 0.9 });
+  add({ id: 'tr-speaker', room: 'tournaments', pose: 'stand', role: 'host', palette: 1, variant: 5, position: [22.7, -24.2], groundY: 0.56, yaw: FACE_SOUTH, phase: 0.9 });
 
-  // ---------------------------------------------------------------- VIP
+  // ---------------------------------------------------------------- VIP (baccarat : croupier + joueurs)
   {
     const s1 = seatAt(35, -13, 2.07, Math.PI * 0.36);
-    add({ id: 'vip-player-1', room: 'vip', pose: 'sit', palette: 0, position: s1.position, yaw: s1.yaw, phase: 0.4 });
+    add({ id: 'vip-player-1', room: 'vip', pose: 'sit', palette: 0, variant: 1, position: s1.position, yaw: s1.yaw, phase: 0.4 });
     const s2 = seatAt(35, -13, 2.07, Math.PI * 0.72);
-    add({ id: 'vip-player-2', room: 'vip', pose: 'sit', palette: 2, position: s2.position, yaw: s2.yaw, phase: 1.8 });
-    add({ id: 'vip-guest', room: 'vip', pose: 'stand', palette: 3, position: [36.9, -20.4], yaw: Math.atan2(-1.9, 0.2), phase: 0.7 });
+    add({ id: 'vip-player-2', room: 'vip', pose: 'sit', palette: 2, variant: 4, position: s2.position, yaw: s2.yaw, phase: 1.8 });
+    add({ id: 'vip-guest', room: 'vip', pose: 'stand', palette: 3, variant: 5, position: [36.9, -20.4], yaw: look(36.9, -20.4, 35, -13), phase: 0.7 });
+    add({ id: 'baccarat-dealer', room: 'vip', pose: 'stand', role: 'dealer', palette: 1, position: [35, -15.2], yaw: FACE_SOUTH, phase: 0.5 });
   }
 
-  // ---------------------------------------------------------------- Bar
+  // ---------------------------------------------------------------- Bar (barman + clients, verre levé)
   {
-    add({ id: 'bar-sitter-1', room: 'bar', pose: 'sit', palette: 4, position: [33.15, 10.5], yaw: Math.PI / 2, phase: 0.6 });
-    add({ id: 'bar-sitter-2', room: 'bar', pose: 'sit', palette: 2, position: [33.15, 14.5], yaw: Math.PI / 2, phase: 1.3 });
-    add({ id: 'bar-bartender', room: 'bar', pose: 'stand', palette: 1, position: [37.4, 12.0], yaw: -Math.PI / 2, phase: 0.2 });
+    add({ id: 'bar-sitter-1', room: 'bar', pose: 'drink', palette: 4, variant: 2, position: [33.15, 9.2], yaw: Math.PI / 2, phase: 0.6 });
+    add({ id: 'bar-sitter-2', room: 'bar', pose: 'sit', palette: 2, variant: 5, position: [33.15, 14.8], yaw: Math.PI / 2, phase: 1.3 });
+    add({ id: 'bar-sitter-3', room: 'bar', pose: 'drink', palette: 0, variant: 1, position: [33.15, 12.0], yaw: Math.PI / 2, phase: 2.4 });
+    add({ id: 'bar-bartender', room: 'bar', pose: 'stand', role: 'dealer', palette: 1, position: [37.4, 12.0], yaw: -Math.PI / 2, phase: 0.2 });
   }
 
   // ---------------------------------------------------------------- Espace social
   {
-    add({ id: 'social-sitter-1', room: 'social', pose: 'sit', palette: 3, position: [-36.4, 9.0], yaw: Math.PI / 2, phase: 0.3 });
-    add({ id: 'social-sitter-2', room: 'social', pose: 'sit', palette: 5, position: [-19.6, 17.5], yaw: -Math.PI / 2, phase: 1.0 });
-    add({ id: 'social-guest', room: 'social', pose: 'stand', palette: 0, position: [-30.4, 14.0], yaw: Math.atan2(2.4, -1.0), phase: 0.8 });
+    add({ id: 'social-sitter-1', room: 'social', pose: 'drink', palette: 3, variant: 4, position: [-36.4, 9.0], yaw: Math.PI / 2, phase: 0.3 });
+    add({ id: 'social-sitter-2', room: 'social', pose: 'sit', palette: 5, variant: 6, position: [-19.6, 17.5], yaw: -Math.PI / 2, phase: 1.0 });
+    add({ id: 'social-guest', room: 'social', pose: 'stand', palette: 0, variant: 3, position: [-30.4, 14.0], yaw: look(-30.4, 14.0, -28, 13), phase: 0.8 });
   }
-
 
   // ---------------------------------------------------------------- Salle Prestige (Phase 20)
   {
-    // Croupier privé du Prestige, détaché pour la table de roulette centrale.
-    add({ id: 'prestige-dealer', room: 'prestige', pose: 'stand', palette: 0, position: [48.0, 15.15], yaw: 0, phase: 0.8 });
+    // Croupier privé de la roulette centrale et croupier du blackjack privé.
+    add({ id: 'prestige-dealer', room: 'prestige', pose: 'stand', role: 'dealer', palette: 0, position: [48.0, 15.15], yaw: FACE_SOUTH, phase: 0.8 });
+    add({ id: 'prestige-bj-dealer', room: 'prestige', pose: 'stand', role: 'dealer', palette: 1, position: [43.8, 10.75], yaw: FACE_SOUTH, phase: 1.8 });
   }
 
   return defs;

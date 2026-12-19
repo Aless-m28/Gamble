@@ -6,7 +6,7 @@
  * Aucun achat réel.
  */
 
-export type StaffRole = 'physionomiste' | 'croupier' | 'patron' | 'banquier' | 'croupiere' | 'directeur' | 'legende';
+export type StaffRole = 'physionomiste' | 'croupier' | 'patron' | 'banquier' | 'croupiere' | 'directeur' | 'legende' | 'meneur' | 'hotesse';
 
 export interface CareerStaff {
   role: StaffRole;
@@ -23,6 +23,9 @@ export const CAREER_STAFF: Record<StaffRole, CareerStaff> = {
   croupiere: { role: 'croupiere', fr: 'Inès, croupière du craps', en: 'Inès, craps dealer' },
   directeur: { role: 'directeur', fr: 'M. Diamant, directeur des opérations', en: 'Mr Diamond, operations director' },
   legende: { role: 'legende', fr: 'Sonia, légende du Royale', en: 'Sonia, Royale legend' },
+  // Phase 24 — Saison 3 « Les gens du casino et la Roue de la Fortune ».
+  meneur: { role: 'meneur', fr: 'Léo, meneur de la Roue de la Fortune', en: 'Léo, Wheel of Fortune host' },
+  hotesse: { role: 'hotesse', fr: 'Nora, hôtesse du hall', en: 'Nora, hall host' },
 };
 
 export type CareerMetricKey =
@@ -44,7 +47,15 @@ export type CareerMetricKey =
   | 'crapsWins'
   | 'leagueSessions'
   | 'leagueNet'
-  | 'leagueTiers';
+  | 'leagueTiers'
+  | 'slotsSpins'
+  | 'slotsNetWon'
+  | 'wheelSpins'
+  | 'wheelWins'
+  | 'wheelNetWon'
+  | 'wheelBestMultiplier'
+  | 'casinoVisits'
+  | 'distinctRooms';
 
 export interface CareerMetrics {
   level: number;
@@ -77,6 +88,16 @@ export interface CareerMetrics {
   leagueSessions: number;
   leagueNet: number;
   leagueTiers: number;
+  // Phase 24 — fréquentation, machines, Roue de la Fortune.
+  slotsSpins: number;
+  slotsNetWon: number;
+  wheelSpins: number;
+  wheelWins: number;
+  wheelNetWon: number;
+  wheelBestMultiplier: number;
+  casinoVisits: number;
+  visitedRooms: string[];
+  distinctRooms: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -110,6 +131,15 @@ export function emptyCareerMetrics(): CareerMetrics {
     leagueSessions: 0,
     leagueNet: 0,
     leagueTiers: 0,
+    slotsSpins: 0,
+    slotsNetWon: 0,
+    wheelSpins: 0,
+    wheelWins: 0,
+    wheelNetWon: 0,
+    wheelBestMultiplier: 0,
+    casinoVisits: 0,
+    visitedRooms: [],
+    distinctRooms: 0,
   };
 }
 
@@ -380,6 +410,127 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     reward: { rc: 1000, itemId: 'frame-legende' },
     accent: '#ffcc4d',
   },
+  // ================================================================ SAISON 3 — « Les gens du casino et la Roue de la Fortune » (chapitres 21 à 30)
+  {
+    id: 'ch21-meneur-hall',
+    number: 21,
+    titleFr: 'Le meneur du hall',
+    titleEn: 'The hall host',
+    speaker: 'meneur',
+    sceneFr: "Léo, meneur de la Roue de la Fortune. Le hall a changé de visage : des visiteurs, des croupiers partout, et ma grande roue de 54 secteurs sous les lustres. Avant de la lancer, montrez-moi que vous êtes un habitué des rouleaux : jouez vingt tours à la salle des machines.",
+    sceneEn: "Léo, host of the Wheel of Fortune. The hall has a new face: visitors, dealers everywhere, and my great 54-sector wheel under the chandeliers. Before spinning it, show me you are a reel regular: play twenty rounds in the slot hall.",
+    objective: { metric: 'slotsSpins', target: 20, unit: 'count', fr: 'Jouer 20 tours de machine à sous', en: 'Play 20 slot machine rounds' },
+    reward: { rc: 500 },
+    accent: '#d4af37',
+  },
+  {
+    id: 'ch22-roue-scene',
+    number: 22,
+    titleFr: 'La roue entre en scène',
+    titleEn: 'The wheel takes the stage',
+    speaker: 'meneur',
+    sceneFr: "Cinquante-quatre secteurs, tous les mêmes chances : 52,5 de multiplicateurs pour 54 cases, soit 97,22 % de retour théorique. Pas de triche, seulement la physique et un pointeur doré. Lancez la roue cinq fois et écoutez-moi annoncer le résultat.",
+    sceneEn: "Fifty-four sectors, all equally likely: 52.5 in multipliers across 54 pockets, a 97.22% theoretical return. No tricks, only physics and a golden pointer. Spin the wheel five times and hear me call the result.",
+    objective: { metric: 'wheelSpins', target: 5, unit: 'count', fr: 'Lancer 5 fois la Roue de la Fortune', en: 'Spin the Wheel of Fortune 5 times' },
+    reward: { rc: 550 },
+    accent: '#f6d77a',
+  },
+  {
+    id: 'ch23-jackpot-saison',
+    number: 23,
+    titleFr: 'Premier jackpot de la saison',
+    titleEn: 'First jackpot of the season',
+    speaker: 'hotesse',
+    sceneFr: "Nora, hôtesse du hall. Toute la salle des machines parle du jackpot commun qui grimpe à chaque mise. Un vrai pilier du Royale en décroche au moins un. Faites sonner les cloches et revenez me voir.",
+    sceneEn: "Nora, hall host. The whole slot hall talks about the shared jackpot growing with every bet. A true Royale regular hits at least one. Ring the bells and come back to see me.",
+    objective: { metric: 'jackpotsWon', target: 1, unit: 'count', fr: 'Décrocher un jackpot à la salle des machines', en: 'Hit a jackpot in the slot hall' },
+    reward: { rc: 600 },
+    accent: '#ff3d6e',
+  },
+  {
+    id: 'ch24-tour-hall',
+    number: 24,
+    titleFr: 'Le tour du hall',
+    titleEn: 'The grand tour',
+    speaker: 'hotesse',
+    sceneFr: "On reconnaît les habitués à leur itinéraire : un passage au blackjack, un regard à la roulette, un verre au bar, un crochet par le Prestige. Visitez huit salles différentes du casino et le Royale sera comme chez vous.",
+    sceneEn: "Regulars are known by their route: a stop at blackjack, a look at roulette, a drink at the bar, a detour through Prestige. Visit eight different casino rooms and the Royale will feel like home.",
+    objective: { metric: 'distinctRooms', target: 8, unit: 'count', fr: 'Visiter 8 salles différentes du casino', en: 'Visit 8 different casino rooms' },
+    reward: { rc: 600 },
+    accent: '#8f7bff',
+  },
+  {
+    id: 'ch25-multiplicateur-cinq',
+    number: 25,
+    titleFr: 'Le multiplicateur ×5',
+    titleEn: 'The ×5 multiplier',
+    speaker: 'meneur',
+    sceneFr: "Les grands multiplicateurs sont rares : un seul ×5, un ×8 et un ×10 sur les cinquante-quatre secteurs. Quand l’un d’eux passe sous le pointeur, le hall entier se retourne. Décrochez un ×5 ou mieux.",
+    sceneEn: "Big multipliers are rare: only one ×5, one ×8 and one ×10 across the fifty-four sectors. When one of them stops under the pointer, the whole hall turns around. Land a ×5 or better.",
+    objective: { metric: 'wheelBestMultiplier', target: 5, unit: 'count', fr: 'Décrocher un multiplicateur ×5 ou plus à la roue', en: 'Land a ×5 or higher multiplier on the wheel' },
+    reward: { rc: 700, itemId: 'emote-royal' },
+    accent: '#ffcc4d',
+  },
+  {
+    id: 'ch26-rouleaux-rapportent',
+    number: 26,
+    titleFr: 'Les rouleaux rapportent',
+    titleEn: 'Reels pay out',
+    speaker: 'croupier',
+    sceneFr: "Marcel, croupier. Les douze machines de la salle tournent toute la nuit, et certaines lignes paient bien plus que d’autres. Encaissez cinq cents Royal Chips nets aux machines à sous et la maison vous respectera.",
+    sceneEn: "Marcel, dealer. The twelve machines in the hall spin all night, and some lines pay far better than others. Collect five hundred net Royal Chips on the slot machines and the house will respect you.",
+    objective: { metric: 'slotsNetWon', target: 500, unit: 'rc', fr: 'Gagner 500 RC nets aux machines à sous', en: 'Win 500 net RC on the slot machines' },
+    reward: { rc: 750 },
+    accent: '#2fbf71',
+  },
+  {
+    id: 'ch27-roue-paie',
+    number: 27,
+    titleFr: 'La roue paie',
+    titleEn: 'The wheel pays',
+    speaker: 'meneur',
+    sceneFr: "Avec 97,22 % de retour, la roue n’est pas là pour plumer le visiteur : elle récompense la régularité. Enchaînez les tours, les ×1 remboursent la mise et les ×2 ou mieux font la différence. Gagnez trois cents RC nets à la Roue de la Fortune.",
+    sceneEn: "With a 97.22% return, the wheel is not there to pluck the visitor: it rewards consistency. Keep spinning, ×1 returns the stake and ×2 or better makes the difference. Win three hundred net RC on the Wheel of Fortune.",
+    objective: { metric: 'wheelNetWon', target: 300, unit: 'rc', fr: 'Gagner 300 RC nets à la Roue de la Fortune', en: 'Win 300 net RC on the Wheel of Fortune' },
+    reward: { rc: 800 },
+    accent: '#e6b84d',
+  },
+  {
+    id: 'ch28-pilier-royale',
+    number: 28,
+    titleFr: 'Pilier du Royale',
+    titleEn: 'Pillar of the Royale',
+    speaker: 'hotesse',
+    sceneFr: "Nora, hôtesse du hall. Les gens du casino sont partout : visiteurs qui circulent, joueurs attablés, croupiers derrière chaque table, barman au comptoir. Entrez soixante fois dans les salles et vous ferez partie du décor.",
+    sceneEn: "Nora, hall host. The casino people are everywhere: visitors walking around, seated players, dealers behind every table, a bartender at the counter. Enter the rooms sixty times and you will be part of the scenery.",
+    objective: { metric: 'casinoVisits', target: 60, unit: 'count', fr: 'Entrer 60 fois dans les salles du casino', en: 'Enter the casino rooms 60 times' },
+    reward: { rc: 850, itemId: 'title-hall' },
+    accent: '#ff8a5c',
+  },
+  {
+    id: 'ch29-grand-tour',
+    number: 29,
+    titleFr: 'Le grand tour',
+    titleEn: 'The long haul',
+    speaker: 'patron',
+    sceneFr: "Mme Royale. La saison 3 ne se gagne pas en un tour de roue : soixante tours de machine à sous, c’est ce qui sépare le curieux de l’habitué. Les douze machines vous attendent, jackpot commun compris.",
+    sceneEn: "Mrs Royale. Season 3 is not won on one spin: sixty slot rounds is what separates the curious from the regular. The twelve machines await you, shared jackpot included.",
+    objective: { metric: 'slotsSpins', target: 60, unit: 'count', fr: 'Jouer 60 tours de machine à sous', en: 'Play 60 slot machine rounds' },
+    reward: { rc: 900 },
+    accent: '#ff3d6e',
+  },
+  {
+    id: 'ch30-legende-roue',
+    number: 30,
+    titleFr: 'La légende de la roue',
+    titleEn: 'Legend of the wheel',
+    speaker: 'meneur',
+    sceneFr: "Vous connaissez les gens du casino, les douze machines, le jackpot commun et les cinquante-quatre secteurs. Vingt lancers de la grande roue, et le meneur annoncera votre nom à chaque fois. Le hall retiendra le vôtre : celui d’une légende de la Roue de la Fortune.",
+    sceneEn: "You know the casino people, the twelve machines, the shared jackpot and the fifty-four sectors. Twenty spins of the great wheel, and the host will call your name every time. The hall will remember yours: that of a Wheel of Fortune legend.",
+    objective: { metric: 'wheelSpins', target: 20, unit: 'count', fr: 'Lancer 20 fois la Roue de la Fortune', en: 'Spin the Wheel of Fortune 20 times' },
+    reward: { rc: 1200, itemId: 'frame-legende' },
+    accent: '#f6d77a',
+  },
 ];
 
 export function careerChapter(id: string): CareerChapterDef | undefined {
@@ -406,8 +557,18 @@ export function careerProgress(
 ): CareerProgressInfo {
   const key = def.objective.metric;
   const target = def.objective.target;
-  const cur = key === 'distinctGames' ? metrics.gameKeys.length : metrics[key];
-  const base = baseline ? (key === 'distinctGames' ? baseline.gameKeys.length : baseline[key]) : 0;
+  const cur = key === 'distinctGames'
+    ? metrics.gameKeys.length
+    : key === 'distinctRooms'
+      ? metrics.visitedRooms.length
+      : metrics[key];
+  const base = baseline
+    ? key === 'distinctGames'
+      ? baseline.gameKeys.length
+      : key === 'distinctRooms'
+        ? baseline.visitedRooms.length
+        : baseline[key]
+    : 0;
   const value = key === 'level' || absoluteLevel ? Math.max(0, cur) : Math.max(0, cur - base);
   return { value, target, ratio: Math.min(1, value / target), done: value >= target };
 }

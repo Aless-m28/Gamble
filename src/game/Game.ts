@@ -26,6 +26,7 @@ import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, isPrestigeUnlocked
 import { L } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
+import { useFortuneWheelStore } from '../games/fortunewheel/fortuneWheelStore';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
 import { PlayerController } from './systems/PlayerController';
@@ -144,7 +145,7 @@ export class Game {
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
       if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
-      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral) this.syncFocusRelease();
+      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel) this.syncFocusRelease();
       this.syncInputEnabled();
     });
 
@@ -325,6 +326,11 @@ export class Game {
       this.inputManager.exitPointerLock();
       return;
     }
+    if (target.fortuneWheel) {
+      useGameStore.getState().openFortuneWheel();
+      this.inputManager.exitPointerLock();
+      return;
+    }
     if (target.game && target.gameId) {
       useTableStore.getState().enterTable(target.gameId);
       this.inputManager.exitPointerLock();
@@ -350,6 +356,7 @@ export class Game {
       }
     }
     if (zone !== this.lastZone) {
+      if (zone) useCareerStore.getState().recordVisit(zone);
       if (zone === 'prestige') useCareerStore.getState().enterPrestige();
       this.lastZone = zone;
       useGameStore.getState().setRoom(zone);
@@ -407,7 +414,7 @@ export class Game {
   /** Rend la vue normale quand plus aucune interface de table / machine n'est ouverte. */
   private syncFocusRelease(): void {
     const s = useGameStore.getState();
-    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null;
+    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel;
     if (this.slotMachineId === null && this.activeTableId === null && !uiOpen) this.tableCamera.release();
   }
 
@@ -567,6 +574,7 @@ export class Game {
       s.phase4 === null &&
       s.p12 === null &&
       s.astral === null &&
+      !s.fortuneWheel &&
       this.slotMachineId === null &&
       this.activeTableId === null;
     if (enabled === this.active) return;
@@ -586,6 +594,10 @@ export class Game {
     }
     if (store.astral) {
       this.closeAstral();
+      return;
+    }
+    if (store.fortuneWheel) {
+      this.closeFortuneWheel();
       return;
     }
     if (store.p12) {
@@ -644,6 +656,14 @@ export class Game {
   /** Ferme le jeu du Salon Astral (Phase 14) et rend la main au joueur. */
   closeAstral(): void {
     useGameStore.getState().closeAstral();
+    this.syncFocusRelease();
+    if (!isCoarsePointer()) this.inputManager.requestPointerLock();
+  }
+
+  /** Ferme la Roue de la Fortune du hall et rend la main au joueur. */
+  closeFortuneWheel(): void {
+    useFortuneWheelStore.getState().setOpen(false);
+    useGameStore.getState().closeFortuneWheel();
     this.syncFocusRelease();
     if (!isCoarsePointer()) this.inputManager.requestPointerLock();
   }

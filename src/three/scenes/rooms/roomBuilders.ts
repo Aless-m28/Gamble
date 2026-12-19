@@ -12,6 +12,13 @@ import { decorateWalls } from './walls';
 import { buildAstralDecor, buildPirateDecor } from './p12Decor';
 import { buildPrestigeDecor } from './prestigeDecor';
 import { roomArt } from './artDirection';
+import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
+import {
+  FORTUNE_SECTORS,
+  FORTUNE_SECTORS_COUNT,
+  FORTUNE_SPIN_MS,
+  targetWheelAngle,
+} from '../../../games/fortunewheel/fortuneWheel';
 
 const H = BUILDING.roomHeight;
 
@@ -99,6 +106,192 @@ function addMinimalSofa(kit: SceneKit, x: number, z: number, rotY: number, mat: 
   else kit.obstacleAt(x, z, len / 2 + 0.1, 0.52);
 }
 
+// ============================================================ ROUE DE LA FORTUNE (Phase 24)
+/** Texture canvas de la Roue de la Fortune (54 secteurs dessinés depuis les données du moteur). */
+function createFortuneWheelTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const size = 1024;
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = size * 0.48;
+  const step = (Math.PI * 2) / FORTUNE_SECTORS_COUNT;
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#0b0810';
+  ctx.beginPath();
+  ctx.arc(cx, cy, R + 8, 0, Math.PI * 2);
+  ctx.fill();
+  for (const sector of FORTUNE_SECTORS) {
+    // Le secteur 0 est centré en haut (angle -PI/2) : même repère que targetWheelAngle.
+    const a = -Math.PI / 2 + sector.index * step;
+    const start = a - step / 2;
+    const end = a + step / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R, start, end);
+    ctx.closePath();
+    ctx.fillStyle = sector.color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(247, 220, 138, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Libellé du multiplicateur, orienté radialement vers l'extérieur.
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = sector.multiplier >= 5 ? '#2a1a04' : '#fff4d6';
+    ctx.font = `700 ${sector.label.length >= 4 ? 18 : 22}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(sector.label, 0, -R * 0.66);
+    ctx.restore();
+  }
+  // Lisérés dorés intérieur et extérieur, moyeu décoratif.
+  ctx.strokeStyle = '#d4a53a';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 4, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 236, 170, 0.6)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.36, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#1a1220';
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f6d77a';
+  ctx.font = "700 46px Georgia, 'Times New Roman', serif";
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ROYALE', cx, cy - 16);
+  ctx.font = "700 28px 'Courier New', monospace";
+  ctx.fillText('54 SECTEURS', cx, cy + 26);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Grande Roue de la Fortune 3D du hall : 54 secteurs, décor, pointeur et animation de lancer. */
+function addFortuneWheel(kit: SceneKit): void {
+  const mats = kit.mats;
+  const x = -10.8;
+  const z = 7.2;
+  const yaw = 1.02; // tournée vers le centre du hall et l'arrivée des visiteurs
+  const g = kit.group(x, 0, z, yaw);
+  const hubY = 2.75;
+  const wheelR = 2.12;
+
+  // Socle en marbre noir, ceinture et pieds dorés.
+  kit.box(2.5, 0.26, 0.95, mats.blackMarble, 0, 0.13, 0, { parent: g });
+  kit.box(2.62, 0.07, 1.05, mats.gold, 0, 0.3, 0, { parent: g, cast: false });
+  for (const sx of [-1, 1]) {
+    kit.box(0.16, 2.3, 0.28, mats.gold, sx * 1.06, 1.36, -0.04, { parent: g });
+    kit.box(0.34, 0.12, 0.42, mats.blackMarble, sx * 0.9, 0.43, 0, { parent: g });
+  }
+  kit.box(2.2, 0.12, 0.2, mats.gold, 0, 2.52, -0.05, { parent: g, cast: false });
+
+  // Jante et anneau intérieur.
+  kit.torus(wheelR + 0.22, 0.14, mats.gold, 0, hubY, 0, { parent: g, seg: 40 });
+  kit.torus(wheelR + 0.02, 0.055, mats.goldBright, 0, hubY, 0.04, { parent: g, seg: 36, cast: false });
+
+  // Disque texturé : les 54 secteurs viennent des mêmes données que le calcul du RTP.
+  const tex = kit.track(createFortuneWheelTexture() ?? new THREE.CanvasTexture(document.createElement('canvas')));
+  const rotorMat = kit.track(
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.32,
+      roughness: 0.42,
+      metalness: 0.08,
+    }),
+  );
+  const rotor = new THREE.Mesh(kit.geo(new THREE.CircleGeometry(wheelR, 64)), rotorMat);
+  rotor.name = 'FortuneWheelRotor';
+  rotor.position.set(0, hubY, 0.08);
+  rotor.receiveShadow = true;
+  rotor.userData.dynamic = true;
+  g.add(rotor);
+
+  // Moyeu doré et pointeur en forme de flèche.
+  const hub = kit.cylinder(0.36, 0.36, 0.2, mats.goldBright, 0, hubY, 0.16, { seg: 24, parent: g });
+  hub.rotation.x = Math.PI / 2;
+  const hubCap = kit.sphere(0.2, mats.gold, 0, hubY, 0.28, { parent: g, seg: 16 });
+  hubCap.scale.z = 0.7;
+  const pointer = new THREE.Mesh(
+    kit.geo(new THREE.ConeGeometry(0.18, 0.52, 3)),
+    kit.glow('#ffd166', 1.1),
+  );
+  pointer.position.set(0, hubY + wheelR - 0.02, 0.24);
+  pointer.rotation.z = Math.PI;
+  pointer.scale.z = 0.5;
+  g.add(pointer);
+
+  // Enseigne au-dessus de la roue : nom et RTP mathématique (même calcul que le moteur).
+  const nx = Math.sin(yaw);
+  const nz = Math.cos(yaw);
+  kit.sign(
+    ['ROUE DE LA FORTUNE'],
+    '54 SECTEURS · RTP 97,22 %',
+    4.4,
+    0.78,
+    [x + nx * 0.42, 5.55, z + nz * 0.42],
+    yaw,
+    { color: '#ffe9a8', subColor: '#f6d77a' },
+  );
+
+  // Collision de la roue (socle et jante) : le joueur et les PNJ ne la traversent pas.
+  kit.obstacleAt(x, z, 1.55, 1.25);
+  kit.interactable(
+    {
+      id: 'hall-fortune-wheel',
+      label: 'Jouer à la Roue de la Fortune',
+      fortuneWheel: true,
+    },
+    x + nx * 1.65,
+    2.3,
+    z + nz * 1.65,
+  );
+
+  // Animation : rotation avec décélération crédible (easeOutQuart) vers le secteur tiré.
+  let current = 0;
+  let from = 0;
+  let target = 0;
+  let spinStart = 0;
+  let lastToken = 0;
+  kit.animations.push((_dt: number, _elapsed: number) => {
+    const s = useFortuneWheelStore.getState();
+    if (s.spinning && s.outcome && s.spinToken !== lastToken) {
+      lastToken = s.spinToken;
+      from = current;
+      const base = targetWheelAngle(s.outcome.index, 0);
+      const tau = Math.PI * 2;
+      const curMod = ((current % tau) + tau) % tau;
+      const targetMod = ((base % tau) + tau) % tau;
+      let delta = targetMod - curMod;
+      if (delta < 0) delta += tau;
+      target = current + tau * 7 + delta;
+      spinStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    }
+    if (!s.spinning) return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const t = Math.min(1, Math.max(0, (now - spinStart) / FORTUNE_SPIN_MS));
+    const ease = 1 - Math.pow(1 - t, 4);
+    current = from + (target - from) * ease;
+    rotor.rotation.z = current;
+    // Le pointeur tressaute légèrement au passage des secteurs en fin de course.
+    const speed = (1 - t) ** 3;
+    pointer.position.y = hubY + wheelR - 0.02 + Math.abs(Math.sin(current * 9)) * 0.035 * speed;
+  });
+}
+
 // ============================================================ HALL PRINCIPAL
 function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   const mats = kit.mats;
@@ -139,6 +332,7 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
 
   // Enseigne unique, grande et lisible, au-dessus de l'entrée.
   roomSign(kit, room, 'ROYALE CASINO', 'MONNAIE VIRTUELLE UNIQUEMENT', 3.32, 8.2);
+  addFortuneWheel(kit);
   artLights(kit, room, 11.5);
 }
 

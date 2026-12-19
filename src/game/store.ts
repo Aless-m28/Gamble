@@ -49,6 +49,8 @@ export interface GameUiState {
   p12: P12OpenState | null;
   /** Jeu du Salon Astral ouvert (Phase 14) : Cascade Astrale 243 ou Tour de bonus Astral. */
   astral: AstralGameId | null;
+  /** Phase 24 — Roue de la Fortune du hall ouverte. */
+  fortuneWheel: boolean;
 
   // actions
   setScreen: (screen: Screen) => void;
@@ -74,6 +76,8 @@ export interface GameUiState {
   closeP12: () => void;
   openAstral: (game: AstralGameId) => void;
   closeAstral: () => void;
+  openFortuneWheel: () => void;
+  closeFortuneWheel: () => void;
 }
 
 const initialQualityMode: QualityMode = loadQualityMode('auto');
@@ -97,11 +101,12 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   phase4: null,
   p12: null,
   astral: null,
+  fortuneWheel: false,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -136,4 +141,6 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   closeP12: () => set({ p12: null, paused: false }),
   openAstral: (game) => set({ astral: game, p12: null, paused: true }),
   closeAstral: () => set({ astral: null, paused: false }),
+  openFortuneWheel: () => set({ fortuneWheel: true, paused: true, panel: null }),
+  closeFortuneWheel: () => set({ fortuneWheel: false, paused: false }),
 }));

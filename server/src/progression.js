@@ -143,6 +143,15 @@ const ACH_RAW = [
   ['ach-p23-slot-best-500', 'Gain royal sur les rouleaux', '💰', 90, 180, 'gameBestWin', 500, 'slots'],
   ['ach-p23-jackpot-2', 'Double jackpot', '🏆', 120, 250, 'jackpots', 2],
   ['ach-p23-jackpot-5', 'Légende du jackpot', '👑', 180, 500, 'jackpots', 5],
+  // Phase 24 — Roue de la Fortune, fréquentation et gens du casino.
+  ['ach-p24-wheel-first', 'Premier tour de roue', '🎡', 50, 100, 'gamePlayed', 1, 'fortune-wheel'],
+  ['ach-p24-wheel-10', 'Adepte de la roue', '🎠', 80, 150, 'gamePlayed', 10, 'fortune-wheel'],
+  ['ach-p24-wheel-50', 'Maître de la roue', '🏵️', 150, 350, 'gamePlayed', 50, 'fortune-wheel'],
+  ['ach-p24-wheel-wins-5', 'Cinq gains sur la roue', '💫', 90, 180, 'gameWins', 5, 'fortune-wheel'],
+  ['ach-p24-wheel-x5', 'Le multiplicateur ×5', '✨', 120, 250, 'wheelBestMultiplier', 5],
+  ['ach-p24-wheel-net-500', 'Banque de la roue', '💰', 140, 300, 'wheelNetWon', 500],
+  ['ach-p24-casino-100', 'Pilier du Royale', '🏛️', 120, 250, 'casinoVisits', 100],
+  ['ach-p24-rooms-8', 'Tour du propriétaire', '🗺️', 100, 200, 'distinctRooms', 8],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
@@ -167,7 +176,8 @@ export function emptyProg(now = Date.now()) {
   return {
     xp: 0,
     achievements: {},
-    stats: { played: 0, wins: 0, losses: 0, staked: 0, won: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, maxBet: 0, games: {} },
+    stats: { played: 0, wins: 0, losses: 0, staked: 0, won: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, maxBet: 0, wheelBestMultiplier: 0, wheelNetWon: 0, casinoVisits: 0, games: {} },
+    roomsSeen: [],
     gamesSeen: [],
     equipped: { avatar: 'fox', color: '#e7b64a', frame: 'classic', title: 'title-new', emote: '', victory: '', table: 'classic' },
     inventory: [...STARTER_ITEMS],
@@ -191,6 +201,7 @@ export function ensureProg(user, now = Date.now()) {
   p.stats = { ...src.stats, ...(p.stats && typeof p.stats === 'object' ? p.stats : {}) };
   p.stats.games = p.stats.games && typeof p.stats.games === 'object' ? p.stats.games : {};
   p.gamesSeen = Array.isArray(p.gamesSeen) ? p.gamesSeen : [];
+  p.roomsSeen = Array.isArray(p.roomsSeen) ? p.roomsSeen : [];
   p.equipped = { ...src.equipped, ...(p.equipped && typeof p.equipped === 'object' ? p.equipped : {}) };
   p.inventory = Array.from(new Set([...STARTER_ITEMS, ...(Array.isArray(p.inventory) ? p.inventory : [])])).filter((id) => id === 'emote-default' || !!shopItem(id));
   p.counters = { ...src.counters, ...(p.counters && typeof p.counters === 'object' ? p.counters : {}) };
@@ -244,6 +255,10 @@ function metricValue(prog, ach, user, now) {
     case 'purchases': return s.purchases;
     case 'sngWins': return s.sngWins;
     case 'owned': return prog.inventory.length;
+    case 'wheelBestMultiplier': return s.wheelBestMultiplier ?? 0;
+    case 'wheelNetWon': return s.wheelNetWon ?? 0;
+    case 'casinoVisits': return s.casinoVisits ?? 0;
+    case 'distinctRooms': return Array.isArray(prog.roomsSeen) ? prog.roomsSeen.length : 0;
     default: return 0;
   }
 }
@@ -292,6 +307,20 @@ export function recordGame(user, input, now = Date.now()) {
   if (input.jackpot) s.jackpots += 1;
   if (input.sngWin) s.sngWins += 1;
   s.games[game] = { played: gs.played + 1, wins: gs.wins + (won ? 1 : 0), losses: gs.losses + (lost ? 1 : 0), staked: gs.staked + bet, won: gs.won + win, bestWin: Math.max(gs.bestWin, win) };
+  // Phase 24 — Roue de la Fortune (miroir des succès et objectifs de carrière).
+  if (game === 'fortune-wheel') {
+    const rawMult = Number(input.multiplier);
+    const mult = Number.isFinite(rawMult) && rawMult > 0 ? rawMult : bet > 0 ? win / bet : 0;
+    s.wheelBestMultiplier = Math.max(s.wheelBestMultiplier ?? 0, mult);
+    if (net > 0) s.wheelNetWon = (s.wheelNetWon ?? 0) + net;
+  }
+  // Phase 24 — fréquentation : chaque entrée dans une salle compte une visite,
+  // et chaque salle distincte (hors couloir) est mémorisée.
+  if (typeof input.room === 'string' && input.room) {
+    s.casinoVisits = (s.casinoVisits ?? 0) + 1;
+    if (!Array.isArray(prog.roomsSeen)) prog.roomsSeen = [];
+    if (input.room !== 'corridor' && !prog.roomsSeen.includes(input.room)) prog.roomsSeen.push(input.room);
+  }
   if (!prog.gamesSeen.includes(game)) prog.gamesSeen.push(game);
   const xpGained = xpForGame(bet, net);
   prog.xp += xpGained;

@@ -41,14 +41,14 @@ export default function CareerPanel() {
       <div className="modal__card p19-card p20-card">
         <header className="p19-head p20-head">
           <div>
-            <p className="modal__eyebrow">{L(lang, 'Carrière solo · Saisons 1 & 2', 'Solo career · Seasons 1 & 2')}</p>
+            <p className="modal__eyebrow">{L(lang, 'Carrière solo · Saisons 1, 2 & 3', 'Solo career · Seasons 1, 2 & 3')}</p>
             <h2 id="career-title" className="modal__title p20-title">
               {L(lang, 'Devenir une légende', 'Become a legend')}
             </h2>
             <p className="p19-sub">
               {L(lang,
-                'Vingt chapitres en deux saisons : « Devenir un habitué » (1 à 10) puis « Devenir une légende » (11 à 20) avec de nouveaux personnages, le baccara, le craps et la Ligue hebdomadaire. Objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques.',
-                'Twenty chapters across two seasons: “Become a regular” (1 to 10) then “Become a legend” (11 to 20) with new characters, baccarat, craps and the weekly League. Concrete goals, virtual Royal Chips rewards and cosmetics.')}
+                'Trente chapitres en trois saisons : « Devenir un habitué » (1 à 10), « Devenir une légende » (11 à 20), puis « Les gens du casino et la Roue de la Fortune » (21 à 30) avec la fréquentation des salles, les machines à sous, le jackpot commun et la grande roue de 54 secteurs. Objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques.',
+                'Thirty chapters across three seasons: “Become a regular” (1 to 10), “Become a legend” (11 to 20), then “The casino people and the Wheel of Fortune” (21 to 30) with room visits, slot machines, the shared jackpot and the great 54-sector wheel. Concrete goals, virtual Royal Chips rewards and cosmetics.')}
             </p>
           </div>
           <div className="p20-head__right">
@@ -103,6 +103,14 @@ export default function CareerPanel() {
               <div className="p20-stat">
                 <span className="p20-stat__value">{metrics.crapsWins}</span>
                 <span className="p20-stat__label">{L(lang, 'Lancers gagnés au craps', 'Craps rolls won')}</span>
+              </div>
+              <div className="p20-stat">
+                <span className="p20-stat__value">{metrics.wheelSpins}</span>
+                <span className="p20-stat__label">{L(lang, 'Tours de la Roue de la Fortune', 'Wheel of Fortune spins')}</span>
+              </div>
+              <div className="p20-stat">
+                <span className="p20-stat__value">{metrics.visitedRooms.length}</span>
+                <span className="p20-stat__label">{L(lang, 'Salles visitées', 'Rooms visited')}</span>
               </div>
             </div>
             <div className="p20-prestige">

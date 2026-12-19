@@ -57,7 +57,7 @@ describe('Phase 20 — carrière solo « Devenir un habitué »', () => {
     expect(CAREER_CHAPTERS.length).toBeGreaterThanOrEqual(20);
     expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(CAREER_CHAPTERS.length);
     const speakers = new Set(CAREER_CHAPTERS.map((c) => c.speaker));
-    expect(speakers).toEqual(new Set(['physionomiste', 'croupier', 'patron', 'banquier', 'croupiere', 'directeur', 'legende']));
+    expect(speakers).toEqual(new Set(['physionomiste', 'croupier', 'patron', 'banquier', 'croupiere', 'directeur', 'legende', 'meneur', 'hotesse']));
     const season1 = CAREER_CHAPTERS.filter((c) => c.number <= 10);
     expect(season1).toHaveLength(10);
     for (const c of CAREER_CHAPTERS) {

@@ -31,6 +31,8 @@ export const CHALLENGE_POOL: readonly ChallengeDef[] = [
   { id: 'precision-good', title: 'Réussir 2 mini-jeux de précision', key: 'precision-win', mode: 'count', target: 2, reward: 150 },
   { id: 'lottery-ticket', title: 'Acheter un ticket de loterie virtuelle', key: 'lottery-ticket', mode: 'count', target: 1, reward: 100 },
   { id: 'baccarat-rounds', title: 'Jouer 2 tours de baccarat', key: 'baccarat-round', mode: 'count', target: 2, reward: 150 },
+  // Phase 24 — quête du jour dédiée à la grande Roue de la Fortune du hall.
+  { id: 'fortune-wheel-5', title: 'Lancer 5 fois la Roue de la Fortune du hall', key: 'fortune-wheel-spin', mode: 'count', target: 5, reward: 250 },
 ];
 
 /** Clé locale du jour : AAAA-MM-JJ (heure locale du joueur). */

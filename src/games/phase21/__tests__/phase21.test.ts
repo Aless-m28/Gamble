@@ -277,12 +277,13 @@ describe('Phase 21 — craps honnête (RTP expliqué et simulé)', () => {
 });
 
 describe('Phase 21 — carrière saison 2 « Devenir une légende »', () => {
-  it('20 chapitres, nouveaux personnages et dialogues, récompenses RC + cosmétiques, saison 1 intacte', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(20);
-    expect(CAREER_CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
-    const season2 = CAREER_CHAPTERS.filter((c) => c.number >= 11);
+  it('saison 2 (chapitres 11 à 20), nouveaux personnages et dialogues, récompenses RC + cosmétiques, saison 1 intacte', () => {
+    // Phase 24 : 30 chapitres (saisons 1, 2 et 3) ; la saison 2 reste exactement 11 à 20.
+    expect(CAREER_CHAPTERS).toHaveLength(30);
+    expect(CAREER_CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    const season2 = CAREER_CHAPTERS.filter((c) => c.number >= 11 && c.number <= 20);
     expect(season2).toHaveLength(10);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(20);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(30);
     const newSpeakers = ['banquier', 'croupiere', 'directeur', 'legende'] as const;
     for (const role of newSpeakers) {
       expect(CAREER_STAFF[role].fr.length).toBeGreaterThan(8);

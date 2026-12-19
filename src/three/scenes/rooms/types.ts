@@ -22,6 +22,8 @@ export interface Interactable {
   p12Game?: import('../../../games/p12/games').P12GameId;
   /** Présent pour les machines Phase 14 du Salon Astral (Cascade Astrale, Tour de bonus). */
   astralGame?: import('../../../game/store').AstralGameId;
+  /** Phase 24 — grande Roue de la Fortune du hall. */
+  fortuneWheel?: boolean;
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;
   gameId?: string;

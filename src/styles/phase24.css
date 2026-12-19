@@ -1,0 +1,338 @@
+/* ============================================================
+   Phase 24 — Roue de la Fortune du hall
+   Panneau latéral discret : la roue 3D et le meneur restent visibles.
+   ============================================================ */
+
+.fw {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  justify-content: flex-end;
+  padding: calc(0.75rem + var(--safe-top)) calc(0.9rem + var(--safe-right)) calc(0.75rem + var(--safe-bottom)) 0.9rem;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(4, 4, 8, 0.05) 0%, rgba(4, 4, 8, 0.28) 44%, rgba(4, 4, 8, 0.88) 100%);
+  animation: fw-in 0.35s ease both;
+}
+
+@keyframes fw-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.fw__panel {
+  pointer-events: auto;
+  width: min(440px, 94vw);
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem 1rem;
+  border-radius: 18px;
+  background: linear-gradient(175deg, rgba(20, 16, 13, 0.94), rgba(8, 7, 10, 0.96));
+  border: 1px solid rgba(247, 220, 138, 0.34);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 238, 190, 0.08);
+  scrollbar-width: thin;
+}
+
+.fw__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.fw__title {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-weight: 700;
+  color: #ffe9a8;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+}
+
+.fw__head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.fw__head-actions .slot-icon-btn.is-active {
+  border-color: #f7dc8a;
+  color: #1b1408;
+  background: linear-gradient(170deg, #f7dc8a, #c99b32);
+}
+
+.fw__wallet {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fw__reload {
+  font-size: 0.76rem;
+  padding: 0.35rem 0.65rem;
+}
+
+.fw__stage {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  background: linear-gradient(170deg, rgba(34, 27, 16, 0.86), rgba(12, 10, 8, 0.94));
+  border: 1px solid rgba(247, 220, 138, 0.3);
+}
+
+.fw__status {
+  margin: 0;
+  color: var(--cream);
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.fw__result {
+  margin: 0;
+  font-size: 1.02rem;
+  color: #fff3cf;
+  letter-spacing: 0.03em;
+}
+
+.fw__result strong {
+  color: #ffe08a;
+  font-size: 1.12em;
+}
+
+.fw__result .is-win {
+  color: #8ff0b8;
+}
+
+.fw__result .is-push {
+  color: #ffe08a;
+}
+
+.fw__result .is-lose {
+  color: #ff9a8f;
+}
+
+.fw__host {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: #f2dfba;
+  font-style: italic;
+}
+
+.fw__bet {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.fw__label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffe9a8;
+}
+
+.fw__bets {
+  display: flex;
+  flex: 1;
+  gap: 0.3rem;
+}
+
+.fw__bet-btn {
+  flex: 1;
+  min-width: 48px;
+  padding: 0.42rem 0.3rem;
+  border-radius: 10px;
+  border: 1px solid rgba(247, 220, 138, 0.35);
+  background: rgba(30, 24, 16, 0.88);
+  color: #f2e2b8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.fw__bet-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #f7dc8a;
+}
+
+.fw__bet-btn.is-active {
+  background: linear-gradient(170deg, #f7dc8a, #c99b32);
+  border-color: #fff3cf;
+  color: #1b1408;
+}
+
+.fw__bet-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fw__spin {
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.fw .table-dock__warn {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #ffc2a8;
+}
+
+.fw__rtp {
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: rgba(10, 9, 12, 0.72);
+  border: 1px solid rgba(247, 220, 138, 0.18);
+}
+
+.fw__rtp strong {
+  display: block;
+  font-size: 0.84rem;
+  color: #ffe08a;
+}
+
+.fw__rtp p {
+  margin: 0.3rem 0 0.4rem;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.fw__sectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.fw__sector-chip {
+  padding: 0.12rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #ffe9a8;
+  background: rgba(60, 42, 16, 0.72);
+  border: 1px solid rgba(247, 220, 138, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+
+.fw__history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fw__history-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: #ffe9a8;
+}
+
+.fw__history-head span {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.fw__clear {
+  margin-left: auto;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.7rem;
+}
+
+.fw__empty {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.fw__history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  max-height: 168px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.fw__history-list li {
+  display: grid;
+  grid-template-columns: 28px 1fr 38px 58px 1fr auto;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.45rem;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: #e9dfcc;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.fw__history-list li strong {
+  text-align: right;
+}
+
+.fw__history-list li.is-win strong {
+  color: #8ff0b8;
+}
+
+.fw__history-list li.is-lose strong {
+  color: #ff9a8f;
+}
+
+.fw__history-list li.is-push strong {
+  color: #ffe08a;
+}
+
+.fw__history-list em {
+  font-size: 0.64rem;
+  color: #b9a9ff;
+  font-style: normal;
+  text-transform: uppercase;
+}
+
+.fw__note {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .fw {
+    justify-content: center;
+    align-items: flex-end;
+    padding: 0.5rem;
+    background: linear-gradient(180deg, rgba(4, 4, 8, 0.1) 0%, rgba(4, 4, 8, 0.86) 100%);
+  }
+
+  .fw__panel {
+    width: 100%;
+    max-height: 72vh;
+  }
+}
