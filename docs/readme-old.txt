@@ -1,1 +1,0 @@
-**Version : Phase 21 — Nouveaux jeux et Ligue : baccara punto banco 6 jeux (sabot visible, croupier pas à pas, historique B/P/T, 3 IA, RTP affichés), craps honnête (RTP expliqué), carrière saison 2 « Devenir une légende » (chapitres 11 à 20), Ligue hebdomadaire locale et 9 nouveaux succès (monnaie virtuelle uniquement).**
