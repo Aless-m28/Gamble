@@ -31,6 +31,8 @@ import Phase4Modal from './Phase4Modal';
 import SlotGame from './slot/SlotGame';
 import TableGame from './table/TableGame';
 import TouchControls from './TouchControls';
+import { usePolish } from '../polish/polishStore';
+import { L } from '../polish/polish';
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -46,6 +48,9 @@ export default function App() {
   const inMachine = useSlotStore((s) => s.machineId !== null);
   const inTable = useTableStore((s) => s.tableId !== null);
   const onlineTable = useOnlineStore((s) => s.table !== null);
+  const demoActive = usePolish((s) => s.demo.active);
+  const demoBalance = usePolish((s) => s.demo.balance);
+  const lang = usePolish((s) => s.lang);
 
   // Connexion automatique au serveur multijoueur si le build en configure un (sinon solo).
   useEffect(() => {
@@ -144,7 +149,16 @@ export default function App() {
 
   return (
     <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}${inTable ? ' app--table' : ''}`}>
-      <canvas ref={canvasRef} className="viewport" aria-label="Vue 3D du casino" />
+      <canvas ref={canvasRef} className="viewport" aria-label={L(lang, 'Vue 3D du casino', '3D casino view')} />
+
+      {demoActive && (
+        <div className="demo-banner" role="status" aria-live="polite">
+          <strong>🧪 {L(lang, 'MODE DÉMO', 'DEMO MODE')}</strong>
+          <span>{L(lang, 'solde de démonstration', 'demo balance')} : {demoBalance.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC</span>
+          <span>· {L(lang, 'aucune valeur réelle · hors classements', 'no real value · out of leaderboards')}</span>
+          <button type="button" className="btn btn--gold" onClick={() => usePolish.getState().leaveDemo()}>{L(lang, 'Passer en compte complet', 'Switch to full account')}</button>
+        </div>
+      )}
 
       {error && (
         <div className="fatal-error" role="alert">

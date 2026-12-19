@@ -197,6 +197,24 @@ export function isReplayCode(code) {
   for (let i = 0; i < payload.length; i++) h = ((h * 33) ^ payload.charCodeAt(i)) >>> 0;
   return h.toString(36).toUpperCase() === check;
 }
+/** Capture automatique d'un coup réel : construit les étapes puis enregistre le replay. */
+export function replayFromRound(user, round, now = Date.now()) {
+  const game = ['roulette', 'blackjack', 'poker', 'craps'].includes(round?.game) ? round.game : null;
+  if (!game) return { ok: false, error: 'Jeu non replayable.' };
+  const bet = Math.max(0, Math.round(Number(round.bet) || 0));
+  const win = Math.max(0, Math.round(Number(round.win) || 0));
+  const setLabel = { roulette: 'La roue tourne et la bille s’arrête', blackjack: 'Distribution des cartes et décision du joueur', poker: 'Mise, flop, turn et rivière', craps: 'Lancer des dés' }[game];
+  const detail = typeof round.detail === 'string' && round.detail ? round.detail.slice(0, 120) : win > 0 ? `Gain : ${win} RC` : 'Aucun gain sur ce coup';
+  const steps = [
+    { label: `Mise placée : ${bet} RC`, detail: `${game} · mise ${bet} RC` },
+    { label: setLabel, detail: typeof round.label === 'string' ? round.label.slice(0, 80) : game },
+    { label: 'Résultat du coup', detail, win },
+    { label: 'Crédit des gains', detail: win > 0 ? `+${win} RC` : '0 RC', win },
+  ];
+  const saved = saveReplay(user, { game, bet, win, steps, at: Number(round.at) || now }, now);
+  return saved;
+}
+
 export function saveReplay(user, input, now = Date.now()) {
   const s = ensureSocial(user);
   const rp = makeReplay({ ...input, player: user.pseudo || input?.player || 'Joueur' }, now);

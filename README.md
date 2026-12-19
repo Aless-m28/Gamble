@@ -296,6 +296,22 @@ Tout fonctionne en solo local (`royale-casino:v2:social` dans le navigateur) ; l
 - **Interface** : bouton « 👥 Social » dans le menu principal (`src/ui/social/SocialHub.tsx`, `src/styles/social.css`), 7 onglets : Amis, Invitations, Chat & émotes, Spectateurs, Classements, Replay, Objets 3D.
 - **Tests** : 16 tests front Phase bonus 10 (`src/games/social/__tests__/social.test.ts`) et 7 tests serveur (`server/test/social.test.js`).
 
+## Phase bonus 11 — Polish final et PWA
+
+| Nouveauté | Détails | Fichiers |
+| --- | --- | --- |
+| **PWA installable** | Manifest (nom, icônes 192/512, thème #07070b, standalone, raccourcis), service worker qui précache la coque, les 40 GLB (4,9 Mo) et Draco (0,75 Mo) puis sert cache-first ; navigation réseau puis repli hors ligne ; bouton « Installer l’app » (événement `beforeinstallprompt`) et poids du cache dans le hub | `public/manifest.webmanifest`, `public/icons/`, `public/sw.js`, `src/pwa/registerSW.ts` |
+| **Multilingue FR / EN** | Dictionnaire FR/EN pour le menu et les nouveaux écrans, détection de la langue du navigateur (`en*` → anglais sinon français), choix persisté (`royale-casino:v2:polish`) | `src/polish/polish.ts`, `src/polish/polishStore.ts` |
+| **Accessibilité** | Focus clavier visible (contour 3px), Échap ferme les hubs, rôles ARIA (`tablist`/`tab`/`tabpanel`, `dialog`, `aria-modal`, `aria-pressed`), tailles de police Normale / Grande (112 %) / Très grande (125 %), mouvement réduit (système ou manuel), contrastes renforcés, textes alternatifs | `src/styles/polish.css`, `src/ui/polish/PolishHub.tsx` |
+| **Tutoriel** | Parcours guidé en 6 étapes au premier lancement (se déplacer, choisir une machine, jouer un tour, hub bonus, boutique, mode démo), relançable depuis « 🎓 Tutoriel », plus une aide « comment jouer » pour 11 jeux (roulette, blackjack, poker, craps, baccara, bingo, poker vidéo, slots, keno, roue, sic bo) | `src/polish/polish.ts`, `PolishHub.tsx` |
+| **Mode démo** | Mode visiteur avec solde de démonstration séparé de 5 000 RC, bandeau permanent, crédit/reset, passage en compte complet, gains de démo exclus des classements de salle | `polishStore.ts`, `src/ui/App.tsx`, `src/games/social/socialStore.ts` |
+| **Perf mobile** | Modes Auto / Min / Basse (palier low : DPR 1, sans ombres, particules ×0,35, flous et animations coupés, GLB à la demande), FPS et état du cache dans le hub, `?perf=1` conservé, mises en page testées en 390×844 et 844×390 | `src/polish/polish.ts`, `src/styles/polish.css` |
+| **Capture auto des replays** | Les coups réels de roulette, blackjack, poker et craps enregistrés par le profil sont convertis automatiquement en replays (4-5 étapes, FR/EN) et apparaissent dans l’onglet Replay du hub Social ; même règle côté serveur (`replayFromRound`) | `src/games/social/socialStore.ts`, `polish.ts`, `server/src/social.js` |
+
+- **Interface** : bouton « ⚙️ Réglages & aide » (et « 🎓 Tutoriel », « 📲 Installer l’app ») dans le menu principal → `src/ui/polish/PolishHub.tsx`, 6 onglets : Installer, Langue & accès, Tutoriel, Aide jeux, Mode démo, Perf mobile. Le tutoriel s’ouvre seul au premier lancement.
+- **Tests** : 14 tests front Phase bonus 11 (`src/polish/__tests__/polish.test.ts`) et 3 tests serveur (`server/test/polish.test.js`).
+- **Limites honnêtes** : le service worker ne s’enregistre qu’en build de production ; l’installation native dépend du navigateur ; la traduction FR/EN couvre le menu, les hubs récents et les nouveaux écrans, pas encore tous les libellés internes des 3D/tables historiques ; le mode démo affiche un solde séparé et exclut le joueur des classements, mais les tables continuent d’utiliser le portefeuille local existant ; le serveur n’est toujours pas hébergé.
+
 ## Structure du projet
 
 ```

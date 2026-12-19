@@ -1,0 +1,97 @@
+/* Phase bonus 11 — Polish final : accessibilité, tailles de police, mouvement réduit, perf mobile, PWA. */
+
+/* --- Tailles de police ajustables (réglage dans le hub Réglages & aide) --- */
+html[data-font='large'] { font-size: 112%; }
+html[data-font='xlarge'] { font-size: 125%; }
+html[data-font='large'] .btn, html[data-font='xlarge'] .btn { padding-top: 0.62em; padding-bottom: 0.62em; }
+
+/* --- Focus clavier visible partout (accessibilité) --- */
+:focus-visible { outline: 3px solid #ffd77a; outline-offset: 2px; border-radius: 6px; }
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #ffd77a; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(7, 7, 11, 0.85); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* --- Mouvement réduit : préférence système OU réglage manuel --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  .menu__led-track { animation: none !important; }
+}
+html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+html[data-motion='reduce'] .menu__led-track { animation: none !important; }
+
+/* --- Contraste renforcé pour les textes secondaires --- */
+.menu__eyebrow, .menu__tagline, .menu__footer { color: #e9e1cb; }
+.modal__eyebrow { color: #f3d27a; }
+
+/* --- Bandeau mode démo --- */
+.demo-banner {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 95; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap;
+  padding: 7px 14px; background: linear-gradient(90deg, #5a3a06, #9a6a10, #5a3a06); color: #fff8e1; font-size: 0.82rem; font-weight: 700;
+  border-bottom: 1px solid #ffd77a; letter-spacing: 0.02em;
+}
+.demo-banner strong { color: #ffe9a8; }
+.demo-banner button { padding: 5px 12px; font-size: 0.78rem; }
+.app:has(.demo-banner) .menu__top { padding-top: 42px; }
+
+/* --- Hub Réglages & aide --- */
+.modal--polish .polish-card { max-width: 980px; width: min(96vw, 980px); max-height: 92vh; overflow-y: auto; }
+.polish-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.polish-panel { min-height: 250px; padding: 6px 2px; color: #f2ead6; font-size: 0.95rem; line-height: 1.55; }
+.polish-panel h3 { margin: 6px 0 8px; color: #ffd77a; font-size: 1.12rem; }
+.polish-panel p { margin: 6px 0; }
+.polish-status { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.polish-status li { padding: 8px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(212, 165, 58, 0.25); }
+.polish-hint { color: #cfc6b0; font-size: 0.86rem; background: rgba(212, 165, 58, 0.08); border-left: 3px solid #d4a53a; padding: 8px 12px; border-radius: 6px; }
+.polish-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.polish-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.polish-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.polish-step { cursor: pointer; padding: 8px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(212, 165, 58, 0.35); color: #f2ead6; font-size: 0.84rem; min-height: 40px; }
+.polish-step.is-current { background: #d4a53a; color: #14100a; font-weight: 800; }
+.polish-step.is-done { border-color: #68d391; color: #b9f5cf; }
+.polish-step-card { padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(212, 165, 58, 0.3); }
+.polish-help__list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.polish-help__card { padding: 12px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(212, 165, 58, 0.3); }
+.polish-help__card ol { margin: 6px 0 8px 20px; padding: 0; display: grid; gap: 4px; }
+.polish-demo { padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(212, 165, 58, 0.35); background: rgba(255, 255, 255, 0.04); margin: 10px 0; }
+.polish-demo.is-on { border-color: #ffd77a; background: rgba(212, 165, 58, 0.14); }
+
+/* --- Mode faible / perf mobile --- */
+html[data-perf='low'] .menu__vignette, html[data-perf='low'] .menu__led { display: none; }
+html[data-perf='low'] .modal__card, html[data-perf='low'] .menu, html[data-perf='low'] .hud { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html[data-perf='low'] *, html[data-perf='low'] *::before, html[data-perf='low'] *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+html[data-perf='low'] .vfx-layer, html[data-perf='low'] .social-float { display: none !important; }
+html[data-perf='low'] .bonus-tab, html[data-perf='low'] .btn { box-shadow: none !important; text-shadow: none !important; }
+html[data-perf='low'] .modal__card { background: #101018; }
+html[data-perf='low'] .social-stage canvas { image-rendering: auto; }
+@media (max-width: 820px) {
+  .modal__card { max-height: 94dvh; overflow-y: auto; }
+  .btn, .bonus-tab, .polish-step { min-height: 44px; }
+  .menu__actions .btn { padding-left: 14px; padding-right: 14px; }
+}
+
+/* --- Mobile portrait 390x844 et paysage 844x390 --- */
+@media (max-width: 430px) and (orientation: portrait) {
+  .menu__top { padding: 10px 12px; }
+  .menu__title { font-size: 2.35rem; }
+  .menu__center { padding: 8px 12px 18px; gap: 8px; }
+  .menu__actions { gap: 8px; }
+  .menu__actions > .btn { flex: 1 1 44%; min-width: 0; padding: 11px 8px; font-size: 0.86rem; }
+  .menu__hub { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .menu__footer { font-size: 0.72rem; padding: 8px; }
+  .polish-tabs { gap: 6px; }
+  .polish-tabs .bonus-tab, .polish-help__list .bonus-tab { flex: 1 1 44%; font-size: 0.8rem; }
+  .polish-row { flex-direction: column; align-items: flex-start; }
+  .demo-banner { font-size: 0.72rem; padding: 6px 8px; }
+  .social-modal .bonus-tab { flex: 1 1 42%; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .menu__center { padding-top: 4px; padding-bottom: 6px; gap: 4px; overflow-y: auto; max-height: calc(100dvh - 46px); }
+  .menu__title { font-size: 1.75rem; }
+  .menu__tagline, .menu__rule, .menu__eyebrow { display: none; }
+  .menu__actions { gap: 6px; }
+  .menu__actions > .btn { padding: 7px 10px; font-size: 0.8rem; }
+  .menu__footer { display: none; }
+  .menu__top { padding: 6px 14px; }
+  .modal__card { max-height: 96dvh; padding: 12px 14px; }
+  .polish-panel { min-height: 0; }
+  .demo-banner { padding: 4px 10px; font-size: 0.72rem; }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GAME_INFO } from '../config/settings';
 import { formatChips, useWallet } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
@@ -8,12 +8,17 @@ import AudioPanel from './AudioPanel';
 import BonusHub from './bonus/BonusHub';
 import MetaHub from './meta/MetaHub';
 import SocialHub from './social/SocialHub';
+import PolishHub from './polish/PolishHub';
 import { useMeta } from '../games/meta/metaStore';
 import ChallengesPanel from './arcade/ChallengesPanel';
+import { t } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 
 interface MainMenuProps {
   ready: boolean;
 }
+
+type PolishTab = 'install' | 'lang' | 'tutorial' | 'help' | 'demo' | 'perf';
 
 export default function MainMenu({ ready }: MainMenuProps) {
   const progress = useGameStore((s) => s.loadingProgress);
@@ -24,9 +29,17 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const [showBonus, setShowBonus] = useState(false);
   const [showMeta, setShowMeta] = useState(false);
   const [showSocial, setShowSocial] = useState(false);
+  const [polishTab, setPolishTab] = useState<PolishTab | null>(null);
   const showcase = useMeta((s) => s.showcase);
   const syncMeta = useMeta((s) => s.syncProgress);
   const passTier = useMeta((s) => s.pass.xp);
+  const lang = usePolish((s) => s.lang);
+  const tutorialDone = usePolish((s) => s.tutorial.done);
+  const demoActive = usePolish((s) => s.demo.active);
+  const demoBalance = usePolish((s) => s.demo.balance);
+  const tutorialOpened = useRef(false);
+  const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
+
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.coin = showcase.coin || 'coin-gold';
@@ -37,6 +50,15 @@ export default function MainMenu({ ready }: MainMenuProps) {
     const id = window.setTimeout(() => syncMeta(), 0);
     return () => window.clearTimeout(id);
   }, [syncMeta]);
+  // Tutoriel guidé au premier lancement (relançable depuis le menu).
+  useEffect(() => {
+    if (ready && !tutorialDone && !tutorialOpened.current) {
+      tutorialOpened.current = true;
+      const id = window.setTimeout(() => setPolishTab('tutorial'), 400);
+      return () => window.clearTimeout(id);
+    }
+    return undefined;
+  }, [ready, tutorialDone]);
 
   const play = () => {
     if (!ready) return;
@@ -54,7 +76,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </span>
           <span className="brand__name">{GAME_INFO.title}</span>
         </div>
-        <div className="wallet-pill" title="Solde virtuel">
+        <div className="wallet-pill" title={lang === 'en' ? 'Virtual balance' : 'Solde virtuel'}>
           <span className="wallet-pill__chip" aria-hidden="true" />
           <span className="wallet-pill__value">{formatChips(balance)}</span>
           <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
@@ -63,13 +85,13 @@ export default function MainMenu({ ready }: MainMenuProps) {
 
       <div className="menu__led" aria-hidden="true">
         <div className="menu__led-track">
-          <span>♛ ROYALE CASINO · JACKPOTS VIRTUELS EN DIRECT · 10 SALLES À EXPLORER · MONNAIE 100 % VIRTUELLE · ROYAL CHIPS OFFERTS · BONNE CHANCE ·</span>
-          <span>♛ ROYALE CASINO · JACKPOTS VIRTUELS EN DIRECT · 10 SALLES À EXPLORER · MONNAIE 100 % VIRTUELLE · ROYAL CHIPS OFFERTS · BONNE CHANCE ·</span>
+          <span>{tr('menu.ticker')}</span>
+          <span>{tr('menu.ticker')}</span>
         </div>
       </div>
 
       <main className="menu__center">
-        <p className="menu__eyebrow">Las Vegas · 10 salles à explorer</p>
+        <p className="menu__eyebrow">{tr('menu.eyebrow')}</p>
         <h1 className="menu__title">
           <span>Royale</span>
           <span className="menu__title-gold">Casino</span>
@@ -81,9 +103,15 @@ export default function MainMenu({ ready }: MainMenuProps) {
         </div>
         <p className="menu__tagline">{GAME_INFO.tagline}</p>
 
+        {demoActive && (
+          <p className="polish-hint" role="status">
+            🧪 {tr('menu.demoBanner')} : <strong>{demoBalance.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC</strong> · {tr('menu.demoBannerHint')}
+          </p>
+        )}
+
         <div className="menu__actions">
           <button type="button" className="btn btn--gold btn--large" onClick={play} disabled={!ready}>
-            {ready ? 'Jouer' : 'Chargement…'}
+            {ready ? tr('menu.play') : tr('menu.loading')}
           </button>
           <button
             type="button"
@@ -91,19 +119,19 @@ export default function MainMenu({ ready }: MainMenuProps) {
             onClick={() => useGameStore.getState().openPanel('map')}
             disabled={!ready}
           >
-            Plan du casino
+            {tr('menu.map')}
           </button>
           <button type="button" className="btn btn--ghost" onClick={() => setShowChallenges(true)}>
-            Défis du jour
+            {tr('menu.challenges')}
           </button>
-          <div className="menu__hub" role="group" aria-label="Progression">
+          <div className="menu__hub" role="group" aria-label={lang === 'en' ? 'Progression' : 'Progression'}>
             {([
-              ['profile', '👤 Profil'],
-              ['wallet', '💰 Portefeuille'],
-              ['missions', '📜 Missions'],
-              ['leaderboard', '🏆 Classements'],
-              ['achievements', '🎖️ Succès'],
-              ['shop', '🛍️ Boutique'],
+              ['profile', tr('menu.profile')],
+              ['wallet', tr('menu.wallet')],
+              ['missions', tr('menu.missions')],
+              ['leaderboard', tr('menu.leaderboard')],
+              ['achievements', tr('menu.achievements')],
+              ['shop', tr('menu.shop')],
             ] as const).map(([id, label]) => (
               <button key={id} type="button" className="btn btn--ghost menu__hub-btn" onClick={() => useGameStore.getState().openPanel(id)}>
                 {label}
@@ -111,23 +139,32 @@ export default function MainMenu({ ready }: MainMenuProps) {
             ))}
           </div>
           <button type="button" className="btn btn--gold menu__bonus-btn" onClick={() => setShowBonus(true)}>
-            🎁 Activités bonus
+            {tr('menu.bonus')}
           </button>
           <button type="button" className="btn btn--ghost menu__meta-btn" onClick={() => setShowMeta(true)}>
-            🎫 Pass & Événements {Math.floor(passTier / 150) > 0 ? `· palier ${Math.floor(passTier / 150)}` : ''}
+            {tr('menu.meta')} {Math.floor(passTier / 150) > 0 ? `· ${tr('menu.tier')} ${Math.floor(passTier / 150)}` : ''}
           </button>
           <button type="button" className="btn btn--ghost menu__social-btn" onClick={() => setShowSocial(true)}>
-            👥 Social
+            {tr('menu.social')}
+          </button>
+          <button type="button" className="btn btn--ghost" onClick={() => setPolishTab('tutorial')}>
+            {tr('menu.tutorialBtn')}
+          </button>
+          <button type="button" className="btn btn--ghost" onClick={() => setPolishTab('install')}>
+            {tr('menu.install')}
+          </button>
+          <button type="button" className="btn btn--ghost" onClick={() => setPolishTab('install')}>
+            {tr('menu.settings')}
           </button>
           <button type="button" className="btn btn--ghost" onClick={() => setShowAudio(true)}>
-            🔊 Son
+            {tr('menu.sound')}
           </button>
           <button
             type="button"
             className="btn btn--ghost"
             onClick={() => useGameStore.getState().openPanel('credits')}
           >
-            Crédits
+            {tr('menu.credits')}
           </button>
         </div>
 
@@ -149,18 +186,20 @@ export default function MainMenu({ ready }: MainMenuProps) {
 
       {showSocial && <SocialHub onClose={() => setShowSocial(false)} />}
 
+      {polishTab && <PolishHub initialTab={polishTab} onClose={() => setPolishTab(null)} />}
+
       {showAudio && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-audio-title">
           <div className="modal__card modal__card--wide slot-modal">
-            <p className="modal__eyebrow">Royale Casino · Audio</p>
+            <p className="modal__eyebrow">{tr('menu.audioEyebrow')}</p>
             <h2 id="menu-audio-title" className="modal__title">
-              Son et musiques
+              {tr('menu.audioTitle')}
             </h2>
             <div className="modal__rule" aria-hidden="true" />
             <AudioPanel />
             <div className="modal__actions">
               <button type="button" className="btn btn--gold" onClick={() => setShowAudio(false)}>
-                Fermer
+                {tr('menu.close')}
               </button>
             </div>
           </div>
@@ -170,15 +209,15 @@ export default function MainMenu({ ready }: MainMenuProps) {
       {showChallenges && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-challenge-title">
           <div className="modal__card modal__card--wide slot-modal">
-            <p className="modal__eyebrow">Royale Casino · Défis quotidiens</p>
+            <p className="modal__eyebrow">{tr('menu.challengeEyebrow')}</p>
             <h2 id="menu-challenge-title" className="modal__title">
-              Défi du jour
+              {tr('menu.challengeTitle')}
             </h2>
             <div className="modal__rule" aria-hidden="true" />
             <ChallengesPanel />
             <div className="modal__actions">
               <button type="button" className="btn btn--gold" onClick={() => setShowChallenges(false)}>
-                Fermer
+                {tr('menu.close')}
               </button>
             </div>
           </div>
@@ -187,9 +226,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
 
       <footer className="menu__footer">
         <p>
-          <strong>Monnaie virtuelle uniquement.</strong> Les Royal Chips sont offerts et n’ont aucune valeur réelle.
+          <strong>{tr('menu.virtual')}</strong> {tr('menu.virtualBody')}
         </p>
-        <p className="menu__footer-keys">PC : ZQSD / WASD · Souris · E · Échap — Mobile : joystick tactile</p>
+        <p className="menu__footer-keys">{tr('menu.keys')}</p>
       </footer>
     </div>
   );

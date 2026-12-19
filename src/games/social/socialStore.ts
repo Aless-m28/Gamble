@@ -10,6 +10,9 @@ import {
   type Spectator, type TableInvite,
 } from './social';
 import { aggregateBoard, type BoardEntry, type BoardRange, type BoardRow } from './social';
+import { buildReplaySteps, isReplayableGame } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
+import type { HistoryEntry } from '../../progression/engine';
 
 export const SOCIAL_STORAGE_KEY = 'royale-casino:v2:social';
 
@@ -105,7 +108,8 @@ function localBoardEntries(): BoardEntry[] {
     ['Ana Poker', 'poker', 'poker', 600, 100, 420],
   ];
   demo.forEach(([name, room, game, at, bet, win], i) => out.push({ at: now - at, room, game, name, bet, win: win + ((i * 37) % 60) }));
-  return out;
+  // Mode démo : les coups du joueur ne comptent pas dans les classements.
+  return usePolish.getState().boardEntries(out, prof.profile.name);
 }
 
 let seq = 0;
@@ -254,6 +258,31 @@ export const useSocial = create<SocialState>((set, get) => {
     },
   };
 });
+
+/** Capture automatique d'un coup réel (roulette, blackjack, poker, craps) dans les replays du hub. */
+export function captureReplay(entry: HistoryEntry, player: string, lang: 'fr' | 'en' = 'fr'): ReplayRecord | null {
+  if (!isReplayableGame(entry.game)) return null;
+  const rp = makeReplay({ game: entry.game, player, bet: entry.bet, win: entry.win, at: entry.at, steps: buildReplaySteps(entry, lang) });
+  const state = useSocial.getState();
+  if (state.replays.some((r) => r.at === rp.at && r.game === rp.game && r.bet === rp.bet && r.win === rp.win)) return null;
+  const replays = [...state.replays, rp].slice(-30);
+  useSocial.setState({ replays });
+  saveSocial(storage, { friends: state.friends, invites: state.invites, chat: state.chat, replays, spectators: state.spectators, tableCode: state.tableCode });
+  return rp;
+}
+
+/** Branche la capture automatique sur les nouveaux coups enregistrés par le profil (tables réelles). */
+export function initReplayAutoCapture(): () => void {
+  let lastId: string | null = useProfile.getState().profile.history[0]?.id ?? null;
+  return useProfile.subscribe((state, prev) => {
+    const top = state.profile.history[0];
+    if (!top || top.id === lastId || top.id === prev.profile.history[0]?.id) return;
+    lastId = top.id;
+    captureReplay(top, state.profile.name || 'Joueur', usePolish.getState().lang);
+  });
+}
+
+initReplayAutoCapture();
 
 export function socialSummary(): { friends: number; requests: number; invites: number; replays: number; spectators: number; code: string } {
   const s = useSocial.getState();

@@ -16,6 +16,10 @@ import './styles/phase7.css';
 import './styles/bonus.css';
 import './styles/meta.css';
 import './styles/social.css';
+import './styles/polish.css';
+import { registerSW } from './pwa/registerSW';
+
+registerSW();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Élément #root introuvable');
