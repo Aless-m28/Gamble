@@ -1,0 +1,28 @@
+name: Ajouter captures Phase 21 (temporaire)
+
+on:
+  push:
+    paths:
+      - '.github/p21-apply.flag'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extraire les captures Phase 21
+        run: |
+          curl -fL --retry 5 --retry-delay 3 -A "Mozilla/5.0" -o /tmp/p21s.tar.xz "https://tmpfiles.org/dl/1797703753.24166682756b8c27/wnAus9LXirAh/p21s.tar.xz"
+          echo "b0b5fea552bbda214c3c5d65ca181201ca9bdbdb79641a126377ff246490b164  /tmp/p21s.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/p21s.tar.xz -C .
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          git rm --ignore-unmatch .github/workflows/p21s-apply.yml .github/p21-apply.flag
+          git add -f shots/p21-*.png
+          git commit -m "Phase 21 - captures"
+          git push
