@@ -24,6 +24,8 @@ import { NoticeToast } from './online/parts';
 import OnlineTable from './online/OnlineTable';
 import PauseMenu from './PauseMenu';
 import P12Hub from './p12/P12Hub';
+import AstralCascadeGame from './astral/AstralCascadeGame';
+import AstralBonusWheel from './astral/AstralBonusWheel';
 import ProgressHub from './progression/ProgressHub';
 import ProgressToasts from './progression/ProgressToasts';
 import VfxLayer from './VfxLayer';
@@ -43,6 +45,7 @@ export default function App() {
   const panel = useGameStore((s) => s.panel);
   const phase4 = useGameStore((s) => s.phase4);
   const p12 = useGameStore((s) => s.p12);
+  const astral = useGameStore((s) => s.astral);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
   const perfVisible = useGameStore((s) => s.perfVisible);
@@ -107,6 +110,9 @@ export default function App() {
             p12: () => useGameStore.getState().p12,
             openP12: (game: string, tableId?: string) => useGameStore.getState().openP12(game as never, tableId),
             closeP12: () => useGameStore.getState().closeP12(),
+            astral: () => useGameStore.getState().astral,
+            openAstral: (game: string) => useGameStore.getState().openAstral(game as never),
+            closeAstral: () => useGameStore.getState().closeAstral(),
           };
         }
         setGameReady(true);
@@ -152,6 +158,12 @@ export default function App() {
     else useGameStore.getState().closeP12();
   };
 
+  const closeAstral = () => {
+    const game = getCurrentGame();
+    if (game) game.closeAstral();
+    else useGameStore.getState().closeAstral();
+  };
+
   const pickRoomFromPause = (roomId: RoomId) => {
     const game = getCurrentGame();
     game?.teleportToRoom(roomId);
@@ -186,6 +198,8 @@ export default function App() {
       {!error && screen === 'menu' && (
         <>
           <MainMenu ready={gameReady} />
+          {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
+          {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
           <OnlineBar />
           {panel === 'online' && <OnlineLobby />}
           {panel === 'credits' && <CreditsModal />}
@@ -228,7 +242,9 @@ export default function App() {
             />
           )}
           {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
-          {p12 && <P12Hub onClose={closeP12} initialGame={p12.game} />}
+          {p12 && !astral && <P12Hub onClose={closeP12} initialGame={p12.game} onOpenAstral={(g) => useGameStore.getState().openAstral(g)} />}
+          {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
+          {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
           {perfVisible && <PerfOverlay />}
           <NoticeToast />
         </>
