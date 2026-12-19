@@ -28,13 +28,10 @@ jobs:
             git add -A
             git commit -m "Phase 5 : multijoueur autoritaire (serveur Node/Socket.IO, comptes, tables, bots, chat, poker, deploiement)"
             git push
-          ) > "$LOG" 2>&1 || STATUS=$?
+          ) > "$LOG" 2>&1
+          STATUS=$?
           if [ "$STATUS" -ne 0 ]; then
-            {
-              echo "### Diagnostic import Phase 5 (statut $STATUS)"
-              echo '```'
-              tail -c 3500 "$LOG"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            MSG=$(tail -c 1800 "$LOG" | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=Import Phase 5 (statut $STATUS)::$MSG"
             exit 1
           fi
