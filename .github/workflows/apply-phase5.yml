@@ -30,9 +30,13 @@ jobs:
           ) > "$LOG" 2>&1
           STATUS=$?
           if [ "$STATUS" -ne 0 ]; then
-            CONTENT=$(tail -c 2500 "$LOG" | base64 -w0)
-            SHA=$(curl -s -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/phase5-error.txt" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('sha',''))" 2>/dev/null)
-            python3 -c 'import sys,json; d={"message":"debug import","content":sys.argv[1]}; d.update({"sha":sys.argv[2]} if sys.argv[2] else {}); print(json.dumps(d))' "$CONTENT" "$SHA" > /tmp/body.json
-            curl -s -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -d @/tmp/body.json "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/phase5-error.txt" > /dev/null
+            CODE=$(curl -s -o /tmp/put.json -w "%{http_code}" -X PUT -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -d '{"message":"debug","content":"dGVzdA=="}' "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/phase5-error.txt")
+            {
+              echo "### Diagnostic import Phase 5 (statut $STATUS, PUT contenu $CODE)"
+              echo '```'
+              tail -c 3500 "$LOG"
+              cat /tmp/put.json | head -c 400
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
