@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
+import { instantiateModel, type ModelName } from '../assets/ModelLibrary';
 import { createCurvedTileGeometry, createSymbolStripAtlas } from '../materials/symbolTextures';
 import { createSignTexture } from '../materials/proceduralTextures';
 import { createMachineCrest } from './MachineCrest';
@@ -108,7 +109,13 @@ export class SlotMachine {
       return mesh;
     };
 
+    // Modèle Blender (tools/blender/slots.py) : armoire complète. Sans lui, le
+    // constructeur procédural ci-dessous sert de repli.
+    const bodyModel = instantiateModel(`slot_${config.id}` as ModelName);
+    if (bodyModel) this.group.add(bodyModel);
+
     // ============================================================ SOCLE ET ARMOIRE
+    if (!bodyModel) {
     add(new THREE.Mesh(new RoundedBoxGeometry(1.04, 0.12, 0.86, 3, 0.03), gold)).position.set(0, 0.06, 0.02);
     const cabinet = add(new THREE.Mesh(new RoundedBoxGeometry(0.98, 1.0, 0.78, 4, 0.06), bodyMat));
     cabinet.position.set(0, 0.62, 0);
@@ -167,6 +174,8 @@ export class SlotMachine {
     for (const sx of [-1, 1]) {
       const side = add(new THREE.Mesh(new THREE.BoxGeometry(0.06, OPENING_H + 0.16, 0.46), bodyMat));
       side.position.set(sx * 0.5, REEL_BANK_Y + 0.02, 0.14);
+    }
+
     }
 
     // ============================================================ ROULEAUX 3D
@@ -278,8 +287,10 @@ export class SlotMachine {
 
     // ============================================================ BANDEAU SUPÉRIEUR
     const topperY = 2.26;
-    const topper = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.5, 0.5, 4, 0.05), bodyMat));
-    topper.position.set(0, topperY, 0.1);
+    if (!bodyModel) {
+      const topper = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.5, 0.5, 4, 0.05), bodyMat));
+      topper.position.set(0, topperY, 0.1);
+    }
     const headerTex = createSignTexture({
       lines: [config.theme.headerText],
       width: 512,
@@ -301,11 +312,13 @@ export class SlotMachine {
     const headerPlane = add(new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.36), this.headerMat));
     headerPlane.position.set(0, topperY, 0.356);
     headerPlane.castShadow = false;
-    const crown = add(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.07, 0.54, 2, 0.02), gold));
-    crown.position.set(0, topperY + 0.26, 0.1);
-    for (const sx of [-1, 1]) {
-      const finial = add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), gold));
-      finial.position.set(sx * 0.52, topperY + 0.33, 0.1);
+    if (!bodyModel) {
+      const crown = add(new THREE.Mesh(new RoundedBoxGeometry(1.1, 0.07, 0.54, 2, 0.02), gold));
+      crown.position.set(0, topperY + 0.26, 0.1);
+      for (const sx of [-1, 1]) {
+        const finial = add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), gold));
+        finial.position.set(sx * 0.52, topperY + 0.33, 0.1);
+      }
     }
 
     // ============================================================ NÉONS LATÉRAUX
@@ -316,31 +329,35 @@ export class SlotMachine {
       roughness: 0.3,
     });
     this.disposables.push(this.sideGlowMat);
-    for (const sx of [-1, 1]) {
-      const glow = add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.9, 0.05), this.sideGlowMat));
-      glow.position.set(sx * 0.512, 1.3, 0.32);
-      glow.castShadow = false;
-      const glow2 = add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.34, 0.04), this.sideGlowMat));
-      glow2.position.set(sx * 0.548, topperY, 0.01);
-      glow2.castShadow = false;
+    if (!bodyModel) {
+      for (const sx of [-1, 1]) {
+        const glow = add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.9, 0.05), this.sideGlowMat));
+        glow.position.set(sx * 0.512, 1.3, 0.32);
+        glow.castShadow = false;
+        const glow2 = add(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.34, 0.04), this.sideGlowMat));
+        glow2.position.set(sx * 0.548, topperY, 0.01);
+        glow2.castShadow = false;
+      }
     }
 
     // ============================================================ PUPITRE DE COMMANDES
-    const shelf = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.09, 0.3, 3, 0.03), bodyMat));
-    shelf.position.set(0, 1.2, 0.46);
-    const shelfTrim = add(new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.022, 0.03), gold));
-    shelfTrim.position.set(0, 1.245, 0.605);
+    if (!bodyModel) {
+      const shelf = add(new THREE.Mesh(new RoundedBoxGeometry(1.06, 0.09, 0.3, 3, 0.03), bodyMat));
+      shelf.position.set(0, 1.2, 0.46);
+      const shelfTrim = add(new THREE.Mesh(new THREE.BoxGeometry(1.07, 0.022, 0.03), gold));
+      shelfTrim.position.set(0, 1.245, 0.605);
 
-    const spinBtn = add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 24), this.accentMat));
-    spinBtn.position.set(0.34, 1.27, 0.47);
-    const spinBtnTop = add(
-      new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), this.accentMat),
-    );
-    spinBtnTop.position.set(0.34, 1.29, 0.47);
-    spinBtnTop.scale.y = 0.5;
-    for (let i = 0; i < 3; i++) {
-      const b = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.035, 16), gold));
-      b.position.set(-0.34 + i * 0.1, 1.26, 0.47);
+      const spinBtn = add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.05, 24), this.accentMat));
+      spinBtn.position.set(0.34, 1.27, 0.47);
+      const spinBtnTop = add(
+        new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), this.accentMat),
+      );
+      spinBtnTop.position.set(0.34, 1.29, 0.47);
+      spinBtnTop.scale.y = 0.5;
+      for (let i = 0; i < 3; i++) {
+        const b = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.035, 16), gold));
+        b.position.set(-0.34 + i * 0.1, 1.26, 0.47);
+      }
     }
 
     // ============================================================ ÉCRAN DE CRÉDITS DYNAMIQUE
@@ -368,19 +385,23 @@ export class SlotMachine {
     this.drawLcd(0, 0, 0);
 
     // ============================================================ LEVIER
-    const leverBase = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.09, 20), gold));
-    leverBase.rotation.z = Math.PI / 2;
-    leverBase.position.set(0.55, 1.42, 0.1);
-    const leverArm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.58, 14), chrome));
-    leverArm.position.set(0.63, 1.67, 0.1);
-    leverArm.rotation.z = -0.22;
-    const leverKnob = add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), this.accentMat));
-    leverKnob.position.set(0.7, 1.96, 0.1);
+    if (!bodyModel) {
+      const leverBase = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.09, 20), gold));
+      leverBase.rotation.z = Math.PI / 2;
+      leverBase.position.set(0.55, 1.42, 0.1);
+      const leverArm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.58, 14), chrome));
+      leverArm.position.set(0.63, 1.67, 0.1);
+      leverArm.rotation.z = -0.22;
+      const leverKnob = add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), this.accentMat));
+      leverKnob.position.set(0.7, 1.96, 0.1);
+    }
 
     // ============================================================ ORNEMENT DISTINCTIF
-    const crest = createMachineCrest(config, mats, this.accentMat);
-    this.group.add(crest.group);
-    this.disposables.push(...crest.disposables);
+    if (!bodyModel) {
+      const crest = createMachineCrest(config, mats, this.accentMat);
+      this.group.add(crest.group);
+      this.disposables.push(...crest.disposables);
+    }
 
     // Parties statiques fusionnables (le groupe reste dynamique pour les rouleaux et l'écran).
     for (const reel of this.reels) reel.spinner.parent!.userData.dynamic = true;
