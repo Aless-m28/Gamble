@@ -19,7 +19,7 @@ jobs:
           URL: ${{ inputs.url }}
           MSG: ${{ inputs.msg }}
         run: |
-          curl -sL "$URL" -o /tmp/p.tgz
+          curl -sL -X POST "$URL" -o /tmp/p.tgz
           mkdir -p /tmp/p && tar -xzf /tmp/p.tgz -C /tmp/p
           cp -r /tmp/p/* .
           git config user.name 'Freebuff'
