@@ -2,7 +2,17 @@
 
 Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie virtuelle uniquement** : les Royal Chips sont offerts et n’ont aucune valeur réelle. Aucun dépôt, aucun retrait, aucun paiement.
 
-**Version : Phase 28 — Hold’em 4-max, la vie du casino, l’ambiance sonore et l’optimisation : table Texas Hold’em contre 3 IA avec tutoriel d’une main, historique et gains en RC ; cycle jour/nuit de 6 min sur les lumières des salles, foule supplémentaire et croupiers qui acquiescent ; lits sonores par salle (brouhaha selon la foule, machines proches, gains et gros lots) sans aucun son avant geste ; profil de chargement `?perf=1`, cache de prompt sans allocation, couloir à 9 m ; 3 nouveaux rangs (33), 4 nouvelles décorations (16) ; 590 tests front / 53 fichiers, 89 tests serveur.**
+**Version : Phase 29 — Le Grand Soir : 16e salle Le Lagon (bassin animé, transats, palmiers, bar à cocktails, PNJ) ; Pai Gow poker (7 cartes + joker, règle de la maison, RTP mesuré 97,95 %) et Baccarat Chemin de fer (banque tournante, sabot 416, RTP 98,68 % Ponte / 99,13 % Banque) ; Grand Soir de 20 h à 23 h (bandeau, lots du tournoi ×2, jackpot ×2, guirlandes, horloge de démo `?p29=21`) ; carrière saison 4 chapitres 51 à 60, 10 succès, 4 décorations du Belvédère (20 au total) ; chargement mesuré à 631 ms et mode faible à 56 draw calls ; 599 tests front / 54 fichiers, 90 tests serveur.**
+
+## Phase 29 — Le Grand Soir (résumé)
+
+- **Le Lagon (16e salle)** : bassin animé, transats, palmiers, bar à cocktails, lumière bleu-vert, 5 PNJ ; 52 draw calls / 29 240 triangles mesurés (budget 150 / 150 000).
+- **Pai Gow poker** : 53 cartes (joker), partage 5/2 selon la règle de la maison, égalités à la banque, commission 5 %, limites 10–2 000 RC, croupier pas à pas, aide en direct, débit/crédit RC. RTP mesuré sur 100 000 mains : **97,95 %**.
+- **Baccarat Chemin de fer** : sabot de 416 cartes, banque tournante sur 4 sièges, Banque 0,95:1 / Ponte 1:1, croupier pas à pas, aide en direct, débit/crédit RC. RTP mesuré sur 100 000 coups : **98,68 % Ponte**, **99,13 % Banque**.
+- **Le Grand Soir** : de 20 h à 23 h heure locale (démo `?p29=21`), bandeau, lots du tournoi quotidien ×2, contribution jackpot ×2, guirlandes lumineuses dans le hall et le couloir, 5 IA fortes définies pour la table d'exhibition (support 6-max existant non modifié).
+- **Progression** : carrière saison 4 chapitres **51 à 60**, **10 succès** `ach-p29-*`, **4 décorations du Belvédère** (20 décorations au total).
+- **Fluidité mesurée sur le site déployé** : construction de la scène **2 529 → 631 ms**, hall en mode faible **90 → 56 draw calls**, 11 changements de salle sans hausse mémoire (138–140 Mo), préparation 0–0,2 ms.
+- **Tests et build** : `tsc`, `eslint`, `vite build` verts ; **599 tests front / 54 fichiers**, **90 tests serveur**. JS initial 1 862 156 o (gzip 539 023 o), CSS 228 214 o (gzip 44 991 o). Détails et limites : [docs/PHASE29.md](docs/PHASE29.md).
 
 ## Phase 28 — Hold’em 4-max, vie du casino, ambiance et optimisation (résumé)
 
