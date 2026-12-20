@@ -184,14 +184,14 @@ describe('Phase 26 — Grand Tournoi quotidien gratuit', () => {
   });
 });
 
-describe('Phase 26 — Rang du joueur : 30 rangs, XP de mise, paliers et migration', () => {
+describe('Phase 26 — Rang du joueur : 33 rangs, XP de mise, paliers et migration', () => {
   beforeEach(() => useRankStore.getState().resetForTests());
 
-  it('30 rangs nommés avec emblème, seuils strictement croissants et récompense à chaque palier', () => {
+  it('33 rangs nommés avec emblème, seuils strictement croissants et récompense à chaque palier', () => {
     expect(RANKS).toHaveLength(RANK_COUNT);
-    expect(RANK_COUNT).toBe(30);
-    expect(new Set(RANKS.map((r) => r.nameFr)).size).toBe(30);
-    expect(new Set(RANKS.map((r) => r.nameEn)).size).toBe(30);
+    expect(RANK_COUNT).toBe(33);
+    expect(new Set(RANKS.map((r) => r.nameFr)).size).toBe(33);
+    expect(new Set(RANKS.map((r) => r.nameEn)).size).toBe(33);
     for (const r of RANKS) {
       expect(r.nameFr.length).toBeGreaterThan(2);
       expect(r.emblem.length).toBeGreaterThan(0);
@@ -202,6 +202,7 @@ describe('Phase 26 — Rang du joueur : 30 rangs, XP de mise, paliers et migrati
     expect(xpForRank(2)).toBe(100);
     expect(xpForRank(3)).toBe(360);
     expect(xpForRank(30)).toBe(67_860);
+    expect(xpForRank(33)).toBe(82_560);
     expect(BELVEDERE_RANK_REQUIRED).toBe(3);
     expect(isBelvedereUnlocked(1)).toBe(false);
     expect(isBelvedereUnlocked(2)).toBe(false);
@@ -214,7 +215,8 @@ describe('Phase 26 — Rang du joueur : 30 rangs, XP de mise, paliers et migrati
     expect(rankDef(18).reward.decoration).toBe('decor-tapis-rubis');
     expect(rankDef(24).reward.decoration).toBe('decor-lustre-cristal');
     expect(rankDef(30).reward.decoration).toBe('decor-tapis-etoile');
-    for (const id of [6, 12, 18, 24, 30]) expect(decorItem(rankDef(id).reward.decoration!)).toBeDefined();
+    expect(rankDef(33).reward.decoration).toBe('decor-plante-belvedere');
+    for (const id of [6, 12, 18, 24, 30, 33]) expect(decorItem(rankDef(id).reward.decoration!)).toBeDefined();
   });
 
   it('courbe d’XP de mise équilibrée : plafonnée et impossible à finir en une soirée', () => {
@@ -234,7 +236,8 @@ describe('Phase 26 — Rang du joueur : 30 rangs, XP de mise, paliers et migrati
     expect(rankProgress(0)).toMatchObject({ rank: 1, into: 0, need: 100, next: 2 });
     expect(rankProgress(359).rank).toBe(2);
     expect(rankProgress(360).rank).toBe(3);
-    expect(rankProgress(67_860)).toMatchObject({ rank: 30, next: null, ratio: 1 });
+    expect(rankProgress(67_860)).toMatchObject({ rank: 30, next: 31 });
+    expect(rankProgress(82_560)).toMatchObject({ rank: 33, next: null, ratio: 1 });
     // Multi-paliers en un seul gain.
     const jump = applyRankXp(defaultRankState(), 500);
     expect(jump.state.rank).toBe(3);
@@ -282,11 +285,11 @@ describe('Phase 26 — Boutique de décorations : achat, application, aperçu et
     useDecorStore.getState().setPreview(null, null);
   });
 
-  it('12 décorations réparties en 4 catégories, achetables en RC ou en clés de coffre', () => {
-    expect(DECOR_ITEMS).toHaveLength(12);
+  it('16 décorations réparties en 4 catégories, achetables en RC ou en clés de coffre', () => {
+    expect(DECOR_ITEMS).toHaveLength(16);
     expect(DECOR_CATEGORIES.map((c) => c.id)).toEqual(['tapis', 'luminaire', 'tableau', 'plante']);
-    for (const cat of DECOR_CATEGORIES) expect(DECOR_ITEMS.filter((d) => d.category === cat.id)).toHaveLength(3);
-    expect(new Set(DECOR_ITEMS.map((d) => d.id)).size).toBe(12);
+    for (const cat of DECOR_CATEGORIES) expect(DECOR_ITEMS.filter((d) => d.category === cat.id)).toHaveLength(4);
+    expect(new Set(DECOR_ITEMS.map((d) => d.id)).size).toBe(16);
     expect(DECOR_ITEMS.some((d) => d.currency === 'rc')).toBe(true);
     expect(DECOR_ITEMS.some((d) => d.currency === 'keys')).toBe(true);
     for (const item of DECOR_ITEMS) {

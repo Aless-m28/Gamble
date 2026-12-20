@@ -21,7 +21,7 @@ export interface RankDef {
   reward: RankReward;
 }
 
-export const RANK_COUNT = 30;
+export const RANK_COUNT = 33;
 /** Rang requis pour ouvrir le Belvédère (15e salle). */
 export const BELVEDERE_RANK_REQUIRED = 3;
 
@@ -60,6 +60,10 @@ const RANK_NAMES: ReadonlyArray<[string, string, string]> = [
   ['Légende vivante', 'Living legend', '🏆'],
   ['Couronne d’or', 'Golden crown', '👑'],
   ['Légende du Belvédère', 'Belvedere legend', '🌠'],
+  // Phase 28 : trois nouveaux paliers
+  ['Roi des délices', 'Dice king', '🎲'],
+  ['Veilleur de minuit', 'Midnight watch', '🌙'],
+  ['Grand architecte du Royale', 'Grand architect of the Royale', '🏛️'],
 ];
 
 /** XP cumulée pour atteindre le rang n (rang 1 = 0 XP). Courbe quadratique. */
@@ -92,6 +96,7 @@ function rewardForRank(rank: number): RankReward {
     18: 'decor-tapis-rubis',
     24: 'decor-lustre-cristal',
     30: 'decor-tapis-etoile',
+    33: 'decor-plante-belvedere',
   };
   if (decor[rank]) reward.decoration = decor[rank];
   return reward;
