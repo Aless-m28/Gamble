@@ -324,7 +324,7 @@ export default function TournamentsPanel() {
                   <div className="p19-tcard__meta">
                     <span>{L(lang, 'Entrée', 'Entry')} : <strong>{formatChips(def.entryFee)} RC</strong></span>
                     <span>{L(lang, 'Départ', 'Start')} : <strong>{formatTournamentStart(registered && startAt ? startAt : now + 15 * 60_000)}</strong></span>
-                    <span>{L(lang, 'Prix', 'Prizes')} : <strong>{def.prizes.map((p) => formatChips(p)).join(' / ')} RC</strong></span>
+                    <span>{L(lang, 'Prix', 'Prizes')} : <strong>{def.prizes.map((_, i) => formatChips(prizeForRank(def, i + 1))).join(' / ')} RC</strong></span>
                   </div>
                   <div className="p19-actions">
                     {!registered && (

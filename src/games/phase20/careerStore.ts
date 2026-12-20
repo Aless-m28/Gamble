@@ -17,6 +17,7 @@ import {
 } from './career';
 import { setCareerSnapshot } from './careerSnapshot';
 import { getLeagueSnapshot } from '../phase21/leagueSnapshot';
+import { isGrandSoir } from '../phase29/grandSoir';
 
 export const CAREER_STORAGE_KEY = 'royale-casino:v2:career';
 
@@ -58,6 +59,9 @@ export interface CareerState extends CareerPersisted {
   /** Phase 29 — Pai Gow, Chemin de fer, Grand Soir, exhibition et Lagon. */
   recordPaiGow: (info: { net: number }) => void;
   recordChemin: (info: { net: number }) => void;
+  /** Phase 30 — Roue du Grand Soir, table 3D utilisée. */
+  recordRoue: (info: { net: number }) => void;
+  recordTable3d: () => void;
   recordGrandSoir: () => void;
   recordExhibition: () => void;
   recordDecorations: (info: { owned: number; applied: number }) => void;
@@ -167,6 +171,10 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     grandSoirNights: int(d.grandSoirNights),
     exhibitionPlays: int(d.exhibitionPlays),
     lagoonVisits: int(d.lagoonVisits),
+    roueSpins: int(d.roueSpins),
+    roueWins: int(d.roueWins),
+    table3dPlays: int(d.table3dPlays),
+    soirWins: int(d.soirWins),
   };
 }
 
@@ -270,6 +278,10 @@ function syncSnapshot(s: CareerPersisted): void {
     grandSoirNights: s.metrics.grandSoirNights,
     exhibitionPlays: s.metrics.exhibitionPlays,
     lagoonVisits: s.metrics.lagoonVisits,
+    roueSpins: s.metrics.roueSpins,
+    roueWins: s.metrics.roueWins,
+    table3dPlays: s.metrics.table3dPlays,
+    soirWins: s.metrics.soirWins,
   });
 }
 
@@ -519,6 +531,7 @@ export const useCareerStore = create<CareerState>((set, get) => {
         addGameKey(s.metrics, 'pai-gow');
         s.metrics.paiGowPlays += 1;
         if (net > 0) s.metrics.paiGowWins += 1;
+        if (net > 0 && isGrandSoir()) s.metrics.soirWins += 1;
         return s;
       });
       useProfile.getState().refreshAchievements();
@@ -530,6 +543,29 @@ export const useCareerStore = create<CareerState>((set, get) => {
         addGameKey(s.metrics, 'chemin-de-fer');
         s.metrics.cheminPlays += 1;
         if (net > 0) s.metrics.cheminWins += 1;
+        if (net > 0 && isGrandSoir()) s.metrics.soirWins += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordRoue: ({ net }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'roue-soir');
+        s.metrics.roueSpins += 1;
+        if (net > 0) {
+          s.metrics.roueWins += 1;
+          if (isGrandSoir()) s.metrics.soirWins += 1;
+        }
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordTable3d: () => {
+      commit((s) => {
+        s.metrics.table3dPlays += 1;
         return s;
       });
       useProfile.getState().refreshAchievements();

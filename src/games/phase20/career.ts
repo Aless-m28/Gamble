@@ -79,7 +79,12 @@ export type CareerMetricKey =
   | 'cheminWins'
   | 'grandSoirNights'
   | 'exhibitionPlays'
-  | 'lagoonVisits';
+  | 'lagoonVisits'
+  // Phase 30 — tables 3D, Roue du Grand Soir.
+  | 'roueSpins'
+  | 'roueWins'
+  | 'table3dPlays'
+  | 'soirWins';
 
 export interface CareerMetrics {
   level: number;
@@ -147,6 +152,10 @@ export interface CareerMetrics {
   grandSoirNights: number;
   exhibitionPlays: number;
   lagoonVisits: number;
+  roueSpins: number;
+  roueWins: number;
+  table3dPlays: number;
+  soirWins: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -212,6 +221,10 @@ export function emptyCareerMetrics(): CareerMetrics {
     grandSoirNights: 0,
     exhibitionPlays: 0,
     lagoonVisits: 0,
+    roueSpins: 0,
+    roueWins: 0,
+    table3dPlays: 0,
+    soirWins: 0,
   };
 }
 

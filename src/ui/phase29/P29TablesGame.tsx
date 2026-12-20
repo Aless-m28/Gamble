@@ -3,6 +3,9 @@ import { audio } from '../../audio';
 import { bankCredit, bankStake, useBankBalance } from '../../economy/bank';
 import { formatChips } from '../../economy/walletStore';
 import { randomSeed, createRng } from '../../slots/rng';
+import { useCareerStore } from '../../games/phase20/careerStore';
+import { isGrandSoir } from '../../games/phase29/grandSoir';
+import RoueSoirGame from './RoueSoirGame';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import HelpButton from '../help/HelpButton';
@@ -18,7 +21,7 @@ function clampWager(v: number, lim: { min: number; max: number }, balance: numbe
 }
 
 /** Phase 29 — Pai Gow poker (7 cartes + joker, règle de la maison). */
-export function PaiGowGame() {
+export function PaiGowGame({ fromTable = false }: { fromTable?: boolean } = {}) {
   const lang = usePolish((s) => s.lang);
   const balance = useBankBalance();
   const [wager, setWager] = useState<number>(PAI_GOW_LIMITS.min);
@@ -35,6 +38,8 @@ export function PaiGowGame() {
     setStep(0);
     const profit = r.net * w;
     bankCredit(w + profit, 'Pai Gow poker · gain', 'bonus');
+    useCareerStore.getState().recordPaiGow({ net: profit });
+    if (fromTable) useCareerStore.getState().recordTable3d();
     setNotice(r.outcome === 'win'
       ? L(lang, `Gagné : +${formatChips(Math.round(profit))} RC nets (commission 5 % comprise).`, `Won: +${formatChips(Math.round(profit))} net RC (5% commission included).`)
       : r.outcome === 'lose'
@@ -51,7 +56,7 @@ export function PaiGowGame() {
   ] : [];
 
   return (
-    <div className="p29-card" data-testid="paigow-game">
+    <div className="p29-card" data-testid="paigow-game" data-soir={isGrandSoir() ? '1' : '0'}>
       <div className="p19-game__head">
         <div>
           <p className="modal__eyebrow">{L(lang, 'Pai Gow poker · Phase 29', 'Pai Gow poker · Phase 29')}</p>
@@ -90,7 +95,7 @@ export function PaiGowGame() {
 }
 
 /** Phase 29 — Baccarat Chemin de fer (banque tournante, sabot 416). */
-export function CheminDeFerGame() {
+export function CheminDeFerGame({ fromTable = false }: { fromTable?: boolean } = {}) {
   const lang = usePolish((s) => s.lang);
   const balance = useBankBalance();
   const [wager, setWager] = useState<number>(CHEMIN_LIMITS.min);
@@ -111,6 +116,8 @@ export function CheminDeFerGame() {
     setStep(0);
     const profit = c.netFor(side, w);
     bankCredit(w + profit, 'Chemin de fer · gain', 'bonus');
+    useCareerStore.getState().recordChemin({ net: profit });
+    if (fromTable) useCareerStore.getState().recordTable3d();
     setNotice(profit > 0
       ? L(lang, `Gagné : +${formatChips(Math.round(profit))} RC.`, `Won: +${formatChips(Math.round(profit))} RC.`)
       : profit < 0
@@ -170,8 +177,27 @@ export function CheminDeFerGame() {
 export default function P29TablesGame() {
   return (
     <div className="p29-pair">
-      <PaiGowGame />
-      <CheminDeFerGame />
+      <RoueSoirGame />
+      <div className="p29-pair">
+        <PaiGowGame />
+        <CheminDeFerGame />
+      </div>
+    </div>
+  );
+}
+
+/** Phase 30 — jeu ouvert depuis une table 3D (Pai Gow ou Chemin de fer). */
+export function P29TableOverlay({ game, onClose }: { game: 'paigow' | 'chemin'; onClose: () => void }) {
+  const lang = usePolish((s) => s.lang);
+  return (
+    <div className="p29-table-overlay" role="dialog" aria-label={game === 'paigow' ? 'Table de Pai Gow' : 'Table de Chemin de fer'} data-testid="p29-table-overlay">
+      <div className="p29-table-modal">
+        <div className="p19-actions p19-actions--tight">
+          <span className="p29-badge">{game === 'paigow' ? 'Table 3D · Pai Gow · Le Lagon' : 'Table 3D · Chemin de fer · VIP'}</span>
+          <button type="button" className="table-btn table-btn--small" onClick={onClose}>{L(lang, 'Fermer la table', 'Close table')}</button>
+        </div>
+        {game === 'paigow' ? <PaiGowGame fromTable /> : <CheminDeFerGame fromTable />}
+      </div>
     </div>
   );
 }

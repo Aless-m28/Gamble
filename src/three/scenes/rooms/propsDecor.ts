@@ -310,6 +310,14 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       addFeltsTable(kit, x, z, table.rotationY, 'baccarat', table.id);
       anchorY = 1.0;
       break;
+    case 'paigow':
+      addFeltsTable(kit, x, z, table.rotationY, 'poker', table.id);
+      anchorY = 1.0;
+      break;
+    case 'cheminfer':
+      addFeltsTable(kit, x, z, table.rotationY, 'baccarat', table.id);
+      anchorY = 1.0;
+      break;
     case 'roulette':
       kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3' || table.room === 'prestige', table.id));
       anchorY = 1.05;
@@ -367,6 +375,20 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
         id: `table-${table.id}`,
         label: tablePromptLabel(table),
         p12Game: p12,
+      },
+      anchorX,
+      anchorY,
+      anchorZ,
+    );
+    return;
+  }
+  if (table.p29Game) {
+    kit.interactable(
+      {
+        id: `table-${table.id}`,
+        label: tablePromptLabel(table),
+        p29Game: table.p29Game,
+        p29TableId: table.id,
       },
       anchorX,
       anchorY,

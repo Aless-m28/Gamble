@@ -7,8 +7,12 @@ import { useCareerStore } from '../phase20/careerStore';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
 import { applyAction, startHand, type PokerAction, type PokerHand } from '../poker';
 import { decideBotAction } from '../pokerBots';
+import { isGrandSoir } from '../phase29/grandSoir';
 import {
   HOLDEM_BUY_IN,
+  HOLDEM_EXHIBITION_CAP,
+  HOLDEM_EXHIBITION_SEATS,
+  HOLDEM_RAISE_CAP,
   HOLDEM_SEATS_DEFS,
   HOLDEM_STACK,
   equityPercent,
@@ -40,6 +44,8 @@ export interface HoldemState {
   equity: number;
   notice: string | null;
   cashout: number;
+  /** Soir d'exhibition : 5 IA fortes, plafond de relance à 1 000 et relances plus larges. */
+  exhibition: boolean;
   start: () => boolean;
   leave: () => number;
   nextHand: () => boolean;
@@ -51,8 +57,9 @@ export interface HoldemState {
 
 let rng: Rng = createRng(randomSeed());
 
-function seatsFrom(stacks: readonly number[], out: readonly boolean[]) {
-  return HOLDEM_SEATS_DEFS.map((s, i) => ({ ...s, stack: stacks[i] ?? 0, out: out[i] ?? false }));
+function seatsFrom(stacks: readonly number[], out: readonly boolean[], exhibition: boolean) {
+  const defs = exhibition ? HOLDEM_EXHIBITION_SEATS : HOLDEM_SEATS_DEFS;
+  return defs.map((s, i) => ({ ...s, stack: stacks[i] ?? 0, out: out[i] ?? false }));
 }
 
 function freshState() {
@@ -69,6 +76,7 @@ function freshState() {
     equity: 0,
     notice: null as string | null,
     cashout: 0,
+    exhibition: false,
   };
 }
 
@@ -81,8 +89,8 @@ function cashoutFor(stacks: readonly number[], out: readonly boolean[]): number 
 function startNextHand(state: HoldemState, handNumber: number, button: number): Partial<HoldemState> {
   const blinds = holdemBlinds(handNumber);
   const hand = startHand(
-    seatsFrom(state.stacks, state.out),
-    { handNumber, button, smallBlind: blinds.smallBlind, bigBlind: blinds.bigBlind },
+    seatsFrom(state.stacks, state.out, state.exhibition),
+    { handNumber, button, smallBlind: blinds.smallBlind, bigBlind: blinds.bigBlind, maxBetCap: state.exhibition ? HOLDEM_EXHIBITION_CAP : HOLDEM_RAISE_CAP },
     rng,
   );
   return { hand, handNumber, button, banner: null, potOdds: 0, equity: 0, notice: null };
@@ -146,8 +154,10 @@ export const useHoldemStore = create<HoldemState>((set, get) => ({
     }
     useSessionStore.getState().record(HOLDEM_BUY_IN, 0);
     rng = createRng(randomSeed());
+    const exhibition = isGrandSoir();
     const fresh = freshState();
-    const base = { ...fresh, active: true, stacks: [HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK], out: [false, false, false, false, false, false] };
+    if (exhibition) useCareerStore.getState().recordExhibition();
+    const base = { ...fresh, active: true, exhibition, stacks: [HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK, HOLDEM_STACK], out: [false, false, false, false, false, false] };
     const partial = startNextHand(base as HoldemState, 1, 0);
     const hand = runBots(partial.hand as PokerHand);
     const after = hand.phase === 'complete' ? completeHand(hand) : { hand };

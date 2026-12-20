@@ -131,7 +131,7 @@ describe('Phase 13 — tables 3D jouables des deux salles', () => {
   it('les tables p12 historiques restent intactes (10 salles inchangées)', () => {
     for (const room of ['roulette', 'blackjack', 'vip', 'poker', 'craps'] as const) {
       for (const table of tablesInRoom(room)) {
-        expect(isPlayableTable(table) || isArcadeTableKind(table.kind), table.id).toBe(true);
+        expect(isPlayableTable(table) || isArcadeTableKind(table.kind) || !!table.p29Game, table.id).toBe(true);
       }
     }
     expect(TABLE_LIST.filter((t) => t.room === 'astral' || t.room === 'taverne').every((t) => t.p12Game)).toBe(true);

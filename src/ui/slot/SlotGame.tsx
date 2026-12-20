@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { audio } from '../../audio';
 import { getSlotConfig, ROOM_JACKPOT_KEY, sharedJackpot } from '../../data/machines';
+import { isGrandSoir } from '../../games/phase29/grandSoir';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { getCurrentGame } from '../../game/engineBridge';
 import { useSlotStore } from '../../slots/slotStore';
@@ -129,7 +130,14 @@ export default function SlotGame() {
           <span className="slot__jackpot-label">
             {isShared ? L(lang, 'Jackpot commun', 'Shared jackpot') : L(lang, 'Jackpot progressif', 'Progressive jackpot')}
           </span>
-          <span className="slot__jackpot-value">{formatChips(pool)}</span>
+          <span className="slot__jackpot-value">
+            {formatChips(pool)}
+            {isGrandSoir() && (
+              <small data-testid="slot-soir-x2" style={{ marginLeft: 6, fontSize: 11, color: '#ffd166' }}>
+                {L(lang, 'Grand Soir · contribution ×2', 'Grand Soir · contribution ×2')}
+              </small>
+            )}
+          </span>
           <span className="slot__jackpot-unit">
             {isShared
               ? L(lang, `Royal Chips · graine ${formatChips(config.jackpot.seed)} · 1 chance sur 5 000 par tour`, `Royal Chips · seed ${formatChips(config.jackpot.seed)} · 1 in 5,000 per spin`)

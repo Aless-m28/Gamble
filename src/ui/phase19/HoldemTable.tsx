@@ -4,6 +4,7 @@ import { formatChips } from '../../economy/walletStore';
 import { evaluateBest, legalActions } from '../../games/poker';
 import { HOLDEM_BUY_IN, HOLDEM_RULES_EN, HOLDEM_RULES_FR, HOLDEM_STACK, holdemBlinds } from '../../games/phase19/holdem';
 import { useHoldemStore } from '../../games/phase19/holdemStore';
+import { isGrandSoir } from '../../games/phase29/grandSoir';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { PlayingCard } from '../table/BlackjackGame';
@@ -33,6 +34,7 @@ export default function HoldemTable() {
   const potOdds = useHoldemStore((s) => s.potOdds);
   const equity = useHoldemStore((s) => s.equity);
   const cashout = useHoldemStore((s) => s.cashout);
+  const exhibition = useHoldemStore((s) => s.exhibition);
   const notice = useHoldemStore((s) => s.notice);
   const [raiseTo, setRaiseTo] = useState(0);
 
@@ -49,6 +51,7 @@ export default function HoldemTable() {
           <div>
             <p className="modal__eyebrow">{L(lang, 'Texas Hold’em · 6-max', 'Texas Hold’em · 6-max')}</p>
             <h3>{L(lang, 'Hold’em 6-max : 5 adversaires IA', '6-max Hold’em: 5 AI opponents')}</h3>
+            {isGrandSoir() && <p className="p19-notice" data-testid="exhibition-next">{L(lang, 'Soir d’exhibition : 5 IA fortes, plafond de relance 1 000 jetons, relances plus larges.', 'Exhibition night: 5 strong AIs, 1,000-chip raise cap, wider raises.')}</p>}
           </div>
           <div className="p19-actions p19-actions--tight">
             <HelpButton id="holdem" ctx={{ holdemPhase: 'idle' }} />
@@ -107,8 +110,9 @@ export default function HoldemTable() {
     <div className="p19-game p19-holdem">
       <div className="p19-game__head">
         <div>
-          <p className="modal__eyebrow">{L(lang, 'Texas Hold’em · 6-max', 'Texas Hold’em · 6-max')}</p>
+          <p className="modal__eyebrow">{L(lang, exhibition ? 'Texas Hold’em · Soir d’exhibition' : 'Texas Hold’em · 6-max', exhibition ? 'Texas Hold’em · Exhibition night' : 'Texas Hold’em · 6-max')}</p>
           <h3>{L(lang, `Main #${handNumber} · niveau ${blinds.level} · blindes ${blinds.smallBlind}/${blinds.bigBlind}`, `Hand #${handNumber} · level ${blinds.level} · blinds ${blinds.smallBlind}/${blinds.bigBlind}`)}</h3>
+          {exhibition && <p className="p19-sub" data-testid="exhibition-mode">{L(lang, 'Soir d’exhibition · 5 IA fortes · plafond de relance 1 000 jetons', 'Exhibition night · 5 strong AIs · 1,000-chip raise cap')}</p>}
           <p className="p19-sub">
             {L(lang, `Palier suivant dans ${blinds.nextLevelIn} main(s) · pot ${formatChips(pot)} jetons · votre tapis ${formatChips(human?.stack ?? 0)}`, `Next level in ${blinds.nextLevelIn} hand(s) · pot ${formatChips(pot)} chips · your stack ${formatChips(human?.stack ?? 0)}`)}
           </p>

@@ -337,6 +337,10 @@ export interface AchievementContext extends AchievementStats {
   grandSoirNights: number;
   exhibitionPlays: number;
   lagoonVisits: number;
+  roueSpins: number;
+  roueWins: number;
+  table3dPlays: number;
+  soirWins: number;
 }
 export interface AchievementDef {
   id: string;
@@ -444,6 +448,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p29-exhibition', name: 'Face aux cinq', description: 'Jouer une main à la table d’exhibition Hold’em.', icon: '♠️', xp: 120, reward: 250, progress: (c) => p(c.exhibitionPlays, 1) },
   { id: 'ach-p29-paigow-5', name: 'As du Pai Gow', description: 'Gagner 5 mains de Pai Gow.', icon: '🌟', xp: 140, reward: 300, progress: (c) => p(c.paiGowWins, 5) },
   { id: 'ach-p29-chemin-5', name: 'Roi du sabot', description: 'Gagner 5 coups au Chemin de fer.', icon: '👑', xp: 140, reward: 300, progress: (c) => p(c.cheminWins, 5) },
+  // Phase 30 — tables 3D dédiées, Roue du Grand Soir et soir d’exhibition.
+  { id: 'ach-p30-table3d', name: 'Table dédiée', description: 'Lancer Pai Gow ou Chemin de fer depuis sa table 3D.', icon: '🪑', xp: 80, reward: 150, progress: (c) => p(c.table3dPlays, 1) },
+  { id: 'ach-p30-table3d-5', name: 'Habitué des tables', description: 'Lancer 5 parties depuis les tables 3D Pai Gow ou Chemin de fer.', icon: '🎯', xp: 120, reward: 250, progress: (c) => p(c.table3dPlays, 5) },
+  { id: 'ach-p30-roue-first', name: 'Premier tour de roue', description: 'Lancer la Roue du Grand Soir une fois.', icon: '🎡', xp: 70, reward: 130, progress: (c) => p(c.roueSpins, 1) },
+  { id: 'ach-p30-roue-3', name: 'Trois tours, trois chances', description: 'Lancer la Roue du Grand Soir 3 fois.', icon: '🎠', xp: 100, reward: 200, progress: (c) => p(c.roueSpins, 3) },
+  { id: 'ach-p30-roue-win', name: 'La roue a parlé', description: 'Gagner un tour de la Roue du Grand Soir.', icon: '💫', xp: 90, reward: 180, progress: (c) => p(c.roueWins, 1) },
+  { id: 'ach-p30-soir-win', name: 'Gain du soir', description: 'Réaliser un gain net pendant Le Grand Soir.', icon: '🌙', xp: 120, reward: 250, progress: (c) => p(c.soirWins, 1) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {
@@ -451,7 +462,7 @@ export function achievementDef(id: string): AchievementDef | undefined {
 }
 
 // ------------------------------------------------------------------ MISSIONS
-export type MissionMetric = 'games' | 'wins' | 'netWin' | 'slotsSpins' | 'astralPlays' | 'staked' | 'distinctGames' | 'playedDays';
+export type MissionMetric = 'games' | 'wins' | 'netWin' | 'slotsSpins' | 'astralPlays' | 'staked' | 'distinctGames' | 'playedDays' | 'grandSoirPlays';
 export interface MissionDef {
   id: string;
   kind: 'daily' | 'weekly';
@@ -471,6 +482,7 @@ export const DAILY_MISSIONS: MissionDef[] = [
   { id: 'd-new-game', kind: 'daily', name: 'Nouveau jeu', description: 'Essayer 2 jeux différents aujourd’hui.', metric: 'distinctGames', target: 2, reward: 180, xp: 35, icon: '🧭' },
   { id: 'd-slots-10', kind: 'daily', name: 'Tours de rouleaux', description: 'Lancer 10 tours de machine à sous.', metric: 'slotsSpins', target: 10, reward: 120, xp: 25, icon: '🎰' },
   { id: 'd-astral-3', kind: 'daily', name: 'Croisière astrale', description: 'Jouer 3 tours à Cascade Astrale 243 ou au Tour de bonus Astral.', metric: 'astralPlays', target: 3, reward: 180, xp: 35, icon: '🌌' },
+  { id: 'd-grand-soir-1', kind: 'daily', name: 'Le Grand Soir', description: 'Lancer la Roue du Grand Soir pendant Le Grand Soir.', metric: 'grandSoirPlays', target: 1, reward: 220, xp: 45, icon: '🎉' },
 ];
 
 export const WEEKLY_MISSIONS: MissionDef[] = [

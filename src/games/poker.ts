@@ -262,6 +262,8 @@ export interface PokerHand {
   street: Street;
   currentBet: number;
   minRaise: number;
+  /** Plafond de relance par main (0 ou absent = pas de plafond). */
+  maxBetCap?: number;
   toAct: number;
   phase: 'betting' | 'complete';
   outcome: HandOutcome | null;
@@ -273,6 +275,8 @@ export interface HandConfig {
   button: number;
   smallBlind: number;
   bigBlind: number;
+  /** Plafond de relance (mise totale du siège sur la main). */
+  maxBetCap?: number;
   deck?: Card[];
 }
 
@@ -403,6 +407,7 @@ export function startHand(seats: readonly SeatDef[], config: HandConfig, rng: Rn
     street: 'preflop',
     currentBet: Math.max(...players.map((p) => p.bet)),
     minRaise: config.bigBlind,
+    ...(config.maxBetCap ? { maxBetCap: config.maxBetCap } : {}),
     toAct: -1,
     phase: 'betting',
     outcome: null,
@@ -436,7 +441,9 @@ export function legalActions(hand: PokerHand, index: number): LegalActions {
   if (!p || p.folded || p.allIn || p.out) return none;
   const callAmount = Math.max(0, Math.min(p.stack, hand.currentBet - p.bet));
   const canCheck = p.bet >= hand.currentBet;
-  const maxRaiseTo = p.bet + p.stack;
+  const rawMaxRaiseTo = p.bet + p.stack;
+  const cap = hand.maxBetCap && hand.maxBetCap > 0 ? hand.maxBetCap : rawMaxRaiseTo;
+  const maxRaiseTo = Math.min(rawMaxRaiseTo, Math.max(hand.currentBet, cap));
   const canRaise = maxRaiseTo > hand.currentBet;
   const minRaiseTo = Math.min(maxRaiseTo, hand.currentBet + hand.minRaise);
   return {
@@ -502,9 +509,9 @@ export function applyAction(hand: PokerHand, index: number, action: PokerAction)
     }
     if (!wantAllIn && to < legal.minRaiseTo && to < legal.maxRaiseTo) return hand;
     if (!legal.canRaise) return hand;
-    const wasAllIn = to === legal.maxRaiseTo;
     const added = to - p.bet;
     if (added <= 0 || added > p.stack) return hand;
+    const wasAllIn = added === p.stack;
     const raiseSize = to - next.currentBet;
     p.stack -= added;
     p.bet = to;

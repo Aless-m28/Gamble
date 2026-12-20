@@ -20,6 +20,20 @@ export const HOLDEM_BOTS: readonly SeatDef[] = [
   { id: 'bruno', name: 'Bruno Tonnerre', style: 'agressif', stack: HOLDEM_STACK },
 ];
 
+/** Plafond de relance normal et plafond du soir d'exhibition (RC de tapis par main). */
+export const HOLDEM_RAISE_CAP = 400;
+export const HOLDEM_EXHIBITION_CAP = 1000;
+
+/** Les 5 IA fortes du Soir d'exhibition (Phase 30), avec identifiants de siège stables. */
+export const HOLDEM_EXHIBITION_SEATS: readonly SeatDef[] = [
+  { id: 'humain', name: 'Vous', style: 'humain', stack: HOLDEM_STACK },
+  { id: 'sonia', name: 'Sonia la Légende', style: 'mathematique', stack: HOLDEM_STACK },
+  { id: 'marco', name: 'Marco « Lux »', style: 'agressif', stack: HOLDEM_STACK },
+  { id: 'dorian', name: 'Dorian Bluff', style: 'bluffeur', stack: HOLDEM_STACK },
+  { id: 'vera', name: 'Comtesse Vera', style: 'prudent', stack: HOLDEM_STACK },
+  { id: 'aurelien', name: 'Aurélien du VIP', style: 'mathematique', stack: HOLDEM_STACK },
+];
+
 export const HOLDEM_SEATS_DEFS: readonly SeatDef[] = [
   { id: 'humain', name: 'Vous', style: 'humain', stack: HOLDEM_STACK },
   ...HOLDEM_BOTS,

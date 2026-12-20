@@ -255,7 +255,7 @@ describe('données des tables et objets interactifs', () => {
   it('les tables jouables (roulette, blackjack, baccarat, poker, craps) ouvrent le jeu', () => {
     for (const room of ['roulette', 'blackjack', 'vip', 'poker', 'craps'] as const) {
       for (const table of tablesInRoom(room)) {
-        const playable = isPlayableTable(table) || isArcadeTableKind(table.kind);
+        const playable = isPlayableTable(table) || isArcadeTableKind(table.kind) || !!table.p29Game;
         expect(playable, table.id).toBe(true);
         if (isPlayableTable(table)) expect(playableKind(table), table.id).not.toBeNull();
         const label = tablePromptLabel(table);

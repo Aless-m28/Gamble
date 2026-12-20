@@ -194,6 +194,8 @@ export function createNpcDefs(): NpcDef[] {
     add({ id: 'vip-player-2', room: 'vip', pose: 'sit', palette: 2, variant: 4, position: s2.position, yaw: s2.yaw, phase: 1.8 });
     add({ id: 'vip-guest', room: 'vip', pose: 'stand', palette: 3, variant: 5, position: [36.9, -20.4], yaw: look(36.9, -20.4, 35, -13), phase: 0.7 });
     add({ id: 'baccarat-dealer', room: 'vip', pose: 'stand', role: 'dealer', palette: 1, position: [35, -15.2], yaw: FACE_SOUTH, phase: 0.5 });
+    // Phase 30 — croupier animé de la table de Chemin de fer.
+    add({ id: 'chemin-de-fer-dealer', room: 'vip', pose: 'stand', role: 'dealer', palette: 2, position: [35, -22.35], yaw: FACE_SOUTH, phase: 1.1 });
   }
 
   // ---------------------------------------------------------------- Bar (barman + clients, verre levé)
@@ -244,6 +246,8 @@ export function createNpcDefs(): NpcDef[] {
   // ---------------------------------------------------------------- Le Lagon (Phase 29)
   {
     add({ id: 'lagoon-bartender', room: 'lagoon', pose: 'stand', role: 'dealer', palette: 2, position: [79.6, 12.5], yaw: (-Math.PI / 2), phase: 0.3 });
+    // Phase 30 — croupier animé de la table de Pai Gow.
+    add({ id: 'lagoon-paigow-dealer', room: 'lagoon', pose: 'stand', role: 'dealer', palette: 0, position: [72, 16.95], yaw: FACE_SOUTH, phase: 0.9 });
     add({ id: 'lagoon-guest-1', room: 'lagoon', pose: 'drink', palette: 1, variant: 3, position: [78.2, 10.2], yaw: (-Math.PI / 2), phase: 0.9 });
     add({ id: 'lagoon-guest-2', room: 'lagoon', pose: 'stand', palette: 4, variant: 5, position: [71.4, 9.0], yaw: (Math.PI / 2), phase: 1.5 });
     add({ id: 'lagoon-guest-3', room: 'lagoon', pose: 'sit', palette: 5, variant: 2, position: [74.2, 8.0], yaw: FACE_NORTH, phase: 2.1 });

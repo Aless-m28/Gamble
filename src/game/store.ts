@@ -51,6 +51,8 @@ export interface GameUiState {
   astral: AstralGameId | null;
   /** Phase 24 — Roue de la Fortune du hall ouverte. */
   fortuneWheel: boolean;
+  /** Phase 30 — jeu de table ouvert depuis une table 3D (Pai Gow, Chemin de fer). */
+  p29: { game: 'paigow' | 'chemin'; tableId: string } | null;
   /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
   roomFadeToken: number;
   lastRoomPrepMs: number;
@@ -81,6 +83,8 @@ export interface GameUiState {
   closeAstral: () => void;
   openFortuneWheel: () => void;
   closeFortuneWheel: () => void;
+  openP29: (game: 'paigow' | 'chemin', tableId: string) => void;
+  closeP29: () => void;
   notifyRoomSwitch: (prepMs: number) => void;
 }
 
@@ -106,13 +110,14 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   p12: null,
   astral: null,
   fortuneWheel: false,
+  p29: null,
   roomFadeToken: 0,
   lastRoomPrepMs: 0,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -149,5 +154,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   closeAstral: () => set({ astral: null, paused: false }),
   openFortuneWheel: () => set({ fortuneWheel: true, paused: true, panel: null }),
   closeFortuneWheel: () => set({ fortuneWheel: false, paused: false }),
+  openP29: (game, tableId) => set({ p29: { game, tableId }, paused: true, panel: null }),
+  closeP29: () => set({ p29: null, paused: false }),
   notifyRoomSwitch: (prepMs) => set((st) => ({ roomFadeToken: st.roomFadeToken + 1, lastRoomPrepMs: Math.max(0, prepMs) })),
 }));

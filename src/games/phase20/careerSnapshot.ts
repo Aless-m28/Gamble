@@ -49,6 +49,10 @@ export interface CareerSnapshot {
   grandSoirNights: number;
   exhibitionPlays: number;
   lagoonVisits: number;
+  roueSpins: number;
+  roueWins: number;
+  table3dPlays: number;
+  soirWins: number;
 }
 
 const initial: CareerSnapshot = {
@@ -94,6 +98,10 @@ const initial: CareerSnapshot = {
   grandSoirNights: 0,
   exhibitionPlays: 0,
   lagoonVisits: 0,
+  roueSpins: 0,
+  roueWins: 0,
+  table3dPlays: 0,
+  soirWins: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

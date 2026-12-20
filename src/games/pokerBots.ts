@@ -119,7 +119,12 @@ export function decideBotAction(hand: PokerHand, index: number, rng: Rng): Poker
   const legal = legalActions(hand, index);
   if (!p || hand.toAct !== index) return { type: 'check' };
   const style = (p.style === 'humain' ? 'mathematique' : p.style) as BotStyle;
-  const params = STYLE_PARAMS[style];
+  const baseParams = STYLE_PARAMS[style];
+  // Soir d'exhibition : les 5 IA fortes relancent plus large et plus souvent.
+  const exhibition = (hand.maxBetCap ?? 0) >= 800;
+  const params = exhibition
+    ? { foldBelow: Math.max(0.16, baseParams.foldBelow - 0.06), raiseStrength: baseParams.raiseStrength - 0.07, bluffChance: baseParams.bluffChance + 0.04, callStrong: baseParams.callStrong + 0.12, potFraction: baseParams.potFraction * 1.3, slowPlay: baseParams.slowPlay * 0.45 }
+    : baseParams;
   const strength = estimateStrength(hand, index);
   const noise = (rng() - 0.5) * 0.14;
   const perceived = Math.max(0, Math.min(1, strength + noise));
@@ -138,7 +143,7 @@ export function decideBotAction(hand: PokerHand, index: number, rng: Rng): Poker
 
   // ----- Check possible et main faible ou moyenne : parfois check, parfois bluff.
   if (legal.canCheck) {
-    const bluff = canRaise && rng() < params.bluffChance && raisesThisStreet < 4 && stackAtRisk > hand.bigBlind * 2;
+    const bluff = canRaise && rng() < params.bluffChance && raisesThisStreet < (exhibition ? 6 : 4) && stackAtRisk > hand.bigBlind * 2;
     if (wantRaise(params.raiseStrength) || bluff) {
       const fraction = style === 'bluffeur' ? 0.4 + rng() * 0.8 : params.potFraction * (0.85 + rng() * 0.3);
       return { type: 'raise', to: raiseSize(hand, legal, 0, fraction, rng) };
@@ -155,13 +160,13 @@ export function decideBotAction(hand: PokerHand, index: number, rng: Rng): Poker
   // Un bluffeur peut suivre ou relancer avec une main faible pour rester imprévisible.
   if (fold && style === 'bluffeur' && rng() < 0.3 && legal.callAmount <= p.stack * 0.3) fold = false;
 
-  if (!fold && wantRaise(params.raiseStrength + (legal.callAmount > 0 ? 0.04 : 0)) && raisesThisStreet < 5) {
+  if (!fold && wantRaise(params.raiseStrength + (legal.callAmount > 0 ? 0.04 : 0)) && raisesThisStreet < (exhibition ? 7 : 5)) {
     const fraction = style === 'bluffeur' ? 0.4 + rng() * 0.9 : params.potFraction * (0.85 + rng() * 0.35);
     return { type: 'raise', to: raiseSize(hand, legal, legal.callAmount, fraction, rng) };
   }
 
   // Bluff : relance avec une main faible (surtout bluffeur, parfois agressif).
-  if (fold && canRaise && rng() < params.bluffChance * 0.75 && raisesThisStreet < 3 && potCommitted < stackAtRisk * 0.4) {
+  if (fold && canRaise && rng() < params.bluffChance * 0.75 && raisesThisStreet < (exhibition ? 5 : 3) && potCommitted < stackAtRisk * 0.4) {
     return { type: 'raise', to: raiseSize(hand, legal, legal.callAmount, 0.55, rng) };
   }
 

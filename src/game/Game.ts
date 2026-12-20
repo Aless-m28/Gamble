@@ -402,6 +402,11 @@ export class Game {
       this.inputManager.exitPointerLock();
       return;
     }
+    if (target.p29Game) {
+      useGameStore.getState().openP29(target.p29Game, target.p29TableId ?? '');
+      this.inputManager.exitPointerLock();
+      return;
+    }
     if (target.game && target.gameId) {
       useTableStore.getState().enterTable(target.gameId);
       this.inputManager.exitPointerLock();
@@ -479,10 +484,10 @@ export class Game {
         return;
       }
     }
-    const tableId = target.gameId ?? (target.p12Game && target.id.startsWith('table-') ? target.id.slice('table-'.length) : undefined);
+    const tableId = target.gameId ?? target.p29TableId ?? (target.p12Game && target.id.startsWith('table-') ? target.id.slice('table-'.length) : undefined);
     const def = tableId ? getTable(tableId) : undefined;
     if (def) {
-      const kind = tableCameraKindFor(def.kind);
+      const kind = tableCameraKindFor(def.kind === 'paigow' ? 'poker' : def.kind === 'cheminfer' ? 'baccarat' : def.kind);
       if (kind) {
         this.tableCamera.focus({ kind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
         return;
@@ -496,7 +501,7 @@ export class Game {
   /** Rend la vue normale quand plus aucune interface de table / machine n'est ouverte. */
   private syncFocusRelease(): void {
     const s = useGameStore.getState();
-    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel;
+    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null;
     if (this.slotMachineId === null && this.activeTableId === null && !uiOpen) this.tableCamera.release();
   }
 

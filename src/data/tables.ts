@@ -26,7 +26,9 @@ export type TableKind =
   | 'challenge'
   | 'barstop'
   | 'target'
-  | 'p12';
+  | 'p12'
+  | 'paigow'
+  | 'cheminfer';
 
 export interface TableDef {
   id: string;
@@ -36,6 +38,8 @@ export interface TableDef {
   name: string;
   /** Règle du jeu en une ligne. */
   rules: string;
+  /** Phase 30 — table 3D d'un jeu de la Phase 29 (Pai Gow ou Chemin de fer). */
+  p29Game?: 'paigow' | 'chemin';
   /** Position au sol [x, z] dans la salle. */
   position: [number, number];
   /** Orientation du modèle (radians). */
@@ -429,6 +433,27 @@ export const TABLE_LIST: readonly TableDef[] = [
     position: [-36, 9],
     rotationY: 0,
   },
+  // Phase 30 — tables 3D dédiées : Pai Gow au Lagon, Chemin de fer au VIP.
+  {
+    id: 'lagoon-paigow',
+    room: 'lagoon',
+    kind: 'paigow',
+    p29Game: 'paigow',
+    name: 'Table de Pai Gow',
+    rules: 'Pai Gow poker : 7 cartes et un joker, partage 5/2 selon la règle de la maison.',
+    position: [72, 18.6],
+    rotationY: 0,
+  },
+  {
+    id: 'vip-chemin-fer',
+    room: 'vip',
+    kind: 'cheminfer',
+    p29Game: 'chemin',
+    name: 'Table de Chemin de fer',
+    rules: 'Baccarat Chemin de fer : banque tournante, sabot de 416 cartes, Banque 0,95:1, Ponte 1:1.',
+    position: [35, -20.6],
+    rotationY: 0,
+  },
 ];
 
 export function getTable(id: string): TableDef | null {
@@ -478,6 +503,8 @@ export function isArcadeTableKind(kind: string): kind is ArcadeTableKind {
  */
 export function tablePromptLabel(table: TableDef): string {
   if (p12GameOf(table)) return p12TableLabel(table);
+  if (table.p29Game === 'paigow') return `Jouer au Pai Gow — ${table.name} : ${table.rules}`;
+  if (table.p29Game === 'chemin') return `Jouer au Chemin de fer — ${table.name} : ${table.rules}`;
   if (isPlayableTable(table) || isArcadeTableKind(table.kind)) return `Jouer à « ${table.name} » — ${table.rules}`;
   return `${table.name} — ${table.rules}`;
 }

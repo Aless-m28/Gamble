@@ -7,6 +7,7 @@ import { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
+import { P29TableOverlay } from './phase29/P29TablesGame';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useOnlineStore } from '../net/onlineStore';
@@ -85,6 +86,7 @@ export default function App() {
   const p12 = useGameStore((s) => s.p12);
   const astral = useGameStore((s) => s.astral);
   const fortuneWheel = useGameStore((s) => s.fortuneWheel);
+  const p29 = useGameStore((s) => s.p29);
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
@@ -395,6 +397,7 @@ export default function App() {
             {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
             {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
             {fortuneWheel && <FortuneWheelOverlay onClose={closeFortuneWheel} />}
+            {p29 && <P29TableOverlay game={p29.game} onClose={() => useGameStore.getState().closeP29()} />}
           </Suspense>
           {perfVisible && <PerfOverlay />}
           <NoticeToast />

@@ -35,9 +35,9 @@ describe('Phase 6 : catalogue', () => {
     expect(xpForGame(100000, 1000000)).toBeLessThanOrEqual(88);
   });
 
-  it('au moins 20 succès variés, 6 missions quotidiennes et 4 hebdomadaires', () => {
+  it('au moins 20 succès variés, 7 missions quotidiennes et 4 hebdomadaires', () => {
     expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(20);
-    expect(DAILY_MISSIONS.length).toBe(6);
+    expect(DAILY_MISSIONS.length).toBe(7);
     expect(WEEKLY_MISSIONS.length).toBe(4);
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length);
     const ids = ACHIEVEMENTS.map((a) => a.id);

@@ -285,6 +285,10 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     cheminWins: getCareerSnapshot().cheminWins,
     grandSoirNights: getCareerSnapshot().grandSoirNights,
     exhibitionPlays: getCareerSnapshot().exhibitionPlays,
+    roueSpins: getCareerSnapshot().roueSpins,
+    roueWins: getCareerSnapshot().roueWins,
+    table3dPlays: getCareerSnapshot().table3dPlays,
+    soirWins: getCareerSnapshot().soirWins,
     lagoonVisits: getCareerSnapshot().lagoonVisits,
   };
 }
@@ -360,6 +364,7 @@ export function applyGame(profileIn: ProfileData, input: GameInput, now: number 
     bump(map, 'staked', bet);
     if (game === 'slots') bump(map, 'slotsSpins', 1);
     if (game === 'astral-cascade' || game === 'astral-bonus') bump(map, 'astralPlays', 1);
+    if (game === 'roue-soir') bump(map, 'grandSoirPlays', 1);
   }
   if (!counters.dailyGames.includes(game)) counters.dailyGames.push(game);
   const today = dayKey(now);
