@@ -18,7 +18,7 @@ import common as c
 def _mats() -> None:
     c.material("p26_carpet", "#1c335c", roughness=0.96)
     c.material("p26_carpet_light", "#2d4f80", roughness=0.94)
-    c.material("p26_gold", "#e6c15c", roughness=0.3, metalness=0.9)
+    c.material("p26_gold", "#e6c15c", roughness=0.3, metallic=0.9)
     c.material("p26_glow", "#ffd98a", emission="#ffcf6a", strength=1.8, roughness=0.4)
 
 
