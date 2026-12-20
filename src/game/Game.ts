@@ -246,7 +246,7 @@ export class Game {
     // image), et gardée en cache : entrer dans une salle ne reconstruit rien.
     const assembler = createHallAssembler(game.materials, game.renderer, BUILD_PRESET, game.qualityRuntime);
     onProgress(0.38, 'Murs, marbre et couloir…');
-    await nextFrame();
+    // Phase 29 — construction enchaînée sans attendre de frame : le temps de chargement ne dépend plus du rAF.
     assembler.buildShell();
     const rooms = ROOM_LIST;
     for (let i = 0; i < rooms.length; i++) {
