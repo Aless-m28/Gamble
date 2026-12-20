@@ -30,6 +30,7 @@ import SlotGame from './slot/SlotGame';
 import TableGame from './table/TableGame';
 import TouchControls from './TouchControls';
 import SessionBar from './SessionBar';
+import DayNightBadge from './phase28/DayNightBadge';
 import CasinoLifeTicker from './phase19/CasinoLifeTicker';
 import { useLoyaltyStore } from '../games/phase19/loyaltyStore';
 import { useHoldemStore } from '../games/phase19/holdemStore';
@@ -357,6 +358,7 @@ export default function App() {
 
       {!error && <ProgressToasts />}
       {!error && (screen === 'playing' || screen === 'menu') && <SessionBar />}
+      {!error && <DayNightBadge />}
       {!error && <VfxLayer />}
 
       {!error && screen === 'playing' && (

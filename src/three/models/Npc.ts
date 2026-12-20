@@ -36,6 +36,8 @@ export interface NpcDef {
   role?: 'dealer' | 'visitor' | 'host';
   /** Variante de visiteur Blender (1 à 6) ; par défaut dérivée de la palette. */
   variant?: number;
+  /** Phase 28 — membre de la foule supplémentaire (affiché selon l'affluence). */
+  crowd?: boolean;
 }
 
 const PALETTES: Array<{ suit: number; vest: number; hair: number }> = [
@@ -256,6 +258,8 @@ interface Walker {
   speed: number;
   phase: number;
   parts: CharacterParts | null;
+  crowd: boolean;
+  room: RoomZone;
 }
 
 interface Swayer {
@@ -265,6 +269,9 @@ interface Swayer {
   amp: number;
   pose: NpcPose;
   parts: CharacterParts | null;
+  dealer: boolean;
+  nodKind: 'win' | 'lose' | null;
+  nodStart: number;
 }
 
 /** Système de PNJ : construit les personnages et les anime à chaque image. */
@@ -275,6 +282,8 @@ export class NpcSystem {
   private readonly staticRooms = new Map<RoomZone, THREE.Group>();
   private readonly tintCache = new Map<string, THREE.Material>();
   private visibleZone: RoomZone | null = null;
+  private crowdFactor = 1;
+  private elapsed = 0;
 
   constructor(kit: SceneKit, defs: NpcDef[]) {
     if (defs.length === 0) return;
@@ -301,6 +310,8 @@ export class NpcSystem {
           speed: def.speed ?? 1.15,
           phase: def.phase ?? 0,
           parts,
+          crowd: !!def.crowd,
+          room: def.room,
         });
       } else {
         // Personnages fixes : regroupés dans un conteneur par salle, fusionné
@@ -320,7 +331,7 @@ export class NpcSystem {
         group.rotation.y = yaw;
         container.add(group);
         const amp = def.pose === 'sit' ? 0.07 : def.pose === 'drink' ? 0.05 : def.pose === 'stand' ? 0.12 : 0.1;
-        this.swayers.push({ group, baseYaw: yaw, phase: def.phase ?? 0, amp, pose: def.pose, parts });
+        this.swayers.push({ group, baseYaw: yaw, phase: def.phase ?? 0, amp, pose: def.pose, parts, dealer, nodKind: null, nodStart: 0 });
       }
     }
     // Matériaux teintés partagés : libérés avec la scène.
@@ -335,9 +346,38 @@ export class NpcSystem {
     if (zone === this.visibleZone) return;
     this.visibleZone = zone;
     for (const entry of this.zoneUnits) entry.object.visible = entry.room === zone;
+    this.applyCrowdVisibility();
+  }
+
+  /** Phase 28 — règle l'affluence (0..1) : masque une partie des marcheurs supplémentaires. */
+  setCrowd(factor: number): void {
+    const next = Math.max(0, Math.min(1, Number.isFinite(factor) ? factor : 1));
+    if (Math.abs(next - this.crowdFactor) < 0.01) return;
+    this.crowdFactor = next;
+    this.applyCrowdVisibility();
+  }
+
+  private applyCrowdVisibility(): void {
+    const extras = this.walkers.filter((w) => w.crowd);
+    const show = Math.round(extras.length * this.crowdFactor);
+    extras.forEach((w, i) => {
+      if (w.room === this.visibleZone) w.group.visible = i < show;
+    });
+  }
+
+  /** Phase 28 — le croupier de la salle acquiesce selon le résultat de la main. */
+  nodDealers(kind: 'win' | 'lose' | 'push'): void {
+    if (kind === 'push') return;
+    for (const s of this.swayers) {
+      if (s.dealer && s.group.visible) {
+        s.nodKind = kind;
+        s.nodStart = this.elapsed;
+      }
+    }
   }
 
   update(dt: number, elapsed: number): void {
+    this.elapsed = elapsed;
     for (const w of this.walkers) {
       const target = w.waypoints[w.index]!;
       const pos = w.group.position;
@@ -381,6 +421,19 @@ export class NpcSystem {
     }
     for (const s of this.swayers) {
       const parts = s.parts;
+      if (s.dealer && s.nodKind && parts?.head) {
+        const t = elapsed - s.nodStart;
+        if (t < 0.9) {
+          const p = t / 0.9;
+          const waves = s.nodKind === 'win' ? 2 : 1;
+          const env = Math.sin(Math.PI * p);
+          parts.head.rotation.x = Math.sin(p * Math.PI * 2 * waves) * 0.22 * env;
+          parts.head.rotation.y = s.nodKind === 'win' ? Math.sin(p * Math.PI * 2) * 0.1 : 0;
+          continue;
+        }
+        s.nodKind = null;
+        parts.head.rotation.x = 0;
+      }
       if (s.pose === 'stand') {
         // Debout qui regarde : la tête tourne autour du cou (le corps est fusionné).
         if (parts?.head) {

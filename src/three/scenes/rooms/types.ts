@@ -73,6 +73,12 @@ export interface HallBuild {
   setRoomDecoration: (roomId: RoomId, itemId: string | null) => void;
   /** Applique les options de qualité sans reconstruire la scène. */
   setQuality: (runtime: QualityRuntime) => void;
+  /** Phase 28 — applique le cycle jour/nuit (0 = jour, 1 = nuit) aux lumières des salles. */
+  setDayNight: (darkness: number) => void;
+  /** Phase 28 — règle l'affluence de la foule (0..1). */
+  setCrowd: (factor: number) => void;
+  /** Phase 28 — fait acquiescer les croupiers de la salle visible. */
+  nodDealers: (kind: 'win' | 'lose' | 'push') => void;
   update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;
   dispose: () => void;
 }

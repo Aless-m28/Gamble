@@ -16,6 +16,15 @@ import {
   tutorialStepFor,
 } from '../phase28/holdem4';
 import { legalActions, type PokerHand } from '../poker';
+import {
+  CASINO_DAY_MS,
+  DEALER_NOD_SECONDS,
+  darknessAt,
+  dayMomentAt,
+  dealerNodPose,
+  dealerReactionFor,
+  lifeFromDarkness,
+} from '../phase28/dayNight';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -149,5 +158,65 @@ describe('Phase 28 — Hold’em 4-max', () => {
     expect(hub).toContain('<Holdem4Game />');
     const game = readFileSync('src/game/Game.ts', 'utf8');
     expect(game).toContain('focusTableById(tableId: string)');
+  });
+});
+
+describe('Phase 28 — La vie du casino (jour/nuit, foule, croupiers)', () => {
+  it('cycle jour/nuit de 6 minutes : plein jour à midi, nuit à minuit, transitions douces', () => {
+    expect(CASINO_DAY_MS).toBe(360000);
+    const base = 1_700_000_000_000 - (1_700_000_000_000 % CASINO_DAY_MS);
+    const atHour = (h: number) => base + (h / 24) * CASINO_DAY_MS;
+    expect(darknessAt(atHour(12))).toBe(0);
+    expect(darknessAt(atHour(0))).toBe(1);
+    expect(darknessAt(atHour(6.5))).toBeGreaterThan(0);
+    expect(darknessAt(atHour(6.5))).toBeLessThan(1);
+    expect(dayMomentAt(atHour(10)).phase).toBe('day');
+    expect(dayMomentAt(atHour(23)).phase).toBe('night');
+    expect(dayMomentAt(atHour(19)).phase).toBe('dusk');
+    const day = dayMomentAt(atHour(10));
+    const night = dayMomentAt(atHour(23));
+    expect(night.lightGain).toBeGreaterThan(day.lightGain);
+    expect(night.crowd).toBeGreaterThan(day.crowd);
+    expect(dayMomentAt(atHour(13)).darkness).toBe(0);
+    expect(dayMomentAt(atHour(23)).darkness).toBe(1);
+  });
+
+  it('l’affluence suit la nuit et reste bornée', () => {
+    expect(lifeFromDarkness(0)).toEqual({ lightGain: 1, crowd: 0.55 });
+    expect(lifeFromDarkness(1)).toEqual({ lightGain: 1.35, crowd: 1 });
+    expect(lifeFromDarkness(5).crowd).toBe(1);
+    expect(lifeFromDarkness(-2).crowd).toBe(0.55);
+  });
+
+  it('croupiers : acquiescement selon la main, fini après 0,9 s', () => {
+    expect(dealerReactionFor('win')).toBe('nod-win');
+    expect(dealerReactionFor('lose')).toBe('nod-lose');
+    expect(dealerReactionFor('push')).toBe('neutral');
+    expect(DEALER_NOD_SECONDS).toBe(0.9);
+    const mid = dealerNodPose('win', 0.2);
+    expect(Math.abs(mid.pitch)).toBeGreaterThan(0);
+    expect(dealerNodPose('win', 1)).toEqual({ pitch: 0, yaw: 0 });
+    expect(dealerNodPose('lose', -1)).toEqual({ pitch: 0, yaw: 0 });
+  });
+
+  it('foule : variantes Blender et marcheurs supplémentaires présents, rendu 3D branché', () => {
+    const npc = readFileSync('src/three/models/Npc.ts', 'utf8');
+    expect(npc).toContain('setCrowd(factor: number)');
+    expect(npc).toContain('nodDealers(kind:');
+    expect(npc).toContain('applyCrowdVisibility');
+    const defs = readFileSync('src/three/scenes/rooms/npcDefs.ts', 'utf8');
+    const crowdWalkers = defs.match(/crowd: true/g) ?? [];
+    expect(crowdWalkers.length).toBeGreaterThanOrEqual(4);
+    expect(defs).toContain("variant: 5");
+    expect(defs).toContain("variant: 6");
+    const hall = readFileSync('src/three/scenes/HallScene.ts', 'utf8');
+    expect(hall).toContain('setDayNight');
+    expect(hall).toContain('nodDealers');
+    expect(hall).toContain('nightFactor');
+    const game = readFileSync('src/game/Game.ts', 'utf8');
+    expect(game).toContain('dayMomentAt(Date.now())');
+    expect(game).toContain('this.hall.nodDealers');
+    const badge = readFileSync('src/ui/phase28/DayNightBadge.tsx', 'utf8');
+    expect(badge).toContain('dayMomentAt(Date.now())');
   });
 });

@@ -248,5 +248,33 @@ export function createNpcDefs(): NpcDef[] {
     add({ id: 'prestige-bj-dealer', room: 'prestige', pose: 'stand', role: 'dealer', palette: 1, position: [43.8, 10.75], yaw: FACE_SOUTH, phase: 1.8 });
   }
 
+  // ---------------------------------------------------------------- Phase 28 : foule supplémentaire
+  // Marcheurs « crowd » : affichés selon l'affluence (cycle jour/nuit).
+  // Ils réutilisent les chemins déjà validés (aucun obstacle traversé).
+  add({ id: 'crowd-corridor-c', room: 'corridor', pose: 'walk', palette: 1, variant: 5, path: [[-33, 0], [33, 0]], speed: 1.1, phase: 2.2, crowd: true });
+  add({ id: 'crowd-corridor-d', room: 'corridor', pose: 'walk', palette: 4, variant: 2, path: [[24, 1.3], [-24, 1.3]], speed: 1.0, phase: 3.1, crowd: true });
+  add({
+    id: 'crowd-hall-walker-4',
+    room: 'hall',
+    pose: 'walk',
+    palette: 1,
+    variant: 6,
+    path: [[-4.2, 16.6], [4.2, 16.6], [4.2, 10.2], [-4.2, 10.2]],
+    speed: 1.0,
+    phase: 3.3,
+    crowd: true,
+  });
+  add({
+    id: 'crowd-hall-walker-5',
+    room: 'hall',
+    pose: 'walk',
+    palette: 2,
+    variant: 1,
+    path: [[7.2, 16.2], [14.2, 16.2], [14.2, 19.6], [8.2, 19.6]],
+    speed: 0.92,
+    phase: 5.0,
+    crowd: true,
+  });
+
   return defs;
 }

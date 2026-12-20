@@ -5,6 +5,7 @@ import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../da
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore, type TableGameKind } from '../games/tableStore';
 import { getTable } from '../data/tables';
+import { dayMomentAt } from '../games/phase28/dayNight';
 import { preloadModels } from '../three/assets/ModelLibrary';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
@@ -107,6 +108,8 @@ export class Game {
   private readonly qualityRuntime: QualityRuntime = { floorReflection: true, reflectionInterval: 2 };
   private autoState: AutoQualityState = createAutoQualityState();
   private lastAutoCheck = 0;
+  /** Phase 28 — dernière application du cycle jour/nuit et de l'affluence (ms). */
+  private lastLifeCheck = -1e9;
   private lastCompass = '';
 
   private rafId = 0;
@@ -196,6 +199,10 @@ export class Game {
       }
       if (state.crapsRollToken !== prev.crapsRollToken) {
         this.beginCrapsRoll();
+      }
+      // Phase 28 — les croupiers acquiescent selon le résultat de la main.
+      if (state.banner && state.banner !== prev.banner) {
+        this.hall.nodDealers(state.banner.net > 0 ? 'win' : state.banner.net < 0 ? 'lose' : 'push');
       }
     });
 
@@ -305,6 +312,13 @@ export class Game {
     // vers la caméra de la machine est appliqué ensuite.
     this.player.update(dt, this.inputManager, this.collision, controlsActive);
     this.hall.update(dt, this.elapsed, this.player.position.x, this.player.position.y);
+    // Phase 28 — cycle jour/nuit et affluence de la foule, recalculés une fois par seconde.
+    if (time - this.lastLifeCheck > 1000) {
+      this.lastLifeCheck = time;
+      const moment = dayMomentAt(Date.now());
+      this.hall.setDayNight(moment.darkness);
+      this.hall.setCrowd(moment.crowd);
+    }
     this.onlineAvatars.update(dt, this.elapsed);
     this.updateRoomIndicator();
 

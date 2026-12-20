@@ -107,8 +107,8 @@ export default function Holdem4Game() {
 
   useEffect(() => {
     if (!hand || hand.phase !== 'complete') return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronise la session locale avec la main terminée
     setSession((s) => (s ? { ...s, stacks: hand.players.map((p) => p.stack), out: hand.players.map((p) => p.out), button: hand.button, handNumber: hand.handNumber } : s));
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- ajoute le résumé une seule fois
     setHistory((h) => (h.some((line) => line.startsWith(`#${hand.handNumber} ·`)) ? h : [handHistoryRecap(hand), ...h].slice(0, 12)));
   }, [hand]);
 

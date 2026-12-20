@@ -370,6 +370,18 @@ class HallAssemblerImpl implements HallAssembler {
       updateVisibility(lastX, lastZ, true);
     };
 
+    let nightFactor = 0;
+    const roomLightBase = roomGroups.flatMap((r) => r.lights.map((light) => ({ light, base: light.intensity })));
+    const setDayNight = (darkness: number): void => {
+      const d = Math.max(0, Math.min(1, Number.isFinite(darkness) ? darkness : 0));
+      if (Math.abs(d - nightFactor) < 0.005) return;
+      nightFactor = d;
+      const gain = 1 + d * 0.35;
+      for (const entry of roomLightBase) entry.light.intensity = entry.base * gain;
+    };
+    const setCrowd = (factor: number): void => npcs.setCrowd(factor);
+    const nodDealers = (kind: 'win' | 'lose' | 'push'): void => npcs.nodDealers(kind);
+
     const update = (dt: number, elapsed: number, playerX?: number, playerZ?: number) => {
       if (playerX !== undefined && playerZ !== undefined) updateVisibility(playerX, playerZ);
       for (const m of this.machines) m.update(dt, elapsed);
@@ -398,7 +410,7 @@ class HallAssemblerImpl implements HallAssembler {
       // Lumières du couloir : légère respiration.
       if (corridorLights[0]?.visible) {
         corridorLights.forEach((l, i) => {
-          l.intensity = 5.4 + Math.sin(elapsed * 1.1 + i * 1.5) * 0.45;
+          l.intensity = 5.4 * (1 + nightFactor * 0.35) + Math.sin(elapsed * 1.1 + i * 1.5) * 0.45;
         });
       }
       npcs.update(dt, elapsed);
@@ -441,6 +453,9 @@ class HallAssemblerImpl implements HallAssembler {
       prepareRoom,
       setRoomDecoration,
       setQuality,
+      setDayNight,
+      setCrowd,
+      nodDealers,
       update,
       dispose,
     };
