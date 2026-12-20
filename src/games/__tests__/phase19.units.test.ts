@@ -3,6 +3,7 @@ import { createRng } from '../../slots/rng';
 import { usePolish } from '../../polish/polishStore';
 import { useSessionStore } from '../../economy/session';
 import { bankBalance } from '../../economy/bank';
+import { setDemoHour } from '../phase29/grandSoir';
 import {
   LOYALTY_MAX_LEVEL,
   LOYALTY_SHOP,
@@ -224,6 +225,7 @@ describe('Phase 19 — vie du casino : événements à l’heure réelle et jack
 
 describe('Phase 19 — tournois : définitions, classement, blindes', () => {
   it('trois tournois (blackjack, poker, machines), droits, prix et départ à la prochaine tranche de 15 min', () => {
+    setDemoHour(12); // hors Grand Soir : prix de base (700 / 300 / 100)
     expect(TOURNAMENT_DEFS.map((d) => d.kind)).toEqual(['blackjack', 'poker', 'slots']);
     expect(TOURNAMENT_DEFS.map((d) => d.entryFee)).toEqual([200, 500, 100]);
     expect(TOURNAMENT_DEFS.map((d) => d.prizes.length)).toEqual([3, 3, 3]);
@@ -240,6 +242,7 @@ describe('Phase 19 — tournois : définitions, classement, blindes', () => {
     expect(nextTournamentStart(base)).toBe(new Date(2026, 5, 15, 12, 15, 0, 0).getTime());
     const exact = new Date(2026, 5, 15, 12, 15, 0, 0).getTime();
     expect(nextTournamentStart(exact)).toBe(new Date(2026, 5, 15, 12, 30, 0, 0).getTime());
+    setDemoHour(null);
   });
 
   it('classement : score décroissant, joueur devant à égalité, éliminés derrière', () => {

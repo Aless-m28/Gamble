@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setDemoHour } from '../../games/phase29/grandSoir';
 import { classicSlots } from '../../data/machines/classicSlots';
 import { createRng } from '../rng';
 import { resolveSpin } from '../resolveSpin';
+
+beforeEach(() => setDemoHour(12)); // hors Grand Soir : contribution jackpot normale
+afterEach(() => setDemoHour(null));
 
 describe('Classic Slots — simulation de retour joueur', () => {
   it('retourne entre 80 % et 105 % des mises sur 60 000 tours, jackpot compris', () => {

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setDemoHour } from '../../games/phase29/grandSoir';
 import { classicSlots } from '../../data/machines/classicSlots';
 import { createRng } from '../rng';
 import { resolveSpin, winningCells } from '../resolveSpin';
@@ -7,6 +8,9 @@ import { testConfig } from './testConfig';
 function stopValue(stripLength: number, stop: number): number {
   return (stop + 0.5) / stripLength;
 }
+
+beforeEach(() => setDemoHour(12)); // hors Grand Soir : contribution jackpot normale
+afterEach(() => setDemoHour(null));
 
 describe('resolveSpin', () => {
   it('refuse un tour sans solde suffisant sans rien modifier', () => {

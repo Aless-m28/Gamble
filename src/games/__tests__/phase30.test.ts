@@ -64,8 +64,9 @@ describe('Phase 30 — soir d’exhibition Hold’em', () => {
     expect(legalActions(soir, idx).maxRaiseTo).toBeGreaterThanOrEqual(Math.min(1000, 2000));
     const rawMax = normal.players[idx]!.stack + normal.players[idx]!.bet;
     expect(legalActions(normal, idx).maxRaiseTo).toBeLessThanOrEqual(Math.min(rawMax, HOLDEM_RAISE_CAP));
-    setDemoHour(null);
+    setDemoHour(12);
     expect(isGrandSoir()).toBe(false);
+    setDemoHour(null);
   });
   it('les IA du soir relancent plus large que les IA normales (200 mains, mêmes graines)', () => {
     const soirSeats = makeSeats(true);
