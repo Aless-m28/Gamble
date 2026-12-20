@@ -25,7 +25,7 @@ interface RoomGroup {
 }
 
 /** Demi-largeur (m) de la fenêtre de salles visibles autour du joueur dans le couloir. */
-const CORRIDOR_VIEW_RANGE = 12;
+const CORRIDOR_VIEW_RANGE = 9;
 
 const clock = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 

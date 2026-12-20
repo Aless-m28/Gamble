@@ -21,13 +21,14 @@ import { OnlineAvatars } from '../net/OnlineAvatars';
 import { useOnlineStore } from '../net/onlineStore';
 import { perf } from './perf/perfMonitor';
 import { autoQualityDecision, createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
-import { useGameStore } from './store';
+import { useGameStore, type InteractionPrompt } from './store';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, isPrestigeUnlocked } from '../games/phase20/career';
 import { L } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
 import { nearSlotsFor } from '../audio/phase28/soundscape';
+import { promptChanged, reusePrompt } from './phase28/promptCache';
 import { useFortuneWheelStore } from '../games/fortunewheel/fortuneWheelStore';
 import { useCabaretStore } from '../games/cabaret/cabaretShow';
 import { useRankStore } from '../games/phase26/rankStore';
@@ -111,6 +112,10 @@ export class Game {
   private lastAutoCheck = 0;
   /** Phase 28 — dernière application du cycle jour/nuit et de l'affluence (ms). */
   private lastLifeCheck = -1e9;
+  /** Phase 28 — cache du prompt : aucune allocation ni publication sans changement. */
+  private lastPrompt: InteractionPrompt | null = null;
+  private lastTarget: Interactable | null = null;
+  private promptFrame = 0;
   private lastCompass = '';
 
   private rafId = 0;
@@ -251,6 +256,7 @@ export class Game {
     await nextFrame();
     game.attachHall(assembler.finalize());
     const t = game.hall.timings;
+    perf.setBuildTimings(t);
     if (import.meta.env.DEV) {
       // eslint-disable-next-line no-console
       console.info(
@@ -327,12 +333,26 @@ export class Game {
     this.updateRoomIndicator();
 
     if (controlsActive) {
-      const target = findInteractable(this.camera, this.hall.interactables);
-      store.setPrompt(target ? { id: target.id, label: target.label, machineId: target.machineId } : null);
-      if (this.inputManager.consumeInteract()) this.interact(target);
+      // Phase 28 — recherche une image sur deux et réutilisation de l'objet prompt :
+      // zéro allocation et zéro notification Zustand quand la cible ne change pas.
+      this.promptFrame += 1;
+      if ((this.promptFrame & 1) === 0) {
+        const target = findInteractable(this.camera, this.hall.interactables);
+        this.lastTarget = target;
+        const next = reusePrompt(this.lastPrompt, target?.id ?? null, target?.label, target?.machineId);
+        if (promptChanged(this.lastPrompt, next)) {
+          this.lastPrompt = next;
+          store.setPrompt(next);
+        }
+      }
+      if (this.inputManager.consumeInteract()) this.interact(this.lastTarget);
     } else {
       this.inputManager.consumeInteract();
-      if (inMachine || inTable) store.setPrompt(null);
+      if (this.lastPrompt !== null && (inMachine || inTable)) {
+        this.lastPrompt = null;
+        this.lastTarget = null;
+        store.setPrompt(null);
+      }
     }
 
     this.updateCameraBlend(dt);

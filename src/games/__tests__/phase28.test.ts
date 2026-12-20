@@ -27,6 +27,8 @@ import {
 } from '../phase28/dayNight';
 import { nearSlotsFor, soundscapeFor, soundscapePeriod, winTierFor } from '../../audio/phase28/soundscape';
 import { AudioEngine } from '../../audio/AudioEngine';
+import { buildLoadProfile, formatLoadProfile } from '../../game/perf/loadProfile';
+import { promptChanged, reusePrompt } from '../../game/phase28/promptCache';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -281,5 +283,54 @@ describe('Phase 28 — Ambiance sonore par salle', () => {
     expect(game).toContain('audio.winTier(state.banner.net)');
     const settings = readFileSync('src/audio/settings.ts', 'utf8');
     expect(settings).toContain("'ambience'");
+  });
+});
+
+describe('Phase 28 — Optimisation et profil de chargement', () => {
+  it('profil de chargement : agrège les temps de scène et la salle la plus lente', () => {
+    const p = buildLoadProfile(
+      { domContentLoaded: 412.6, loadEvent: 980.2 },
+      { shellMs: 12.4, roomsMs: { hall: 8.1, slots: 31.7, astral: 14.2 }, finalizeMs: 6.9, totalMs: 73.3 },
+    );
+    expect(p.domContentLoadedMs).toBe(413);
+    expect(p.loadEventMs).toBe(980);
+    expect(p.roomsMsTotal).toBe(54);
+    expect(p.slowestRoom).toEqual({ id: 'slots', ms: 32 });
+    expect(p.buildTotalMs).toBe(73);
+    expect(formatLoadProfile(p)).toContain('Chargement : DOM 413 ms');
+    expect(formatLoadProfile(p)).toContain('slots 32 ms');
+    expect(formatLoadProfile(null)).toContain('en cours');
+    const empty = buildLoadProfile({ domContentLoaded: 0, loadEvent: null }, null);
+    expect(empty.slowestRoom).toBeNull();
+  });
+
+  it('cache de prompt : réutilise le même objet tant que la cible ne change pas', () => {
+    const a = reusePrompt(null, 'rl-1', 'Table de roulette', undefined);
+    expect(a).toEqual({ id: 'rl-1', label: 'Table de roulette' });
+    const b = reusePrompt(a, 'rl-1', 'Table de roulette', undefined);
+    expect(b).toBe(a);
+    expect(promptChanged(a, b)).toBe(false);
+    const c = reusePrompt(b, 'bj-1', 'Table de blackjack');
+    expect(c).not.toBe(b);
+    expect(promptChanged(b, c)).toBe(true);
+    expect(reusePrompt(c, null)).toBeNull();
+    expect(promptChanged(c, null)).toBe(true);
+    const m = reusePrompt(null, 'slot-1', 'Jouer', 'slot-1');
+    expect(m).toEqual({ id: 'slot-1', label: 'Jouer', machineId: 'slot-1' });
+  });
+
+  it('réduction des allocations chaudes et du champ de vision du couloir', () => {
+    const game = readFileSync('src/game/Game.ts', 'utf8');
+    expect(game).toContain('this.promptFrame & 1');
+    expect(game).toContain('reusePrompt(this.lastPrompt');
+    expect(game).toContain('promptChanged(this.lastPrompt, next)');
+    expect(game).not.toContain('store.setPrompt(target ?');
+    expect(game).toContain('perf.setBuildTimings(t);');
+    const hall = readFileSync('src/three/scenes/HallScene.ts', 'utf8');
+    expect(hall).toContain('const CORRIDOR_VIEW_RANGE = 9;');
+    const perf = readFileSync('src/game/perf/perfMonitor.ts', 'utf8');
+    expect(perf).toContain('setBuildTimings(timings: BuildTimings)');
+    const overlay = readFileSync('src/ui/PerfOverlay.tsx', 'utf8');
+    expect(overlay).toContain('formatLoadProfile(snap.loadProfile)');
   });
 });

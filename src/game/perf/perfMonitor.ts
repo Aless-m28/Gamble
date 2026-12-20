@@ -1,4 +1,6 @@
 import type * as THREE from 'three';
+import type { BuildTimings } from '../../three/scenes/rooms/types';
+import { buildLoadProfile, readNavigationTimes, type LoadProfile } from './loadProfile';
 
 export interface RoomPerfStat {
   room: string;
@@ -37,6 +39,8 @@ export interface PerfSnapshot {
   roomPrepMs: number;
   roomFadeMs: number;
   roomSwitchCount: number;
+  /** Phase 28 — profil de chargement (DOM + construction de la scène). */
+  loadProfile: LoadProfile | null;
 }
 
 const WINDOW = 120;
@@ -78,6 +82,7 @@ export class PerfMonitor {
   roomFadeMs = 0;
   roomSwitchCount = 0;
   quality = '—';
+  loadProfile: LoadProfile | null = null;
   private readonly roomStats = new Map<string, RoomPerfStat>();
 
   private longTaskObserver: PerformanceObserver | null = null;
@@ -213,7 +218,13 @@ export class PerfMonitor {
       roomPrepMs: this.roomPrepMs,
       roomFadeMs: this.roomFadeMs,
       roomSwitchCount: this.roomSwitchCount,
+      loadProfile: this.loadProfile,
     };
+  }
+
+  /** Phase 28 — enregistre les temps de construction pour le profil de chargement. */
+  setBuildTimings(timings: BuildTimings): void {
+    this.loadProfile = buildLoadProfile(readNavigationTimes(), timings);
   }
 
   dispose(): void {

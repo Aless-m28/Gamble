@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { perf, type PerfSnapshot } from '../game/perf/perfMonitor';
+import { formatLoadProfile } from '../game/perf/loadProfile';
 import { L, type Lang } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
@@ -66,6 +67,7 @@ export default function PerfOverlay() {
       <div>
         {L(lang, 'Salle', 'Room')}: {snap.room} · {snap.meshesInRoom} {L(lang, 'maillages', 'meshes')}
       </div>
+      <div>{formatLoadProfile(snap.loadProfile)}</div>
       <div>
         {L(lang, 'Passage salle', 'Room switch')}: {fmt(snap.roomPrepMs, 2)} ms {L(lang, 'bloquant', 'blocking')} · {L(lang, 'fondu', 'fade')} {Math.round(snap.roomFadeMs)} ms ({snap.roomSwitchCount})
       </div>
