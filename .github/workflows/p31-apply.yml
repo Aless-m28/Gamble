@@ -1,0 +1,29 @@
+name: p31-apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Page tmpfiles du tarball p31
+        default: https://tmpfiles.org/wkA5htWx33xP/p31timeout.tgz
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Appliquer le tarball
+        run: |
+          set -euo pipefail
+          curl -sL -A "Mozilla/5.0" "${{ inputs.url }}" -o /tmp/page.html
+          DL=$(grep -oE 'https://tmpfiles.org/dl/[^"]+' /tmp/page.html | head -n1)
+          curl -sL -A "Mozilla/5.0" "$DL" -o /tmp/p.tgz
+          tar -xzf /tmp/p.tgz -C .
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A src
+          git commit -m "test(phase19): delai de 20 s pour la simulation 100 000 mains" || true
+          git push
