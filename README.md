@@ -2,7 +2,15 @@
 
 Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie virtuelle uniquement** : les Royal Chips sont offerts et n’ont aucune valeur réelle. Aucun dépôt, aucun retrait, aucun paiement.
 
-**Version : Phase 30 — Tables 3D dédiées (Pai Gow au Lagon, Chemin de fer au VIP, croupiers GLB animés, lancement depuis la table) ; soir d’exhibition Hold’em (5 IA fortes, plafond de relance 1 000 jetons, relances plus larges, retour normal hors soir) ; Roue du Grand Soir (12 secteurs, 20 RC, RTP théorique 91,67 %) ; 6 succès et 1 quête du jour ; 605 tests front / 55 fichiers, 91 tests serveur ; scène 591 ms, hall en mode faible 40 draw calls.**
+**Version : Phase 31 — La Banque Royale (comptoir 3D et banquier GLB dans le hall, bouton Banque dans le menu d’accueil, emprunt illimité sans condition ni plafond crédité tout de suite, dette jamais bloquante, remboursement facultatif, mode démo séparé) ; 611 tests front / 56 fichiers, 92 tests serveur ; 20 draw calls / 5 238 triangles au spawn du hall en mode faible.**
+
+## Phase 31 — La Banque Royale (résumé)
+
+- **Comptoir 3D dans le hall** : comptoir « BANQUE » et banquier GLB générés avec Blender (`banque_comptoir.glb` 39 156 o, `banquier.glb` 26 056 o, repli procédural), placés dans le hall principal. En visant le comptoir, le prompt affiche « 🏦 Banque Royale — emprunter des Royal Chips, sans plafond ni condition » ; `E` ouvre le panneau et rapproche la caméra du guichet. Un bouton « 🏦 Banque » dans le menu d’accueil ouvre le même panneau. Vérifié sur le déployé : GLB en HTTP 200, prompt affiché, panneau ouvert depuis le menu et depuis le comptoir.
+- **Emprunt illimité** : boutons +100 / +1 000 / +10 000 / +100 000 RC et saisie libre d’un entier positif sans plafond (espaces acceptés, décimales, zéro et texte refusés). Le montant est crédité immédiatement sur le solde et ajouté à la dette, jamais bloquante ; le remboursement est facultatif. Vérifié sur le déployé : 34 667 → clic +100 → 34 767 → +1 000 → 35 767 → +10 000 → 45 767 → saisie libre 5 000 000 → 5 045 767 RC (dette 5 034 545 RC), historique du panneau et du portefeuille (« Emprunt à la Banque Royale », « Banque · emprunt (sans plafond) ») à jour.
+- **Mode démo séparé** : vérifié sur le déployé : solde démo 10 000 → emprunt +100 → 10 100 RC (dette démo 100 RC, journal démo), solde et dette réels inchangés (5 045 767 RC / 5 034 545 RC).
+- **Fluidité** : Perf overlay au spawn du hall en mode faible : 20 draw calls / 5 238 triangles ; ligne de salle `hall: 82 calls / 66 290 tri / 28 meshes`. Le repère Phase 30 (40 draw calls / 9 598 triangles) portait sur un autre cadrage : ce n’est pas un avant/après strict.
+- **Tests et build** : `tsc -b`, `eslint`, `vite build` verts ; **611 tests front / 56 fichiers** (dont 6 `phase31.test.ts`), **92 tests serveur** (dont 1 `p31.test.js`). Limites : remboursement non cliqué sur le déployé (couvert par tests), pas de son ni d’animation, prompt légèrement chevauché par le bandeau d’annonce. Détails et captures : [docs/PHASE31.md](docs/PHASE31.md).
 
 ## Phase 30 — Tables 3D, soir d’exhibition et Roue du Grand Soir (résumé)
 
