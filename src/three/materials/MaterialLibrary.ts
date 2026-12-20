@@ -118,14 +118,15 @@ export class MaterialLibrary {
 
     this.floor = new THREE.MeshPhysicalMaterial({
       map: floorMap,
+      color: 0xb9b0a5,
       normalMap: marbleNormal,
       normalScale: new THREE.Vector2(0.35, 0.35),
       roughnessMap: roughnessFloor,
       roughness: 0.9,
       metalness: 0.08,
-      clearcoat: 1,
-      clearcoatRoughness: 0.045,
-      envMapIntensity: 1.55,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 0.85,
       transparent: true,
       opacity: 0.96,
     });
@@ -138,36 +139,36 @@ export class MaterialLibrary {
       roughnessMap: roughness,
       roughness: 0.72,
       metalness: 0.08,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.1,
-      envMapIntensity: 0.95,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 0.65,
     });
 
     this.whiteMarble = new THREE.MeshPhysicalMaterial({
       map: marbleWhite,
       normalMap: marbleNormal,
       normalScale: new THREE.Vector2(0.3, 0.3),
-      color: 0xf0ebe1,
+      color: 0xc9c0b2,
       roughnessMap: roughness,
       roughness: 0.68,
       metalness: 0.03,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.08,
-      envMapIntensity: 1.0,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 0.55,
     });
 
     this.gold = new THREE.MeshStandardMaterial({
       color: 0xc9982f,
       metalness: 1,
       roughness: 0.27,
-      envMapIntensity: 1.45,
+      envMapIntensity: 1.05,
     });
 
     this.goldBright = new THREE.MeshStandardMaterial({
       color: 0xf0c65a,
       metalness: 1,
       roughness: 0.2,
-      envMapIntensity: 1.4,
+      envMapIntensity: 1.0,
       emissive: 0x2a1a04,
       emissiveIntensity: 0.06,
     });

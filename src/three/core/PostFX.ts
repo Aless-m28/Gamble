@@ -97,8 +97,8 @@ export class PostFX {
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2((size.x || 1) * this.bloomScale, (size.y || 1) * this.bloomScale),
       preset.bloomStrength,
-      0.44,
-      1.22,
+      0.4,
+      1.32,
     );
     // Le bloom travaille à résolution réduite : moins de pixels, même rendu.
     const originalSetSize = this.bloomPass.setSize.bind(this.bloomPass);

@@ -70,8 +70,8 @@ function artLights(kit: SceneKit, room: RoomDef, z?: number): void {
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
   const cz = z ?? (b.minZ + b.maxZ) / 2;
-  kit.spotLight(art.keyLight, 54, 28, cx, H - 0.7, cz, cx, cz + 1.2, { angle: 0.62, penumbra: 0.9 });
-  kit.pointLight(art.fillLight, 5.0, 19, cx, 3.4, cz + 4.2, { decay: 1.85 });
+  kit.spotLight(art.keyLight, 40, 28, cx, H - 0.7, cz, cx, cz + 1.2, { angle: 0.62, penumbra: 0.9 });
+  kit.pointLight(art.fillLight, 3.2, 19, cx, 3.4, cz + 4.2, { decay: 1.85 });
 }
 
 /** Lustre minimal : une tige, un anneau en laiton et une sphère chaude. */
@@ -383,7 +383,7 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   addRoyalBank(kit);
   artLights(kit, room, 11.5);
   // Troisième lumière (budget hall = 3) : bain chaud sur l'entrée et l'accueil.
-  kit.pointLight(0xffd9a6, 4.4, 17, 0, 3.8, 17.2, { decay: 1.85 });
+  kit.pointLight(0xffd9a6, 2.6, 17, 0, 3.8, 17.2, { decay: 1.85 });
 }
 
 // ============================================================ SALLE DES MACHINES À SOUS (Phase 23)

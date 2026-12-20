@@ -48,9 +48,13 @@ function createFloorMaterial(kit: SceneKit, room: RoomDef): THREE.Material {
       mat.map = map;
       kit.track(map);
     }
-    mat.color.set(0x9c9890);
-    mat.roughness = 0.7;
-    mat.opacity = 0.86;
+    mat.color.set(0x8a8278);
+    mat.roughness = 0.96;
+    mat.roughnessMap = null;
+    mat.metalness = 0;
+    mat.clearcoat = 0;
+    mat.envMapIntensity = 0.25;
+    mat.opacity = 1;
     return mat;
   }
   if (art.floor.kind === 'marble') {
@@ -93,7 +97,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
       clipBias: 0.003,
       textureWidth: kit.preset.reflectionSize,
       textureHeight: kit.preset.reflectionSize,
-      color: 0x30323a,
+      color: 0x1c1d24,
       multisample: 0,
     });
     r.rotation.x = -Math.PI / 2;
@@ -115,7 +119,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   }
 
   // Une seule shadow map dans tout le casino : le projecteur du hall.
-  const hallSpot = new THREE.SpotLight(0xfff3e2, 46, 26, 0.78, 0.9, 1.8);
+  const hallSpot = new THREE.SpotLight(0xfff3e2, 22, 26, 0.78, 0.9, 1.8);
   hallSpot.name = 'HallShadowSpot';
   hallSpot.position.set(0, H - 0.9, 9);
   hallSpot.target.position.set(0, 0, 10.5);
