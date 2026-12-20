@@ -252,12 +252,10 @@ export class Game {
     for (let i = 0; i < rooms.length; i++) {
       const room = rooms[i]!;
       onProgress(0.42 + ((i + 1) / (rooms.length + 1)) * 0.32, `Préparation : ${room.name}…`);
-      // Phase 29 — une image d'attente tous les 3 salles au lieu de chaque salle : chargement plus court.
-      if (i % 3 === 0) await nextFrame();
+      // Phase 29 — toutes les salles sont construites dans la même image : moins d'attentes de frame au chargement.
       assembler.buildRoom(room.id);
     }
     onProgress(0.78, 'Lumières et décor…');
-    await nextFrame();
     game.attachHall(assembler.finalize());
     const t = game.hall.timings;
     perf.setBuildTimings(t);

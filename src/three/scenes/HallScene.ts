@@ -277,6 +277,8 @@ class HallAssemblerImpl implements HallAssembler {
         ref.object.visible = this.runtime.floorReflection && zone !== null && ref.zones.includes(zone);
       }
       npcs.setZone(zone);
+      // Phase 29 — en qualité faible dans une salle, la coque du couloir n'est pas rendue.
+      if (lowQuality && this.shellGroup) this.shellGroup.visible = zone === 'corridor';
     };
 
     /** Phase 25 : préchauffe les matrices et lumières de la salle et de ses voisines. */
@@ -369,13 +371,16 @@ class HallAssemblerImpl implements HallAssembler {
       this.runtime.reflectionInterval = next.reflectionInterval;
       // Phase 29 — mode faible : masque les PNJ et les guirlandes pour rester sous 60 draw calls.
       const low = !next.floorReflection && next.reflectionInterval >= 8;
+      lowQuality = low;
       for (const g of npcStaticGroups) g.visible = !low;
       if (low) npcs.setCrowd(0);
       if (low) garland.visible = false;
+      if (this.shellGroup) this.shellGroup.visible = !low || getZoneAt(lastX, lastZ) === 'corridor';
       updateVisibility(lastX, lastZ, true);
     };
 
     let nightFactor = 0;
+    let lowQuality = false;
     const roomLightBase = roomGroups.flatMap((r) => r.lights.map((light) => ({ light, base: light.intensity })));
     const setDayNight = (darkness: number): void => {
       const d = Math.max(0, Math.min(1, Number.isFinite(darkness) ? darkness : 0));
