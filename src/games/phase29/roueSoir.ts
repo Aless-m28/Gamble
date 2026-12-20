@@ -7,7 +7,7 @@ import { randomInt, type Rng } from '../../slots/rng';
  */
 export const ROUE_SOIR_STAKE = 20;
 export const ROUE_SOIR_SECTORS = [0, 0.5, 1, 2, 0, 1, 0, 3, 0.5, 1, 2, 0] as const;
-export const ROUE_SOIR_RTP = ROUE_SOIR_SECTORS.reduce((sum, m) => sum + m, 0) / ROUE_SOIR_SECTORS.length;
+export const ROUE_SOIR_RTP = ROUE_SOIR_SECTORS.reduce<number>((sum, m) => sum + m, 0) / ROUE_SOIR_SECTORS.length;
 
 export interface RoueSoirSpin {
   sector: number;
