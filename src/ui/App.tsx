@@ -3,33 +3,22 @@ import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { isArcadeTableKind } from '../data/tables';
 import { useWallet } from '../economy/walletStore';
-import { Game } from '../game/Game';
+import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
-import { P29TableOverlay } from './phase29/P29TablesGame';
-import { BankPanel } from './bank/BankPanel';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useOnlineStore } from '../net/onlineStore';
 import { useProfile } from '../progression/profileStore';
 import { perf } from '../game/perf/perfMonitor';
 import { useBonusStore } from '../games/bonus/bonusStore';
-import CreditsModal from './CreditsModal';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
-import MapModal from './MapModal';
 import OnlineBar from './online/OnlineBar';
-import OnlineLobby from './online/OnlineLobby';
 import { NoticeToast } from './online/parts';
-import OnlineTable from './online/OnlineTable';
-import PauseMenu from './PauseMenu';
 import ProgressToasts from './progression/ProgressToasts';
 import VfxLayer from './VfxLayer';
-import PerfOverlay from './PerfOverlay';
-import Phase4Modal from './Phase4Modal';
-import SlotGame from './slot/SlotGame';
-import TableGame from './table/TableGame';
 import TouchControls from './TouchControls';
 import SessionBar from './SessionBar';
 import DayNightBadge from './phase28/DayNightBadge';
@@ -47,7 +36,6 @@ import { usePolish } from '../polish/polishStore';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { L, msg } from '../polish/polish';
 import { useLeagueStore } from '../games/phase21/leagueStore';
-import HelpOverlay from './help/HelpOverlay';
 import { SvgSprite } from './icons/UiIcon';
 import '../styles/phase25.css';
 import '../styles/phase26.css';
@@ -65,6 +53,19 @@ const ProgressHub = lazy(() => import('./progression/ProgressHub'));
 const CareerPanel = lazy(() => import('./phase20/CareerPanel'));
 const LeaguePanel = lazy(() => import('./phase21/LeaguePanel'));
 const FortuneWheelOverlay = lazy(() => import('./fortunewheel/FortuneWheelOverlay'));
+// Phase 33 — jeux et écrans lourds chargés au clic (le premier écran ne télécharge ni Three.js ni les jeux).
+const BankPanel = lazy(() => import('./bank/BankPanel').then((m) => ({ default: m.BankPanel })));
+const P29TableOverlay = lazy(() => import('./phase29/P29TablesGame').then((m) => ({ default: m.P29TableOverlay })));
+const CreditsModal = lazy(() => import('./CreditsModal'));
+const MapModal = lazy(() => import('./MapModal'));
+const OnlineLobby = lazy(() => import('./online/OnlineLobby'));
+const OnlineTable = lazy(() => import('./online/OnlineTable'));
+const PauseMenu = lazy(() => import('./PauseMenu'));
+const PerfOverlay = lazy(() => import('./PerfOverlay'));
+const Phase4Modal = lazy(() => import('./Phase4Modal'));
+const SlotGame = lazy(() => import('./slot/SlotGame'));
+const TableGame = lazy(() => import('./table/TableGame'));
+const HelpOverlay = lazy(() => import('./help/HelpOverlay'));
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -139,9 +140,12 @@ export default function App() {
 
     if (!gameBoot) {
       const entry: GameBoot = {
-        promise: Game.create(canvas, (progress, label) => {
-          useGameStore.getState().setLoading(progress, label);
-        }),
+        // Import dynamique : Three.js et toute la scène 3D arrivent dans un chunk séparé.
+        promise: import('../game/Game').then(({ Game }) =>
+          Game.create(canvas, (progress, label) => {
+            useGameStore.getState().setLoading(progress, label);
+          }),
+        ),
         instance: null,
         consumers: 0,
         disposeTimer: null,
@@ -363,7 +367,9 @@ export default function App() {
       )}
 
       {!error && bankOpen && (
-        <BankPanel onClose={() => (getCurrentGame() ? getCurrentGame()!.closeBank() : useGameStore.getState().closeBank())} />
+        <Suspense fallback={null}>
+          <BankPanel onClose={() => (getCurrentGame() ? getCurrentGame()!.closeBank() : useGameStore.getState().closeBank())} />
+        </Suspense>
       )}
       {!error && <ProgressToasts />}
       {!error && screen === 'playing' && <SessionBar />}
@@ -374,9 +380,13 @@ export default function App() {
       {!error && screen === 'playing' && (
         <>
           {inMachine ? (
-            <SlotGame />
+            <Suspense fallback={null}>
+              <SlotGame />
+            </Suspense>
           ) : inTable ? (
-            <TableGame />
+            <Suspense fallback={null}>
+              <TableGame />
+            </Suspense>
           ) : (
             <>
               <Hud />
@@ -384,7 +394,11 @@ export default function App() {
               {isTouch && panel === null && !phase4 && !bankOpen && <TouchControls />}
             </>
           )}
-          {panel === 'pause' && <PauseMenu />}
+          {panel === 'pause' && (
+            <Suspense fallback={null}>
+              <PauseMenu />
+            </Suspense>
+          )}
           <Suspense fallback={null}>
             <ProgressHub />
             {panel === 'career' && <CareerPanel />}
@@ -410,7 +424,9 @@ export default function App() {
         </>
       )}
       {roomFadeToken > 0 && <div key={`room-fade-${roomFadeToken}`} className="room-fade" aria-hidden="true" />}
-      <HelpOverlay />
+      <Suspense fallback={null}>
+        <HelpOverlay />
+      </Suspense>
     </div>
   );
 }

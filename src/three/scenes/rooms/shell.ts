@@ -58,10 +58,15 @@ function createFloorMaterial(kit: SceneKit, room: RoomDef): THREE.Material {
     return mat;
   }
   if (art.floor.kind === 'marble') {
+    // Phase 33 : marbre mat (vernis quasi nul) — mêmes réglages que le sol du hall
+    // pour éviter le voile rose/blanc sous les projecteurs chauds.
     const mat = kit.track(mats.blackMarble.clone());
     mat.color.set(art.floor.color);
-    mat.roughness = 0.62;
-    mat.clearcoat = 0.55;
+    mat.roughness = 0.92;
+    mat.roughnessMap = null;
+    mat.clearcoat = 0;
+    mat.metalness = 0.05;
+    mat.envMapIntensity = 0.25;
     return mat;
   }
   if (art.floor.kind === 'wood') {

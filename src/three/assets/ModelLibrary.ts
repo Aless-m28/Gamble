@@ -129,6 +129,16 @@ export const MODEL_NAMES = [
   // Phase 31 : comptoir et banquier de la Banque Royale (tools/blender/p31.py)
   'banque_comptoir',
   'banquier',
+  // Phase 33 : ornements des salles (tools/blender/p33.py)
+  'p33_lustre',
+  'p33_colonne',
+  'p33_fauteuil',
+  'p33_banquette',
+  'p33_chaise',
+  'p33_applique',
+  'p33_cadre',
+  'p33_palmier',
+  'p33_lanterne',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];

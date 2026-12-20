@@ -23,6 +23,7 @@ import {
   dressP32Lounge,
   dressP32TableRoom,
 } from './p32Decor';
+import { dressP33Room } from './p33Decor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -62,6 +63,8 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
 export function buildRoom(kit: SceneKit, room: RoomDef): void {
   for (const table of tablesInRoom(room.id)) placeTable(kit, table, room);
   ROOM_BUILDERS[room.id](kit, room);
+  // Phase 33 : colonnes, lustres, cadres, velours, laiton et palmiers Blender p33.
+  dressP33Room(kit, room);
 }
 
 /** Lumière clé conique + appoint doux : exactement 2 lumières par salle. */
@@ -98,7 +101,9 @@ function roomSign(kit: SceneKit, room: RoomDef, main: string, sub: string, z?: n
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
   const sz = z ?? b.minZ + 0.34;
-  kit.sign([main], sub, w, w * 0.34, [cx, 4.62, sz], 0, {
+  // Les enseignes posées sur le mur du fond (z max) regardent vers l'intérieur.
+  const facing = sz > (b.minZ + b.maxZ) / 2 ? Math.PI : 0;
+  kit.sign([main], sub, w, w * 0.34, [cx, 4.62, sz], facing, {
     color: art.signColor,
     subColor: art.signSubColor,
     emissive: 0.95,

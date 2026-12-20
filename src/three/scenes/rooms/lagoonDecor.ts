@@ -62,20 +62,5 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
     kit.cylinder(0.06, 0.09, 0.22, kit.glow(col, 0.7), bx - 0.2, 1.24, cz - 2.4 + i * 0.95, { seg: 10, cast: false });
   }
 
-  // Trois palmiers stylisés (tronc + palmes tombantes) dans les coins.
-  const trunk = kit.mat({ color: 0x6b5338, roughness: 0.9 });
-  const leaf = kit.mat({ color: 0x1f7a5a, roughness: 0.85 });
-  for (const [dx, dz] of [[-5.6, -1.8], [-5.4, 2.6], [4.9, -2.8]] as Array<[number, number]>) {
-    const px = cx + dx;
-    const pz = cz + dz;
-    kit.cylinder(0.14, 0.2, 3.4, trunk, px, 1.7, pz, { seg: 10 });
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI * 2 * i) / 6;
-      const palm = kit.box(2.0, 0.06, 0.42, leaf, px + Math.cos(a) * 0.85, 3.35, pz + Math.sin(a) * 0.85, { cast: false });
-      palm.rotation.y = -a;
-      palm.rotation.z = 0.32;
-    }
-    kit.sphere(0.16, mats.goldBright, px, 3.42, pz, { seg: 10, cast: false });
-    kit.obstacleAt(px, pz, 0.32, 0.32);
-  }
+  // Les palmiers Blender de la Phase 33 (p33_palmier) remplacent les anciennes palmes en boîte.
 }
