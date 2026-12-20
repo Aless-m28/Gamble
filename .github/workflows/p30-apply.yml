@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        required: true
+        required: false
+        default: 'https://temp.sh/OcDDa/p30c.tgz'
       msg:
         required: false
-        default: 'feat(phase30): contenu'
+        default: 'feat(phase30): tables 3D Pai Gow et Chemin de fer, soir d exposition, Roue du Grand Soir, 6 succes, quete du jour'
 jobs:
   apply:
     runs-on: ubuntu-latest
@@ -15,15 +16,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Telecharger et appliquer
-        env:
-          URL: ${{ inputs.url }}
-          MSG: ${{ inputs.msg }}
         run: |
-          curl -sL -X POST "$URL" -o /tmp/p.tgz
+          curl -sL -A 'Mozilla/5.0' -X POST 'https://temp.sh/OcDDa/p30c.tgz' -o /tmp/p.tgz
+          file /tmp/p.tgz
           mkdir -p /tmp/p && tar -xzf /tmp/p.tgz -C /tmp/p
           cp -r /tmp/p/* .
           git config user.name 'Freebuff'
           git config user.email 'freebuff@users.noreply.github.com'
           git add -A src server docs README.md shots .github
-          git diff --cached --quiet || git commit -m "$MSG"
+          git diff --cached --quiet || git commit -m 'feat(phase30): tables 3D Pai Gow et Chemin de fer, soir d exposition, Roue du Grand Soir, 6 succes, quete du jour'
           git push
