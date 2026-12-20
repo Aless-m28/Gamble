@@ -27,6 +27,7 @@ import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, isPrestigeUnlocked
 import { L } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
+import { nearSlotsFor } from '../audio/phase28/soundscape';
 import { useFortuneWheelStore } from '../games/fortunewheel/fortuneWheelStore';
 import { useCabaretStore } from '../games/cabaret/cabaretShow';
 import { useRankStore } from '../games/phase26/rankStore';
@@ -203,6 +204,7 @@ export class Game {
       // Phase 28 — les croupiers acquiescent selon le résultat de la main.
       if (state.banner && state.banner !== prev.banner) {
         this.hall.nodDealers(state.banner.net > 0 ? 'win' : state.banner.net < 0 ? 'lose' : 'push');
+        if (state.banner.net > 0) audio.winTier(state.banner.net);
       }
     });
 
@@ -318,6 +320,8 @@ export class Game {
       const moment = dayMomentAt(Date.now());
       this.hall.setDayNight(moment.darkness);
       this.hall.setCrowd(moment.crowd);
+      // Phase 28 — le lit sonore suit la foule et les machines proches (muet tant que l'audio n'est pas débloqué).
+      audio.setSoundscape({ crowd: moment.crowd, nearSlots: nearSlotsFor(this.getRoomId() ?? 'corridor') });
     }
     this.onlineAvatars.update(dt, this.elapsed);
     this.updateRoomIndicator();

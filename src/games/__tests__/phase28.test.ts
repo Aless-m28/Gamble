@@ -25,6 +25,8 @@ import {
   dealerReactionFor,
   lifeFromDarkness,
 } from '../phase28/dayNight';
+import { nearSlotsFor, soundscapeFor, soundscapePeriod, winTierFor } from '../../audio/phase28/soundscape';
+import { AudioEngine } from '../../audio/AudioEngine';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -218,5 +220,66 @@ describe('Phase 28 — La vie du casino (jour/nuit, foule, croupiers)', () => {
     expect(game).toContain('this.hall.nodDealers');
     const badge = readFileSync('src/ui/phase28/DayNightBadge.tsx', 'utf8');
     expect(badge).toContain('dayMomentAt(Date.now())');
+  });
+});
+
+describe('Phase 28 — Ambiance sonore par salle', () => {
+  it('lits par salle : nappe, brouhaha selon la foule, machines proches, cloches de gains', () => {
+    const quiet = soundscapeFor({ room: 'hall', crowd: 0.3 });
+    const busy = soundscapeFor({ room: 'hall', crowd: 1 });
+    expect(busy.crowd).toBeGreaterThan(quiet.crowd);
+    const slots = soundscapeFor({ room: 'slots', crowd: 0.8 });
+    const roulette = soundscapeFor({ room: 'roulette', crowd: 0.8 });
+    expect(slots.slots).toBe(0.8);
+    expect(roulette.slots).toBe(0);
+    expect(slots.wins).toBeGreaterThan(roulette.wins);
+    expect(roulette.bed).toBeGreaterThan(0);
+    expect(soundscapeFor({ room: 'hall', crowd: 5 }).crowd).toBeLessThanOrEqual(1);
+    expect(soundscapeFor({ room: 'inconnue', crowd: -3 }).crowd).toBeGreaterThanOrEqual(0);
+  });
+
+  it('machines proches : bornées 0..12 et périodes d’événements plus courtes si foule', () => {
+    expect(nearSlotsFor('slots')).toBe(12);
+    expect(nearSlotsFor('slots', 99)).toBe(12);
+    expect(nearSlotsFor('roulette')).toBe(0);
+    const calme = soundscapePeriod(soundscapeFor({ room: 'hall', crowd: 0.2 }));
+    const foule = soundscapePeriod(soundscapeFor({ room: 'hall', crowd: 1 }));
+    expect(foule.crowdEvery).toBeLessThan(calme.crowdEvery);
+    expect(soundscapePeriod(soundscapeFor({ room: 'roulette' })).slotsEvery).toBeGreaterThan(50);
+  });
+
+  it('gains : petit gain, gros lot, jackpot, rien sans gain', () => {
+    expect(winTierFor(0)).toBeNull();
+    expect(winTierFor(-10)).toBeNull();
+    expect(winTierFor(15)).toBe('small');
+    expect(winTierFor(250)).toBe('big');
+    expect(winTierFor(4999)).toBe('big');
+    expect(winTierFor(5000)).toBe('jackpot');
+    expect(winTierFor(Number.NaN)).toBeNull();
+  });
+
+  it('aucun son ne démarre avant le geste utilisateur (audio non débloqué)', () => {
+    const engine = new AudioEngine(false);
+    engine.setSoundscape({ crowd: 1, nearSlots: 12 });
+    engine.setAmbience('slots');
+    expect(engine.playingAmbience).toBeNull();
+    const mix = engine.soundscapeMix();
+    expect(mix.room).toBe('slots');
+    expect(mix.slots).toBe(0.8);
+    engine.winTier(6000);
+    engine.stopAmbience();
+  });
+
+  it('le moteur et Game branchent le mixage et respectent les réglages de volume', () => {
+    const engineSrc = readFileSync('src/audio/AudioEngine.ts', 'utf8');
+    expect(engineSrc).toContain('setSoundscape(input:');
+    expect(engineSrc).toContain('winTier(amount: number)');
+    expect(engineSrc).toContain('this.ambienceGain');
+    expect(engineSrc).toContain('soundscapeFor({ room, crowd: this.crowdLevel, nearSlots: this.nearSlots })');
+    const game = readFileSync('src/game/Game.ts', 'utf8');
+    expect(game).toContain('audio.setSoundscape({ crowd: moment.crowd');
+    expect(game).toContain('audio.winTier(state.banner.net)');
+    const settings = readFileSync('src/audio/settings.ts', 'utf8');
+    expect(settings).toContain("'ambience'");
   });
 });

@@ -1,5 +1,6 @@
 import type { SlotMusicDef } from '../slots/types';
 import { ambienceTheme, channelGain, clampVolume, DEFAULT_AUDIO_SETTINGS, type AudioVolumes } from './settings';
+import { soundscapeFor, winTierFor, type SoundscapeMix } from './phase28/soundscape';
 
 /**
  * Synthétiseur Web Audio du casino : rouleaux, clics, gains, jackpot et musique
@@ -38,6 +39,9 @@ export class AudioEngine {
   private ambienceNextTime = 0;
   private ambienceStep = 0;
   private ambienceAir: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Phase 28 — affluence et machines proches pour le mixage du lit sonore. */
+  private crowdLevel = 0.6;
+  private nearSlots = 0;
 
   constructor(initial: boolean | AudioVolumes = false) {
     if (typeof initial === 'boolean') {
@@ -478,6 +482,25 @@ export class AudioEngine {
     }
   }
 
+  /** Phase 28 — règle l'affluence et les machines proches (aucun son avant unlock). */
+  setSoundscape(input: { crowd?: number; nearSlots?: number }): void {
+    if (input.crowd !== undefined) this.crowdLevel = Math.max(0, Math.min(1, Number.isFinite(input.crowd) ? input.crowd : 0.6));
+    if (input.nearSlots !== undefined) this.nearSlots = Math.max(0, Math.min(12, Math.round(Number.isFinite(input.nearSlots) ? input.nearSlots : 0)));
+  }
+
+  /** Mixage courant (diagnostic et tests). */
+  soundscapeMix(): SoundscapeMix {
+    return soundscapeFor({ room: this.ambienceRoom ?? 'hall', crowd: this.crowdLevel, nearSlots: this.nearSlots });
+  }
+
+  /** Phase 28 — joue le son adapté à un gain (petit, gros lot, jackpot). */
+  winTier(amount: number): void {
+    const tier = winTierFor(amount);
+    if (tier === 'jackpot') this.jackpot();
+    else if (tier === 'big') this.winBig();
+    else if (tier === 'small') this.winSmall();
+  }
+
   /** Change l'ambiance de la salle (hall, slots, roulette, bar, vip…). */
   setAmbience(room: string, enabled = true): void {
     if (!enabled) {
@@ -540,6 +563,21 @@ export class AudioEngine {
           this.tone({ freq: ev.freq, duration: 0.9, type: 'sine', gain: 0.02 * theme.gain, when: evWhen, dest: this.ambienceGain, attack: 0.4 });
         } else {
           this.tone({ freq: ev.freq, duration: 0.45, type: 'sine', gain: 0.016 * theme.gain, when: evWhen, dest: this.ambienceGain, attack: 0.12 });
+        }
+        // Phase 28 — brouhaha des visiteurs selon l'affluence.
+        const mix = soundscapeFor({ room, crowd: this.crowdLevel, nearSlots: this.nearSlots });
+        if (this.ambienceStep % 2 === 0 && mix.crowd > 0.2) {
+          this.noise({ duration: 0.28, gain: 0.012 * mix.crowd * theme.gain, freq: 520 + Math.random() * 380, q: 0.7, when: evWhen, dest: this.ambienceGain });
+        }
+        // Phase 28 — machines à sous proches : petits clics de rouleaux.
+        if (this.ambienceStep % 3 === 1 && mix.slots > 0) {
+          const w = when + 0.15 + Math.random() * 0.9;
+          this.tone({ freq: 880 + Math.floor(Math.random() * 4) * 110, duration: 0.05, type: 'square', gain: 0.01 * mix.slots, when: w, dest: this.ambienceGain });
+        }
+        // Phase 28 — cloche lointaine d'un gain sur une autre table.
+        if (this.ambienceStep % 7 === 5 && mix.wins > 0) {
+          const w = when + 0.4 + Math.random() * 0.5;
+          this.tone({ freq: 1046.5 + Math.random() * 220, duration: 0.35, type: 'sine', gain: 0.011 * mix.wins, when: w, dest: this.ambienceGain });
         }
         this.ambienceNextTime += beat;
         this.ambienceStep += 1;
