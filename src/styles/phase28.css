@@ -1,0 +1,80 @@
+/* Phase 28 — Hold'em 4-max, vie du casino, ambiance, boutique. */
+.p28-holdem {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.p28-tutorial {
+  border: 1px solid rgba(242, 205, 123, 0.4);
+  background: linear-gradient(135deg, rgba(242, 205, 123, 0.1), rgba(130, 224, 199, 0.05));
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.p28-tutorial__badge {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--p27-gold, #f2cd7b);
+  margin-right: 8px;
+}
+.p28-tutorial p {
+  margin: 4px 0 0;
+  color: var(--p27-text-2, #d2cabd);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.p28-holdem__seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.p28-holdem__me {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.p28-holdem__best {
+  font-size: 13px;
+  color: var(--p27-gold, #f2cd7b);
+}
+.p28-holdem__board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(10, 18, 16, 0.55);
+}
+.p28-holdem__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.p28-holdem__banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(130, 224, 199, 0.35);
+  background: rgba(130, 224, 199, 0.08);
+}
+.p28-holdem__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  .p28-holdem__seats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .p28-holdem__actions .table-btn {
+    min-height: 42px;
+  }
+}

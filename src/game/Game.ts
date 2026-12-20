@@ -776,6 +776,21 @@ export class Game {
     useGameStore.getState().notifyRoomSwitch(prepMs);
   }
 
+  /** Phase 28 — cadre la caméra au-dessus d'une table (Hold'em 4-max, etc.). */
+  focusTableById(tableId: string): boolean {
+    const def = getTable(tableId);
+    if (!def) return false;
+    const kind = tableCameraKindFor(def.kind);
+    if (!kind) return false;
+    this.tableCamera.focus({ kind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
+    return true;
+  }
+
+  /** Phase 28 — rend la caméra normale si aucune table ni machine n'est ouverte. */
+  releaseTableFocus(): void {
+    if (this.activeTableId === null && this.slotMachineId === null) this.tableCamera.release();
+  }
+
   /** État des rouleaux de la machine active (diagnostic). */
   getSlotDebug(): { animating: boolean; reels: Array<{ spinning: boolean; elapsed: number; duration: number }> } | null {
     return this.currentMachine()?.debugState() ?? null;

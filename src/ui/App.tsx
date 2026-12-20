@@ -48,6 +48,7 @@ import { SvgSprite } from './icons/UiIcon';
 import '../styles/phase25.css';
 import '../styles/phase26.css';
 import '../styles/phase27.css';
+import '../styles/phase28.css';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
