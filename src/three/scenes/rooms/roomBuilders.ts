@@ -356,7 +356,7 @@ function addRoyalBank(kit: SceneKit): void {
       label: '🏦 Banque Royale — emprunter des Royal Chips, sans plafond ni condition',
       bank: true,
     },
-    x - 1.55,
+    x - 2.4,
     1.35,
     z,
   );
