@@ -1,5 +1,5 @@
 /**
- * Plan du Royale Casino : données pures des 15 salles (10 historiques + Astral, Taverne, Prestige, Cabaret d'Or et Belvédère) et du couloir central.
+ * Plan du Royale Casino : données pures des 16 salles (10 historiques + Astral, Taverne, Prestige, Cabaret d'Or et Belvédère) et du couloir central.
  * Aucun import Three.js / React : utilisable par les tests, la carte du menu et la scène 3D.
  *
  * Repère : X vers l'est (droite), Z vers le sud (le joueur regarde vers -Z au départ).
@@ -23,7 +23,8 @@ export type RoomId =
   | 'taverne'
   | 'prestige'
   | 'cabaret'
-  | 'belvedere';
+  | 'belvedere'
+  | 'lagoon';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -237,6 +238,18 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 61, z: 5.5, yaw: Math.PI },
     map: { col: 8, row: 2, span: 1 },
     fog: { color: '#0a0705', density: 0.014 },
+  },
+  {
+    id: 'lagoon',
+    name: 'Le Lagon',
+    shortName: 'Lagon',
+    tagline: 'Bassin animé, transats, palmiers et bar à cocktails sous une lumière bleu-vert.',
+    accent: '#19c7c0',
+    bounds: { minX: 68, maxX: 84, minZ: 3, maxZ: 22 },
+    door: { x: 76, width: 4, side: 'south' },
+    spawn: { x: 76, z: 5.5, yaw: Math.PI },
+    map: { col: 9, row: 2, span: 1 },
+    fog: { color: '#041214', density: 0.016 },
   },
   {
     id: 'belvedere',

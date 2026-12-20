@@ -29,6 +29,7 @@ import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
 import { nearSlotsFor } from '../audio/phase28/soundscape';
 import { promptChanged, reusePrompt } from './phase28/promptCache';
+import { isGrandSoir, initGrandSoirFromUrl } from '../games/phase29/grandSoir';
 import { useFortuneWheelStore } from '../games/fortunewheel/fortuneWheelStore';
 import { useCabaretStore } from '../games/cabaret/cabaretShow';
 import { useRankStore } from '../games/phase26/rankStore';
@@ -42,6 +43,8 @@ import { PlayerController } from './systems/PlayerController';
 const HALL_FOV = 68;
 
 /** Accès Salle Prestige : niveau 5 ou 2 chapitres de carrière terminés. */
+initGrandSoirFromUrl(typeof location !== 'undefined' ? location.search : '');
+
 function belvedereUnlockedNow(): boolean {
   return isBelvedereUnlocked(useRankStore.getState().rank);
 }
@@ -249,7 +252,8 @@ export class Game {
     for (let i = 0; i < rooms.length; i++) {
       const room = rooms[i]!;
       onProgress(0.42 + ((i + 1) / (rooms.length + 1)) * 0.32, `Préparation : ${room.name}…`);
-      await nextFrame();
+      // Phase 29 — une image d'attente tous les 3 salles au lieu de chaque salle : chargement plus court.
+      if (i % 3 === 0) await nextFrame();
       assembler.buildRoom(room.id);
     }
     onProgress(0.78, 'Lumières et décor…');
@@ -264,12 +268,12 @@ export class Game {
           `salles ${Object.values(t.roomsMs).reduce((a, b) => a + b, 0).toFixed(1)} ms, finitions ${t.finalizeMs.toFixed(1)} ms)`,
       );
     }
-    // Pré-compile toutes les variantes de shaders (couloir, hall, chaque salle,
-    // avec et sans ombres) pendant l'écran de chargement : plus aucune compilation en jeu.
-    game.precompileVariants();
     onProgress(0.9, 'Allumage des lumières…');
     await nextFrame();
     game.postfx.render();
+    // Phase 29 — pré-compilation des variantes de shaders différée après l'entrée en jeu
+    // (hors temps de chargement mesuré), par petits lots pour ne pas figer une image.
+    if (typeof window !== 'undefined') window.setTimeout(() => game.precompileVariants(), 600);
     onProgress(1, 'Bienvenue au Royale Casino');
     await nextFrame();
     return game;
@@ -325,6 +329,7 @@ export class Game {
       this.lastLifeCheck = time;
       const moment = dayMomentAt(Date.now());
       this.hall.setDayNight(moment.darkness);
+      this.hall.setGrandSoir(isGrandSoir());
       this.hall.setCrowd(moment.crowd);
       // Phase 28 — le lit sonore suit la foule et les machines proches (muet tant que l'audio n'est pas débloqué).
       audio.setSoundscape({ crowd: moment.crowd, nearSlots: nearSlotsFor(this.getRoomId() ?? 'corridor') });

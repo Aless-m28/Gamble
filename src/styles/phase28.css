@@ -102,3 +102,15 @@ html[data-day-phase='night'] .p28-daynight-badge { border-color: rgba(130, 170, 
   .p28-daynight-badge { top: auto; bottom: 84px; right: 8px; font-size: 11px; }
   .p28-daynight-badge__crowd { display: none; }
 }
+/* Phase 29 — Pai Gow, Chemin de fer */
+.p29-pair { display: grid; gap: 14px; }
+.p29-card { border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 12px; background: rgba(10,14,24,.55); }
+.p29-field { display: flex; flex-direction: column; font-size: 12px; gap: 4px; }
+.p29-field input { width: 100px; padding: 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0c1220; color: #fff; }
+.p29-steps { margin-top: 10px; padding: 10px; border-radius: 10px; background: rgba(80,200,190,.08); border: 1px solid rgba(80,200,190,.25); }
+.p29-badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(80,200,190,.2); margin-bottom: 6px; }
+.p29-cards { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.p29-joker { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 60px; border-radius: 6px; background: #3a1a4e; color: #ffd4ff; font-size: 10px; font-weight: 700; }
+/* Phase 29 — bandeau du Grand Soir */
+.p29-soir { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(12,8,20,.88); color: #f7e9d0; font-size: 12px; font-weight: 700; max-width: 92vw; text-align: center; pointer-events: none; }
+.p29-soir.is-active { background: linear-gradient(90deg, rgba(90,20,60,.95), rgba(30,10,50,.95)); color: #ffe4f3; box-shadow: 0 0 24px rgba(255,122,184,.35); }

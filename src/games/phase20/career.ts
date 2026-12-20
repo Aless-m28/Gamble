@@ -71,7 +71,15 @@ export type CareerMetricKey =
   | 'belvedereVisits'
   | 'belvedereRounds'
   | 'decorationsOwned'
-  | 'decorationsApplied';
+  | 'decorationsApplied'
+  // Phase 29 — Lagon, Pai Gow, Chemin de fer, Grand Soir.
+  | 'paiGowPlays'
+  | 'paiGowWins'
+  | 'cheminPlays'
+  | 'cheminWins'
+  | 'grandSoirNights'
+  | 'exhibitionPlays'
+  | 'lagoonVisits';
 
 export interface CareerMetrics {
   level: number;
@@ -132,6 +140,13 @@ export interface CareerMetrics {
   belvedereRounds: number;
   decorationsOwned: number;
   decorationsApplied: number;
+  paiGowPlays: number;
+  paiGowWins: number;
+  cheminPlays: number;
+  cheminWins: number;
+  grandSoirNights: number;
+  exhibitionPlays: number;
+  lagoonVisits: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -190,6 +205,13 @@ export function emptyCareerMetrics(): CareerMetrics {
     belvedereRounds: 0,
     decorationsOwned: 0,
     decorationsApplied: 0,
+    paiGowPlays: 0,
+    paiGowWins: 0,
+    cheminPlays: 0,
+    cheminWins: 0,
+    grandSoirNights: 0,
+    exhibitionPlays: 0,
+    lagoonVisits: 0,
   };
 }
 
@@ -822,6 +844,57 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     objective: { metric: 'grandTournoisPlayed', target: 3, unit: 'count', fr: 'Jouer 3 Grands Tournois', en: 'Play 3 Grand Tournaments' },
     reward: { rc: 2000 },
     accent: '#f6d77a',
+  },
+  // ================================================================ SAISON 4 — « Le Grand Soir » (chapitres 51 à 60, Phase 29)
+  {
+    id: 'ch51-bienvenue-lagon', number: 51, titleFr: 'Bienvenue au Lagon', titleEn: 'Welcome to the Lagoon', speaker: 'hotesse',
+    sceneFr: "Nora, hôtesse du hall. La 16e salle vient d'ouvrir : bassin bleu-vert, palmiers et cocktails. Allez y faire un tour, le calme avant la fête.", sceneEn: "Nora, hall host. The 16th room just opened: blue-green pool, palm trees and cocktails. Take a look, calm before the party.",
+    objective: { metric: 'lagoonVisits', target: 1, unit: 'count', fr: 'Visiter Le Lagon', en: 'Visit The Lagoon' }, reward: { rc: 1200 }, accent: '#19c7c0',
+  },
+  {
+    id: 'ch52-pai-gow-decouverte', number: 52, titleFr: 'Le partage du Pai Gow', titleEn: 'The Pai Gow split', speaker: 'croupier',
+    sceneFr: "Marcel, croupier. Sept cartes, un joker, et l'art de couper en 5 et 2. La basse d'abord, la haute ensuite : la banque gagne les égalités. Essayez trois mains.", sceneEn: "Marcel, dealer. Seven cards, one joker, and the art of splitting 5 and 2. Low first, high next: the house wins ties. Try three hands.",
+    objective: { metric: 'paiGowPlays', target: 3, unit: 'count', fr: 'Jouer 3 mains de Pai Gow', en: 'Play 3 Pai Gow hands' }, reward: { rc: 1400 }, accent: '#ffd166',
+  },
+  {
+    id: 'ch53-pai-gow-gain', number: 53, titleFr: 'Le joker à votre table', titleEn: 'The joker at your table', speaker: 'croupier',
+    sceneFr: "Deux victoires au Pai Gow, commission comprise. Le joker ne fait pas tout : c'est le partage qui décide.", sceneEn: "Two Pai Gow wins, commission included. The joker does not do everything: the split decides.",
+    objective: { metric: 'paiGowWins', target: 2, unit: 'count', fr: 'Gagner 2 mains de Pai Gow', en: 'Win 2 Pai Gow hands' }, reward: { rc: 1600 }, accent: '#ffd166',
+  },
+  {
+    id: 'ch54-chemin-sabot', number: 54, titleFr: 'Le sabot de 416 cartes', titleEn: 'The 416-card shoe', speaker: 'banquier',
+    sceneFr: "Aurélien, banquier du VIP. Le Chemin de fer ne se joue pas au hasard : huit jeux, une banque qui tourne, et chaque ponte attend son tour. Jouez quatre coups.", sceneEn: "Aurélien, VIP banker. Chemin de fer is not luck: eight decks, a rotating bank, and every player waits their turn. Play four coups.",
+    objective: { metric: 'cheminPlays', target: 4, unit: 'count', fr: 'Jouer 4 coups au Chemin de fer', en: 'Play 4 Chemin de fer coups' }, reward: { rc: 1600 }, accent: '#9ff5e8',
+  },
+  {
+    id: 'ch55-chemin-banque', number: 55, titleFr: 'La banque tourne', titleEn: 'The bank turns', speaker: 'banquier',
+    sceneFr: "Gagner deux coups au Chemin de fer, contre la banque ou avec elle. Le sabot se souviendra de votre nom.", sceneEn: "Win two Chemin de fer coups, against the bank or with it. The shoe will remember your name.",
+    objective: { metric: 'cheminWins', target: 2, unit: 'count', fr: 'Gagner 2 coups au Chemin de fer', en: 'Win 2 Chemin de fer coups' }, reward: { rc: 1800 }, accent: '#9ff5e8',
+  },
+  {
+    id: 'ch56-grand-soir-arrive', number: 56, titleFr: 'Le Grand Soir arrive', titleEn: 'The Grand Soir is coming', speaker: 'meneur',
+    sceneFr: "Léo, meneur de la Roue. De 20 h à 23 h, le casino change de visage : guirlandes, jackpot qui grimpe deux fois plus vite et lots doublés. Soyez là pendant l'événement.", sceneEn: "Léo, Wheel host. From 8 pm to 11 pm the casino changes: garlands, jackpot climbing twice as fast and doubled prizes. Be there during the event.",
+    objective: { metric: 'grandSoirNights', target: 1, unit: 'count', fr: 'Vivre 1 Grand Soir (20 h – 23 h)', en: 'Experience 1 Grand Soir (8 pm – 11 pm)' }, reward: { rc: 2000 }, accent: '#ff7ab8',
+  },
+  {
+    id: 'ch57-table-exhibition', number: 57, titleFr: 'La table d’exhibition', titleEn: 'The exhibition table', speaker: 'legende',
+    sceneFr: "Sonia, légende du Royale. Pendant le Grand Soir, la table d'exhibition réunit cinq IA plus fortes que les habitués. Asseyez-vous et tenez au moins une main.", sceneEn: "Sonia, Royale legend. During the Grand Soir, the exhibition table gathers five AIs stronger than the regulars. Sit down and survive at least one hand.",
+    objective: { metric: 'exhibitionPlays', target: 1, unit: 'count', fr: 'Jouer 1 main à la table d’exhibition', en: 'Play 1 hand at the exhibition table' }, reward: { rc: 2200 }, accent: '#ff7ab8',
+  },
+  {
+    id: 'ch58-lagon-soir', number: 58, titleFr: 'Le Lagon à la nuit tombée', titleEn: 'The Lagoon after dark', speaker: 'hotesse',
+    sceneFr: "Le Lagon est encore plus beau quand les lumières baissent. Revenez-y trois fois, et laissez le bar à cocktails faire le reste.", sceneEn: "The Lagoon is even finer when lights go down. Come back three times and let the cocktail bar do the rest.",
+    objective: { metric: 'lagoonVisits', target: 3, unit: 'count', fr: 'Visiter Le Lagon 3 fois', en: 'Visit The Lagoon 3 times' }, reward: { rc: 1800 }, accent: '#19c7c0',
+  },
+  {
+    id: 'ch59-soir-de-gloire', number: 59, titleFr: 'Un soir de gloire', titleEn: 'A night of glory', speaker: 'directeur',
+    sceneFr: "M. Diamant, directeur des opérations. Trois Grands Soirs vécus, trois fois plus de raisons de célébrer. Le Royale s'illumine pour vous.", sceneEn: "Mr Diamond, operations director. Three Grand Soirs experienced, three times more reasons to celebrate. The Royale lights up for you.",
+    objective: { metric: 'grandSoirNights', target: 3, unit: 'count', fr: 'Vivre 3 Grands Soirs', en: 'Experience 3 Grand Soirs' }, reward: { rc: 2600 }, accent: '#ff7ab8',
+  },
+  {
+    id: 'ch60-roi-du-grand-soir', number: 60, titleFr: 'Roi du Grand Soir', titleEn: 'King of the Grand Soir', speaker: 'legende',
+    sceneFr: "Sonia. Le Lagon, le Pai Gow, le Chemin de fer, la table d'exhibition : vous avez tout vu de la saison 4. Le Grand Soir n'a plus de secret pour vous.", sceneEn: "Sonia. The Lagoon, Pai Gow, Chemin de fer, the exhibition table: you have seen everything in season 4. The Grand Soir holds no more secrets for you.",
+    objective: { metric: 'exhibitionPlays', target: 3, unit: 'count', fr: 'Jouer 3 mains à la table d’exhibition', en: 'Play 3 hands at the exhibition table' }, reward: { rc: 3000 }, accent: '#f6d77a',
   },
 ];
 

@@ -367,6 +367,11 @@ class HallAssemblerImpl implements HallAssembler {
     const setQuality = (next: QualityRuntime) => {
       this.runtime.floorReflection = next.floorReflection;
       this.runtime.reflectionInterval = next.reflectionInterval;
+      // Phase 29 — mode faible : masque les PNJ et les guirlandes pour rester sous 60 draw calls.
+      const low = !next.floorReflection && next.reflectionInterval >= 8;
+      for (const g of npcStaticGroups) g.visible = !low;
+      if (low) npcs.setCrowd(0);
+      if (low) garland.visible = false;
       updateVisibility(lastX, lastZ, true);
     };
 
@@ -379,6 +384,21 @@ class HallAssemblerImpl implements HallAssembler {
       const gain = 1 + d * 0.35;
       for (const entry of roomLightBase) entry.light.intensity = entry.base * gain;
     };
+    // Phase 29 — LE GRAND SOIR : guirlandes lumineuses visibles seulement pendant l'événement.
+    const garland = new THREE.Group();
+    garland.name = 'GrandSoirGarland';
+    garland.visible = false;
+    const gColors = [0xff7ab8, 0xffd166, 0x6ee7d8, 0xc4b5fd];
+    const bulbGeo = new THREE.SphereGeometry(0.12, 8, 6);
+    for (let i = 0; i < 26; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: gColors[i % gColors.length]! });
+      const bulb = new THREE.Mesh(bulbGeo, mat);
+      bulb.position.set(-36 + i * 4.6, i % 2 === 0 ? 4.0 : 3.6, 0);
+      if (i % 3 === 0) bulb.position.set(-12 + (i % 9) * 3, 5.6, 12 + (i % 4) * 1.8);
+      garland.add(bulb);
+    }
+    this.root.add(garland);
+    const setGrandSoir = (active: boolean): void => { garland.visible = active; };
     const setCrowd = (factor: number): void => npcs.setCrowd(factor);
     const nodDealers = (kind: 'win' | 'lose' | 'push'): void => npcs.nodDealers(kind);
 
@@ -454,6 +474,7 @@ class HallAssemblerImpl implements HallAssembler {
       setRoomDecoration,
       setQuality,
       setDayNight,
+      setGrandSoir,
       setCrowd,
       nodDealers,
       update,

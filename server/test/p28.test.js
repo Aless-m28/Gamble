@@ -12,7 +12,7 @@ test('Phase 28 — progression : 33 rangs, 16 décorations, 3 nouveaux paliers',
   assert.ok(rank.includes('Roi des délices'));
   assert.ok(rank.includes('Grand architecte du Royale'));
   const decor = read('src/games/phase26/decorations.ts');
-  assert.equal((decor.match(/id: 'decor-/g) ?? []).length, 16, '16 décorations');
+  assert.equal((decor.match(/id: 'decor-/g) ?? []).length, 20, '20 décorations');
   for (const id of ['decor-tapis-craps', 'decor-lustre-taverne', 'decor-tableau-astral', 'decor-plante-belvedere']) {
     assert.ok(decor.includes(`id: '${id}'`), `décor ${id}`);
   }

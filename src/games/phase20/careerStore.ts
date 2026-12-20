@@ -55,6 +55,11 @@ export interface CareerState extends CareerPersisted {
   recordGrandTournoi: (info: { rank: number; game: string }) => void;
   recordRank: (rank: number, promotions: number) => void;
   recordBelvedereRound: () => void;
+  /** Phase 29 — Pai Gow, Chemin de fer, Grand Soir, exhibition et Lagon. */
+  recordPaiGow: (info: { net: number }) => void;
+  recordChemin: (info: { net: number }) => void;
+  recordGrandSoir: () => void;
+  recordExhibition: () => void;
   recordDecorations: (info: { owned: number; applied: number }) => void;
   /** Phase 24 — fréquentation du casino (salles et couloir). */
   recordVisit: (room: string) => void;
@@ -155,6 +160,13 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     belvedereRounds: int(d.belvedereRounds),
     decorationsOwned: int(d.decorationsOwned),
     decorationsApplied: int(d.decorationsApplied),
+    paiGowPlays: int(d.paiGowPlays),
+    paiGowWins: int(d.paiGowWins),
+    cheminPlays: int(d.cheminPlays),
+    cheminWins: int(d.cheminWins),
+    grandSoirNights: int(d.grandSoirNights),
+    exhibitionPlays: int(d.exhibitionPlays),
+    lagoonVisits: int(d.lagoonVisits),
   };
 }
 
@@ -251,6 +263,13 @@ function syncSnapshot(s: CareerPersisted): void {
     belvedereRounds: s.metrics.belvedereRounds,
     decorationsOwned: s.metrics.decorationsOwned,
     decorationsApplied: s.metrics.decorationsApplied,
+    paiGowPlays: s.metrics.paiGowPlays,
+    paiGowWins: s.metrics.paiGowWins,
+    cheminPlays: s.metrics.cheminPlays,
+    cheminWins: s.metrics.cheminWins,
+    grandSoirNights: s.metrics.grandSoirNights,
+    exhibitionPlays: s.metrics.exhibitionPlays,
+    lagoonVisits: s.metrics.lagoonVisits,
   });
 }
 
@@ -494,6 +513,45 @@ export const useCareerStore = create<CareerState>((set, get) => {
       useProfile.getState().refreshAchievements();
     },
 
+    recordPaiGow: ({ net }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'pai-gow');
+        s.metrics.paiGowPlays += 1;
+        if (net > 0) s.metrics.paiGowWins += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordChemin: ({ net }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'chemin-de-fer');
+        s.metrics.cheminPlays += 1;
+        if (net > 0) s.metrics.cheminWins += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordGrandSoir: () => {
+      commit((s) => {
+        s.metrics.grandSoirNights += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordExhibition: () => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        s.metrics.exhibitionPlays += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
     recordDecorations: ({ owned, applied }) => {
       const prev = get().metrics;
       if (prev.decorationsOwned === owned && prev.decorationsApplied === applied) return;
@@ -510,6 +568,7 @@ export const useCareerStore = create<CareerState>((set, get) => {
         s.metrics.casinoVisits += 1;
         if (room === 'cabaret') s.metrics.cabaretVisits += 1;
         if (room === 'belvedere') s.metrics.belvedereVisits += 1;
+        if (room === 'lagoon') s.metrics.lagoonVisits += 1;
         if (room !== 'corridor' && !s.metrics.visitedRooms.includes(room)) {
           s.metrics.visitedRooms = [...s.metrics.visitedRooms, room];
           s.metrics.distinctRooms = s.metrics.visitedRooms.length;

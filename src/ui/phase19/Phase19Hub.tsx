@@ -10,6 +10,7 @@ import { usePolish } from '../../polish/polishStore';
 import CasinoLifePanel from './CasinoLifePanel';
 import HoldemTable from './HoldemTable';
 import Holdem4Game from '../phase28/Holdem4Game';
+import P29TablesGame from '../phase29/P29TablesGame';
 import LoyaltyPanel from './LoyaltyPanel';
 import MultiVideoPokerGame from './MultiVideoPokerGame';
 import TournamentsPanel from './TournamentsPanel';
@@ -79,6 +80,9 @@ export default function Phase19Hub({ onClose }: { onClose: () => void }) {
             <div className="p19-games">
               <section className="p19-section p28-section">
                 <Holdem4Game />
+              </section>
+              <section className="p19-section p29-section">
+                <P29TablesGame />
               </section>
               <section className="p19-section">
                 <HoldemTable />

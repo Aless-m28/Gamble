@@ -13,6 +13,7 @@ import { buildAstralDecor, buildPirateDecor } from './p12Decor';
 import { buildPrestigeDecor } from './prestigeDecor';
 import { buildCabaretDecor } from './cabaretDecor';
 import { buildBelvedereDecor } from './belvedereDecor';
+import { buildLagoonDecor } from './lagoonDecor';
 import { roomArt } from './artDirection';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
@@ -46,6 +47,7 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   prestige: buildPrestigeRoom,
   cabaret: buildCabaretRoom,
   belvedere: buildBelvedereRoom,
+  lagoon: buildLagoonRoom,
 };
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */
@@ -725,6 +727,15 @@ function buildBelvedereRoom(kit: SceneKit, room: RoomDef): void {
   buildBelvedereDecor(kit, room);
   artLights(kit, room, -15.5);
   roomSign(kit, room, 'LE BELVÉDÈRE', 'VUE SUR LA VILLE · BLACKJACK · ROULETTE · BACCARA', b.minZ + 0.34, 6.8);
+}
+
+// ============================================================ LE LAGON (Phase 29)
+function buildLagoonRoom(kit: SceneKit, room: RoomDef): void {
+  const b = room.bounds;
+  decorateWalls(kit, room, {});
+  buildLagoonDecor(kit, room);
+  artLights(kit, room, 12.5);
+  roomSign(kit, room, 'LE LAGON', 'BASSIN · TRANATS · BAR À COCKTAILS', b.maxZ - 0.34, 6.8);
 }
 
 // ============================================================ LE CABARET D'OR (Phase 25)

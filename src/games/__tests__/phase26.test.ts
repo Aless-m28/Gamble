@@ -285,11 +285,11 @@ describe('Phase 26 — Boutique de décorations : achat, application, aperçu et
     useDecorStore.getState().setPreview(null, null);
   });
 
-  it('16 décorations réparties en 4 catégories, achetables en RC ou en clés de coffre', () => {
-    expect(DECOR_ITEMS).toHaveLength(16);
+  it('20 décorations réparties en 4 catégories, achetables en RC ou en clés de coffre', () => {
+    expect(DECOR_ITEMS).toHaveLength(20);
     expect(DECOR_CATEGORIES.map((c) => c.id)).toEqual(['tapis', 'luminaire', 'tableau', 'plante']);
-    for (const cat of DECOR_CATEGORIES) expect(DECOR_ITEMS.filter((d) => d.category === cat.id)).toHaveLength(4);
-    expect(new Set(DECOR_ITEMS.map((d) => d.id)).size).toBe(16);
+    for (const cat of DECOR_CATEGORIES) expect(DECOR_ITEMS.filter((d) => d.category === cat.id)).toHaveLength(5);
+    expect(new Set(DECOR_ITEMS.map((d) => d.id)).size).toBe(20);
     expect(DECOR_ITEMS.some((d) => d.currency === 'rc')).toBe(true);
     expect(DECOR_ITEMS.some((d) => d.currency === 'keys')).toBe(true);
     for (const item of DECOR_ITEMS) {
@@ -382,10 +382,10 @@ describe('Phase 26 — Boutique de décorations : achat, application, aperçu et
 
 describe('Phase 26 — Carrière saison 4 (41 à 50), succès et défis du tournoi', () => {
   it('50 chapitres, chapitres 41 à 50 liés au tournoi, au rang et au Belvédère', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(50);
-    const season = CAREER_CHAPTERS.filter((c) => c.number >= 41);
+    expect(CAREER_CHAPTERS).toHaveLength(60);
+    const season = CAREER_CHAPTERS.filter((c) => c.number >= 41 && c.number <= 50);
     expect(season.map((c) => c.number)).toEqual([41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(50);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(60);
     const metrics = new Set(season.map((c) => c.objective.metric));
     for (const key of ['grandTournoisPlayed', 'grandTournoiTop5', 'grandTournoiWins', 'rankUps', 'belvedereVisits', 'belvedereRounds', 'decorationsOwned', 'decorationsApplied']) {
       expect(metrics.has(key as never), key).toBe(true);

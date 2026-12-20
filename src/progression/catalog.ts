@@ -330,6 +330,13 @@ export interface AchievementContext extends AchievementStats {
   belvedereRounds: number;
   decorationsOwned: number;
   decorationsApplied: number;
+  paiGowPlays: number;
+  paiGowWins: number;
+  cheminPlays: number;
+  cheminWins: number;
+  grandSoirNights: number;
+  exhibitionPlays: number;
+  lagoonVisits: number;
 }
 export interface AchievementDef {
   id: string;
@@ -426,6 +433,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p26-belvedere-first', name: 'Vue sur la ville', description: 'Entrer au Belvédère.', icon: '🌃', xp: 70, reward: 150, progress: (c) => p(c.belvedereVisits, 1) },
   { id: 'ach-p26-decor-buy', name: 'Décorateur du Royale', description: 'Acheter une décoration.', icon: '🛍️', xp: 60, reward: 120, progress: (c) => p(c.decorationsOwned, 1) },
   { id: 'ach-p26-decor-apply', name: 'Une salle à soi', description: 'Appliquer une décoration dans une salle.', icon: '🖼️', xp: 80, reward: 150, progress: (c) => p(c.decorationsApplied, 1) },
+  // Phase 29 — Saison 4 « Le Grand Soir ».
+  { id: 'ach-p29-lagoon-first', name: 'Escapade au Lagon', description: 'Visiter Le Lagon.', icon: '🏝️', xp: 60, reward: 120, progress: (c) => p(c.lagoonVisits, 1) },
+  { id: 'ach-p29-lagoon-3', name: 'Habitué du Lagon', description: 'Visiter Le Lagon 3 fois.', icon: '🌊', xp: 100, reward: 200, progress: (c) => p(c.lagoonVisits, 3) },
+  { id: 'ach-p29-paigow-first', name: 'Premier partage', description: 'Jouer une main de Pai Gow.', icon: '🃏', xp: 60, reward: 120, progress: (c) => p(c.paiGowPlays, 1) },
+  { id: 'ach-p29-paigow-win', name: 'Le joker et la maison', description: 'Gagner une main de Pai Gow.', icon: '🀄', xp: 90, reward: 180, progress: (c) => p(c.paiGowWins, 1) },
+  { id: 'ach-p29-chemin-first', name: 'Premier coup de fer', description: 'Jouer un coup au Chemin de fer.', icon: '🚂', xp: 60, reward: 120, progress: (c) => p(c.cheminPlays, 1) },
+  { id: 'ach-p29-chemin-win', name: 'La banque ou le ponte', description: 'Gagner un coup au Chemin de fer.', icon: '🏦', xp: 90, reward: 180, progress: (c) => p(c.cheminWins, 1) },
+  { id: 'ach-p29-grand-soir', name: 'Le Grand Soir', description: 'Vivre un Grand Soir de 20 h à 23 h.', icon: '🎉', xp: 120, reward: 250, progress: (c) => p(c.grandSoirNights, 1) },
+  { id: 'ach-p29-exhibition', name: 'Face aux cinq', description: 'Jouer une main à la table d’exhibition Hold’em.', icon: '♠️', xp: 120, reward: 250, progress: (c) => p(c.exhibitionPlays, 1) },
+  { id: 'ach-p29-paigow-5', name: 'As du Pai Gow', description: 'Gagner 5 mains de Pai Gow.', icon: '🌟', xp: 140, reward: 300, progress: (c) => p(c.paiGowWins, 5) },
+  { id: 'ach-p29-chemin-5', name: 'Roi du sabot', description: 'Gagner 5 coups au Chemin de fer.', icon: '👑', xp: 140, reward: 300, progress: (c) => p(c.cheminWins, 5) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {

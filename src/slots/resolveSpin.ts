@@ -1,5 +1,6 @@
 import { betCost, buildGrid, drawStops, evaluateLines, hasJackpotCombo, validateSpinRequest, type ReelStops, type SpinError } from './engine';
 import { growJackpot, jackpotContribution, settleJackpot } from './jackpot';
+import { jackpotSpeed } from '../games/phase29/grandSoir';
 import type { Rng } from './rng';
 import type { LineWin, SlotGrid, SlotMachineConfig } from './types';
 
@@ -97,7 +98,7 @@ export function resolveSpin(request: SpinRequest): SpinResolution {
     }
   }
 
-  const contribution = jackpotContribution(bet, config.jackpot);
+  const contribution = jackpotContribution(bet, config.jackpot) * jackpotSpeed();
   const poolAfterContribution = growJackpot(jackpotPool, contribution);
   // Jackpot commun : déclenchement aléatoire honnête (probabilité fixe par tour).
   const jackpotHit = feature?.kind === 'shared-jackpot' ? rng() < feature.chance : hasJackpotCombo(config, grid);

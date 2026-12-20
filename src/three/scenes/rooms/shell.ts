@@ -23,6 +23,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   prestige: { main: 'SALLE PRESTIGE', sub: 'ACCÈS NIVEAU 5 · 3 TABLES' },
   cabaret: { main: "LE CABARET D'OR", sub: 'SPECTACLE TOUTES LES 6 MINUTES' },
   belvedere: { main: 'LE BELVÉDÈRE', sub: 'VUE SUR LA VILLE · 4 TABLES HAUTE LIMITE' },
+  lagoon: { main: 'LE LAGON', sub: 'BASSIN · COCKTAILS · TRANATS' },
 };
 
 const T = BUILDING.wallThickness;

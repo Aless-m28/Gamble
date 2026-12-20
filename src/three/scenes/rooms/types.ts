@@ -75,6 +75,8 @@ export interface HallBuild {
   setQuality: (runtime: QualityRuntime) => void;
   /** Phase 28 — applique le cycle jour/nuit (0 = jour, 1 = nuit) aux lumières des salles. */
   setDayNight: (darkness: number) => void;
+  /** Phase 29 — guirlandes et décor du Grand Soir (20 h – 23 h). */
+  setGrandSoir: (active: boolean) => void;
   /** Phase 28 — règle l'affluence de la foule (0..1). */
   setCrowd: (factor: number) => void;
   /** Phase 28 — fait acquiescer les croupiers de la salle visible. */

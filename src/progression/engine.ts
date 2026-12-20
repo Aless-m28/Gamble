@@ -279,6 +279,13 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     belvedereRounds: getCareerSnapshot().belvedereRounds,
     decorationsOwned: getCareerSnapshot().decorationsOwned,
     decorationsApplied: getCareerSnapshot().decorationsApplied,
+    paiGowPlays: getCareerSnapshot().paiGowPlays,
+    paiGowWins: getCareerSnapshot().paiGowWins,
+    cheminPlays: getCareerSnapshot().cheminPlays,
+    cheminWins: getCareerSnapshot().cheminWins,
+    grandSoirNights: getCareerSnapshot().grandSoirNights,
+    exhibitionPlays: getCareerSnapshot().exhibitionPlays,
+    lagoonVisits: getCareerSnapshot().lagoonVisits,
   };
 }
 

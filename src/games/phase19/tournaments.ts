@@ -80,9 +80,11 @@ export function tournamentDef(id: string): TournamentDef | undefined {
   return TOURNAMENT_DEFS.find((t) => t.id === id);
 }
 
+import { tournamentPrizeMultiplier } from '../phase29/grandSoir';
+
 export function prizeForRank(def: TournamentDef, rank: number): number {
   if (!Number.isInteger(rank) || rank < 1) return 0;
-  return def.prizes[rank - 1] ?? 0;
+  return (def.prizes[rank - 1] ?? 0) * tournamentPrizeMultiplier();
 }
 
 /** Heure de départ : prochaine tranche de 15 minutes (heure locale). */

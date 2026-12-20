@@ -241,6 +241,15 @@ export function createNpcDefs(): NpcDef[] {
     add({ id: 'belvedere-guest-2', room: 'belvedere', pose: 'stand', palette: 2, variant: 6, position: [77.0, -25.4], yaw: FACE_NORTH, phase: 2.2 });
   }
 
+  // ---------------------------------------------------------------- Le Lagon (Phase 29)
+  {
+    add({ id: 'lagoon-bartender', room: 'lagoon', pose: 'stand', role: 'dealer', palette: 2, position: [79.6, 12.5], yaw: (-Math.PI / 2), phase: 0.3 });
+    add({ id: 'lagoon-guest-1', room: 'lagoon', pose: 'drink', palette: 1, variant: 3, position: [78.2, 10.2], yaw: (-Math.PI / 2), phase: 0.9 });
+    add({ id: 'lagoon-guest-2', room: 'lagoon', pose: 'stand', palette: 4, variant: 5, position: [71.4, 9.0], yaw: (Math.PI / 2), phase: 1.5 });
+    add({ id: 'lagoon-guest-3', room: 'lagoon', pose: 'sit', palette: 5, variant: 2, position: [74.2, 8.0], yaw: FACE_NORTH, phase: 2.1 });
+    add({ id: 'lagoon-guest-4', room: 'lagoon', pose: 'drink', palette: 0, variant: 6, position: [71.2, 15.4], yaw: (Math.PI / 2), phase: 2.8 });
+  }
+
   // ---------------------------------------------------------------- Salle Prestige (Phase 20)
   {
     // Croupier privé de la roulette centrale et croupier du blackjack privé.
