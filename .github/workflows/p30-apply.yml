@@ -1,0 +1,29 @@
+name: p30-apply
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+      msg:
+        required: false
+        default: 'feat(phase30): contenu'
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telecharger et appliquer
+        env:
+          URL: ${{ inputs.url }}
+          MSG: ${{ inputs.msg }}
+        run: |
+          curl -sL "$URL" -o /tmp/p.tgz
+          mkdir -p /tmp/p && tar -xzf /tmp/p.tgz -C /tmp/p
+          cp -r /tmp/p/* .
+          git config user.name 'Freebuff'
+          git config user.email 'freebuff@users.noreply.github.com'
+          git add -A src server docs README.md shots .github
+          git diff --cached --quiet || git commit -m "$MSG"
+          git push
