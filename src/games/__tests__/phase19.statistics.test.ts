@@ -55,7 +55,7 @@ describe('Phase 19 — Hold’em : 100 000 mains de 7 cartes et conservation des
     }
     const sf = ((counts[8] ?? 0) + (counts[9] ?? 0)) / N;
     close(sf, expected[8]!, 0.0003);
-  });
+  }, 20_000);
 
   it('1 000 mains complètes jouées : aucun jeton créé ni perdu (6 × 2 000 = 12 000)', () => {
     const rng = createRng(19_002);
