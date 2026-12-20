@@ -53,6 +53,8 @@ export interface GameUiState {
   fortuneWheel: boolean;
   /** Phase 30 — jeu de table ouvert depuis une table 3D (Pai Gow, Chemin de fer). */
   p29: { game: 'paigow' | 'chemin'; tableId: string } | null;
+  /** Phase 31 — guichet de la Banque Royale ouvert. */
+  bank: boolean;
   /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
   roomFadeToken: number;
   lastRoomPrepMs: number;
@@ -85,6 +87,8 @@ export interface GameUiState {
   closeFortuneWheel: () => void;
   openP29: (game: 'paigow' | 'chemin', tableId: string) => void;
   closeP29: () => void;
+  openBank: () => void;
+  closeBank: () => void;
   notifyRoomSwitch: (prepMs: number) => void;
 }
 
@@ -111,13 +115,14 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   astral: null,
   fortuneWheel: false,
   p29: null,
+  bank: false,
   roomFadeToken: 0,
   lastRoomPrepMs: 0,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -147,6 +152,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   startGameLoading: () => set({ loadingProgress: 0, loadingLabel: 'Préparation du casino…' }),
   setRoom: (room) => set({ room }),
   openPhase4: (phase4) => set({ phase4, paused: true }),
+  openBank: () => set({ bank: true, paused: true, panel: null }),
+  closeBank: () => set({ bank: false, paused: false }),
   closePhase4: () => set({ phase4: null, paused: false }),
   openP12: (game, tableId) => set({ p12: { game, tableId }, astral: null, paused: true }),
   closeP12: () => set({ p12: null, paused: false }),

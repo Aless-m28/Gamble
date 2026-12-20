@@ -130,6 +130,15 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </button>
           <button
             type="button"
+            className="btn btn--gold p31-menu-bank-btn"
+            onClick={() => useGameStore.getState().openBank()}
+            disabled={!ready}
+            data-testid="menu-bank"
+          >
+            🏦 {L(lang, 'Banque', 'Bank')}
+          </button>
+          <button
+            type="button"
             className="btn btn--ghost"
             onClick={() => useGameStore.getState().openPanel('map')}
             disabled={!ready}

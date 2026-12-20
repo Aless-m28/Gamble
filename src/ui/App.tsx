@@ -8,6 +8,7 @@ import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
 import { P29TableOverlay } from './phase29/P29TablesGame';
+import { BankPanel } from './bank/BankPanel';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useOnlineStore } from '../net/onlineStore';
@@ -52,6 +53,7 @@ import '../styles/phase25.css';
 import '../styles/phase26.css';
 import '../styles/phase27.css';
 import '../styles/phase28.css';
+import '../styles/phase31.css';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
@@ -87,6 +89,7 @@ export default function App() {
   const astral = useGameStore((s) => s.astral);
   const fortuneWheel = useGameStore((s) => s.fortuneWheel);
   const p29 = useGameStore((s) => s.p29);
+  const bankOpen = useGameStore((s) => s.bank);
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
@@ -359,6 +362,9 @@ export default function App() {
         </Suspense>
       )}
 
+      {!error && bankOpen && (
+        <BankPanel onClose={() => (getCurrentGame() ? getCurrentGame()!.closeBank() : useGameStore.getState().closeBank())} />
+      )}
       {!error && <ProgressToasts />}
       {!error && (screen === 'playing' || screen === 'menu') && <SessionBar />}
       {!error && <DayNightBadge />}
@@ -375,7 +381,7 @@ export default function App() {
             <>
               <Hud />
               <OnlineBar />
-              {isTouch && panel === null && !phase4 && <TouchControls />}
+              {isTouch && panel === null && !phase4 && !bankOpen && <TouchControls />}
             </>
           )}
           {panel === 'pause' && <PauseMenu />}

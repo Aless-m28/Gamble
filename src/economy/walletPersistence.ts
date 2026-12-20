@@ -70,7 +70,7 @@ export interface LedgerEntry {
   id: string;
   at: number;
   label: string;
-  kind: 'bonus' | 'reward' | 'purchase' | 'safety';
+  kind: 'bonus' | 'reward' | 'purchase' | 'safety' | 'loan' | 'repay';
   /** Montant signé (positif = crédit, négatif = débit). */
   amount: number;
   /** Entrée du mode démo (journal séparé). */
@@ -240,7 +240,7 @@ export function sanitizeWallet(raw: unknown): WalletSnapshot {
       if (!item || typeof item !== 'object') continue;
       const e = item as Record<string, unknown>;
       if (typeof e.id !== 'string' || typeof e.label !== 'string') continue;
-      const kind = e.kind === 'reward' || e.kind === 'purchase' || e.kind === 'safety' ? e.kind : 'bonus';
+      const kind = e.kind === 'reward' || e.kind === 'purchase' || e.kind === 'safety' || e.kind === 'loan' || e.kind === 'repay' ? e.kind : 'bonus';
       ledger.push({ id: e.id, at: finiteNumber(e.at, 0), label: e.label, kind, amount: Math.round(finiteNumber(e.amount, 0)) });
       if (ledger.length >= HISTORY_LIMIT * 2) break;
     }

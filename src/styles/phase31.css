@@ -1,0 +1,119 @@
+/* Phase 31 — Banque Royale (guichet du hall + bouton d'accueil) */
+.bank-card {
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.bank-lead {
+  margin: 0 0 14px;
+  color: var(--cream, #f4eee2);
+  line-height: 1.5;
+}
+.bank-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.bank-stats > div {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(247, 220, 138, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bank-stats small {
+  font-size: 11px;
+  opacity: 0.7;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.bank-stats strong {
+  font-size: 17px;
+  color: #f7dc8a;
+}
+.bank-stats strong.is-debt {
+  color: #ff8d8d;
+}
+.bank-quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.bank-quick__btn {
+  padding: 10px 6px;
+  font-weight: 700;
+}
+.bank-free {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.bank-free input {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(247, 220, 138, 0.4);
+  background: rgba(8, 6, 12, 0.75);
+  color: #fff3cf;
+  font-size: 16px;
+}
+.bank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.bank-last {
+  margin: 4px 0 10px;
+  color: #8ff0b4;
+  font-size: 13px;
+}
+.bank-history h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.75;
+  margin: 10px 0 6px;
+}
+.bank-history ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bank-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.bank-history .is-win {
+  color: #8ff0b4;
+}
+.bank-history .is-loss {
+  color: #ff8d8d;
+}
+.bank-empty,
+.bank-note {
+  font-size: 12px;
+  opacity: 0.7;
+  margin: 6px 0 0;
+}
+@media (max-width: 560px) {
+  .bank-stats {
+    grid-template-columns: 1fr;
+  }
+  .bank-quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

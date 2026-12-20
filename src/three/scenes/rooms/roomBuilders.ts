@@ -3,6 +3,7 @@ import { BUILDING, ROOM_LIST, getRoom, type RoomDef, type RoomId } from '../../.
 import { getSlotConfig, ROOM_JACKPOT_KEY, sharedJackpot } from '../../../data/machines';
 import { ALL_SLOT_ROOM_PLACEMENTS } from '../../../data/machines/placements';
 import { useWallet } from '../../../economy/walletStore';
+import { instantiateModel } from '../../assets/ModelLibrary';
 import { tablesInRoom } from '../../../data/tables';
 import { SlotMachine } from '../../models/SlotMachine';
 import type { SceneKit } from './kit';
@@ -299,6 +300,70 @@ function addFortuneWheel(kit: SceneKit): void {
 }
 
 // ============================================================ HALL PRINCIPAL
+/** Phase 31 — Banque Royale du hall : comptoir, banquier GLB et guichet interactif. */
+function addRoyalBank(kit: SceneKit): void {
+  const mats = kit.mats;
+  const x = 13.0;
+  const z = 18.8;
+  const rotY = -Math.PI / 2;
+  const g = kit.group(x, 0, z, rotY);
+  const counter = instantiateModel('banque_comptoir');
+  if (counter) {
+    g.add(counter);
+  } else {
+    // Repli procédural (sans Blender) : marbre noir, laiton, vitre et caisse.
+    const marble = mats.blackMarble;
+    const gold = mats.gold;
+    const wood = mats.wood ?? kit.mat({ color: 0x3a2116, roughness: 0.55, metalness: 0.05 });
+    const glow = kit.glow('#ffd98a', 1.9);
+    kit.box(3.4, 0.92, 0.9, marble, 0, 0.46, 0, { parent: g });
+    kit.box(3.6, 0.1, 1.04, wood, 0, 0.99, 0, { parent: g });
+    kit.box(3.62, 0.035, 1.06, gold, 0, 0.93, 0, { parent: g, cast: false });
+    for (let i = 0; i < 5; i++) kit.box(0.05, 0.74, 0.03, gold, -1.3 + i * 0.65, 0.5, 0.465, { parent: g, cast: false });
+    for (const sx of [-1, 1]) kit.cylinder(0.04, 0.04, 1.15, gold, sx * 1.55, 1.56, 0.34, { parent: g, seg: 12 });
+    const glass = kit.track(new THREE.MeshStandardMaterial({ color: 0xbfe3d8, transparent: true, opacity: 0.22, roughness: 0.08, metalness: 0.1 }));
+    kit.box(3.0, 0.86, 0.03, glass, 0, 1.5, 0.34, { parent: g, cast: false });
+    for (let i = 0; i < 7; i++) kit.box(0.025, 0.86, 0.025, gold, -1.2 + i * 0.4, 1.5, 0.36, { parent: g, cast: false });
+    kit.box(3.1, 0.05, 0.04, gold, 0, 1.94, 0.36, { parent: g, cast: false });
+    kit.box(3.2, 0.1, 0.08, glow, 0, 2.42, 0.36, { parent: g, cast: false });
+    kit.sign(['BANQUE'], 'EMPRUNT SANS PLAFOND', 2.2, 0.66, [x - 0.42, 2.18, z], rotY, { color: '#e6c15c', emissive: 0.8, frame: false, background: '#07060a' });
+    kit.box(0.62, 0.18, 0.46, marble, 0.95, 1.13, -0.05, { parent: g });
+    const screen = kit.box(0.5, 0.34, 0.05, kit.glow('#123f3a', 0.8), 0.95, 1.46, -0.02, { parent: g, cast: false });
+    screen.rotation.x = -0.25;
+    for (let i = 0; i < 3; i++) kit.cylinder(0.09, 0.09, 0.16 + i * 0.04, gold, -1.1 + i * 0.28, 1.16 + i * 0.02, -0.05, { parent: g, seg: 14 });
+  }
+  // Banquier : GLB Blender derrière le comptoir, sinon silhouette procédurale.
+  const bx = x + 0.95;
+  const banker = instantiateModel('banquier');
+  if (banker) {
+    banker.position.set(bx, 0, z);
+    banker.rotation.y = rotY;
+    kit.add(banker);
+  } else {
+    const suit = kit.mat({ color: 0x103a2e, roughness: 0.6, metalness: 0.08 });
+    const skin = kit.mat({ color: 0xe7b891, roughness: 0.65 });
+    const gold = mats.gold;
+    const bg = kit.group(bx, 0, z, rotY);
+    kit.cylinder(0.21, 0.25, 0.95, suit, 0, 1.0, 0, { parent: bg, seg: 14 });
+    kit.cylinder(0.18, 0.18, 0.3, gold, 0, 1.25, 0.12, { parent: bg, seg: 12, cast: false });
+    kit.sphere(0.14, skin, 0, 1.64, 0, { parent: bg, seg: 14 });
+    kit.sphere(0.145, kit.mat({ color: 0x2a211a, roughness: 0.8 }), 0, 1.68, 0.02, { parent: bg, seg: 12 });
+    for (const sx of [-1, 1]) kit.torus(0.04, 0.008, gold, sx * 0.05, 1.66, 0.125, { parent: bg, seg: 12, cast: false });
+  }
+  kit.interactable(
+    {
+      id: 'hall-banque',
+      label: '🏦 Banque Royale — emprunter des Royal Chips, sans plafond ni condition',
+      bank: true,
+    },
+    x - 1.55,
+    1.35,
+    z,
+  );
+  // Comptoir : 3,4 m le long de Z après rotation, 1,04 m de profondeur vers l'intérieur du hall.
+  kit.obstacleAt(x, z, 0.7, 1.85);
+}
+
 function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   const mats = kit.mats;
   decorateWalls(kit, room, {});
@@ -339,6 +404,7 @@ function buildHallRoom(kit: SceneKit, room: RoomDef): void {
   // Enseigne unique, grande et lisible, au-dessus de l'entrée.
   roomSign(kit, room, 'ROYALE CASINO', 'MONNAIE VIRTUELLE UNIQUEMENT', 3.32, 8.2);
   addFortuneWheel(kit);
+  addRoyalBank(kit);
   artLights(kit, room, 11.5);
 }
 

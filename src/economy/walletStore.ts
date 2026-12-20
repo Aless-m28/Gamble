@@ -44,7 +44,7 @@ export interface WalletState extends WalletSnapshot {
   /** Crédite un bonus, une récompense ou un filet de sécurité (ajouté au journal). */
   creditChips: (amount: number, label: string, kind?: LedgerEntry['kind']) => void;
   /** Débite un achat boutique ; renvoie false si le solde est insuffisant. */
-  spendChips: (amount: number, label: string) => boolean;
+  spendChips: (amount: number, label: string, kind?: LedgerEntry['kind']) => boolean;
   /**
    * Synchronisation avec le solde serveur (serveur = source de vérité).
    * Les gains accumulés hors ligne depuis la dernière synchro sont conservés une seule fois
@@ -196,11 +196,11 @@ export const useWallet = create<WalletState>((set, get) => ({
     persist(get());
   },
 
-  spendChips: (amount, label) => {
+  spendChips: (amount, label, kind = 'purchase') => {
     const cost = Math.round(amount);
     const state = get();
     if (!Number.isFinite(cost) || cost <= 0 || state.balance < cost) return false;
-    const entry: LedgerEntry = { id: makeHistoryId(cost, Date.now()), at: Date.now(), label, kind: 'purchase', amount: -cost };
+    const entry: LedgerEntry = { id: makeHistoryId(cost, Date.now()), at: Date.now(), label, kind, amount: -cost };
     set({ balance: state.balance - cost, ledger: [entry, ...state.ledger].slice(0, HISTORY_LIMIT * 2) });
     persist(get());
     return true;

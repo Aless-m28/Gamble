@@ -376,7 +376,11 @@ function WalletView() {
       rows.push({ id: `h-${h.id}`, at: h.at, label: GAME_LABELS[h.game] ?? h.label, detail: `${L(lang, h.detail || h.label, h.detail || h.label)} · ${L(lang, `mise ${formatChips(h.bet)}`, `bet ${formatChips(h.bet)}`)}${h.source === 'online' ? L(lang, ' · en ligne', ' · online') : ''}`, amount: h.net, kind: h.net > 0 ? 'win' : h.net < 0 ? 'loss' : 'reward' });
     }
     for (const e of ledger) {
-      rows.push({ id: `l-${e.id}`, at: e.at, label: e.label, detail: e.kind === 'purchase' ? L(lang, 'Boutique', 'Shop') : L(lang, 'Récompense', 'Reward'), amount: e.amount, kind: e.kind === 'purchase' ? 'purchase' : e.amount >= 0 ? 'reward' : 'loss' });
+      const detail = e.kind === 'purchase' ? L(lang, 'Boutique', 'Shop')
+        : e.kind === 'loan' ? L(lang, 'Banque · emprunt (sans plafond)', 'Bank · loan (no cap)')
+        : e.kind === 'repay' ? L(lang, 'Banque · remboursement', 'Bank · repayment')
+        : L(lang, 'Récompense', 'Reward');
+      rows.push({ id: `l-${e.id}`, at: e.at, label: e.label, detail, amount: e.amount, kind: e.kind === 'purchase' ? 'purchase' : e.amount >= 0 ? 'reward' : 'loss' });
     }
     rows.sort((a, b) => b.at - a.at);
     if (filter === 'wins') return rows.filter((r) => r.kind === 'win' && r.amount > 0);

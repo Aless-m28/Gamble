@@ -5,6 +5,7 @@ import { useDemoLedger } from './demoLedger';
 import type { SpinOutcome } from '../slots/resolveSpin';
 import { useSessionStore } from './session';
 import { emitWager } from '../games/phase26/rankBus';
+import { useBankLoan } from './royalBank';
 
 /**
  * Banque unifiée (Phase 16) : route tous les débits et crédits de jeu vers le
@@ -68,16 +69,44 @@ export function bankCredit(amount: number, label: string, kind: LedgerEntry['kin
   useWallet.getState().creditChips(a, label, kind);
 }
 
+export function bankLoanBorrow(amount: number): number | null {
+  const a = Math.round(amount);
+  if (!Number.isFinite(a) || !Number.isSafeInteger(a) || a <= 0) return null;
+  const demo = isDemoActive();
+  if (demo) usePolish.getState().demoCredit(a);
+  else useWallet.getState().creditChips(a, 'Emprunt à la Banque Royale', 'loan');
+  if (demo) {
+    useDemoLedger.getState().addLedger({ id: demoId('d'), at: Date.now(), label: 'Emprunt à la Banque Royale', kind: 'loan', amount: a, demo: true });
+  }
+  useBankLoan.getState().addDebt(demo, a);
+  return a;
+}
+
+/** Rembourse une partie ou la totalité de la dette (facultatif ; jamais bloquant). */
+export function bankLoanRepay(amount: number): { ok: boolean; paid: number } {
+  const a = Math.round(amount);
+  if (!Number.isFinite(a) || a <= 0) return { ok: false, paid: 0 };
+  const demo = isDemoActive();
+  const debt = demo ? useBankLoan.getState().demoDebt : useBankLoan.getState().realDebt;
+  const bal = bankBalance();
+  const paid = Math.min(a, debt, bal);
+  if (paid <= 0) return { ok: false, paid: 0 };
+  const ok = bankSpend(paid, 'Remboursement à la Banque Royale', 'repay');
+  if (!ok) return { ok: false, paid: 0 };
+  useBankLoan.getState().reduceDebt(demo, paid);
+  return { ok: true, paid };
+}
+
 /** Débite un achat (boutique, bonus payant). En démo, débite le solde démo. */
-export function bankSpend(amount: number, label: string): boolean {
+export function bankSpend(amount: number, label: string, kind: LedgerEntry['kind'] = 'purchase'): boolean {
   const a = Math.round(amount);
   if (!Number.isFinite(a) || a <= 0) return false;
   if (isDemoActive()) {
     if (!usePolish.getState().demoDebit(a)) return false;
-    useDemoLedger.getState().addLedger({ id: demoId('d'), at: Date.now(), label, kind: 'purchase', amount: -a, demo: true });
+    useDemoLedger.getState().addLedger({ id: demoId('d'), at: Date.now(), label, kind, amount: -a, demo: true });
     return true;
   }
-  return useWallet.getState().spendChips(a, label);
+  return useWallet.getState().spendChips(a, label, kind);
 }
 
 function demoHistoryEntry(outcome: SpinOutcome, machineName: string, balanceAfter: number): SpinHistoryEntry {
@@ -169,7 +198,7 @@ export interface Bank {
   refundChips: (amount: number) => void;
   settleTableRound: (round: TableRoundInput) => TableHistoryEntry;
   creditChips: (amount: number, label: string, kind?: LedgerEntry['kind']) => void;
-  spendChips: (amount: number, label: string) => boolean;
+  spendChips: (amount: number, label: string, kind?: LedgerEntry['kind']) => boolean;
   applyServerBalance: (serverBalance: number) => void;
 }
 

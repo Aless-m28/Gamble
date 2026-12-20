@@ -126,6 +126,9 @@ export const MODEL_NAMES = [
   // Phase 26 : moquette et tapis du Belvédère (tools/blender/p26.py)
   'belvedere_carpet',
   'belvedere_rug',
+  // Phase 31 : comptoir et banquier de la Banque Royale (tools/blender/p31.py)
+  'banque_comptoir',
+  'banquier',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];

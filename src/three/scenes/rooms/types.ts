@@ -28,6 +28,8 @@ export interface Interactable {
   /** Phase 30 — table 3D Pai Gow / Chemin de fer : ouvre le jeu par-dessus la scène. */
   p29Game?: 'paigow' | 'chemin';
   p29TableId?: string;
+  /** Phase 31 — guichet de la Banque Royale du hall. */
+  bank?: boolean;
   /** Phase 30 — table 3D utilisée (pour le compteur de succès). */
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;

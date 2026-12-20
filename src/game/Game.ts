@@ -175,7 +175,7 @@ export class Game {
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
       if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
-      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel) this.syncFocusRelease();
+      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank) this.syncFocusRelease();
       this.syncInputEnabled();
     });
 
@@ -407,6 +407,11 @@ export class Game {
       this.inputManager.exitPointerLock();
       return;
     }
+    if (target.bank) {
+      useGameStore.getState().openBank();
+      this.inputManager.exitPointerLock();
+      return;
+    }
     if (target.game && target.gameId) {
       useTableStore.getState().enterTable(target.gameId);
       this.inputManager.exitPointerLock();
@@ -501,7 +506,7 @@ export class Game {
   /** Rend la vue normale quand plus aucune interface de table / machine n'est ouverte. */
   private syncFocusRelease(): void {
     const s = useGameStore.getState();
-    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null;
+    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null || s.bank;
     if (this.slotMachineId === null && this.activeTableId === null && !uiOpen) this.tableCamera.release();
   }
 
@@ -662,6 +667,8 @@ export class Game {
       s.p12 === null &&
       s.astral === null &&
       !s.fortuneWheel &&
+      !s.p29 &&
+      !s.bank &&
       this.slotMachineId === null &&
       this.activeTableId === null;
     if (enabled === this.active) return;
@@ -689,6 +696,10 @@ export class Game {
     }
     if (store.p12) {
       this.closeP12();
+      return;
+    }
+    if (store.bank) {
+      this.closeBank();
       return;
     }
     if (store.panel === 'pause') {
@@ -753,6 +764,13 @@ export class Game {
     useGameStore.getState().closeFortuneWheel();
     this.syncFocusRelease();
     if (!isCoarsePointer()) this.inputManager.requestPointerLock();
+  }
+
+  /** Phase 31 — ferme la Banque Royale (bouton Fermer ou Échap) et rend la vue de marche. */
+  closeBank(): void {
+    useGameStore.getState().closeBank();
+    this.syncFocusRelease();
+    if (!isCoarsePointer() && this.active) this.inputManager.requestPointerLock();
   }
 
   /** Ferme le panneau courant et rend la main au joueur (verrouille la souris sur PC). */
