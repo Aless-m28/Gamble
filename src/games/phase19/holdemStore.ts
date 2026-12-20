@@ -161,7 +161,7 @@ export const useHoldemStore = create<HoldemState>((set, get) => ({
     const partial = startNextHand(base as HoldemState, 1, 0);
     const hand = runBots(partial.hand as PokerHand);
     const after = hand.phase === 'complete' ? completeHand(hand) : { hand };
-    set({ ...partial, ...after, active: after.active ?? true });
+    set({ ...partial, exhibition, ...after, active: after.active ?? true });
     get().refreshOdds();
     return true;
   },

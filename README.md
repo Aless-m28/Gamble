@@ -2,7 +2,17 @@
 
 Casino 3D multijoueur jouable dans le navigateur (PC et mobile), en **monnaie virtuelle uniquement** : les Royal Chips sont offerts et n’ont aucune valeur réelle. Aucun dépôt, aucun retrait, aucun paiement.
 
-**Version : Phase 29 — Le Grand Soir : 16e salle Le Lagon (bassin animé, transats, palmiers, bar à cocktails, PNJ) ; Pai Gow poker (7 cartes + joker, règle de la maison, RTP mesuré 97,95 %) et Baccarat Chemin de fer (banque tournante, sabot 416, RTP 98,68 % Ponte / 99,13 % Banque) ; Grand Soir de 20 h à 23 h (bandeau, lots du tournoi ×2, jackpot ×2, guirlandes, horloge de démo `?p29=21`) ; carrière saison 4 chapitres 51 à 60, 10 succès, 4 décorations du Belvédère (20 au total) ; chargement mesuré à 631 ms et mode faible à 56 draw calls ; 599 tests front / 54 fichiers, 90 tests serveur.**
+**Version : Phase 30 — Tables 3D dédiées (Pai Gow au Lagon, Chemin de fer au VIP, croupiers GLB animés, lancement depuis la table) ; soir d’exhibition Hold’em (5 IA fortes, plafond de relance 1 000 jetons, relances plus larges, retour normal hors soir) ; Roue du Grand Soir (12 secteurs, 20 RC, RTP théorique 91,67 %) ; 6 succès et 1 quête du jour ; 605 tests front / 55 fichiers, 91 tests serveur ; scène 591 ms, hall en mode faible 40 draw calls.**
+
+## Phase 30 — Tables 3D, soir d’exhibition et Roue du Grand Soir (résumé)
+
+- **Tables 3D dédiées** : table de Pai Gow GLB avec chaises, jetons et croupier animé dans Le Lagon (72 / 18,6) ; table de Chemin de fer GLB avec chaises, sabot, jetons et croupier animé au Salon VIP (35 / −20,6). Viser la table puis `E` : la caméra se place au-dessus de la table et le jeu s’ouvre par-dessus la scène. Vérifié sur le déployé pour le Chemin de fer ; clic Pai Gow au Lagon non refait à la marche.
+- **Soir d’exhibition Hold’em** : de 20 h à 23 h (`?p29=21`), 5 IA fortes (Sonia la Légende, Marco « Lux », Dorian Bluff, Comtesse Vera, Aurélien du VIP), plafond de relance 1 000 jetons (400 hors soir), relances plus larges. Vérifié sur le déployé à 21 h (line-up affiché) et hors plage (line-up normal, roue fermée) ; sur 200 mains simulées à graines égales, les pots du soir dépassent de plus de 5 % les pots normaux.
+- **Roue du Grand Soir** : 12 secteurs équiprobables (×0 à ×3), mise 20 RC, ouverte seulement de 20 h à 23 h, RTP théorique 91,67 % (mesuré sur 100 000 tours en test). Tour gagnant ×2 vérifié sur le déployé (+20 RC nets, retour 40 RC).
+- **6 succès** `ach-p30-*` et **1 quête du jour** `d-grand-soir-1`. Pai Gow, Chemin de fer et tables 3D alimentent la carrière et les succès.
+- **Gains vérifiés sur le déployé** : Chemin de fer Ponte 10 RC gagnant → historique « Chemin de fer · gain +20 RC » ; Pai Gow 10 RC gagnant → historique « Pai Gow poker · gain +20 RC » (net 9,5 arrondi à 10 par le portefeuille). Lots du tournoi ×2 affichés (1 400 / 600 / 200 RC). Jackpot ×2 vérifié par test déterministe (contribution doublée) et indicateur UI, pas par un tour réel.
+- **Fluidité mesurée sur le déployé (`?perf=1&p29=21`)** : scène **591 ms**, hall en mode faible **40 draw calls / 9 598 triangles**, Lagon **100 draw calls / 100 894 triangles** (budget 150 / 150 000), préparation 0,20 ms.
+- **Tests et build** : `tsc -b`, `eslint`, `vite build` verts ; **605 tests front / 55 fichiers**, **91 tests serveur**. JS initial 1 880 757 o (gzip 544 523 o), CSS 228 517 o (gzip 45 084 o). Détails et limites : [docs/PHASE30.md](docs/PHASE30.md).
 
 ## Phase 29 — Le Grand Soir (résumé)
 
