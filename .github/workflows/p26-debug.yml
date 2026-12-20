@@ -21,7 +21,10 @@ jobs:
           python -m pip install --no-cache-dir bpy==5.0.1
       - name: Run p26
         run: |
-          python tools/blender/build_all.py p26 > /tmp/p26.log 2>&1; echo EXIT=$? >> /tmp/p26.log; tail -80 /tmp/p26.log
+          set +e
+          python tools/blender/build_all.py p26 > /tmp/p26.log 2>&1
+          echo EXIT=$? >> /tmp/p26.log
+          tail -80 /tmp/p26.log
           curl -s -F "file=@/tmp/p26.log" https://tmpfiles.org/api/v1/upload > /tmp/up.json
           URL=$(python -c "import json;print(json.load(open('/tmp/up.json'))['data']['url'])")
           echo URL=$URL
