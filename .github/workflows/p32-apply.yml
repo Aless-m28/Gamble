@@ -7,16 +7,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Apply Phase 32 lot 1
+      - name: Apply Phase 32 lot 2
         run: |
           set -euo pipefail
-          page=$(curl -fsSL -A "Mozilla/5.0" https://tmpfiles.org/w3Aihay08VB5/p32-lot1.tgz)
+          page=$(curl -fsSL -A "Mozilla/5.0" https://tmpfiles.org/wpAMh1tHuNZR/p32-lot2.tgz)
           url=$(printf '%s' "$page" | grep -oE 'https://tmpfiles.org/dl/[^"]+' | head -n1)
-          echo "url=$url"
           curl -fsSL -A "Mozilla/5.0" "$url" -o /tmp/p32.tgz
           tar xzf /tmp/p32.tgz -C .
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
           git add index.html src
-          git commit -m "Phase 32 (lot 1) - refonte graphique : rendu PBR, hall, accueil, HUD et banque"
+          git commit -m "Phase 32 (lot 2) - reglages lumiere et sol qualite elevee (sous 60 draw calls en faible)"
           git push
