@@ -327,7 +327,7 @@ export default function App() {
 
       <div key={`${screen}-${room ?? 'none'}`} className="room-veil" aria-hidden="true" />
 
-      <CasinoLifeTicker visible={!error && (screen === 'menu' || room === 'hall' || room === 'bar')} />
+      <CasinoLifeTicker visible={!error && screen === 'playing' && (room === 'hall' || room === 'bar')} />
 
       {error && (
         <div className="fatal-error" role="alert">
@@ -366,9 +366,9 @@ export default function App() {
         <BankPanel onClose={() => (getCurrentGame() ? getCurrentGame()!.closeBank() : useGameStore.getState().closeBank())} />
       )}
       {!error && <ProgressToasts />}
-      {!error && (screen === 'playing' || screen === 'menu') && <SessionBar />}
-      {!error && <DayNightBadge />}
-      {!error && <GrandSoirBanner />}
+      {!error && screen === 'playing' && <SessionBar />}
+      {!error && screen === 'playing' && <DayNightBadge />}
+      {!error && screen === 'playing' && <GrandSoirBanner />}
       {!error && <VfxLayer />}
 
       {!error && screen === 'playing' && (

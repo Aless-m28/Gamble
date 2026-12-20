@@ -5,6 +5,7 @@ import { formatChips, useWallet } from '../../economy/walletStore';
 import { useDemoLedger } from '../../economy/demoLedger';
 import { usePolish } from '../../polish/polishStore';
 import { L } from '../../polish/polish';
+import RoyalCrest from '../RoyalCrest';
 
 /**
  * Phase 31 — Guichet de la Banque Royale : emprunt illimité (boutons rapides
@@ -63,8 +64,15 @@ export function BankPanel({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal bank-modal" role="dialog" aria-modal="true" aria-labelledby="bank-title" data-testid="bank-panel">
       <div className="modal__card modal__card--wide bank-card">
-        <p className="modal__eyebrow">🏦 {L(lang, 'Banque Royale · Hall principal', 'Royal Bank · Main hall')}</p>
-        <h2 id="bank-title" className="modal__title">{L(lang, 'La Banque Royale', 'The Royal Bank')}</h2>
+        <div className="bank-head">
+          <span className="bank-head__crest" aria-hidden="true">
+            <RoyalCrest />
+          </span>
+          <div>
+            <p className="modal__eyebrow">🏦 {L(lang, 'Banque Royale · Hall principal', 'Royal Bank · Main hall')}</p>
+            <h2 id="bank-title" className="modal__title">{L(lang, 'La Banque Royale', 'The Royal Bank')}</h2>
+          </div>
+        </div>
         <div className="modal__rule" aria-hidden="true" />
         <p className="bank-lead">
           {L(lang,

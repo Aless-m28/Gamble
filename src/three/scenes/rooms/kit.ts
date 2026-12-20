@@ -203,8 +203,8 @@ export class SceneKit {
       createSignTexture({
         lines,
         sub,
-        width: 512,
-        height: 192,
+        width: 768,
+        height: 288,
         background: opts.background ?? '#08060a',
         color: opts.color ?? '#ffd77a',
         subColor: opts.subColor ?? '#f2e2b8',
@@ -216,9 +216,9 @@ export class SceneKit {
         map: tex,
         emissiveMap: tex,
         emissive: 0xffffff,
-        emissiveIntensity: opts.emissive ?? 0.72,
-        roughness: 0.5,
-        metalness: 0.08,
+        emissiveIntensity: opts.emissive ?? 0.9,
+        roughness: 0.45,
+        metalness: 0.12,
       }),
     );
     this.plane(w, h, mat, pos[0], pos[1], pos[2], 0, rotY);

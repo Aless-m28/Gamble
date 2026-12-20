@@ -16,6 +16,13 @@ import { buildCabaretDecor } from './cabaretDecor';
 import { buildBelvedereDecor } from './belvedereDecor';
 import { buildLagoonDecor } from './lagoonDecor';
 import { roomArt } from './artDirection';
+import {
+  addP32Chandelier,
+  addP32TablePendant,
+  dressP32Hall,
+  dressP32Lounge,
+  dressP32TableRoom,
+} from './p32Decor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -63,8 +70,8 @@ function artLights(kit: SceneKit, room: RoomDef, z?: number): void {
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
   const cz = z ?? (b.minZ + b.maxZ) / 2;
-  kit.spotLight(art.keyLight, 52, 26, cx, H - 0.7, cz, cx, cz + 1.2, { angle: 0.6, penumbra: 0.9 });
-  kit.pointLight(art.fillLight, 4.2, 18, cx, 3.4, cz + 4.2, { decay: 1.9 });
+  kit.spotLight(art.keyLight, 54, 28, cx, H - 0.7, cz, cx, cz + 1.2, { angle: 0.62, penumbra: 0.9 });
+  kit.pointLight(art.fillLight, 5.0, 19, cx, 3.4, cz + 4.2, { decay: 1.85 });
 }
 
 /** Lustre minimal : une tige, un anneau en laiton et une sphère chaude. */
@@ -91,12 +98,12 @@ function roomSign(kit: SceneKit, room: RoomDef, main: string, sub: string, z?: n
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
   const sz = z ?? b.minZ + 0.34;
-  kit.sign([main], sub, w, w * 0.3, [cx, 4.65, sz], 0, {
+  kit.sign([main], sub, w, w * 0.34, [cx, 4.62, sz], 0, {
     color: art.signColor,
     subColor: art.signSubColor,
-    emissive: 0.72,
-    frame: false,
-    background: '#07060a',
+    emissive: 0.95,
+    frame: true,
+    background: '#0b060c',
   });
 }
 
@@ -365,47 +372,18 @@ function addRoyalBank(kit: SceneKit): void {
 }
 
 function buildHallRoom(kit: SceneKit, room: RoomDef): void {
-  const mats = kit.mats;
   decorateWalls(kit, room, {});
-  const b = room.bounds;
-  const cx = (b.minX + b.maxX) / 2;
+  // Phase 32 — Hall « Palace » : tapis orné, médaillon, colonnes et lustres Blender,
+  // salons de velours, palmiers, statues, cadres Art déco, tentures et comptoir d'accueil.
+  dressP32Hall(kit, room);
 
-  // Un grand tapis de velours sombre, deux liserés d'or, rien d'autre.
-  const runnerMat = kit.track(mats.carpet.clone());
-  const runnerMap = mats.carpet.map?.clone() ?? null;
-  if (runnerMap) {
-    runnerMap.repeat.set(2.2, 8.5);
-    runnerMap.needsUpdate = true;
-    runnerMat.map = runnerMap;
-    runnerMat.color.set(0x5a2a30);
-    kit.track(runnerMap);
-  }
-  kit.box(4.6, 0.02, 16.6, runnerMat, cx, 0.03, 12.1, { cast: false });
-  for (const sx of [-1, 1]) kit.box(0.08, 0.028, 16.6, mats.gold, cx + sx * 2.34, 0.034, 12.1, { cast: false });
-
-  // Quatre colonnes de marbre noir simples, plus grandes et espacées (rythme régulier).
-  for (const z of [8.4, 14.2]) {
-    for (const sx of [-1, 1]) {
-      const x = sx * 5.6;
-      kit.cylinder(0.42, 0.46, H - 0.8, mats.blackMarble, x, (H - 0.8) / 2, z, { seg: 24 });
-      kit.cylinder(0.56, 0.6, 0.24, mats.gold, x, 0.12, z, { seg: 24 });
-      kit.cylinder(0.54, 0.48, 0.26, mats.gold, x, H - 0.66, z, { seg: 24 });
-      kit.obstacleAt(x, z, 0.52, 0.52);
-    }
-  }
-
-  // Un seul lustre monumental au centre du tapis.
-  addMinimalChandelier(kit, cx, 11.5, 1.5);
-
-  // Banquettes sobres le long des murs latéraux (une de chaque côté).
-  addMinimalSofa(kit, -12.6, 12, Math.PI / 2, mats.velvet, 3.2);
-  addMinimalSofa(kit, 12.6, 12, -Math.PI / 2, mats.velvet, 3.2);
-
-  // Enseigne unique, grande et lisible, au-dessus de l'entrée.
-  roomSign(kit, room, 'ROYALE CASINO', 'MONNAIE VIRTUELLE UNIQUEMENT', 3.32, 8.2);
+  // Enseigne marquise au-dessus de la nef, encadrée d'or et lisible depuis l'entrée.
+  roomSign(kit, room, 'ROYALE CASINO', 'MONNAIE VIRTUELLE UNIQUEMENT', 3.32, 8.0);
   addFortuneWheel(kit);
   addRoyalBank(kit);
   artLights(kit, room, 11.5);
+  // Troisième lumière (budget hall = 3) : bain chaud sur l'entrée et l'accueil.
+  kit.pointLight(0xffd9a6, 4.4, 17, 0, 3.8, 17.2, { decay: 1.85 });
 }
 
 // ============================================================ SALLE DES MACHINES À SOUS (Phase 23)
@@ -584,14 +562,26 @@ function buildSlotsRoom(kit: SceneKit, room: RoomDef): void {
   // Le croupier-technicien passe lentement entre les rangées.
   addSlotTechnician(kit, b);
 
+  // Phase 32 : lustres cristal, appliques et tableaux dorés le long des murs.
+  dressP32Lounge(kit, room, {
+    chandeliers: [
+      [cx, -20.6, 1.15],
+      [cx, -12.4, 1.15],
+    ],
+    sconceZs: [-23.2, -16.5, -9.8],
+    artZs: [-21.0, -12.0],
+    seed: 1,
+  });
+
   roomSign(kit, room, 'MACHINES À SOUS', '12 MACHINES · JACKPOT COMMUN', b.minZ + 0.32, 6.8);
 }
 
 // ============================================================ BLACKJACK
 function buildBlackjackRoom(kit: SceneKit, room: RoomDef): void {
   decorateWalls(kit, room, {});
+  dressP32TableRoom(kit, room, { tint: 0x9a8a8e, shade: 0x123826, seed: 11 });
   for (const table of tablesInRoom('blackjack')) {
-    addConePendant(kit, table.position[0], table.position[1], 0.52, 0x12241a);
+    addP32TablePendant(kit, table.position[0], table.position[1] + 0.5, 0x124a30, 0.52);
   }
   roomSign(kit, room, 'BLACKJACK', '21 OU PLUS PRÈS SANS DÉPASSER', undefined, 6.2);
   artLights(kit, room, -15.5);
@@ -600,10 +590,11 @@ function buildBlackjackRoom(kit: SceneKit, room: RoomDef): void {
 // ============================================================ POKER
 function buildPokerRoom(kit: SceneKit, room: RoomDef): void {
   decorateWalls(kit, room, {});
+  dressP32TableRoom(kit, room, { tint: 0x8a8aa6, shade: 0x14223e, seed: 21 });
   for (const table of tablesInRoom('poker')) {
-    addConePendant(kit, table.position[0], table.position[1], 0.5, 0x151b26);
+    addP32TablePendant(kit, table.position[0], table.position[1] + 0.4, 0x17335e, 0.5);
   }
-  roomSign(kit, room, 'POKER', 'TEXAS HOLD’EM · CARTES ET JETONS', undefined, 5.6);
+  roomSign(kit, room, 'POKER', 'TEXAS HOLD’EM · CARTES ET JETONS', undefined, 5.8);
   artLights(kit, room, -15.5);
 }
 
@@ -612,8 +603,12 @@ function buildRouletteRoom(kit: SceneKit, room: RoomDef): void {
   decorateWalls(kit, room, {});
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
-  // Une grande roue lumineuse en couronne au plafond : signature de la salle.
-  addMinimalChandelier(kit, cx, -19.5, 1.25);
+  dressP32TableRoom(kit, room, { tint: 0xb07a72, shade: 0x4a1218, seed: 31 });
+  // Lustre cristal et roue lumineuse : signature de la salle.
+  addP32Chandelier(kit, cx, -19.2, 1.25);
+  for (const table of tablesInRoom('roulette')) {
+    addP32TablePendant(kit, table.position[0], table.position[1] + 0.5, 0x5a1820, 0.46);
+  }
   roomSign(kit, room, 'ROULETTE', 'ROULETTE EUROPÉENNE · 37 NUMÉROS', undefined, 6.6);
   artLights(kit, room, -16.5);
 }
@@ -621,8 +616,9 @@ function buildRouletteRoom(kit: SceneKit, room: RoomDef): void {
 // ============================================================ CRAPS
 function buildCrapsRoom(kit: SceneKit, room: RoomDef): void {
   decorateWalls(kit, room, {});
+  dressP32TableRoom(kit, room, { tint: 0x7fa8ac, shade: 0x0e3440, seed: 41 });
   for (const table of tablesInRoom('craps')) {
-    addConePendant(kit, table.position[0], table.position[1], 0.56, 0x122326);
+    addP32TablePendant(kit, table.position[0], table.position[1] + 0.6, 0x104452, 0.56);
   }
   roomSign(kit, room, 'CRAPS', 'SALLE DES DÉS · 7 OU 11', undefined, 6.2);
   artLights(kit, room, -16.5);
@@ -655,6 +651,17 @@ function buildTournamentsRoom(kit: SceneKit, room: RoomDef): void {
   addMinimalSofa(kit, cx - 2.9, b.minZ + 14, 0, mats.velvet, 3.6);
   addMinimalSofa(kit, cx + 2.9, b.minZ + 14, 0, mats.velvet, 3.6);
   addConePendant(kit, cx, b.minZ + 6.5, 0.62, 0x201633);
+  // Phase 32 : tapis d'allée, lustres et cadres dorés dans la salle de tournoi.
+  dressP32Lounge(kit, room, {
+    chandeliers: [
+      [cx, b.minZ + 8.6, 1.2],
+      [cx, b.maxZ - 5.6, 1.05],
+    ],
+    rug: [cx, b.minZ + 11.4, 4.2, Math.min(12, b.maxZ - b.minZ - 8)],
+    sconceZs: [b.minZ + 5.2, b.maxZ - 5.2],
+    artZs: [b.minZ + 5.2, b.maxZ - 5.2],
+    seed: 2,
+  });
   artLights(kit, room, b.minZ + 9);
 }
 
@@ -686,6 +693,12 @@ function buildVipRoom(kit: SceneKit, room: RoomDef): void {
   kit.torus(0.38, 0.04, mats.goldBright, cx, 1.55, b.minZ + 1.5, { seg: 28 });
   kit.sphere(0.2, mats.goldBright, cx, 1.55, b.minZ + 1.6, { seg: 18 });
   kit.cylinder(0.6, 0.66, 0.14, mats.blackMarble, cx, 0.07, b.minZ + 1.5, { seg: 24 });
+  // Phase 32 : appliques et tableaux encadrés or sur les murs du salon.
+  dressP32Lounge(kit, room, {
+    sconceZs: [b.minZ + 6.2, b.maxZ - 6.2],
+    artZs: [b.minZ + 7.4, b.maxZ - 7.4],
+    seed: 0,
+  });
   roomSign(kit, room, 'SALON VIP', 'BACCARAT · ACCÈS PRIVÉ', undefined, 5.8);
   artLights(kit, room, -15.5);
 }
@@ -732,6 +745,16 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
   kit.cylinder(0.16, 0.2, 0.44, mats.darkMetal, cx - 9.2, 0.22, 12, { seg: 16 });
   kit.obstacleAt(cx - 9.2, 12, 0.65, 0.65);
 
+  // Phase 32 : deux lustres cristal aux extrémités du comptoir, appliques et cadres.
+  dressP32Lounge(kit, room, {
+    chandeliers: [
+      [cx, 6.0, 1.15],
+      [cx, b.maxZ - 5.0, 1.15],
+    ],
+    sconceZs: [6.2, b.maxZ - 5.2],
+    artZs: [7.4, b.maxZ - 6.4],
+    seed: 1,
+  });
   roomSign(kit, room, 'BAR LE ROYALE', 'COCKTAILS & BOISSONS VIRTUELLES', b.maxZ - 0.34, 6.2);
   artLights(kit, room, 12);
 }
@@ -751,6 +774,13 @@ function buildSocialRoom(kit: SceneKit, room: RoomDef): void {
   kit.cylinder(0.2, 0.24, 0.44, mats.gold, cx, 0.22, cz + 3.6, { seg: 16 });
   kit.obstacleAt(cx, cz + 3.6, 0.8, 0.8);
   addConePendant(kit, cx, cz + 3.6, 0.6, 0x3a2017);
+  // Phase 32 : lustre central, appliques et cadres autour du salon-fontaine.
+  dressP32Lounge(kit, room, {
+    chandeliers: [[cx, cz, 1.3]],
+    sconceZs: [cz - 3.4, cz + 3.4],
+    artZs: [cz - 3.0, cz + 3.0],
+    seed: 2,
+  });
   roomSign(kit, room, 'ESPACE SOCIAL', 'SALON · FONTAINE · RENCONTRES', b.maxZ - 0.34, 6.8);
   artLights(kit, room, cz);
 }

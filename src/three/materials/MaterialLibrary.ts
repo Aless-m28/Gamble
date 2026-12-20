@@ -6,6 +6,7 @@ import {
   createRoughnessNoise,
   createWoodTexture,
 } from './proceduralTextures';
+import { createReliefNormalMap } from './phase32Textures';
 
 /**
  * Bibliothèque de matériaux PBR partagés par les scènes et les modèles.
@@ -98,60 +99,77 @@ export class MaterialLibrary {
     roughnessFloor.repeat.set(1, 1);
     roughnessFloor.needsUpdate = true;
 
+    // Phase 32 : cartes de relief tuilables pour que la lumière accroche la matière.
+    const marbleNormal = createReliefNormalMap({ seed: 31, strength: 0.35, grain: 0.35 });
+    const fabricNormal = createReliefNormalMap({ seed: 47, strength: 1.5, weave: 0.9, grain: 0.45 });
+    const leatherNormal = createReliefNormalMap({ seed: 53, strength: 1.1, weave: 0.1, grain: 1.2 });
+    const carpetNormal = createReliefNormalMap({ seed: 61, strength: 1.0, weave: 1.0, grain: 0.6 });
+    const woodNormal = createReliefNormalMap({ seed: 67, strength: 0.9, weave: 0.2, grain: 0.5 });
+
     const carpetMap = createCarpetTexture();
     carpetMap.repeat.set(3, 3);
+    carpetNormal.repeat.set(3, 3);
+    const carpetNormalTex = carpetNormal.clone();
+    carpetNormalTex.repeat.set(3, 3);
+    carpetNormalTex.needsUpdate = true;
 
     const woodMap = createWoodTexture();
     woodMap.repeat.set(1, 1);
 
     this.floor = new THREE.MeshPhysicalMaterial({
       map: floorMap,
+      normalMap: marbleNormal,
+      normalScale: new THREE.Vector2(0.35, 0.35),
       roughnessMap: roughnessFloor,
       roughness: 0.9,
-      metalness: 0.05,
+      metalness: 0.08,
       clearcoat: 1,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 1.25,
+      clearcoatRoughness: 0.045,
+      envMapIntensity: 1.55,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.96,
     });
 
     this.blackMarble = new THREE.MeshPhysicalMaterial({
       map: marbleBlack,
-      color: 0x9a9aa6,
+      normalMap: marbleNormal,
+      normalScale: new THREE.Vector2(0.3, 0.3),
+      color: 0xa6a4b4,
       roughnessMap: roughness,
-      roughness: 0.85,
-      metalness: 0.05,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 0.55,
+      roughness: 0.72,
+      metalness: 0.08,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.95,
     });
 
     this.whiteMarble = new THREE.MeshPhysicalMaterial({
       map: marbleWhite,
-      color: 0xe6e2da,
+      normalMap: marbleNormal,
+      normalScale: new THREE.Vector2(0.3, 0.3),
+      color: 0xf0ebe1,
       roughnessMap: roughness,
-      roughness: 0.8,
-      metalness: 0.02,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 0.7,
+      roughness: 0.68,
+      metalness: 0.03,
+      clearcoat: 0.8,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.0,
     });
 
     this.gold = new THREE.MeshStandardMaterial({
-      color: 0xd4a53a,
+      color: 0xc9982f,
       metalness: 1,
-      roughness: 0.24,
-      envMapIntensity: 1.5,
+      roughness: 0.27,
+      envMapIntensity: 1.45,
     });
 
     this.goldBright = new THREE.MeshStandardMaterial({
-      color: 0xf2c85c,
+      color: 0xf0c65a,
       metalness: 1,
-      roughness: 0.16,
+      roughness: 0.2,
       envMapIntensity: 1.4,
-      emissive: 0x3a2708,
-      emissiveIntensity: 0.1,
+      emissive: 0x2a1a04,
+      emissiveIntensity: 0.06,
     });
 
     this.darkMetal = new THREE.MeshStandardMaterial({
@@ -179,26 +197,32 @@ export class MaterialLibrary {
 
     this.wood = new THREE.MeshStandardMaterial({
       map: woodMap,
-      metalness: 0.05,
-      roughness: 0.55,
-      envMapIntensity: 0.8,
+      normalMap: woodNormal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      metalness: 0.06,
+      roughness: 0.46,
+      envMapIntensity: 1.0,
     });
 
     this.velvet = new THREE.MeshPhysicalMaterial({
-      color: 0x7d0f24,
-      roughness: 0.92,
+      color: 0x8a1128,
+      normalMap: fabricNormal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.88,
       metalness: 0,
       sheen: 1,
-      sheenColor: new THREE.Color(0xff5a72),
-      sheenRoughness: 0.5,
-      envMapIntensity: 0.6,
+      sheenColor: new THREE.Color(0xff6a80),
+      sheenRoughness: 0.42,
+      envMapIntensity: 0.85,
     });
 
     this.carpet = new THREE.MeshStandardMaterial({
       map: carpetMap,
-      roughness: 0.95,
-      metalness: 0,
-      envMapIntensity: 0.35,
+      normalMap: carpetNormalTex,
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughness: 0.93,
+      metalness: 0.04,
+      envMapIntensity: 0.5,
     });
 
     this.glass = new THREE.MeshPhysicalMaterial({
@@ -251,20 +275,25 @@ export class MaterialLibrary {
     });
 
     this.leather = new THREE.MeshPhysicalMaterial({
-      color: 0x17141a,
-      roughness: 0.5,
-      metalness: 0.05,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.35,
+      color: 0x1d151c,
+      normalMap: leatherNormal,
+      normalScale: new THREE.Vector2(0.5, 0.5),
+      roughness: 0.42,
+      metalness: 0.06,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.3,
       sheen: 0.5,
-      sheenColor: new THREE.Color(0x5b4a55),
-      envMapIntensity: 0.9,
+      sheenColor: new THREE.Color(0x6b4a55),
+      envMapIntensity: 1.0,
     });
 
     this.emeraldFelt = new THREE.MeshStandardMaterial({
-      color: 0x0d5c3c,
-      roughness: 0.95,
-      metalness: 0,
+      color: 0x0d6a45,
+      normalMap: fabricNormal,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.92,
+      metalness: 0.02,
+      envMapIntensity: 0.35,
     });
 
     this.disposables.push(
@@ -273,6 +302,12 @@ export class MaterialLibrary {
       roughness,
       floorMap,
       roughnessFloor,
+      marbleNormal,
+      fabricNormal,
+      leatherNormal,
+      carpetNormal,
+      woodNormal,
+      carpetNormalTex,
       carpetMap,
       woodMap,
       this.floor,

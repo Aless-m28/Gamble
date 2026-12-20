@@ -61,12 +61,14 @@ export function createSofa(mats: MaterialLibrary): FurniturePiece {
   const disposables: Array<{ dispose(): void }> = [];
   const glbSofa = instantiateModel('sofa');
   if (glbSofa) {
+    // Le GLB est centré sur son origine : on le pose sur le sol (assise à 0,37 m).
+    glbSofa.position.y = 0.37;
     group.add(glbSofa);
     return { group, disposables };
   }
-  const seatGeo = new RoundedBoxGeometry(2.4, 0.42, 0.95, 4, 0.1);
-  const backGeo = new RoundedBoxGeometry(2.4, 0.75, 0.3, 4, 0.1);
-  const armGeo = new RoundedBoxGeometry(0.28, 0.68, 0.95, 4, 0.09);
+  const seatGeo = new RoundedBoxGeometry(2.4, 0.42, 0.95, 2, 0.1);
+  const backGeo = new RoundedBoxGeometry(2.4, 0.75, 0.3, 2, 0.1);
+  const armGeo = new RoundedBoxGeometry(0.28, 0.68, 0.95, 2, 0.09);
   const legGeo = new THREE.CylinderGeometry(0.035, 0.025, 0.2, 12);
   disposables.push(seatGeo, backGeo, armGeo, legGeo);
 
@@ -94,7 +96,7 @@ export function createSofa(mats: MaterialLibrary): FurniturePiece {
   }
 
   // Coussin décoratif doré
-  const pillowGeo = new RoundedBoxGeometry(0.5, 0.4, 0.16, 3, 0.07);
+  const pillowGeo = new RoundedBoxGeometry(0.5, 0.4, 0.16, 1, 0.07);
   disposables.push(pillowGeo);
   const pillow = new THREE.Mesh(pillowGeo, mats.gold);
   pillow.position.set(-0.6, 0.72, -0.12);
@@ -154,11 +156,13 @@ export function createReceptionDesk(mats: MaterialLibrary): FurniturePiece {
 
   const glbDesk = instantiateModel('reception_desk');
   if (glbDesk) {
+    // GLB centré : plateau à 1,05 m au-dessus du sol.
+    glbDesk.position.y = 0.52;
     group.add(glbDesk);
     return { group, disposables };
   }
-  const bodyGeo = new RoundedBoxGeometry(5.2, 1.05, 1.1, 4, 0.05);
-  const topGeo = new RoundedBoxGeometry(5.6, 0.1, 1.4, 3, 0.04);
+  const bodyGeo = new RoundedBoxGeometry(5.2, 1.05, 1.1, 2, 0.05);
+  const topGeo = new RoundedBoxGeometry(5.6, 0.1, 1.4, 1, 0.04);
   const panelGeo = new THREE.BoxGeometry(1.0, 0.62, 0.04);
   const lampBaseGeo = new THREE.CylinderGeometry(0.09, 0.13, 0.08, 20);
   const lampStemGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.5, 12);

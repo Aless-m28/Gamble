@@ -124,7 +124,7 @@ class HallAssemblerImpl implements HallAssembler {
       const group = new THREE.Group();
       group.name = `Room_${room.id}`;
       this.root.add(group);
-      const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' || room.id === 'cabaret' ? 3 : 2 });
+      const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' || room.id === 'cabaret' || room.id === 'hall' ? 3 : 2 });
       buildRoom(kit, room);
       for (const fn of kit.animations) this.roomAnimations.push({ roomId: room.id, fn });
       // Fusions : mobilier/décor statiques par matériau, puis parties statiques de chaque machine.
@@ -372,6 +372,16 @@ class HallAssemblerImpl implements HallAssembler {
       // Phase 29 — mode faible : masque les PNJ et les guirlandes pour rester sous 60 draw calls.
       const low = !next.floorReflection && next.reflectionInterval >= 8;
       lowQuality = low;
+      // Phase 32 : en qualité faible, masque les détails marqués (cadres, palmiers, statues,
+      // lustres secondaires) pour rester sous 60 draw calls dans le hall.
+      for (const r of roomGroups) {
+        r.group.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const mat = mesh.material as THREE.Material | undefined;
+          if (mat && !Array.isArray(mat) && mat.userData && mat.userData.p32LowHide) mesh.visible = !low;
+        });
+      }
       for (const g of npcStaticGroups) g.visible = !low;
       if (low) npcs.setCrowd(0);
       if (low) garland.visible = false;

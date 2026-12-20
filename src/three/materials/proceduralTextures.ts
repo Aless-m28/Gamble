@@ -108,62 +108,115 @@ export function createMarbleTexture(options: {
   return toTexture(c);
 }
 
-/** Tapis de casino : rouge profond avec motif doré symétrique. */
+/**
+ * Tapis de casino « Palace » : bordeaux profond, treillis de losanges, rosaces
+ * dorées et volutes, raccord parfait sur les quatre bords (motif 2 × 2).
+ */
 export function createCarpetTexture(): THREE.CanvasTexture {
   const size = 512;
   const { c, ctx } = canvas(size);
   const rnd = mulberry32(77);
   const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, '#4a0714');
-  grad.addColorStop(0.5, '#6b0a1c');
-  grad.addColorStop(1, '#3d0510');
+  grad.addColorStop(0, '#3a0611');
+  grad.addColorStop(0.35, '#671020');
+  grad.addColorStop(0.65, '#4a0915');
+  grad.addColorStop(1, '#2e040c');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Motif répété 2x2 (raccord parfait sur les bords).
-  const cell = size / 2;
-  for (let cy = 0; cy < 2; cy++) {
-    for (let cx = 0; cx < 2; cx++) {
-      const ox = cx * cell;
-      const oy = cy * cell;
+  const gold = 'rgba(224, 182, 92, ';
+  const cell = size / 4;
+  // Treillis continu de losanges dorés (raccord aux bords par périodes de cell).
+  ctx.lineWidth = 2.2;
+  for (let i = -4; i <= 8; i++) {
+    ctx.strokeStyle = gold + '0.24)';
+    ctx.beginPath();
+    ctx.moveTo(i * cell, 0);
+    ctx.lineTo(i * cell + size, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(i * cell, 0);
+    ctx.lineTo(i * cell - size, size);
+    ctx.stroke();
+  }
+  for (let gy = -1; gy <= 4; gy++) {
+    for (let gx = -1; gx <= 4; gx++) {
+      const ox = gx * cell + cell / 2;
+      const oy = gy * cell + cell / 2;
+      const major = (gx + gy) % 2 === 0;
+      // Volutes feuillagées autour du fleuron.
       ctx.save();
-      ctx.translate(ox + cell / 2, oy + cell / 2);
-      ctx.rotate(Math.PI / 4);
-      ctx.strokeStyle = 'rgba(212,175,55,0.85)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(-cell * 0.26, -cell * 0.26, cell * 0.52, cell * 0.52);
-      ctx.strokeStyle = 'rgba(212,175,55,0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(-cell * 0.34, -cell * 0.34, cell * 0.68, cell * 0.68);
-      ctx.restore();
-
-      ctx.beginPath();
-      ctx.arc(ox + cell / 2, oy + cell / 2, 16, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(212,175,55,0.8)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ox + cell / 2, oy + cell / 2, 7, 0, Math.PI * 2);
-      ctx.fillStyle = '#6b0a1c';
-      ctx.fill();
-
-      // Fleurons aux coins.
-      for (const [fx, fy] of [
-        [ox, oy],
-        [ox + cell, oy],
-        [ox, oy + cell],
-        [ox + cell, oy + cell],
-      ] as const) {
+      ctx.translate(ox, oy);
+      for (let p = 0; p < 8; p++) {
+        const a = (p / 8) * Math.PI * 2 + Math.PI / 8;
+        ctx.save();
+        ctx.rotate(a);
         ctx.beginPath();
-        ctx.arc(fx, fy, 10, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(212,175,55,0.7)';
+        ctx.moveTo(cell * 0.12, 0);
+        ctx.quadraticCurveTo(cell * 0.28, -cell * 0.12, cell * 0.42, 0);
+        ctx.quadraticCurveTo(cell * 0.28, cell * 0.12, cell * 0.12, 0);
+        ctx.fillStyle = major ? gold + '0.5)' : gold + '0.22)';
+        ctx.fill();
+        ctx.strokeStyle = gold + '0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Losange intérieur et rosace à huit pétales.
+      ctx.rotate(Math.PI / 4);
+      ctx.strokeStyle = gold + (major ? '0.8)' : '0.38)');
+      ctx.lineWidth = major ? 3 : 1.8;
+      const s = major ? cell * 0.3 : cell * 0.2;
+      ctx.strokeRect(-s, -s, s * 2, s * 2);
+      ctx.rotate(-Math.PI / 4);
+      const petals = major ? 8 : 4;
+      for (let p = 0; p < petals; p++) {
+        const a = (p / petals) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * cell * 0.1, Math.sin(a) * cell * 0.1, major ? cell * 0.065 : cell * 0.04, 0, Math.PI * 2);
+        ctx.fillStyle = p % 2 === 0 ? 'rgba(232, 192, 104, 0.78)' : 'rgba(142, 28, 46, 0.95)';
         ctx.fill();
       }
+      ctx.beginPath();
+      ctx.arc(0, 0, major ? cell * 0.09 : cell * 0.055, 0, Math.PI * 2);
+      ctx.fillStyle = major ? '#e8c46a' : 'rgba(232, 196, 106, 0.6)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, major ? cell * 0.035 : cell * 0.022, 0, Math.PI * 2);
+      ctx.fillStyle = '#4a0915';
+      ctx.fill();
+      ctx.restore();
     }
   }
-  // Grain textile.
-  for (let i = 0; i < 9000; i++) {
-    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.05)';
+  // Étoiles aux nœuds du treillis (raccord parfait).
+  for (let gy = 0; gy <= 4; gy++) {
+    for (let gx = 0; gx <= 4; gx++) {
+      const fx = gx * cell;
+      const fy = gy * cell;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 6, 0, Math.PI * 2);
+      ctx.fillStyle = gold + '0.75)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(fx, fy, 2.4, 0, Math.PI * 2);
+      ctx.fillStyle = '#3a0611';
+      ctx.fill();
+    }
+  }
+  // Grain textile et reflets de velours.
+  for (let i = 0; i < 12000; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(255,236,214,0.028)' : 'rgba(0,0,0,0.055)';
     ctx.fillRect(rnd() * size, rnd() * size, 1.5, 1.5);
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = rnd() * size;
+    const y = rnd() * size;
+    const r = 40 + rnd() * 90;
+    const sheen = ctx.createRadialGradient(x, y, 0, x, y, r);
+    sheen.addColorStop(0, 'rgba(255, 120, 110, 0.08)');
+    sheen.addColorStop(1, 'rgba(255, 120, 110, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
   return toTexture(c);
 }
@@ -202,46 +255,103 @@ export function createSignTexture(options: {
   const height = options.height ?? 384;
   const { c, ctx } = canvas(width, height);
   const bg = options.background ?? '#08060a';
-  ctx.fillStyle = bg;
+  const accent = options.color ?? '#f5d47a';
+  // Fond profond avec halo chaud derrière le titre (plus de noir plat).
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+  bgGrad.addColorStop(0, '#1a0d16');
+  bgGrad.addColorStop(0.45, bg);
+  bgGrad.addColorStop(1, '#050408');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+  const halo = ctx.createRadialGradient(width / 2, height * 0.42, 4, width / 2, height * 0.42, width * 0.55);
+  halo.addColorStop(0, 'rgba(255, 190, 92, 0.22)');
+  halo.addColorStop(0.5, 'rgba(255, 150, 70, 0.06)');
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
   ctx.fillRect(0, 0, width, height);
 
-  if (options.border) {
-    // Filet discret et épais (pas de ligne d'un pixel qui scintille).
-    ctx.strokeStyle = 'rgba(212,175,55,0.55)';
-    ctx.lineWidth = Math.max(6, height * 0.025);
-    ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, width - ctx.lineWidth * 2, height - ctx.lineWidth * 2);
+  // Double filet doré et losanges d'angle : une vraie marquise de casino.
+  const lineOuter = Math.max(3, height * 0.012);
+  ctx.strokeStyle = 'rgba(212,175,55,0.7)';
+  ctx.lineWidth = lineOuter;
+  ctx.strokeRect(lineOuter, lineOuter, width - lineOuter * 2, height - lineOuter * 2);
+  ctx.strokeStyle = 'rgba(247,220,138,0.28)';
+  ctx.lineWidth = Math.max(1.5, lineOuter * 0.4);
+  ctx.strokeRect(lineOuter * 3, lineOuter * 3, width - lineOuter * 6, height - lineOuter * 6);
+  const corner = lineOuter * 3.4;
+  for (const [cx, cy] of [
+    [corner, corner],
+    [width - corner, corner],
+    [corner, height - corner],
+    [width - corner, height - corner],
+  ] as const) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-lineOuter * 1.3, -lineOuter * 1.3, lineOuter * 2.6, lineOuter * 2.6);
+    ctx.restore();
   }
 
   const mainLines = options.lines;
-  let fontSize = Math.floor((height * (options.sub ? 0.42 : 0.52)) / Math.max(1, mainLines.length * 0.82));
+  let fontSize = Math.floor((height * (options.sub ? 0.4 : 0.48)) / Math.max(1, mainLines.length * 0.82));
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const family = options.font ?? "Georgia, 'Times New Roman', serif";
+  // Cinzel (si la police est chargée) pour les enseignes, sinon Georgia.
+  const family = options.font ?? "'Cinzel', Georgia, 'Times New Roman', serif";
+  const cinzel = "'Cinzel', Georgia, 'Times New Roman', serif";
   let fitted = fontSize;
   ctx.font = `700 ${fitted}px ${family}`;
   const widest = Math.max(...mainLines.map((line) => ctx.measureText(line).width));
-  const maxWidth = width * (options.border ? 0.86 : 0.92);
+  const maxWidth = width * 0.84;
   if (widest > maxWidth) {
     fitted = Math.floor((fitted * maxWidth) / widest);
     ctx.font = `700 ${fitted}px ${family}`;
   }
   fontSize = fitted;
-  ctx.shadowColor = options.color ?? '#f5d47a';
-  ctx.shadowBlur = fontSize * 0.12;
-  ctx.fillStyle = options.color ?? '#f5d47a';
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = fontSize * 0.22;
+  ctx.fillStyle = accent;
   const totalMain = mainLines.length * fontSize * 0.92;
-  const startY = options.sub ? height * 0.44 - totalMain / 2 + fontSize * 0.46 : height / 2 - totalMain / 2 + fontSize * 0.46;
+  const startY = options.sub ? height * 0.42 - totalMain / 2 + fontSize * 0.46 : height * 0.5 - totalMain / 2 + fontSize * 0.46;
+  // Liseré sombre sous le texte pour le relief, puis texte lumineux.
+  mainLines.forEach((line, i) => {
+    ctx.fillStyle = 'rgba(20, 8, 4, 0.8)';
+    ctx.shadowBlur = 0;
+    ctx.fillText(line, width / 2, startY + i * fontSize * 0.92 + Math.max(1.5, fontSize * 0.035));
+  });
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = fontSize * 0.18;
+  ctx.fillStyle = accent;
   mainLines.forEach((line, i) => {
     ctx.fillText(line, width / 2, startY + i * fontSize * 0.92);
   });
 
   if (options.sub) {
-    const subSize = Math.floor(height * 0.135);
-    ctx.shadowBlur = subSize * 0.1;
+    const subSize = Math.floor(height * 0.12);
+    const subY = height * 0.8;
+    // Filets et losange de part et d'autre du sous-titre.
+    const subW = Math.min(width * 0.34, width / 2 - 24);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(247, 220, 138, 0.45)';
+    ctx.lineWidth = Math.max(1.5, height * 0.008);
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(width / 2 + sx * width * 0.24, subY);
+      ctx.lineTo(width / 2 + sx * subW, subY);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(width / 2 + sx * width * 0.22, subY);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = accent;
+      ctx.fillRect(-subSize * 0.14, -subSize * 0.14, subSize * 0.28, subSize * 0.28);
+      ctx.restore();
+    }
+    ctx.shadowBlur = subSize * 0.12;
     ctx.shadowColor = options.subColor ?? '#e8c66a';
     ctx.fillStyle = options.subColor ?? '#e8c66a';
-    ctx.font = `600 ${subSize}px ${family}`;
-    ctx.fillText(options.sub, width / 2, height * 0.82);
+    ctx.font = `600 ${subSize}px ${cinzel}`;
+    ctx.fillText(options.sub, width / 2, subY);
   }
   ctx.shadowBlur = 0;
   const tex = toTexture(c);

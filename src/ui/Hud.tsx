@@ -7,6 +7,7 @@ import { useGameStore } from '../game/store';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import RankBadge from './phase26/RankBadge';
+import RoyalCrest from './RoyalCrest';
 import HelpButton from './help/HelpButton';
 import { roomHelpId } from './help/helpContent';
 
@@ -41,7 +42,7 @@ export default function Hud() {
         <div className="hud__topleft">
           <div className="brand brand--small">
             <span className="brand__mark" aria-hidden="true">
-              ♛
+              <RoyalCrest className="brand__crest" />
             </span>
             <span className="brand__name">{GAME_INFO.title}</span>
           </div>

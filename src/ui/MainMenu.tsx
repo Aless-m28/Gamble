@@ -7,6 +7,7 @@ import { useGameStore } from '../game/store';
 import { isCoarsePointer } from '../game/input/InputManager';
 import AudioPanel from './AudioPanel';
 import RankBadge from './phase26/RankBadge';
+import RoyalCrest from './RoyalCrest';
 import { useMeta } from '../games/meta/metaStore';
 
 // Phase 27 — hubs secondaires chargés à la demande (bundle initial plus léger).
@@ -79,14 +80,17 @@ export default function MainMenu({ ready }: MainMenuProps) {
   };
 
   return (
-    <div className="menu">
+    <div className="menu p32-menu">
       <div className="menu__vignette" />
       <header className="menu__top">
-        <div className="brand">
+        <div className="brand brand--p32">
           <span className="brand__mark" aria-hidden="true">
-            ♛
+            <RoyalCrest className="brand__crest" />
           </span>
-          <span className="brand__name">{GAME_INFO.title}</span>
+          <span className="brand__text">
+            <span className="brand__name">{GAME_INFO.title}</span>
+            <span className="brand__sub">{tr('menu.eyebrow')}</span>
+          </span>
         </div>
         <div className="menu__top-right">
           <RankBadge />
@@ -105,50 +109,77 @@ export default function MainMenu({ ready }: MainMenuProps) {
         </div>
       </div>
 
-      <main className="menu__center">
-        <p className="menu__eyebrow">{tr('menu.eyebrow')}</p>
-        <h1 className="menu__title">
-          <span>Royale</span>
-          <span className="menu__title-gold">Casino</span>
-        </h1>
-        <div className="menu__rule" aria-hidden="true">
-          <span />
-          <i>♦</i>
-          <span />
-        </div>
-        <p className="menu__tagline">{msg(lang, GAME_INFO.tagline)}</p>
+      <main className="menu__center p32-menu__center">
+        <section className="p32-hero">
+          <div className="p32-hero__crest-wrap" aria-hidden="true">
+            <RoyalCrest className="p32-hero__crest" />
+          </div>
+          <p className="menu__eyebrow">{tr('menu.eyebrow')}</p>
+          <h1 className="menu__title p32-title">
+            <span>Royale</span>
+            <span className="menu__title-gold">Casino</span>
+          </h1>
+          <div className="menu__rule" aria-hidden="true">
+            <span />
+            <i>◆</i>
+            <span />
+          </div>
+          <p className="menu__tagline">{msg(lang, GAME_INFO.tagline)}</p>
 
-        {demoActive && (
-          <p className="polish-hint" role="status">
-            🧪 {tr('menu.demoBanner')} : <strong>{demoBalance.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC</strong> · {tr('menu.demoBannerHint')}
-          </p>
-        )}
+          {demoActive && (
+            <p className="polish-hint p32-demo-hint" role="status">
+              🧪 {tr('menu.demoBanner')} : <strong>{demoBalance.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC</strong> · {tr('menu.demoBannerHint')}
+            </p>
+          )}
 
-        <div className="menu__actions">
-          <button type="button" className="btn btn--gold btn--large" onClick={play} disabled={!ready}>
-            {ready ? tr('menu.play') : tr('menu.loading')}
-          </button>
-          <button
-            type="button"
-            className="btn btn--gold p31-menu-bank-btn"
-            onClick={() => useGameStore.getState().openBank()}
-            disabled={!ready}
-            data-testid="menu-bank"
-          >
-            🏦 {L(lang, 'Banque', 'Bank')}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            onClick={() => useGameStore.getState().openPanel('map')}
-            disabled={!ready}
-          >
-            {tr('menu.map')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => setShowChallenges(true)}>
-            {tr('menu.challenges')}
-          </button>
-          <div className="menu__hub" role="group" aria-label={L(lang, 'Progression', 'Progress')}>
+          <div className="p32-hero__actions">
+            <button type="button" className="btn btn--gold btn--large p32-play" onClick={play} disabled={!ready}>
+              <span className="p32-play__ico" aria-hidden="true">♠</span>
+              {ready ? tr('menu.play') : tr('menu.loading')}
+            </button>
+            <div className="p32-hero__row">
+              <button
+                type="button"
+                className="btn btn--gold p31-menu-bank-btn"
+                onClick={() => useGameStore.getState().openBank()}
+                disabled={!ready}
+                data-testid="menu-bank"
+              >
+                🏦 {L(lang, 'Banque', 'Bank')}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => useGameStore.getState().openPanel('map')}
+                disabled={!ready}
+              >
+                🗺️ {tr('menu.map')}
+              </button>
+              <button type="button" className="btn btn--ghost" onClick={() => setShowChallenges(true)}>
+                🎯 {tr('menu.challenges')}
+              </button>
+            </div>
+          </div>
+
+          {!ready && (
+            <div className="menu__loading" role="status" aria-live="polite">
+              <div className="menu__loading-bar">
+                <span style={{ width: `${Math.round(progress * 100)}%` }} />
+              </div>
+              <p>
+                {msg(lang, label)} · {Math.round(progress * 100)} %
+              </p>
+            </div>
+          )}
+        </section>
+
+        <aside className="p32-panel" aria-label={L(lang, 'Le salon et progression', 'Salon and progress')}>
+          <header className="p32-panel__head">
+            <span className="p32-panel__kicker">{L(lang, 'Le Salon', 'The Salon')}</span>
+            <span className="p32-panel__title">{L(lang, 'Progression & services', 'Progress & services')}</span>
+            <span className="p32-panel__ornament" aria-hidden="true" />
+          </header>
+          <div className="p32-panel__grid menu__actions">
             {([
               ['profile', tr('menu.profile')],
               ['wallet', tr('menu.wallet')],
@@ -157,72 +188,65 @@ export default function MainMenu({ ready }: MainMenuProps) {
               ['achievements', tr('menu.achievements')],
               ['shop', tr('menu.shop')],
             ] as const).map(([id, label]) => (
-              <button key={id} type="button" className="btn btn--ghost menu__hub-btn" onClick={() => useGameStore.getState().openPanel(id)}>
+              <button key={id} type="button" className="btn btn--ghost menu__hub-btn p32-chip" onClick={() => useGameStore.getState().openPanel(id)}>
                 {label}
               </button>
             ))}
+            <button type="button" className="btn btn--gold menu__career-btn p32-chip" onClick={() => useGameStore.getState().openPanel('career')}>
+              {L(lang, '🎬 Carrière', '🎬 Career')}
+            </button>
+            <button type="button" className="btn btn--gold p21-menu-league-btn p32-chip" onClick={() => useGameStore.getState().openPanel('league')}>
+              {L(lang, '🏆 Ligue hebdo', '🏆 Weekly League')}
+            </button>
+            <button type="button" className="btn btn--gold p26-menu-grand-btn p32-chip" onClick={() => setShowGrand(true)}>
+              {L(lang, '🏟️ Grand Tournoi', '🏟️ Grand Tournament')}
+            </button>
+            <button type="button" className="btn btn--gold p26-menu-decor-btn p32-chip" onClick={() => setShowDecor(true)}>
+              {L(lang, '🛋️ Décorations', '🛋️ Decorations')}
+            </button>
+            <button type="button" className="btn btn--gold menu__bonus-btn p32-chip" onClick={() => setShowBonus(true)}>
+              {tr('menu.bonus')}
+            </button>
+            <button type="button" className="btn btn--ghost menu__meta-btn p32-chip" onClick={() => setShowMeta(true)}>
+              {tr('menu.meta')} {Math.floor(passTier / 150) > 0 ? `· ${tr('menu.tier')} ${Math.floor(passTier / 150)}` : ''}
+            </button>
+            <button type="button" className="btn btn--ghost menu__social-btn p32-chip" onClick={() => setShowSocial(true)}>
+              {tr('menu.social')}
+            </button>
+            <button type="button" className="btn btn--gold p32-chip" onClick={() => setShowPhase19(true)}>
+              {L(lang, '✨ Casino vivant', '✨ Living casino')}
+            </button>
+            <button type="button" className="btn btn--ghost p32-chip" onClick={() => setShowP12(true)}>
+              {tr('menu.p12')}
+            </button>
+            <button type="button" className="btn btn--ghost p32-chip" onClick={() => setShowP12(true)}>
+              {tr('menu.p12season')}
+            </button>
+            <button type="button" className="btn btn--ghost p32-chip" onClick={() => setPolishTab('tutorial')}>
+              {tr('menu.tutorialBtn')}
+            </button>
+            <button type="button" className="btn btn--ghost p32-chip" onClick={() => setPolishTab('install')}>
+              {tr('menu.install')}
+            </button>
+            <button type="button" className="btn btn--ghost p32-chip" onClick={() => setPolishTab('install')}>
+              {tr('menu.settings')}
+            </button>
+            <button type="button" className="btn btn--ghost p32-chip" onClick={() => setShowAudio(true)}>
+              {tr('menu.sound')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost p32-chip"
+              onClick={() => useGameStore.getState().openPanel('credits')}
+            >
+              {tr('menu.credits')}
+            </button>
           </div>
-          <button type="button" className="btn btn--gold menu__career-btn" onClick={() => useGameStore.getState().openPanel('career')}>
-            {L(lang, '🎬 Carrière · Devenir une légende', '🎬 Career · Become a legend')}
-          </button>
-          <button type="button" className="btn btn--gold p21-menu-league-btn" onClick={() => useGameStore.getState().openPanel('league')}>
-            {L(lang, '🏆 Ligue hebdomadaire', '🏆 Weekly League')}
-          </button>
-          <button type="button" className="btn btn--gold p26-menu-grand-btn" onClick={() => setShowGrand(true)}>
-            {L(lang, '🏟️ Grand Tournoi du jour', '🏟️ Daily Grand Tournament')}
-          </button>
-          <button type="button" className="btn btn--gold p26-menu-decor-btn" onClick={() => setShowDecor(true)}>
-            {L(lang, '🛋️ Décorations', '🛋️ Decorations')}
-          </button>
-          <button type="button" className="btn btn--gold menu__bonus-btn" onClick={() => setShowBonus(true)}>
-            {tr('menu.bonus')}
-          </button>
-          <button type="button" className="btn btn--ghost menu__meta-btn" onClick={() => setShowMeta(true)}>
-            {tr('menu.meta')} {Math.floor(passTier / 150) > 0 ? `· ${tr('menu.tier')} ${Math.floor(passTier / 150)}` : ''}
-          </button>
-          <button type="button" className="btn btn--ghost menu__social-btn" onClick={() => setShowSocial(true)}>
-            {tr('menu.social')}
-          </button>
-          <button type="button" className="btn btn--gold" onClick={() => setShowPhase19(true)}>
-            {L(lang, '✨ Casino vivant · Phase 19', '✨ Living casino · Phase 19')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => setShowP12(true)}>
-            {tr('menu.p12')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => setShowP12(true)}>
-            {tr('menu.p12season')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => setPolishTab('tutorial')}>
-            {tr('menu.tutorialBtn')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => setPolishTab('install')}>
-            {tr('menu.install')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => setPolishTab('install')}>
-            {tr('menu.settings')}
-          </button>
-          <button type="button" className="btn btn--ghost" onClick={() => setShowAudio(true)}>
-            {tr('menu.sound')}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost"
-            onClick={() => useGameStore.getState().openPanel('credits')}
-          >
-            {tr('menu.credits')}
-          </button>
-        </div>
-
-        {!ready && (
-          <div className="menu__loading" role="status" aria-live="polite">
-            <div className="menu__loading-bar">
-              <span style={{ width: `${Math.round(progress * 100)}%` }} />
-            </div>
-            <p>
-              {msg(lang, label)} · {Math.round(progress * 100)} %
-            </p>
-          </div>
-        )}
+          <footer className="p32-panel__foot">
+            <span className="p32-panel__dot" aria-hidden="true" />
+            {L(lang, 'Monnaie 100 % virtuelle · aucun achat', '100% virtual currency · no purchase')}
+          </footer>
+        </aside>
       </main>
 
       <Suspense fallback={null}>
