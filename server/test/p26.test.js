@@ -56,10 +56,10 @@ test('Phase 26 — carrière 41 à 50, défis du tournoi et 15e salle présents 
     assert.ok(tables.includes(`id: '${id}'`), `table ${id}`);
   }
   const rank = fs.readFileSync(path.resolve(process.cwd(), '../src/games/phase26/rank.ts'), 'utf8');
-  assert.ok(rank.includes('RANK_COUNT = 30'));
+  assert.ok(rank.includes('RANK_COUNT = 33'));
   assert.ok(rank.includes('BELVEDERE_RANK_REQUIRED = 3'));
   const decor = fs.readFileSync(path.resolve(process.cwd(), '../src/games/phase26/decorations.ts'), 'utf8');
-  assert.equal((decor.match(/id: 'decor-/g) ?? []).length, 12, '12 décorations');
+  assert.equal((decor.match(/id: 'decor-/g) ?? []).length, 16, '16 décorations');
 });
 
 test('Phase 26 — miroir serveur : anciens profils sans champs Phase 26 migrés sans perte', () => {
