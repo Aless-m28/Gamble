@@ -291,6 +291,8 @@ export class Game {
     const dt = Math.min(0.05, Math.max(0.001, (time - this.lastTime) / 1000));
     const wallFrameMs = Math.max(0, time - this.lastTime);
     this.lastTime = time;
+    // Phase 27 : onglet en arrière-plan → aucune mise à jour ni rendu 3D inutile.
+    if (typeof document !== 'undefined' && document.hidden) return;
     this.elapsed += dt;
 
     const store = useGameStore.getState();

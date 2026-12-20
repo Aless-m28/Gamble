@@ -11,6 +11,7 @@ import {
 } from '../../games/p12/games';
 import { p12SeasonState, useP12 } from '../../games/p12/p12Store';
 import type { AstralGameId } from '../../game/store';
+import HelpButton from '../help/HelpButton';
 
 type Tab = 'rooms' | 'games' | 'season';
 
@@ -69,6 +70,9 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
     <div className="modal modal--p12" role="dialog" aria-modal="true" aria-labelledby="p12-title">
       <div className="modal__card modal__card--wide p12-card">
         <p className="modal__eyebrow">{L(lang, 'Royale Casino · Phase bonus 12', 'Royale Casino · Bonus phase 12')}</p>
+        <div className="p19-head__actions p12-head__actions">
+          <HelpButton id={tab === 'games' ? 'videopoker' : 'roue'} ctx={{ videoPhase: 'idle', fortuneSpinning: false }} />
+        </div>
         <h2 id="p12-title" className="modal__title">{L(lang, 'Nouvelles salles & jeux', 'New rooms & games')}</h2>
         <div className="modal__rule" aria-hidden="true" />
         <div className="p12-tabs" role="tablist" aria-label={L(lang, 'Sections', 'Sections')}>

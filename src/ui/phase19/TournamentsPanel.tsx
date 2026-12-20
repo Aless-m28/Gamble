@@ -15,6 +15,7 @@ import { useTournamentStore, type ActiveTournament } from '../../games/phase19/t
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { PlayingCard } from '../table/BlackjackGame';
+import HelpButton from '../help/HelpButton';
 
 function defName(lang: Lang, def: TournamentDef): string {
   return L(lang, def.fr, def.en);
@@ -254,6 +255,9 @@ export default function TournamentsPanel() {
 
   return (
     <div className="p19-tournaments">
+      <div className="p19-actions p19-actions--tight">
+        <HelpButton id="tournoi" ctx={{ tourPhase: active?.phase ?? 'idle' }} />
+      </div>
       {active && active.phase === 'finished' && active.result && (
         <div className="p19-result" role="status">
           <p className="modal__eyebrow">{L(lang, 'Tournoi terminé', 'Tournament finished')}</p>

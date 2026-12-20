@@ -1,5 +1,5 @@
 import { useBankBalance } from '../../economy/bank';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { BLACKJACK_RULES } from '../../games/blackjack';
@@ -19,6 +19,8 @@ import PokerGame from './PokerGame';
 import RouletteGame from './RouletteGame';
 import TableHistory from './TableHistory';
 import TableCompanions from './TableCompanions';
+import HelpButton from '../help/HelpButton';
+import { tableHelpId } from '../help/helpContent';
 
 /** Règles complètes affichées dans la modale « Règles » (FR). */
 function rulesText(kind: TableGameKind): string {
@@ -60,6 +62,70 @@ const RULES_EN: Record<TableGameKind, string> = {
     'Winning bets are collected and credited on every roll.',
 };
 
+interface TableHeaderProps {
+  kind: TableGameKind;
+  roomName: string;
+  tableName: string;
+  tableId: string;
+  limitsNow: number;
+  onOverlay: (overlay: 'rules' | 'history') => void;
+  onQuit: () => void;
+}
+
+/**
+ * Phase 27 — en-tête isolé et mémoïsé : seule cette barre se re-rend quand le solde
+ * change à chaque mise, au lieu de tout l'écran de table et de ses effets.
+ */
+const TableHeader = memo(function TableHeader({ kind, roomName, tableName, tableId, limitsNow, onOverlay, onQuit }: TableHeaderProps) {
+  const lang = usePolish((s) => s.lang);
+  const balance = useBankBalance();
+  const muted = useWallet((s) => s.muted);
+  const toggleMute = () => {
+    audio.unlock();
+    useWallet.getState().setMuted(!muted);
+    if (muted) audio.click();
+  };
+  const limits = tableLimitsFor(kind, limitsNow, tableId);
+  return (
+    <header className="slot__top table__top">
+      <div className="slot__title">
+        <p className="slot__eyebrow">{msg(lang, roomName)}</p>
+        <h1 className="slot__name">{msg(lang, tableName)}</h1>
+        <p className="table__limits">
+          {L(lang, 'Limites', 'Limits')} : {formatChips(limits.min)} – {formatChips(limits.max)} RC
+        </p>
+      </div>
+
+      <div className="slot__actions">
+        <div className="wallet-pill wallet-pill--slot" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
+          <span className="wallet-pill__chip" aria-hidden="true" />
+          <span className="wallet-pill__value">{formatChips(balance)}</span>
+          <span className="wallet-pill__unit">Royal Chips</span>
+        </div>
+        <HelpButton id={tableHelpId(kind)} />
+        <button
+          type="button"
+          className="slot-icon-btn"
+          onClick={toggleMute}
+          aria-pressed={muted}
+          title={muted ? L(lang, 'Activer le son', 'Turn sound on') : L(lang, 'Couper le son', 'Mute sound')}
+        >
+          {muted ? L(lang, 'Muet', 'Muted') : L(lang, 'Son', 'Sound')}
+        </button>
+        <button type="button" className="slot-icon-btn" onClick={() => onOverlay('rules')}>
+          {L(lang, 'Règles', 'Rules')}
+        </button>
+        <button type="button" className="slot-icon-btn" onClick={() => onOverlay('history')}>
+          {L(lang, 'Historique', 'History')}
+        </button>
+        <button type="button" className="slot-icon-btn slot-icon-btn--quit" onClick={onQuit}>
+          {L(lang, 'Quitter', 'Leave')}
+        </button>
+      </div>
+    </header>
+  );
+});
+
 /**
  * Écran d'un jeu de table (Phase 4a) : la caméra 3D est braquée sur la table,
  * cette interface affiche le tapis / les mains, les commandes, le résultat et les modales.
@@ -73,9 +139,6 @@ export default function TableGame() {
   const overlay = useTableStore((s) => s.overlay);
   const banner = useTableStore((s) => s.banner);
   const roundToken = useTableStore((s) => s.roundToken);
-
-  const balance = useBankBalance();
-  const muted = useWallet((s) => s.muted);
 
   // Roulette : filet de sécurité si le rendu 3D ne rappelle pas la fin du tour.
   const rouletteSpinToken = useTableStore((s) => s.rouletteSpinToken);
@@ -169,12 +232,6 @@ export default function TableGame() {
 
   if (!kind) return null;
 
-  const toggleMute = () => {
-    audio.unlock();
-    useWallet.getState().setMuted(!muted);
-    if (muted) audio.click();
-  };
-
   const quit = () => {
     audio.unlock();
     // Phase 18 : on peut quitter la table à tout moment ; le magasin règle
@@ -191,41 +248,15 @@ export default function TableGame() {
 
   return (
     <div className={`table table--${kind}`}>
-      <header className="slot__top table__top">
-        <div className="slot__title">
-          <p className="slot__eyebrow">{msg(lang, roomName)}</p>
-          <h1 className="slot__name">{msg(lang, tableName)}</h1>
-          <p className="table__limits">
-            {L(lang, 'Limites', 'Limits')} : {formatChips(tableLimitsFor(kind, limitsNow, tableId).min)} – {formatChips(tableLimitsFor(kind, limitsNow, tableId).max)} RC
-          </p>
-        </div>
-
-        <div className="slot__actions">
-          <div className="wallet-pill wallet-pill--slot" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
-            <span className="wallet-pill__chip" aria-hidden="true" />
-            <span className="wallet-pill__value">{formatChips(balance)}</span>
-            <span className="wallet-pill__unit">Royal Chips</span>
-          </div>
-          <button
-            type="button"
-            className="slot-icon-btn"
-            onClick={toggleMute}
-            aria-pressed={muted}
-            title={muted ? L(lang, 'Activer le son', 'Turn sound on') : L(lang, 'Couper le son', 'Mute sound')}
-          >
-            {muted ? L(lang, 'Muet', 'Muted') : L(lang, 'Son', 'Sound')}
-          </button>
-          <button type="button" className="slot-icon-btn" onClick={() => openOverlay('rules')}>
-            {L(lang, 'Règles', 'Rules')}
-          </button>
-          <button type="button" className="slot-icon-btn" onClick={() => openOverlay('history')}>
-            {L(lang, 'Historique', 'History')}
-          </button>
-          <button type="button" className="slot-icon-btn slot-icon-btn--quit" onClick={quit}>
-            {L(lang, 'Quitter', 'Leave')}
-          </button>
-        </div>
-      </header>
+      <TableHeader
+        kind={kind}
+        roomName={roomName ?? ''}
+        tableName={tableName ?? ''}
+        tableId={tableId ?? ''}
+        limitsNow={limitsNow}
+        onOverlay={openOverlay}
+        onQuit={quit}
+      />
 
       {banner && (
         <div

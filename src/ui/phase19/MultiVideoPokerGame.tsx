@@ -21,6 +21,7 @@ import {
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { PlayingCard as TableCard } from '../table/BlackjackGame';
+import HelpButton from '../help/HelpButton';
 
 function toTableCard(card: PlayingCard) {
   const rankMap: Record<number, string> = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
@@ -103,6 +104,7 @@ export default function MultiVideoPokerGame() {
         <div>
           <p className="modal__eyebrow">{L(lang, 'Poker vidéo · Jacks or Better 9/6', 'Video poker · Jacks or Better 9/6')}</p>
           <h3>{L(lang, 'Poker vidéo multi-mains', 'Multi-hand video poker')}</h3>
+          <HelpButton id="videopoker" ctx={{ videoPhase: phase }} />
         </div>
         <span className="p19-badge">{L(lang, `${totalBet} RC par donne`, `${totalBet} RC per deal`)}</span>
       </div>

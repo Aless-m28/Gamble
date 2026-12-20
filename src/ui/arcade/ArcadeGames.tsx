@@ -1,5 +1,5 @@
 import { useBankBalance } from '../../economy/bank';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { ARCADE_CHIPS, useArcadeStore } from '../../games/arcadeStore';
@@ -16,7 +16,7 @@ const CHIP_STYLES: Record<number, string> = {
   100: 'chip--black',
 };
 
-export function ChipRow({ disabled }: { disabled?: boolean }) {
+export const ChipRow = memo(function ChipRow({ disabled }: { disabled?: boolean }) {
   const lang = usePolish((s) => s.lang);
   const chip = useArcadeStore((s) => s.chip);
   return (
@@ -38,7 +38,7 @@ export function ChipRow({ disabled }: { disabled?: boolean }) {
       ))}
     </div>
   );
-}
+});
 
 // ============================================================ ROUE DE LA FORTUNE
 

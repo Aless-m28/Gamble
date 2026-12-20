@@ -14,6 +14,7 @@ import {
 import { useFortuneWheelStore } from '../../games/fortunewheel/fortuneWheelStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
+import HelpButton from '../help/HelpButton';
 
 /** Phrase du meneur qui annonce le résultat (mise à jour à chaque tour). */
 export function hostAnnouncement(lang: 'fr' | 'en', outcome: { index: number; multiplier: number; returned: number; net: number }): string {
@@ -111,6 +112,7 @@ export default function FortuneWheelOverlay({ onClose }: { onClose?: () => void 
             <h1 className="fw__title">🎡 {L(lang, 'La Roue de la Fortune', 'The Wheel of Fortune')}</h1>
           </div>
           <div className="fw__head-actions">
+            <HelpButton id="roue" />
             <button
               type="button"
               className={`slot-icon-btn${demo ? ' is-active' : ''}`}

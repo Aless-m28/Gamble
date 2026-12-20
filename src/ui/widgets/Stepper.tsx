@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 
@@ -13,7 +14,7 @@ interface StepperProps {
 }
 
 /** Sélecteur numérique à deux boutons (− / +), réutilisable (mise, lignes…). */
-export default function Stepper({ label, value, onMinus, onPlus, canMinus, canPlus, disabled, ariaLabel }: StepperProps) {
+const Stepper = memo(function Stepper({ label, value, onMinus, onPlus, canMinus, canPlus, disabled, ariaLabel }: StepperProps) {
   const lang = usePolish((s) => s.lang);
   return (
     <div className="stepper" role="group" aria-label={ariaLabel ?? label}>
@@ -41,4 +42,6 @@ export default function Stepper({ label, value, onMinus, onPlus, canMinus, canPl
       </div>
     </div>
   );
-}
+});
+
+export default Stepper;

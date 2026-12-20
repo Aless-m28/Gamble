@@ -1,22 +1,24 @@
 import { useBankBalance } from '../economy/bank';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { GAME_INFO } from '../config/settings';
 import { formatChips } from '../economy/walletStore';
 import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 import { isCoarsePointer } from '../game/input/InputManager';
 import AudioPanel from './AudioPanel';
-import BonusHub from './bonus/BonusHub';
-import MetaHub from './meta/MetaHub';
-import SocialHub from './social/SocialHub';
-import PolishHub from './polish/PolishHub';
-import P12Hub from './p12/P12Hub';
-import Phase19Hub from './phase19/Phase19Hub';
 import RankBadge from './phase26/RankBadge';
-import GrandTournoiPanel from './phase26/GrandTournoiPanel';
-import DecorationShopPanel from './phase26/DecorationShopPanel';
 import { useMeta } from '../games/meta/metaStore';
-import ChallengesPanel from './arcade/ChallengesPanel';
+
+// Phase 27 — hubs secondaires chargés à la demande (bundle initial plus léger).
+const BonusHub = lazy(() => import('./bonus/BonusHub'));
+const MetaHub = lazy(() => import('./meta/MetaHub'));
+const SocialHub = lazy(() => import('./social/SocialHub'));
+const PolishHub = lazy(() => import('./polish/PolishHub'));
+const P12Hub = lazy(() => import('./p12/P12Hub'));
+const Phase19Hub = lazy(() => import('./phase19/Phase19Hub'));
+const GrandTournoiPanel = lazy(() => import('./phase26/GrandTournoiPanel'));
+const DecorationShopPanel = lazy(() => import('./phase26/DecorationShopPanel'));
+const ChallengesPanel = lazy(() => import('./arcade/ChallengesPanel'));
 import { L, msg, t } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
@@ -214,6 +216,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
         )}
       </main>
 
+      <Suspense fallback={null}>
       {showPhase19 && <Phase19Hub onClose={() => setShowPhase19(false)} />}
 
       {showGrand && <GrandTournoiPanel onClose={() => setShowGrand(false)} />}
@@ -234,6 +237,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
       )}
 
       {polishTab && <PolishHub initialTab={polishTab} onClose={() => setPolishTab(null)} />}
+      </Suspense>
 
       {showAudio && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="menu-audio-title">

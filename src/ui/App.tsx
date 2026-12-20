@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { isArcadeTableKind } from '../data/tables';
@@ -13,7 +13,6 @@ import { useOnlineStore } from '../net/onlineStore';
 import { useProfile } from '../progression/profileStore';
 import { perf } from '../game/perf/perfMonitor';
 import { useBonusStore } from '../games/bonus/bonusStore';
-import ArcadeOverlay from './arcade/ArcadeOverlay';
 import CreditsModal from './CreditsModal';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
@@ -23,10 +22,6 @@ import OnlineLobby from './online/OnlineLobby';
 import { NoticeToast } from './online/parts';
 import OnlineTable from './online/OnlineTable';
 import PauseMenu from './PauseMenu';
-import P12Hub from './p12/P12Hub';
-import AstralCascadeGame from './astral/AstralCascadeGame';
-import AstralBonusWheel from './astral/AstralBonusWheel';
-import ProgressHub from './progression/ProgressHub';
 import ProgressToasts from './progression/ProgressToasts';
 import VfxLayer from './VfxLayer';
 import PerfOverlay from './PerfOverlay';
@@ -47,12 +42,23 @@ import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { L, msg } from '../polish/polish';
-import CareerPanel from './phase20/CareerPanel';
 import { useLeagueStore } from '../games/phase21/leagueStore';
-import LeaguePanel from './phase21/LeaguePanel';
-import FortuneWheelOverlay from './fortunewheel/FortuneWheelOverlay';
+import HelpOverlay from './help/HelpOverlay';
+import { SvgSprite } from './icons/UiIcon';
 import '../styles/phase25.css';
 import '../styles/phase26.css';
+import '../styles/phase27.css';
+
+// Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
+// le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
+const ArcadeOverlay = lazy(() => import('./arcade/ArcadeOverlay'));
+const P12Hub = lazy(() => import('./p12/P12Hub'));
+const AstralCascadeGame = lazy(() => import('./astral/AstralCascadeGame'));
+const AstralBonusWheel = lazy(() => import('./astral/AstralBonusWheel'));
+const ProgressHub = lazy(() => import('./progression/ProgressHub'));
+const CareerPanel = lazy(() => import('./phase20/CareerPanel'));
+const LeaguePanel = lazy(() => import('./phase21/LeaguePanel'));
+const FortuneWheelOverlay = lazy(() => import('./fortunewheel/FortuneWheelOverlay'));
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -91,6 +97,17 @@ export default function App() {
   // Connexion automatique au serveur multijoueur si le build en configure un (sinon solo).
   useEffect(() => {
     useOnlineStore.getState().init();
+  }, []);
+
+  // Phase 27 — aucune animation en arrière-plan : l'onglet caché met le CSS en pause
+  // (data-tab-hidden) et le moteur 3D saute le rendu tant que document.hidden est vrai.
+  useEffect(() => {
+    const sync = () => {
+      document.documentElement.dataset.tabHidden = document.hidden ? 'true' : 'false';
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
   }, []);
 
   // Phase 19 — temps de jeu cumulé (page de profil) et activité IA du jackpot.
@@ -271,6 +288,7 @@ export default function App() {
 
   return (
     <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}${inTable ? ' app--table' : ''}`}>
+      <SvgSprite />
       <canvas ref={canvasRef} className="viewport" aria-label={L(lang, 'Vue 3D du casino', '3D casino view')} />
 
       {demoActive && (
@@ -316,7 +334,7 @@ export default function App() {
       )}
 
       {!error && screen === 'menu' && (
-        <>
+        <Suspense fallback={null}>
           <MainMenu ready={gameReady} />
           {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
           {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
@@ -333,7 +351,7 @@ export default function App() {
               onClose={() => useGameStore.getState().closePanel()}
             />
           )}
-        </>
+        </Suspense>
       )}
 
       {!error && <ProgressToasts />}
@@ -354,28 +372,31 @@ export default function App() {
             </>
           )}
           {panel === 'pause' && <PauseMenu />}
-          <ProgressHub />
-          {panel === 'career' && <CareerPanel />}
-          {panel === 'league' && <LeaguePanel />}
-          {panel === 'online' && <OnlineLobby />}
-          {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
-          {panel === 'map' && (
-            <MapModal
-              currentRoom={room}
-              onPick={pickRoomFromPause}
-              onClose={() => useGameStore.getState().openPanel('pause')}
-            />
-          )}
-          {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
-          {p12 && !astral && <P12Hub onClose={closeP12} initialGame={p12.game} onOpenAstral={(g) => useGameStore.getState().openAstral(g)} />}
-          {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
-          {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
-          {fortuneWheel && <FortuneWheelOverlay onClose={closeFortuneWheel} />}
+          <Suspense fallback={null}>
+            <ProgressHub />
+            {panel === 'career' && <CareerPanel />}
+            {panel === 'league' && <LeaguePanel />}
+            {panel === 'online' && <OnlineLobby />}
+            {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
+            {panel === 'map' && (
+              <MapModal
+                currentRoom={room}
+                onPick={pickRoomFromPause}
+                onClose={() => useGameStore.getState().openPanel('pause')}
+              />
+            )}
+            {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
+            {p12 && !astral && <P12Hub onClose={closeP12} initialGame={p12.game} onOpenAstral={(g) => useGameStore.getState().openAstral(g)} />}
+            {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
+            {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
+            {fortuneWheel && <FortuneWheelOverlay onClose={closeFortuneWheel} />}
+          </Suspense>
           {perfVisible && <PerfOverlay />}
           <NoticeToast />
         </>
       )}
       {roomFadeToken > 0 && <div key={`room-fade-${roomFadeToken}`} className="room-fade" aria-hidden="true" />}
+      <HelpOverlay />
     </div>
   );
 }

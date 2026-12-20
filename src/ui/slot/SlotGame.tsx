@@ -13,6 +13,7 @@ import { usePolish } from '../../polish/polishStore';
 import HistoryModal from './HistoryModal';
 import PaytableModal from './PaytableModal';
 import SlotControls from './SlotControls';
+import HelpButton from '../help/HelpButton';
 
 type ExportState = 'idle' | 'working' | 'done' | 'error';
 
@@ -142,6 +143,7 @@ export default function SlotGame() {
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">Royal Chips</span>
           </div>
+          <HelpButton id="machines" />
           <button
             type="button"
             className="slot-icon-btn"

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { PaylineDef } from '../../slots/types';
 
 interface PaylineDiagramProps {
@@ -15,7 +16,7 @@ const YS = [7, 21, 35];
  * Schéma d'une ou plusieurs lignes de paiement (SVG), 3 ou 5 rouleaux selon la
  * machine. Les lignes actives sont dorées, les lignes gagnantes clignotent.
  */
-export default function PaylineDiagram({ lines, activeCount, highlightIds = [], className }: PaylineDiagramProps) {
+const PaylineDiagram = memo(function PaylineDiagram({ lines, activeCount, highlightIds = [], className }: PaylineDiagramProps) {
   const reels = Math.max(3, ...lines.map((line) => line.rows.length));
   const xs = Array.from({ length: reels }, (_, i) => 10 + i * 20);
   return (
@@ -55,4 +56,6 @@ export default function PaylineDiagram({ lines, activeCount, highlightIds = [], 
       })}
     </svg>
   );
-}
+});
+
+export default PaylineDiagram;

@@ -7,6 +7,8 @@ import { useGameStore } from '../game/store';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import RankBadge from './phase26/RankBadge';
+import HelpButton from './help/HelpButton';
+import { roomHelpId } from './help/helpContent';
 
 export default function Hud() {
   const lang = usePolish((s) => s.lang);
@@ -35,7 +37,7 @@ export default function Hud() {
 
   return (
     <div className={`hud${quiet && !prompt ? ' hud--quiet' : ''}`}>
-      <div className="hud__top">
+      <div className="hud__top" data-help="hud-room">
         <div className="hud__topleft">
           <div className="brand brand--small">
             <span className="brand__mark" aria-hidden="true">
@@ -52,11 +54,12 @@ export default function Hud() {
         </div>
         <div className="hud__topright">
           <RankBadge compact />
-          <div className="wallet-pill wallet-pill--hud" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
+          <div className="wallet-pill wallet-pill--hud" data-help="hud-wallet" title={L(lang, 'Solde virtuel', 'Virtual balance')}>
             <span className="wallet-pill__chip" aria-hidden="true" />
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">{GAME_INFO.currency}</span>
           </div>
+          <HelpButton id={roomHelpId(room ?? 'hall')} dataHelp="hud-help" />
           <div
             className="hud__compass"
             title={L(
@@ -105,6 +108,7 @@ export default function Hud() {
         )}
         <button
           type="button"
+          data-help="hud-pause"
           className="hud__pause"
           aria-label={L(lang, 'Ouvrir le menu pause', 'Open the pause menu')}
           onClick={() => useGameStore.getState().setPaused(true)}

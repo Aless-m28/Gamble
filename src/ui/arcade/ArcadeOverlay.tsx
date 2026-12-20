@@ -21,6 +21,18 @@ import type { TableInfo } from '../../three/scenes/rooms/types';
 import ChallengesPanel from './ChallengesPanel';
 import { HighCardGame, SicBoGame, WheelGame } from './ArcadeGames';
 import { KenoGame, LotteryGame, PrecisionGame } from './ArcadeCasino';
+import HelpButton from '../help/HelpButton';
+import type { HelpId } from '../help/helpContent';
+
+function arcadeHelpId(kind: ArcadeKind): HelpId {
+  if (kind === 'wheel') return 'roue';
+  if (kind === 'sicbo') return 'sicbo';
+  if (kind === 'keno') return 'keno';
+  if (kind === 'lottery') return 'bingo';
+  if (kind === 'challenge') return 'challenge';
+  if (kind === 'barstop' || kind === 'target') return 'precision';
+  return 'highcard';
+}
 
 function gameLabel(lang: Lang, game: string): string {
   switch (game) {
@@ -216,6 +228,7 @@ export default function ArcadeOverlay({ info }: { info: TableInfo }) {
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">Royal Chips</span>
           </div>
+          <HelpButton id={arcadeHelpId(kind)} />
           <button
             type="button"
             className={`slot-icon-btn${demoActive ? ' is-active' : ''}`}

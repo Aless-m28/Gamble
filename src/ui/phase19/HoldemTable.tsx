@@ -7,6 +7,7 @@ import { useHoldemStore } from '../../games/phase19/holdemStore';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { PlayingCard } from '../table/BlackjackGame';
+import HelpButton from '../help/HelpButton';
 
 const STYLE_FR: Record<string, { fr: string; en: string }> = {
   humain: { fr: 'Vous', en: 'You' },
@@ -49,7 +50,10 @@ export default function HoldemTable() {
             <p className="modal__eyebrow">{L(lang, 'Texas Hold’em · 6-max', 'Texas Hold’em · 6-max')}</p>
             <h3>{L(lang, 'Hold’em 6-max : 5 adversaires IA', '6-max Hold’em: 5 AI opponents')}</h3>
           </div>
-          <span className="p19-badge">{L(lang, `Achat ${formatChips(HOLDEM_BUY_IN)} RC · ${formatChips(HOLDEM_STACK)} jetons`, `Buy-in ${formatChips(HOLDEM_BUY_IN)} RC · ${formatChips(HOLDEM_STACK)} chips`)}</span>
+          <div className="p19-actions p19-actions--tight">
+            <HelpButton id="holdem" ctx={{ holdemPhase: 'idle' }} />
+            <span className="p19-badge">{L(lang, `Achat ${formatChips(HOLDEM_BUY_IN)} RC · ${formatChips(HOLDEM_STACK)} jetons`, `Buy-in ${formatChips(HOLDEM_BUY_IN)} RC · ${formatChips(HOLDEM_STACK)} chips`)}</span>
+          </div>
         </div>
         <p className="p19-text">{L(lang, HOLDEM_RULES_FR, HOLDEM_RULES_EN)}</p>
         {finished === 'busted' && (
@@ -110,6 +114,7 @@ export default function HoldemTable() {
           </p>
         </div>
         <div className="p19-actions p19-actions--tight">
+          <HelpButton id="holdem" ctx={{ holdemPhase: hand?.phase ?? 'idle' }} />
           <button type="button" className="table-btn table-btn--small" onClick={() => useHoldemStore.getState().leave()}>
             {L(lang, 'Quitter et encaisser', 'Leave and cash out')}
           </button>

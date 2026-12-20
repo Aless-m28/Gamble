@@ -12,6 +12,7 @@ import HoldemTable from './HoldemTable';
 import LoyaltyPanel from './LoyaltyPanel';
 import MultiVideoPokerGame from './MultiVideoPokerGame';
 import TournamentsPanel from './TournamentsPanel';
+import HelpButton from '../help/HelpButton';
 
 type Tab = 'games' | 'tournaments' | 'loyalty' | 'life';
 
@@ -51,7 +52,10 @@ export default function Phase19Hub({ onClose }: { onClose: () => void }) {
             <p className="modal__eyebrow">{L(lang, 'Royale Casino · Phase 19 · Monnaie virtuelle uniquement', 'Royale Casino · Phase 19 · Virtual currency only')}</p>
             <h2 id="p19-title" className="modal__title">{L(lang, 'Le Casino Vivant', 'The Living Casino')}</h2>
           </div>
-          <button type="button" className="prog-close" aria-label={L(lang, 'Fermer', 'Close')} onClick={onClose}>✕</button>
+          <div className="p19-head__actions">
+            <HelpButton id={tab === 'tournaments' ? 'tournoi' : 'videopoker'} ctx={{ tourPhase: tab === 'tournaments' ? 'idle' : undefined }} />
+            <button type="button" className="prog-close" aria-label={L(lang, 'Fermer', 'Close')} onClick={onClose}>✕</button>
+          </div>
         </header>
 
         <nav className="p19-tabs" role="tablist" aria-label={L(lang, 'Sections du casino vivant', 'Living casino sections')}>

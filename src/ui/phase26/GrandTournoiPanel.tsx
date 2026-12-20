@@ -19,6 +19,7 @@ import { useGrandTournoiStore } from '../../games/phase26/grandTournoiStore';
 import { formatCountdown } from '../../games/phase26/rank';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
+import HelpButton from '../help/HelpButton';
 
 function liveNow(): number {
   return Date.now();
@@ -119,7 +120,10 @@ export default function GrandTournoiPanel({ onClose }: { onClose: () => void }) 
             <p className="modal__eyebrow">{L(lang, 'Phase 26 · Grand Tournoi quotidien · Monnaie virtuelle uniquement', 'Phase 26 · Daily Grand Tournament · Virtual currency only')}</p>
             <h2 id="p26-grand-title" className="modal__title">🏟️ {L(lang, 'Le Grand Tournoi', 'The Grand Tournament')}</h2>
           </div>
-          <button type="button" className="prog-close" aria-label={L(lang, 'Fermer', 'Close')} onClick={onClose}>✕</button>
+          <div className="p19-head__actions">
+            <HelpButton id="tournoi" ctx={{ grandActive: !!active && active.phase !== 'finished', grandPhase: active?.phase ?? 'idle' }} />
+            <button type="button" className="prog-close" aria-label={L(lang, 'Fermer', 'Close')} onClick={onClose}>✕</button>
+          </div>
         </header>
 
         <div className="p26-summary">
