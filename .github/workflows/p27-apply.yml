@@ -1,0 +1,23 @@
+name: p27-apply
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and extract phase 27 files
+        run: |
+          curl -fsSL -o /tmp/p27.tgz https://tmpfiles.org/dl/w4AgszYAc3pl/p27.tgz
+          tar -xzf /tmp/p27.tgz
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A index.html src
+          git rm -q .github/workflows/p27-apply.yml
+          git commit -m "feat(phase27): aide Comment jouer en direct, passe d interfaces et optimisation"
+          git push origin HEAD:main
