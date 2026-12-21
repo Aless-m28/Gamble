@@ -1,0 +1,18 @@
+name: apply p34
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -fsSL -o /tmp/p34.tgz https://tmpfiles.org/dl/wsA1hMarVgij/p34push.tgz
+          tar -xzf /tmp/p34.tgz -C .
+          git rm -q .github/workflows/p34-apply.yml
+          git config user.name 'Freebuff'
+          git config user.email 'freebuff@users.noreply.github.com'
+          git add -A
+          git commit -m 'Phase 34 : Le Studio, Grand Quiz du Royal, Blackjack Switch, jackpot personnel, carriere saison 5, succes, quete et decorations'
+          git push origin main
