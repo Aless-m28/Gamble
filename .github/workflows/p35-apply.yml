@@ -9,24 +9,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Apply Phase 35 patch
+      - name: Apply patch
         run: |
           set -euo pipefail
           ok=0
           for i in 1 2 3 4 5; do
-            page=$(curl -sS -L "https://tmpfiles.org/w0AchtImh7kp/p35-patch6.tgz" || true)
-            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*p35-patch6.tgz' | head -1 || true)
+            page=$(curl -sS -L "https://tmpfiles.org/wHAXh84nOq6s/p36-patch1.tgz" || true)
+            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*p36-patch1.tgz' | head -1 || true)
             echo "try $i url=$url"
             if [ -n "$url" ]; then
-              curl -sS -L -o /tmp/p35.tgz "$url" || true
-              if tar tzf /tmp/p35.tgz >/dev/null 2>&1; then ok=1; break; fi
+              curl -sS -L -o /tmp/p.tgz "$url" || true
+              if tar tzf /tmp/p.tgz >/dev/null 2>&1; then ok=1; break; fi
             fi
             sleep 6
           done
           test "$ok" = "1"
-          tar xzf /tmp/p35.tgz
+          tar xzf /tmp/p.tgz
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
           git add -A
-          git commit -m "fix: modèles Blender des Enchères visibles aussi en qualité faible"
+          git commit -m "docs: Phase 35 (Les Enchères, Baccarat Royal, Cascades) et captures p35"
           git push origin main
