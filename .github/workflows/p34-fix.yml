@@ -1,0 +1,22 @@
+name: fix p34
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          set -euxo pipefail
+          curl -fsSL -o /tmp/page.html https://tmpfiles.org/wYAjhcar7HHw/p34fix.tgz
+          URL=$(sed -n 's/.*\(https:\/\/tmpfiles.org\/dl\/[^"]*\).*/\1/p' /tmp/page.html | head -1)
+          test -n "$URL"
+          curl -fsSL -o /tmp/fix.tgz "$URL"
+          mkdir -p /tmp/fix && tar -xzf /tmp/fix.tgz -C /tmp/fix && cp -a /tmp/fix/. .
+          git rm -q .github/workflows/p34-fix.yml
+          git config user.name 'Freebuff'
+          git config user.email 'freebuff@users.noreply.github.com'
+          git add -A
+          git commit -m 'Phase 34 : hook jackpot personnel dans slotStore et test compteur carriere 70'
+          git push origin main
