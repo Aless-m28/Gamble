@@ -842,10 +842,12 @@ export class Game {
     const stoolZ = [9.2, 12, 14.8][Math.max(0, Math.min(2, spot))] ?? 12;
     if (seat === 'bar') {
       this.player.setPose(33.15, stoolZ, -Math.PI / 2, -0.04);
+      if (prevSeat !== 'bar') audio.stool(false);
       this.lastZone = null;
       this.updateRoomIndicator();
     } else if (seat === 'pool') {
       this.player.setPose(76, 12.5, 0, 0);
+      if (prevSeat !== 'pool') audio.splash(false);
       this.lastZone = null;
       this.updateRoomIndicator();
     } else if (prevSeat === 'bar') {

@@ -202,8 +202,8 @@ export function createNpcDefs(): NpcDef[] {
   {
     add({ id: 'bar-sitter-1', room: 'bar', pose: 'drink', palette: 4, variant: 2, position: [33.15, 9.2], yaw: Math.PI / 2, phase: 0.6 });
     add({ id: 'bar-sitter-2', room: 'bar', pose: 'sit', palette: 2, variant: 5, position: [33.15, 14.8], yaw: Math.PI / 2, phase: 1.3 });
-    // Phase 38 : le tabouret central (z = 12) est libre pour le joueur ; ce client trinque près de l'entrée.
-    add({ id: 'bar-sitter-3', room: 'bar', pose: 'drink', palette: 0, variant: 1, position: [24.2, 7.2], yaw: Math.PI / 2, phase: 2.4 });
+    // Phase 38 : le tabouret central (z = 12) est libre pour le joueur ; ce client trinque sur le canapé ouest.
+    add({ id: 'bar-sitter-3', room: 'bar', pose: 'drink', palette: 0, variant: 1, position: [24.15, 11.0], yaw: Math.PI / 2, phase: 2.4 });
     add({ id: 'bar-bartender', room: 'bar', pose: 'stand', role: 'dealer', palette: 1, position: [37.4, 12.0], yaw: -Math.PI / 2, phase: 0.2 });
   }
 

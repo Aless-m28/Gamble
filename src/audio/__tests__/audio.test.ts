@@ -292,7 +292,7 @@ describe('AudioEngine (bus, ambiances, réactions)', () => {
   });
 
   it('Phase 38 : les 18 salles + couloir ont chacune leur thème, volumes par défaut bas', () => {
-    // 19 thèmes (hall, corridor, 17 salles… et les 6 salles auparavant en repli hall).
+    // 19 thèmes : les 18 salles (Hall Principal inclus) et le couloir Avenue Royale.
     expect(AMBIENCE_ROOMS.length).toBeGreaterThanOrEqual(19);
     for (const room of ['prestige', 'cabaret', 'lagoon', 'belvedere', 'studio', 'encheres']) {
       expect(AMBIENCE_ROOMS).toContain(room);
