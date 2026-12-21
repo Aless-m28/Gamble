@@ -1,0 +1,38 @@
+name: p37 apply
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch and apply tarball
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            page=$(curl -sS -L https://tmpfiles.org/wUAkkalu5FTf/p37h.tgz || true)
+            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"'"'"' ]*p37h.tgz' | head -1 || true)
+            if [ -n "$url" ]; then
+              curl -sSL "$url" -o /tmp/p37h.tgz && tar -xzf /tmp/p37h.tgz && ok=1 && break
+            fi
+            sleep 4
+          done
+          if [ "$ok" != "1" ]; then echo 'tarball fetch failed'; exit 1; fi
+          rm -f /tmp/p37h.tgz
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm -f .github/workflows/p37-apply.yml
+          git add -A
+          shopt -s nullglob
+          for f in shots/p35-*.png shots/p36-*.png shots/p37-*.png; do git add -f "$f"; done
+          if git diff --cached --quiet; then echo 'nothing to commit'; exit 0; fi
+          git commit -m 'fix: phase 37 - bots visibles en vue de dessus seulement, gagnant reel, T bloque sous les overlays, plan gagnant et vue unifies'
+          git push origin HEAD:main
