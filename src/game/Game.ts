@@ -870,16 +870,17 @@ export class Game {
     if (seat === 'bar') {
       const z = [9.2, 12, 14.8][Math.max(0, Math.min(2, spot))] ?? 12;
       const breathe = Math.sin(t * 0.9) * 0.006;
-      this.camera.position.set(33.22, 1.24 + breathe, z + Math.sin(t * 0.42) * 0.004);
-      // Regard vers le comptoir (+x), légèrement vers le barman et les verres.
-      this.camera.rotation.set(-0.07 + Math.sin(t * 0.6) * 0.004, -Math.PI / 2 + Math.sin(t * 0.3) * 0.012, 0, 'YXZ');
+      this.camera.position.set(33.2, 1.3 + breathe, z + Math.sin(t * 0.42) * 0.004);
+      // Regard vers le comptoir (+x) : cocktail, barman et pompes à bière dans le champ.
+      this.camera.rotation.set(-0.09 + Math.sin(t * 0.6) * 0.004, -Math.PI / 2 + Math.sin(t * 0.3) * 0.012, 0, 'YXZ');
       fov = 64;
     } else {
       const bob = Math.sin(t * (relax ? 0.75 : 1.25)) * (relax ? 0.022 : 0.034);
       const drift = Math.sin(t * 0.33) * 0.035;
-      this.camera.position.set(75.5 + drift, 0.98 + bob, 12.55 + Math.sin(t * 0.41) * 0.02);
-      const pitch = relax ? -0.22 + Math.sin(t * 0.4) * 0.018 : -0.03 + Math.sin(t * 0.7) * 0.01;
-      const yaw = Math.sin(t * 0.22) * 0.05;
+      this.camera.position.set(75.6 + drift, 1.0 + bob, 12.6 + Math.sin(t * 0.41) * 0.02);
+      // Regard vers le fond du Lagon (+z) : panneau, bar à cocktails et bassin.
+      const pitch = relax ? 0.14 + Math.sin(t * 0.4) * 0.015 : -0.05 + Math.sin(t * 0.7) * 0.01;
+      const yaw = Math.PI + Math.sin(t * 0.22) * 0.05;
       const roll = Math.sin(t * 0.55) * (relax ? 0.022 : 0.011);
       this.camera.rotation.set(pitch, yaw, roll, 'YXZ');
       fov = relax ? 72 : 66;

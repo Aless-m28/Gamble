@@ -373,7 +373,7 @@ describe('Phase 38 — plan des salles : circulation, collisions et interactions
     // Joueur au bord sud du bassin (z ≈ 8,45), regard vers le bassin (+z) : E propose d'entrer dans le bassin.
     const cam = new THREE.PerspectiveCamera(68, 1.6, 0.14, 88);
     cam.rotation.order = 'YXZ';
-    for (const pz of [8.45, 8.7] as const) {
+    for (const pz of [8.45, 8.7, 8.72] as const) {
       cam.position.set(76, 1.68, pz);
       cam.rotation.set(0, Math.PI, 0);
       cam.updateMatrixWorld(true);

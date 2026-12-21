@@ -104,7 +104,7 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
     { id: 'lagoon-pool-1', label: '🏊 Entrer dans le bassin du Lagon', poolEntry: true },
     cx,
     1.45,
-    cz - 3.55,
+    cz - 2.9,
   );
 
   // Quatre transats autour du bassin (bois clair + coussin turquoise), sur les côtés

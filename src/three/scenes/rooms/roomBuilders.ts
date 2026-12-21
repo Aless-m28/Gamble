@@ -759,10 +759,20 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
 
   // Phase 38 — comptoir mis en valeur : pompes à bière en laiton, rangée de verres en
   // cristal et seau à champagne (matériaux partagés : aucun draw call supplémentaire).
-  for (const z of [10.4, 13.6]) {
+  for (const z of [11.0, 13.2]) {
     kit.cylinder(0.05, 0.06, 0.42, mats.gold, bx + 0.1, 1.36, z, { seg: 12, cast: false });
     kit.cylinder(0.09, 0.09, 0.05, mats.goldBright, bx + 0.1, 1.59, z, { seg: 12, cast: false });
     kit.box(0.06, 0.06, 0.26, mats.gold, bx + 0.1, 1.62, z + 0.13, { cast: false });
+  }
+  // Phase 38 — devant le tabouret central : un cocktail et deux verres à whisky,
+  // visibles depuis la caméra assise (le reste de la rangée est sur les côtés).
+  kit.cylinder(0.045, 0.03, 0.012, mats.crystal, bx - 0.55, 1.166, 12.0, { seg: 12, cast: false });
+  kit.cylinder(0.012, 0.012, 0.1, mats.crystal, bx - 0.55, 1.22, 12.0, { seg: 8, cast: false });
+  kit.cylinder(0.1, 0.03, 0.11, mats.crystal, bx - 0.55, 1.32, 12.0, { seg: 14, cast: false });
+  kit.sphere(0.02, mats.goldBright, bx - 0.55, 1.275, 12.0, { seg: 8, cast: false });
+  for (const gz of [11.45, 12.55]) {
+    kit.cylinder(0.045, 0.04, 0.11, mats.crystal, bx - 0.38, 1.215, gz, { seg: 12, cast: false });
+    kit.cylinder(0.038, 0.038, 0.02, mats.goldBright, bx - 0.38, 1.195, gz, { seg: 10, cast: false });
   }
   for (let i = 0; i < 7; i++) {
     const gz = 8.2 + i * 0.42;
