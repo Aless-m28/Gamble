@@ -713,10 +713,10 @@ function dressCraps(kit: SceneKit, room: RoomDef): void {
   addP33Chandelier(kit, cx, b.maxZ - 2.2, 0.8, style);
   addP33Bench(kit, b.minX + 1.5, b.minZ + 10.2, Math.PI / 2, style);
   addP33Bench(kit, b.maxX - 1.5, b.minZ + 10.2, -Math.PI / 2, style);
-  // Phase 38 : les fauteuils sont rapprochés de l'entrée, contre les murs, au lieu de
-  // s'asseoir dans les couloirs latéraux des tables (la salle ne fait que 9 m de large).
-  addP33Armchair(kit, b.minX + 1.15, b.maxZ - 4.6, 0.65, style);
-  addP33Armchair(kit, b.maxX - 1.15, b.maxZ - 4.6, -0.65, style);
+  // Phase 38 : les fauteuils sont dans les coins de l'entrée (z = -7), au lieu de s'asseoir
+  // dans les couloirs latéraux des tables (la salle ne fait que 9 m de large).
+  addP33Armchair(kit, b.minX + 1.3, b.maxZ - 2.0, 0.65, style);
+  addP33Armchair(kit, b.maxX - 1.3, b.maxZ - 2.0, -0.65, style);
   addP33Palm(kit, b.minX + 0.85, b.maxZ - 1.2, 0.8, 1);
   addP33Palm(kit, b.maxX - 0.85, b.maxZ - 1.2, 0.8, 2);
   addP33FloorMedallion(kit, cx, b.minZ + 13.4, 1.0, lowMat(kit, kit.mats.goldBright));
