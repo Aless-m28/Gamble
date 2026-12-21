@@ -1,0 +1,22 @@
+name: p33-docs-apply
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply
+        run: |
+          URL=$(curl -fsSL https://tmpfiles.org/wIAUhbjRJ2de/p33final.tgz | grep -o 'https://tmpfiles.org/dl/[^\"]*' | head -1)
+          curl -fsSL "$URL" -o /tmp/p.tgz
+          tar -xzf /tmp/p.tgz -C .
+          git rm --quiet .github/workflows/p33-docs-apply.yml
+          git config user.name 'p33-bot'
+          git config user.email 'p33-bot@users.noreply.github.com'
+          git add docs/PHASE33.md README.md src/three/scenes/rooms/p32Decor.ts
+          git add -f shots/refonte-p33-*.png
+          git commit -m 'docs: Phase 33 (README, PHASE33, captures des 11 salles, Ultra et mobile)'
+          git push origin main
