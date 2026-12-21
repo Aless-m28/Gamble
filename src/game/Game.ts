@@ -873,6 +873,11 @@ export class Game {
       this.closeBank();
       return;
     }
+    if (store.panel === 'map') {
+      // Phase 37 : Échap referme le voyage rapide (ouvert depuis la pause ou directement).
+      store.closePanel();
+      return;
+    }
     if (store.panel === 'pause') {
       this.resume();
       return;

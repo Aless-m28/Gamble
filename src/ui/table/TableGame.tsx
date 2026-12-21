@@ -117,8 +117,9 @@ const TableHeader = memo(function TableHeader({ kind, roomName, tableName, table
             useGameStore.getState().toggleFastTravel();
           }}
           title={L(lang, 'Voyage rapide : ouvrir le plan des salles (touche T)', 'Fast travel: open the room map (T key)')}
+          aria-label={L(lang, 'Voyage rapide (touche T)', 'Fast travel (T key)')}
         >
-          🧭 {L(lang, 'Voyage rapide', 'Fast travel')}
+          🧭 <span className="table__travel-label">{L(lang, 'Voyage rapide', 'Fast travel')}</span>
         </button>
         <button
           type="button"
