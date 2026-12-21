@@ -11,7 +11,7 @@ import {
   takeInsurance,
   handValue,
 } from '../blackjack';
-import { applyAction, buildPots, legalActions, startHand, type PokerPlayerState, type SeatDef } from '../poker';
+import { applyAction, buildPots, canGoAllIn, legalActions, startHand, type PokerPlayerState, type SeatDef } from '../poker';
 import { evaluateRoulette, isValidRouletteBet, ROULETTE_PAYOUTS } from '../roulette';
 import { baccaratPayouts, bankerDraws, playBaccarat, playerDraws } from '../baccarat';
 import { crapsAtRisk, emptyCrapsBets, resolveCrapsRoll } from '../craps';
@@ -59,6 +59,7 @@ describe('Phase 36 — poker : tapis pour suivre et pots', () => {
     expect(legal.callAmount).toBe(80);
     expect(legal.canRaise).toBe(false);
     expect(legal.canCall).toBe(true);
+    expect(canGoAllIn(legal)).toBe(true);
     const next = applyAction(hand, 0, { type: 'allin' });
     expect(next).not.toBe(hand);
     expect(next.players[0]?.allIn).toBe(true);
@@ -373,6 +374,19 @@ describe('Phase 36 — machines : lignes et rouleaux cohérents', () => {
         expect(entry.count).toBeLessThanOrEqual(config.reels);
       }
     }
+  });
+});
+
+describe('Phase 36 — poker : bouton Tapis actif seulement s’il a un effet', () => {
+  it('active Tapis pour suivre ou relancer, le désactive quand parler sans relance possible', () => {
+    // Tapis pour suivre : rien à relancer, il reste utile.
+    expect(canGoAllIn({ canAllIn: true, canCheck: false, canRaise: false })).toBe(true);
+    // Rien à suivre mais relance possible : tapis = relance à tout le tapis.
+    expect(canGoAllIn({ canAllIn: true, canCheck: true, canRaise: true })).toBe(true);
+    // Rien à suivre et plafond atteint : l’action serait refusée, le bouton est désactivé.
+    expect(canGoAllIn({ canAllIn: true, canCheck: true, canRaise: false })).toBe(false);
+    // Plus de jetons : rien à faire.
+    expect(canGoAllIn({ canAllIn: false, canCheck: false, canRaise: false })).toBe(false);
   });
 });
 

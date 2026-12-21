@@ -236,6 +236,11 @@ export interface LegalActions {
   canAllIn: boolean;
 }
 
+/** Le bouton « Tapis » a un effet s'il suit (tapis < mise à suivre) ou s'il relance ; all-in sans rien à suivre ni relance (plafond atteint) est refusé. */
+export function canGoAllIn(legal: Pick<LegalActions, 'canAllIn' | 'canRaise' | 'canCheck'>): boolean {
+  return legal.canAllIn && (legal.canRaise || !legal.canCheck);
+}
+
 export interface PotShare {
   amount: number;
   eligible: number[];

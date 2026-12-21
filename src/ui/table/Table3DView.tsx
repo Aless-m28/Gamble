@@ -4,7 +4,7 @@ import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { activeHand, canDouble, canSplit, handValue } from '../../games/blackjack';
 import { makeRouletteBetKey, totalRouletteBet, rouletteColor, type RouletteBetType } from '../../games/roulette';
-import { evaluateBest, legalActions } from '../../games/poker';
+import { canGoAllIn, evaluateBest, legalActions } from '../../games/poker';
 import { crapsAtRisk } from '../../games/craps';
 import type { BaccaratBets } from '../../games/baccarat';
 import {
@@ -224,7 +224,9 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           : kind === 'baccarat'
             ? baPhase === 'dealing'
               ? 'dealer'
-              : 'none'
+              : baPhase === 'result'
+                ? 'center'
+                : 'none'
             : pokerHand
               ? pokerComplete
                 ? 'winner'
@@ -237,6 +239,8 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
     kind === 'poker' && pokerHand && pokerHand.phase === 'betting' && pokerHand.toAct === 0
       ? legalActions(pokerHand, 0)
       : null;
+  // Tapis utile seulement s'il peut suivre (tapis < mise à suivre) ou relancer ; sinon le bouton est désactivé.
+  const pkCanAllIn = !!pkLegal && canGoAllIn(pkLegal);
   const pkHuman = pokerHand?.players[0];
   const pkPot = pokerHand ? pokerHand.players.reduce((sum, p) => sum + p.totalBet, 0) : 0;
   const [raiseTo, setRaiseTo] = useState(0);
@@ -363,7 +367,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
       if (key === 'f') primary(() => store.pokerAction({ type: 'fold' }));
       else if (key === 'c') primary(() => store.pokerAction(pkLegal.canCheck ? { type: 'check' } : { type: 'call' }));
       else if (key === 'r' && pkLegal.canRaise) primary(() => store.pokerAction({ type: 'raise', to: pkRaiseValue || pkLegal.minRaiseTo }));
-      else if (key === 'a' && pkLegal.canAllIn) primary(() => store.pokerAction({ type: 'allin' }));
+      else if (key === 'a' && pkCanAllIn) primary(() => store.pokerAction({ type: 'allin' }));
     }
   };
   useEffect(() => {
@@ -1026,6 +1030,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                 <button
                   type="button"
                   className="table-btn"
+                  disabled={!pkCanAllIn}
                   title={L(lang, 'Tout le tapis', 'All-in')}
                   onClick={() => useTableStore.getState().pokerAction({ type: 'allin' })}
                 >

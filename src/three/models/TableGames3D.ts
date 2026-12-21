@@ -751,6 +751,24 @@ export class TableGames3D {
     }
   }
 
+  /** Place les jetons 3D des mises posées sur le tapis (blackjack, baccara, craps). */
+  syncBetChips(kind: 'blackjack' | 'baccarat' | 'craps', spots: readonly { amount: number; x: number; z: number }[]): void {
+    if (!this.activeGroup || this.activeKind !== kind) return;
+    this.clearChips();
+    for (const spot of spots) {
+      if (spot.amount <= 0) continue;
+      const stacks = 1 + Math.min(5, Math.floor((spot.amount - 1) / 25));
+      const mat = this.chipMat(chipColorFor(spot.amount));
+      for (let k = 0; k < stacks; k++) {
+        const chip = new THREE.Mesh(this.chipGeo, mat);
+        chip.position.set(spot.x, TABLE_TOP + 0.012 + k * 0.026, spot.z);
+        chip.castShadow = false;
+        this.activeGroup.add(chip);
+        this.chips.push(chip);
+      }
+    }
+  }
+
   clearRouletteChips(): void {
     this.clearChips();
   }

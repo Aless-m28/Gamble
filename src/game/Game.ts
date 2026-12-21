@@ -237,11 +237,46 @@ export class Game {
         }
         if (state.bjRound) this.tableCamera.setMood(state.bjRound.phase === 'dealer' ? 'dealer' : 'center');
       }
-      if ((state.baRound !== prev.baRound || state.baPhase !== prev.baPhase) && state.kind === 'baccarat') {
+      if (state.kind === 'blackjack' && (state.bjRound !== prev.bjRound || state.bjBet !== prev.bjBet)) {
+        const r = state.bjRound;
+        const n = r ? r.hands.length : 1;
+        const spots = !r
+          ? [{ amount: state.bjBet, x: 0, z: 0.92 }]
+          : r.phase === 'settled'
+            ? []
+            : r.hands.map((h, i) => ({ amount: h.bet, x: (i - (n - 1) / 2) * 1.0, z: 0.92 }));
+        this.hall.tableGames.syncBetChips('blackjack', spots);
+      }
+      if ((state.baRound !== prev.baRound || state.baPhase !== prev.baPhase || state.baBetting !== prev.baBetting) && state.kind === 'baccarat') {
         this.hall.tableGames.syncBaccarat(state.baRound);
         if (state.baPhase === 'dealing' && prev.baPhase !== 'dealing') this.hall.tableGames.shuffle();
         if (state.baPhase === 'dealing') this.tableCamera.setMood('dealer');
         else if (state.baPhase === 'result') this.tableCamera.setMood('center');
+        const b = state.baBetting;
+        this.hall.tableGames.syncBetChips(
+          'baccarat',
+          state.baPhase === 'betting'
+            ? [
+                { amount: b.player, x: 0.55, z: 1.02 },
+                { amount: b.banker, x: 0.6, z: -0.82 },
+                { amount: b.tie, x: 0.62, z: 0.38 },
+              ]
+            : [],
+        );
+      }
+      if (state.crapsBets !== prev.crapsBets && state.kind === 'craps') {
+        const cb = state.crapsBets;
+        const sum = (arr: readonly { amount: number }[]) => arr.reduce((s, p) => s + p.amount, 0);
+        this.hall.tableGames.syncBetChips('craps', [
+          { amount: cb.pass, x: 0.15, z: 0.58 },
+          { amount: cb.dontPass, x: 0.15, z: -0.58 },
+          { amount: cb.come + sum(cb.comePoints), x: -0.35, z: 0.36 },
+          { amount: cb.dontCome + sum(cb.dontComePoints), x: -0.35, z: -0.36 },
+          { amount: cb.oddsPass, x: 0.62, z: 0.42 },
+          { amount: cb.oddsDont, x: 0.62, z: -0.42 },
+          { amount: cb.place6, x: -0.62, z: 0.16 },
+          { amount: cb.place8, x: -0.62, z: -0.16 },
+        ]);
       }
       if (state.pokerHand !== prev.pokerHand && state.kind === 'poker') {
         this.hall.tableGames.syncPoker(state.pokerHand);
