@@ -202,7 +202,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .room-veil,
+  /* Sans animation, le voile resterait opaque et masquerait tout l'écran. */
+  .room-veil {
+    display: none;
+  }
   .modal,
   .modal__card,
   .pause__card,
