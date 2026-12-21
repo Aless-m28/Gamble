@@ -241,10 +241,10 @@ export class Game {
         const r = state.bjRound;
         const n = r ? r.hands.length : 1;
         const spots = !r
-          ? [{ amount: state.bjBet, x: 0, z: 0.92 }]
+          ? [{ amount: state.bjBet, x: 0.45, z: 0.72 }]
           : r.phase === 'settled'
             ? []
-            : r.hands.map((h, i) => ({ amount: h.bet, x: (i - (n - 1) / 2) * 1.0, z: 0.92 }));
+            : r.hands.map((h, i) => ({ amount: h.bet, x: 0.45 + (i - (n - 1) / 2) * 0.24, z: 0.72 }));
         this.hall.tableGames.syncBetChips('blackjack', spots);
       }
       if ((state.baRound !== prev.baRound || state.baPhase !== prev.baPhase || state.baBetting !== prev.baBetting) && state.kind === 'baccarat') {
@@ -257,9 +257,9 @@ export class Game {
           'baccarat',
           state.baPhase === 'betting'
             ? [
-                { amount: b.player, x: 0.55, z: 1.02 },
-                { amount: b.banker, x: 0.6, z: -0.82 },
-                { amount: b.tie, x: 0.62, z: 0.38 },
+                { amount: b.player, x: 0.38, z: 0.78 },
+                { amount: b.banker, x: 0.15, z: -0.62 },
+                { amount: b.tie, x: 0.36, z: 0.18 },
               ]
             : [],
         );
@@ -268,14 +268,14 @@ export class Game {
         const cb = state.crapsBets;
         const sum = (arr: readonly { amount: number }[]) => arr.reduce((s, p) => s + p.amount, 0);
         this.hall.tableGames.syncBetChips('craps', [
-          { amount: cb.pass, x: 0.15, z: 0.58 },
-          { amount: cb.dontPass, x: 0.15, z: -0.58 },
-          { amount: cb.come + sum(cb.comePoints), x: -0.35, z: 0.36 },
-          { amount: cb.dontCome + sum(cb.dontComePoints), x: -0.35, z: -0.36 },
-          { amount: cb.oddsPass, x: 0.62, z: 0.42 },
-          { amount: cb.oddsDont, x: 0.62, z: -0.42 },
-          { amount: cb.place6, x: -0.62, z: 0.16 },
-          { amount: cb.place8, x: -0.62, z: -0.16 },
+          { amount: cb.pass, x: 0.95, z: 0.62 },
+          { amount: cb.dontPass, x: 0.95, z: -0.62 },
+          { amount: cb.come + sum(cb.comePoints), x: -0.9, z: 0.55 },
+          { amount: cb.dontCome + sum(cb.dontComePoints), x: -0.9, z: -0.55 },
+          { amount: cb.oddsPass, x: 1.35, z: 0.4 },
+          { amount: cb.oddsDont, x: 1.35, z: -0.4 },
+          { amount: cb.place6, x: -1.25, z: 0.12 },
+          { amount: cb.place8, x: -1.25, z: -0.16 },
         ]);
       }
       if (state.pokerHand !== prev.pokerHand && state.kind === 'poker') {
