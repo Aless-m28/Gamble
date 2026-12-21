@@ -7,6 +7,7 @@ import { ROULETTE_WHEEL_ORDER, type RouletteBet } from '../../games/roulette';
 import { createCardTexture, createDiceFaceTexture, createPlayingCardTexture } from '../materials/roomTextures';
 import type { RouletteSpin } from '../scenes/rooms/props';
 import { useGameStore } from '../../game/store';
+import { useTableStore } from '../../games/tableStore';
 import { buildSegmentedCharacter, type SegmentedCharacter } from './SegmentedCharacter';
 
 /**
@@ -386,6 +387,8 @@ export class TableGames3D {
    * Phase 37 : quatre bots assis autour du tapis de poker, bustes et bras articulés.
    * En qualité faible ils sont masqués (comme les PNJ statiques des salles) pour que
    * la table de poker reste sous 60 draw calls (croupier simplifié à 6 segments seul).
+   * En qualité moyenne/haute ils ne s'affichent qu'en vue de dessus : en vue au siège,
+   * les PNJ statiques de la salle (déjà assis aux places) restent seuls, sans doublon.
    */
   private setupPokerBots(low: boolean): void {
     this.pokerBots = [];
@@ -657,7 +660,9 @@ export class TableGames3D {
   private animatePokerBots(dt: number): void {
     this.botClock += dt;
     const t = this.botClock;
+    const topView = useTableStore.getState().cameraView === 'top';
     for (const bot of this.pokerBots) {
+      bot.rig.group.visible = topView;
       const p = bot.rig.parts;
       const ph = bot.seat * 1.3;
       if (bot.gesture > 0) bot.gesture = Math.max(0, bot.gesture - dt);
@@ -837,7 +842,7 @@ export class TableGames3D {
       bot.folded = p.folded;
       bot.out = p.out;
       bot.turn = hand.phase === 'betting' && hand.toAct === p.index;
-      bot.winner = complete && ((hand.outcome?.winnings[p.index] ?? 0) > 0 || !!hand.outcome?.reveal?.includes(p.index));
+      bot.winner = complete && (hand.outcome?.winnings[p.index] ?? 0) > 0;
     }
     for (const p of hand.players) {
       if (p.bet <= 0) continue;

@@ -68,7 +68,7 @@
   position: fixed;
   top: calc(5.4rem + var(--safe-top, 0px));
   left: calc(1rem + var(--safe-left, 0px));
-  z-index: 66;
+  z-index: 25; /* sous les modales (z-index 30) */
 }
 
 /* En-tête de table : bouton intégré à la barre d'actions (voyage rapide). */

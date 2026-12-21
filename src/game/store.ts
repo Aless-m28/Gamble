@@ -163,8 +163,12 @@ export const useGameStore = create<GameUiState>((set, get) => ({
       mapOrigin: panel === 'map' && s.panel === 'pause' ? 'pause' : 'direct',
     })),
   closePanel: () => set({ panel: null, paused: false }),
-  toggleFastTravel: () =>
-    set((s) => (s.panel === 'map' ? { panel: null, paused: false } : { panel: 'map', paused: true, mapOrigin: 'direct' })),
+  toggleFastTravel: () => {
+    const s = get();
+    // Un jeu ou un panneau plein écran (banque, quiz, table Phase 12, roue…) garde la priorité : T n'ouvre pas le plan par-dessus.
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal) return;
+    set(s.panel === 'map' ? { panel: null, paused: false } : { panel: 'map', paused: true, mapOrigin: 'direct' });
+  },
   setPrompt: (prompt) => {
     const current = get().prompt;
     if (current?.id === prompt?.id && current?.label === prompt?.label) return;

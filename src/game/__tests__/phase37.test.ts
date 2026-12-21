@@ -4,7 +4,7 @@ import { useTableStore } from '../../games/tableStore';
 
 describe('Phase 37 — voyage rapide (touche T / bouton HUD)', () => {
   beforeEach(() => {
-    useGameStore.setState({ screen: 'playing', panel: null, paused: false, mapOrigin: 'direct' });
+    useGameStore.setState({ screen: 'playing', panel: null, paused: false, mapOrigin: 'direct', bank: false, p12: null });
   });
 
   it('toggleFastTravel ouvre le plan (pause) puis le referme au second appel', () => {
@@ -42,6 +42,19 @@ describe('Phase 37 — voyage rapide (touche T / bouton HUD)', () => {
     s = useGameStore.getState();
     expect(s.mapOrigin).toBe('direct');
     expect(s.panel).toBe('map');
+  });
+
+  it('toggleFastTravel n’ouvre pas le plan par-dessus un jeu plein écran (banque, quiz)', () => {
+    useGameStore.setState({ bank: true, paused: true, panel: null });
+    useGameStore.getState().toggleFastTravel();
+    let s = useGameStore.getState();
+    expect(s.panel).toBeNull();
+    expect(s.paused).toBe(true);
+    useGameStore.setState({ bank: false, quiz: true, paused: true, panel: null });
+    useGameStore.getState().toggleFastTravel();
+    s = useGameStore.getState();
+    expect(s.panel).toBeNull();
+    expect(s.paused).toBe(true);
   });
 
   it('openPanel(map) depuis le jeu (sans pause) est une ouverture directe', () => {

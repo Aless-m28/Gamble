@@ -753,7 +753,7 @@ export class Game {
     }
   }
 
-  /** Phase 37 : en vue de dessus, revient à la vue de dessus 3 s après l'annonce du gagnant. */
+  /** Phase 37 : 3 s après l'annonce du gagnant au poker, la caméra revient au repos (vertical), dans les deux vues. */
   private schedulePokerWinnerReturn(complete: boolean): void {
     if (this.winnerTimer !== null) {
       window.clearTimeout(this.winnerTimer);
@@ -763,7 +763,7 @@ export class Game {
     this.winnerTimer = window.setTimeout(() => {
       this.winnerTimer = null;
       const s = useTableStore.getState();
-      if (s.cameraView === 'top' && s.pokerHand?.phase === 'complete') this.tableCamera.setMood('none');
+      if (s.pokerHand?.phase === 'complete') this.tableCamera.setMood('none');
     }, 3000);
   }
 
@@ -1030,7 +1030,13 @@ export class Game {
     if (!def) return false;
     const kind = tableCameraKindFor(def.kind);
     if (!kind) return false;
-    this.tableCamera.focus({ kind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
+    this.tableCamera.focus({
+      kind,
+      x: def.position[0],
+      z: def.position[1],
+      rotationY: def.rotationY,
+      view: isTopCameraKind(kind) ? useTableStore.getState().cameraView : 'seat',
+    });
     return true;
   }
 
