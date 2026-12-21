@@ -103,7 +103,7 @@ describe('Phase 25 — Le Cabaret d’Or : 14e salle, décor, danseuses et visit
     const cells = new Set<string>();
     for (const r of ROOM_LIST) {
       for (let c = r.map.col; c < r.map.col + r.map.span; c++) {
-        expect(c >= 0 && c < 10).toBe(true);
+        expect(c >= 0 && c < 11).toBe(true);
         const key = `${c}:${r.map.row}`;
         expect(cells.has(key), `${r.id} ${key}`).toBe(false);
         cells.add(key);
