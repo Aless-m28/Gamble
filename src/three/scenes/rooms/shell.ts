@@ -250,7 +250,8 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
 
   for (const x of [-20, -11, -2, 8, 17, 30, 40, 54, 68, 96, 108]) {
     kit.box(T, H, 24, wallMat, x, H / 2, -15, { cast: false });
-    kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.minZ, B.minZ);
+    // Bornes croissantes en Z (minZ < maxZ) : un rectangle inversé ne bloquerait rien.
+    kit.obstacle(x - T / 2, x + T / 2, B.minZ, CORRIDOR.minZ);
   }
   for (const x of [-16, 16, 40, 56, 96]) {
     kit.box(T, H, 19, wallMat, x, H / 2, 12.5, { cast: false });

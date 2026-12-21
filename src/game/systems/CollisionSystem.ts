@@ -16,11 +16,17 @@ export class CollisionSystem {
   private readonly boxes: AABB[] = [];
 
   constructor(boxes: AABB[] = []) {
-    this.boxes.push(...boxes);
+    for (const b of boxes) this.add(b);
   }
 
   add(box: AABB): void {
-    this.boxes.push(box);
+    // Normalise les bornes : un rectangle fourni à l'envers (minZ > maxZ) reste bloquant.
+    this.boxes.push({
+      minX: Math.min(box.minX, box.maxX),
+      maxX: Math.max(box.minX, box.maxX),
+      minZ: Math.min(box.minZ, box.maxZ),
+      maxZ: Math.max(box.minZ, box.maxZ),
+    });
   }
 
   /** Pousse un cercle hors de tous les rectangles et renvoie la position corrigée. */

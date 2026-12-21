@@ -12,6 +12,8 @@ import { createNpcDefs } from '../npcDefs';
 import { ambienceTheme, stepSurfaceFor } from '../../../../audio/settings';
 import { createCardTexture, createDiceFaceTexture } from '../../../materials/roomTextures';
 import { buildBoutiqueAvatar, buildBoutiqueHallItem } from '../p39Decor';
+import { buildShell } from '../shell';
+import { CollisionSystem } from '../../../../game/systems/CollisionSystem';
 import { SHOP39_ITEMS } from '../../../../games/phase39/shop39';
 
 /** Stub DOM canvas minimal pour générer les textures procédurales en Node. */
@@ -227,6 +229,44 @@ describe('Phase 39 — aperçus 3D de la boutique et hooks de table', () => {
     let fullMeshes = 0;
     full!.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) fullMeshes += 1; });
     expect(fullMeshes).toBeGreaterThan(bareMeshes);
+  });
+
+  it('les murs séparateurs du côté nord (x = 96 et 108) bloquent le passage entre salles', () => {
+    const root = new THREE.Group();
+    const obstacles: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
+    const kit = new SceneKit({
+      root,
+      mats: new MaterialLibrary(),
+      preset: {
+        label: 'test', pixelRatio: 1, antialias: true, shadows: true, shadowMapSize: 512, bloom: false,
+        bloomStrength: 0.1, bloomScale: 0.4, floorReflection: false, reflectionSize: 256, reflectionInterval: 4,
+        envIntensity: 0.6, maxTouchLookSpeed: 1,
+      },
+      obstacles,
+      interactables: [],
+      geos: [],
+      extras: [],
+      lightBudget: 6,
+    });
+    buildShell(kit, {} as THREE.WebGLRenderer);
+    const col = new CollisionSystem(obstacles);
+    // Depuis La Terrasse Vista (114, -15), marcher vers l'ouest ne traverse plus le mur x = 108.
+    let p = { x: 114, z: -15 };
+    for (let i = 0; i < 120; i++) p = col.move(p, { x: -0.22, z: 0 }, 0.38);
+    expect(p.x).toBeGreaterThan(108.2);
+    // Depuis Néon 80 (102, -15), marcher vers l'ouest ne traverse plus le mur x = 96.
+    let q = { x: 102, z: -15 };
+    for (let i = 0; i < 120; i++) q = col.move(q, { x: -0.22, z: 0 }, 0.38);
+    expect(q.x).toBeGreaterThan(96.2);
+    // La porte de Néon 80 (x = 102) reste franchissable depuis le couloir.
+    let d = { x: 102, z: 0 };
+    for (let i = 0; i < 40; i++) d = col.move(d, { x: 0, z: -0.22 }, 0.38);
+    expect(d.z).toBeLessThan(-4);
+    // Un rectangle fourni à l'envers (minZ > maxZ) bloque quand même.
+    const inv = new CollisionSystem([{ minX: -1, maxX: 1, minZ: 2, maxZ: 0 }]);
+    let r = { x: 0, z: 3 };
+    for (let i = 0; i < 30; i++) r = inv.move(r, { x: 0, z: -0.22 }, 0.38);
+    expect(r.z).toBeGreaterThan(2);
   });
 
   it('les palettes de table (dos de cartes et dés) génèrent des textures personnalisées', () => {

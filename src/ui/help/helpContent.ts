@@ -79,7 +79,7 @@ const ROOM_TEXT: Record<string, { fr: string; en: string; tipFr: string; tipEn: 
   hall: {
     fr: 'Hall principal',
     en: 'Main hall',
-    tipFr: 'Le hall relie les 18 salles. Approchez-vous d’un stand et touchez l’objet (ou E) pour ouvrir un jeu.',
+    tipFr: 'Le hall et l’Avenue Royale relient les 21 salles. Approchez-vous d’un stand et touchez l’objet (ou E) pour ouvrir un jeu.',
     tipEn: 'The hall links all 18 rooms. Walk up to a stand and touch the object (or press E) to open a game.',
   },
   slots: {
