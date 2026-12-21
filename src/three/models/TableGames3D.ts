@@ -6,6 +6,8 @@ import type { PokerHand } from '../../games/poker';
 import { ROULETTE_WHEEL_ORDER, type RouletteBet } from '../../games/roulette';
 import { createCardTexture, createDiceFaceTexture, createPlayingCardTexture } from '../materials/roomTextures';
 import type { RouletteSpin } from '../scenes/rooms/props';
+import { useGameStore } from '../../game/store';
+import { buildSegmentedCharacter, type SegmentedCharacter } from './SegmentedCharacter';
 
 /**
  * Animations 3D des jeux de table (Phase 4a) :
@@ -124,43 +126,15 @@ interface FlyingChip {
   lift: number;
 }
 
-/** Construit un croupier stylisé (gilet bordeaux, nœud papillon doré, bras droit mobile). */
-function buildDealer(): { dealer: THREE.Group; armPivot: THREE.Group } {
-  const dealer = new THREE.Group();
-  const vest = new THREE.MeshStandardMaterial({ color: 0x6d1020, roughness: 0.55, metalness: 0.05 });
-  const shirt = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.7, metalness: 0 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe6b98f, roughness: 0.7, metalness: 0 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x14141a, roughness: 0.6, metalness: 0.1 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xd4a53a, roughness: 0.3, metalness: 0.7 });
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = dealer) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    parent.add(m);
-    return m;
-  };
-  add(new THREE.CylinderGeometry(0.13, 0.16, 0.78, 12), dark, 0, 0.39, 0);
-  add(new THREE.CylinderGeometry(0.17, 0.21, 0.58, 14), vest, 0, 1.03, 0);
-  add(new THREE.CylinderGeometry(0.08, 0.13, 0.16, 12), shirt, 0, 1.32, 0.03);
-  add(new THREE.BoxGeometry(0.1, 0.05, 0.04), gold, 0, 1.33, 0.13);
-  add(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 10), skin, 0, 1.44, 0);
-  add(new THREE.SphereGeometry(0.145, 16, 12), skin, 0, 1.6, 0);
-  add(new THREE.SphereGeometry(0.15, 14, 10), dark, 0, 1.66, -0.03);
-  // Bras gauche posé sur le rail.
-  const leftArm = add(new THREE.CylinderGeometry(0.05, 0.055, 0.52, 10), vest, -0.23, 1.12, 0.12);
-  leftArm.rotation.x = 0.9;
-  leftArm.rotation.z = -0.25;
-  add(new THREE.SphereGeometry(0.055, 10, 8), skin, -0.26, 1.02, 0.36);
-  // Bras droit mobile (lancer des dés, distribution, mélange).
-  const armPivot = new THREE.Group();
-  armPivot.position.set(0.23, 1.26, 0.02);
-  dealer.add(armPivot);
-  const rightArm = add(new THREE.CylinderGeometry(0.05, 0.055, 0.52, 10), vest, 0, -0.24, 0.06, armPivot);
-  rightArm.rotation.x = -0.25;
-  const rightHand = add(new THREE.SphereGeometry(0.06, 10, 8), skin, 0, -0.5, 0.12, armPivot);
-  rightHand.name = 'dealer-hand';
-  armPivot.rotation.x = -0.35;
-  return { dealer, armPivot };
+interface PokerBotRig {
+  rig: SegmentedCharacter;
+  seat: number;
+  gesture: number;
+  lastBet: number;
+  folded: boolean;
+  out: boolean;
+  turn: boolean;
+  winner: boolean;
 }
 
 function easeOutCubic(t: number): number {
@@ -260,9 +234,17 @@ export class TableGames3D {
   private rouletteIdle = 0;
   private roulette: RouletteAnim | null = null;
   private craps: CrapsAnim | null = null;
-  private dealer: THREE.Group | null = null;
-  private dealerArm: THREE.Group | null = null;
+  /** Phase 37 : croupier en corps segmenté et animé (12 segments, 6 en qualité faible). */
+  private dealerRig: SegmentedCharacter | null = null;
   private tableClock = 0;
+  /** Distribution en cours (secondes restantes) : le bras du croupier balaye le tapis. */
+  private dealT = 0;
+  /** Poussée de jetons vers le gagnant (secondes restantes). */
+  private pushT = 0;
+  private lastBjSettled = false;
+  /** Bots assis autour de la table de poker (corps segmentés animés). */
+  private pokerBots: PokerBotRig[] = [];
+  private botClock = 0;
   /** Animation de mélange du croupier (s restantes). */
   private shuffleT = 0;
   private shuffleA: THREE.Mesh | null = null;
@@ -371,12 +353,19 @@ export class TableGames3D {
     this.setupDealer(kind);
     this.lastPokerComplete = false;
     this.lastSeatBets = [];
+    this.lastBjSettled = false;
+    this.dealT = 0;
+    this.pushT = 0;
+    this.botClock = 0;
   }
 
-  /** Installe le croupier derrière la table (le craps a déjà le sien côté lanceur). */
+  /** Installe le croupier segmenté derrière la table et, au poker, les bots assis autour du tapis. */
   private setupDealer(kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps'): void {
-    if (!this.activeGroup || this.dealer) return;
-    const { dealer, armPivot } = buildDealer();
+    if (!this.activeGroup || this.dealerRig) return;
+    const low = useGameStore.getState().quality === 'low';
+    const palette = kind === 'roulette' ? 5 : kind === 'blackjack' ? 0 : kind === 'baccarat' ? 1 : kind === 'poker' ? 3 : 4;
+    const rig = buildSegmentedCharacter('dealer', { palette, variant: palette, low });
+    const dealer = rig.group;
     if (kind === 'craps') {
       dealer.position.set(-2.55, 0, 0.05);
       dealer.rotation.y = Math.PI / 2;
@@ -389,8 +378,31 @@ export class TableGames3D {
       dealer.position.set(0, 0, -2.08);
     }
     this.activeGroup.add(dealer);
-    this.dealer = dealer;
-    this.dealerArm = armPivot;
+    this.dealerRig = rig;
+    this.setupPokerBots(low);
+  }
+
+  /** Phase 37 : quatre bots assis autour du tapis de poker, bustes et bras articulés. */
+  private setupPokerBots(low: boolean): void {
+    this.pokerBots = [];
+    if (!this.activeGroup || this.activeKind !== 'poker') return;
+    for (let seat = 1; seat <= 4; seat++) {
+      const p = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
+      const len = Math.hypot(p.x, p.z) || 1;
+      const rx = (p.x / len) * 1.66;
+      const rz = (p.z / len) * 1.66;
+      const rig = buildSegmentedCharacter('bot-sit', { palette: 1 + ((seat * 2 + 1) % 7), variant: seat + 1, low });
+      rig.group.position.set(rx, 0.02, rz);
+      rig.group.rotation.y = Math.atan2(-rx, -rz);
+      const parts = rig.parts;
+      parts.armL.rotation.set(-0.95, 0.12, -0.22);
+      parts.armR.rotation.set(-0.95, -0.12, 0.22);
+      if (parts.foreL) parts.foreL.rotation.x = -1.05;
+      if (parts.foreR) parts.foreR.rotation.x = -1.05;
+      parts.head.rotation.x = 0.12;
+      this.activeGroup.add(rig.group);
+      this.pokerBots.push({ rig, seat, gesture: 0, lastBet: 0, folded: false, out: false, turn: false, winner: false });
+    }
   }
 
   /** Le croupier mélange les cartes (riffle) et s'apprête à distribuer. */
@@ -463,8 +475,7 @@ export class TableGames3D {
     c.e2 = DICE_REST_EULER[Math.max(1, Math.min(6, Math.round(d2)))] ?? DICE_REST_EULER[1]!;
     c.onDone = onDone;
     c.running = true;
-    // Le croupier arme son bras puis lance.
-    if (this.dealerArm) this.dealerArm.rotation.x = -2.2;
+    // Le croupier arme son bras puis lance (animation dans animateDealer).
   }
 
   /** Quitte la table : retire cartes, jetons et rend la main aux animations d'ambiance. */
@@ -481,8 +492,11 @@ export class TableGames3D {
     this.roulette = null;
     this.rouletteIdle = 0;
     this.craps = null;
-    this.dealer = null;
-    this.dealerArm = null;
+    this.dealerRig = null;
+    this.pokerBots = [];
+    this.dealT = 0;
+    this.pushT = 0;
+    this.lastBjSettled = false;
     this.shuffleT = 0;
     this.shuffleA = null;
     this.shuffleB = null;
@@ -526,12 +540,205 @@ export class TableGames3D {
   }
 
   /** Met à jour les cartes visibles du blackjack (croupier, mains du joueur, carte cachée). */
+  /**
+   * Phase 37 : anime le croupier segmenté — respiration, tête tournée vers les
+   * joueurs, mélange (deux bras + poignets), distribution (bras droit + main),
+   * poussée des jetons (deux avant-bras), lancer des dés (épaule + coude + main).
+   */
+  private animateDealer(dt: number): void {
+    const rig = this.dealerRig;
+    if (!rig) return;
+    const p = rig.parts;
+    const t = this.tableClock;
+    if (this.dealT > 0) this.dealT = Math.max(0, this.dealT - dt);
+    if (this.pushT > 0) this.pushT = Math.max(0, this.pushT - dt);
+    rig.group.position.y = Math.sin(t * 2.1) * 0.011;
+    let lean = Math.sin(t * 1.05) * 0.018;
+    let headYaw = Math.sin(t * 0.52) * 0.34 + Math.sin(t * 0.19 + 1) * 0.12;
+    let headPitch = 0.14 + Math.sin(t * 0.7) * 0.05;
+    let aLx = -0.98 + Math.sin(t * 1.3) * 0.035;
+    let aLy = 0.1;
+    let aLz = -0.16;
+    let fLx = -0.78 + Math.sin(t * 1.3 + 0.4) * 0.04;
+    let aRx = -0.82 + Math.sin(t * 1.25 + 0.8) * 0.05;
+    let aRy = -0.12;
+    let aRz = 0.16;
+    let fRx = -0.92 + Math.sin(t * 1.25) * 0.045;
+    let handR = -0.1;
+    if (this.shuffleT > 0) {
+      // Riffle : les deux bras mélangent au-dessus du sabot, les poignets battent les piles.
+      this.shuffleT = Math.max(0, this.shuffleT - dt);
+      const k = 1 - this.shuffleT / 1.15;
+      const riffle = Math.sin(k * Math.PI * 8);
+      const env = Math.sin(Math.min(1, k) * Math.PI);
+      const beat = Math.sin(k * Math.PI * 4);
+      lean = 0.13 * env;
+      headPitch = 0.3 + Math.abs(beat) * 0.05;
+      headYaw = Math.sin(k * Math.PI * 2) * 0.14;
+      aRx = -1.0 - 0.12 * env + beat * 0.12;
+      aRy = 0.18 * env;
+      aRz = 0.12 - beat * 0.08;
+      fRx = -0.82 + riffle * 0.34;
+      aLx = -1.0 - 0.12 * env - beat * 0.12;
+      aLy = -0.18 * env;
+      aLz = -0.12 + beat * 0.08;
+      fLx = -0.82 - riffle * 0.34;
+      handR = -0.1 + riffle * 0.35;
+      if (this.shuffleA && this.shuffleB) {
+        const mid = this.shoePos.x - 0.08;
+        this.shuffleA.position.x = mid - 0.1 + Math.max(0, riffle) * 0.06;
+        this.shuffleA.position.y = TABLE_TOP + 0.02 + Math.abs(riffle) * 0.035;
+        this.shuffleB.position.x = mid + 0.1 - Math.max(0, -riffle) * 0.06;
+        this.shuffleB.position.y = TABLE_TOP + 0.02 + Math.abs(riffle) * 0.035;
+        this.shuffleA.rotation.z = riffle * 0.25;
+        this.shuffleB.rotation.z = -riffle * 0.25;
+      }
+      if (this.shuffleT === 0) {
+        if (this.shuffleA) this.shuffleA.visible = false;
+        if (this.shuffleB) this.shuffleB.visible = false;
+      }
+    } else if (this.activeKind === 'craps' && this.craps?.running) {
+      // Geste de lancer des dés : armé (épaule en arrière), puis fouetté (épaule, coude, main).
+      const c = this.craps;
+      const k = Math.min(1, c.t / c.duration);
+      const wind = k < 0.28 ? k / 0.28 : 1;
+      const thr = k >= 0.28 ? Math.min(1, (k - 0.28) / 0.4) : 0;
+      aRx = -2.1 + wind * 1.4 + thr * 1.9;
+      fRx = -1.5 + wind * 0.5 + thr * 1.0;
+      handR = -0.4 + thr * 0.7;
+      lean = -0.06 * wind + 0.16 * thr;
+      headPitch = 0.22 + 0.1 * thr;
+      headYaw = -0.28 * thr;
+    } else if (this.dealT > 0) {
+      // Distribution : le bras droit puise au sabot, balaye vers le tapis, la main lâche la carte.
+      const k = 1 - this.dealT / 0.58;
+      const env = Math.sin(Math.min(1, k) * Math.PI);
+      const flick = Math.sin(k * Math.PI * 2);
+      aRx = -0.82 - env * 0.42 - flick * 0.08;
+      aRy = -0.1 + env * 0.32;
+      fRx = -0.92 + env * 0.42 - flick * 0.25;
+      handR = -0.1 - flick * 0.5;
+      lean = 0.06 + env * 0.06;
+      headYaw = 0.3 * env + Math.sin(t * 0.52) * 0.1;
+      headPitch = 0.24 + env * 0.06;
+    } else if (this.pushT > 0) {
+      // Pousse les jetons vers le gagnant : les deux avant-bras glissent vers l'avant.
+      const k = 1 - this.pushT / 1.0;
+      const env = Math.sin(Math.min(1, k) * Math.PI);
+      aRx = -0.82 - env * 0.5;
+      aRy = -0.1 + env * 0.3;
+      fRx = -0.92 + env * 0.62;
+      aLx = -0.98 - env * 0.42;
+      aLy = 0.1 - env * 0.28;
+      fLx = -0.78 + env * 0.56;
+      lean = 0.1 + env * 0.1;
+      headPitch = 0.3 + env * 0.08;
+      headYaw *= 0.3;
+    }
+    p.torso.rotation.x = lean;
+    p.head.rotation.set(headPitch, headYaw, Math.sin(t * 0.4) * 0.03);
+    p.armL.rotation.set(aLx, aLy, aLz);
+    p.armR.rotation.set(aRx, aRy, aRz);
+    if (p.foreL) p.foreL.rotation.x = fLx;
+    if (p.foreR) p.foreR.rotation.x = fRx;
+    if (p.handL) p.handL.rotation.x = -0.08;
+    if (p.handR) p.handR.rotation.x = handR;
+  }
+
+  /**
+   * Phase 37 : anime les bots assis au poker — respiration, tête qui tourne vers
+   * le joueur / ses cartes, bras qui poussent les jetons, buste couché quand le
+   * bot se couche, demi-levée bras levés quand il gagne.
+   */
+  private animatePokerBots(dt: number): void {
+    this.botClock += dt;
+    const t = this.botClock;
+    for (const bot of this.pokerBots) {
+      const p = bot.rig.parts;
+      const ph = bot.seat * 1.3;
+      if (bot.gesture > 0) bot.gesture = Math.max(0, bot.gesture - dt);
+      let lean = 0.1 + Math.sin(t * 1.1 + ph) * 0.02;
+      let headYaw = Math.sin(t * 0.5 + ph) * 0.3;
+      let headPitch = 0.12;
+      let aLx = -0.95;
+      let aLy = 0.12;
+      let aLz = -0.22;
+      let aRx = -0.95;
+      let aRy = -0.12;
+      let aRz = 0.22;
+      let fLx = -1.05;
+      let fRx = -1.05;
+      let rise = 0;
+      if (bot.out) {
+        // Éliminé : buste affaissé, bras le long du corps.
+        lean = 0.02;
+        headPitch = 0.32;
+        headYaw = 0;
+        aLx = -0.15;
+        aRx = -0.15;
+        fLx = -0.25;
+        fRx = -0.25;
+      } else if (bot.folded) {
+        // Couché : se penche en arrière, tête basse, bras croisés.
+        lean = -0.16;
+        headPitch = 0.34;
+        headYaw *= 0.25;
+        aLy = 0.55;
+        aRy = -0.55;
+        fLx = -1.45;
+        fRx = -1.45;
+      } else if (bot.winner) {
+        // Gagnant : se lève à moitié et lève les deux bras.
+        rise = 0.1 + Math.abs(Math.sin(t * 3.2 + ph)) * 0.04;
+        lean = -0.05;
+        headPitch = -0.12;
+        headYaw = Math.sin(t * 2.2) * 0.3;
+        aRx = -2.55 + Math.sin(t * 4 + ph) * 0.12;
+        aRy = -0.2;
+        aRz = 0.35;
+        fRx = -0.35;
+        aLx = -2.35 + Math.sin(t * 4 + ph + 1) * 0.12;
+        aLy = 0.2;
+        aLz = -0.35;
+        fLx = -0.4;
+      } else if (bot.gesture > 0) {
+        // Pousse ses jetons : avant-bras tendu vers le tapis.
+        const k = 1 - bot.gesture / 0.7;
+        const env = Math.sin(Math.min(1, k) * Math.PI);
+        lean = 0.12 + env * 0.1;
+        aRx = -0.95 - env * 0.25;
+        fRx = -1.05 + env * 0.72;
+        headPitch = 0.22;
+        headYaw = 0;
+      } else if (bot.turn) {
+        // À son tour : tête tournée vers le joueur, main qui hésite au-dessus du tapis.
+        headYaw = Math.sin(t * 0.9 + ph) * 0.12;
+        headPitch = -0.04;
+        aRx = -1.35 + Math.sin(t * 5.5) * 0.16;
+        fRx = -0.7 + Math.sin(t * 5.5 + 1) * 0.2;
+        lean = 0.15;
+      }
+      p.torso.rotation.x = lean;
+      p.head.rotation.set(headPitch, headYaw, Math.sin(t * 0.5 + ph) * 0.03);
+      p.armL.rotation.set(aLx, aLy, aLz);
+      p.armR.rotation.set(aRx, aRy, aRz);
+      if (p.foreL) p.foreL.rotation.x = fLx;
+      if (p.foreR) p.foreR.rotation.x = fRx;
+      if (p.handL) p.handL.rotation.x = -0.1;
+      if (p.handR) p.handR.rotation.x = -0.1;
+      bot.rig.group.position.y = 0.02 + rise;
+    }
+  }
+
   syncBlackjack(round: BlackjackRound | null): void {
     if (!this.activeGroup || this.activeKind !== 'blackjack') return;
     if (!round) {
       this.clearCards();
+      this.lastBjSettled = false;
       return;
     }
+    if (round.phase === 'settled' && !this.lastBjSettled) this.pushT = Math.max(this.pushT, 0.95);
+    this.lastBjSettled = round.phase === 'settled';
     const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();
     round.dealer.forEach((card, i) => {
       desired.set(`d-${i}`, { card, hidden: i === 1 && round.holeHidden, x: -0.48 + i * 0.3, z: -0.44 });
@@ -617,6 +824,17 @@ export class TableGames3D {
       }
     });
     this.lastSeatBets = hand.players.map((p) => p.bet);
+    // Phase 37 : état des bots assis (couché, à son tour, pousse ses jetons, gagnant).
+    for (const bot of this.pokerBots) {
+      const p = hand.players[bot.seat];
+      if (!p) continue;
+      if (p.bet > bot.lastBet && !complete) bot.gesture = 0.7;
+      bot.lastBet = p.bet;
+      bot.folded = p.folded;
+      bot.out = p.out;
+      bot.turn = hand.phase === 'betting' && hand.toAct === p.index;
+      bot.winner = complete && ((hand.outcome?.winnings[p.index] ?? 0) > 0 || !!hand.outcome?.reveal?.includes(p.index));
+    }
     for (const p of hand.players) {
       if (p.bet <= 0) continue;
       const pos = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
@@ -631,6 +849,7 @@ export class TableGames3D {
     }
     // Phase 36 : fin de main, le croupier ramasse le pot et le pousse vers le gagnant.
     if (complete && !this.lastPokerComplete && hand.outcome) {
+      this.pushT = Math.max(this.pushT, 1.0);
       const entries = Object.entries(hand.outcome.winnings).filter(([, amount]) => amount > 0);
       entries.forEach(([idx], w) => {
         const winner = hand.players[Number(idx)];
@@ -720,6 +939,7 @@ export class TableGames3D {
       this.cardByKey.set(key, slot);
       newIndex += 1;
     }
+    if (newIndex > 0) this.dealT = Math.max(this.dealT, 0.58);
     // Retire les cartes qui ne sont plus dans la main (nouvelle donne, split…).
     for (let i = this.cards.length - 1; i >= 0; i--) {
       const slot = this.cards[i] as CardSlot;
@@ -855,42 +1075,10 @@ export class TableGames3D {
       }
     }
 
-    // ----- Croupier (toutes tables), mélange et dés de craps
+    // ----- Croupier segmenté (toutes tables), bots de poker, mélange et dés de craps
     this.tableClock += dt;
-    if (this.dealer && this.dealerArm) {
-      this.dealer.position.y = Math.sin(this.tableClock * 2.1) * 0.012;
-      if (this.shuffleT > 0) {
-        // Riffle : le bras mélange au-dessus du sabot, les deux piles se croisent.
-        this.shuffleT = Math.max(0, this.shuffleT - dt);
-        const k = 1 - this.shuffleT / 1.15;
-        const riffle = Math.sin(k * Math.PI * 8);
-        this.dealerArm.rotation.x = -0.9 + Math.sin(k * Math.PI * 4) * 0.35;
-        if (this.shuffleA && this.shuffleB) {
-          const mid = this.shoePos.x - 0.08;
-          this.shuffleA.position.x = mid - 0.1 + Math.max(0, riffle) * 0.06;
-          this.shuffleA.position.y = TABLE_TOP + 0.02 + Math.abs(riffle) * 0.035;
-          this.shuffleB.position.x = mid + 0.1 - Math.max(0, -riffle) * 0.06;
-          this.shuffleB.position.y = TABLE_TOP + 0.02 + Math.abs(riffle) * 0.035;
-          this.shuffleA.rotation.z = riffle * 0.25;
-          this.shuffleB.rotation.z = -riffle * 0.25;
-        }
-        if (this.shuffleT === 0) {
-          if (this.shuffleA) this.shuffleA.visible = false;
-          if (this.shuffleB) this.shuffleB.visible = false;
-        }
-      } else if (this.activeKind === 'craps' && this.craps?.running) {
-        // Geste de lancer des dés.
-        const c = this.craps;
-        const k = Math.min(1, c.t / c.duration);
-        if (k < 0.28) this.dealerArm.rotation.x = -2.2 + (k / 0.28) * 3.1;
-        else this.dealerArm.rotation.x = 0.9 - Math.min(1, (k - 0.28) / 0.4) * 1.25;
-      } else {
-        // Bras au repos, léger balancement ; petite distribution quand des cartes arrivent.
-        const dealing = this.cards.some((c) => c.phase === 'fly' || c.phase === 'wait' || c.phase === 'waitflip' || c.phase === 'flip');
-        const base = dealing ? 0.25 + Math.sin(this.tableClock * 7) * 0.18 : -0.35 + Math.sin(this.tableClock * 1.4) * 0.05;
-        this.dealerArm.rotation.x = base;
-      }
-    }
+    if (this.dealerRig) this.animateDealer(dt);
+    if (this.pokerBots.length > 0) this.animatePokerBots(dt);
     if (this.activeKind === 'craps') {
       const c = this.craps;
       if (c && c.running) {

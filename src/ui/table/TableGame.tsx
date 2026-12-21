@@ -1,4 +1,5 @@
 import { useBankBalance } from '../../economy/bank';
+import { useGameStore } from '../../game/store';
 import { memo, useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
 import { formatChips, useWallet } from '../../economy/walletStore';
@@ -107,6 +108,18 @@ const TableHeader = memo(function TableHeader({ kind, roomName, tableName, table
           <span className="wallet-pill__value">{formatChips(balance)}</span>
           <span className="wallet-pill__unit">Royal Chips</span>
         </div>
+        <button
+          type="button"
+          className="slot-icon-btn table__travel-btn"
+          onClick={() => {
+            audio.unlock();
+            audio.click();
+            useGameStore.getState().toggleFastTravel();
+          }}
+          title={L(lang, 'Voyage rapide : ouvrir le plan des salles (touche T)', 'Fast travel: open the room map (T key)')}
+        >
+          🧭 {L(lang, 'Voyage rapide', 'Fast travel')}
+        </button>
         <button
           type="button"
           className="slot-icon-btn table__view-btn"

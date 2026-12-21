@@ -77,6 +77,16 @@ export default function Hud() {
         </div>
       </div>
 
+      <button
+        type="button"
+        className="hud__fast-travel"
+        data-help="hud-fast-travel"
+        title={L(lang, 'Voyage rapide : ouvrir le plan des salles (touche T)', 'Fast travel: open the room map (T key)')}
+        onClick={() => useGameStore.getState().toggleFastTravel()}
+      >
+        <span aria-hidden="true">🧭</span> {L(lang, 'Voyage rapide', 'Fast travel')} <kbd>T</kbd>
+      </button>
+
       {!isTouch && <div className="hud__crosshair" aria-hidden="true" />}
 
 

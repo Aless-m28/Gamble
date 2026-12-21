@@ -28,6 +28,7 @@ import '../styles/phase31.css';
 import '../styles/phase34.css';
 import '../styles/phase35.css';
 import '../styles/phase36.css';
+import '../styles/phase37.css';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
@@ -235,6 +236,22 @@ export default function App() {
     };
   }, []);
 
+  // Phase 37 : la touche T ouvre (ou referme) le voyage rapide depuis n'importe où en jeu.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'KeyT' && e.key.toLowerCase() !== 't') return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      const store = useGameStore.getState();
+      if (store.screen !== 'playing' || store.error) return;
+      e.preventDefault();
+      store.toggleFastTravel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // Le contexte audio ne peut démarrer qu'après un geste de l'utilisateur.
   useEffect(() => {
     const unlock = () => audio.unlock();
@@ -386,11 +403,26 @@ export default function App() {
             {panel === 'league' && <LeaguePanel />}
             {panel === 'online' && <OnlineLobby />}
             {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
+            {inMachine && panel === null && (
+              <button
+                type="button"
+                className="fast-travel-fab"
+                data-help="hud-fast-travel"
+                title={L(lang, 'Voyage rapide : ouvrir le plan des salles (touche T)', 'Fast travel: open the room map (T key)')}
+                onClick={() => useGameStore.getState().toggleFastTravel()}
+              >
+                <span aria-hidden="true">🧭</span> {L(lang, 'Voyage rapide', 'Fast travel')} <kbd>T</kbd>
+              </button>
+            )}
             {panel === 'map' && (
               <MapModal
                 currentRoom={room}
                 onPick={pickRoomFromPause}
-                onClose={() => useGameStore.getState().openPanel('pause')}
+                onClose={() => {
+                  const s = useGameStore.getState();
+                  if (s.mapOrigin === 'pause') s.openPanel('pause');
+                  else s.closePanel();
+                }}
               />
             )}
             {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}

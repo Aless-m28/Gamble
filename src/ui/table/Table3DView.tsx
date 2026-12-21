@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useGameStore } from '../../game/store';
 import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
@@ -317,6 +318,8 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
   keyHandler.current = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
+    // Phase 37 : les raccourcis de table restent inactifs quand un panneau (voyage rapide, pause) est ouvert.
+    if (useGameStore.getState().panel !== null) return;
     const key = e.key.toLowerCase();
     const store = useTableStore.getState();
     const primary = (fn: () => void) => {
@@ -750,7 +753,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
 
   if (kind === 'baccarat') {
     const zones: Array<{ side: keyof BaccaratBets; fr: string; en: string; pay: string; x: number; z: number; cls: string }> = [
-      { side: 'player', fr: 'Joueur', en: 'Player', pay: '1:1', x: 0.55, z: 1.02, cls: 'is-player' },
+      { side: 'player', fr: 'Joueur', en: 'Player', pay: '1:1', x: cameraView === 'top' ? 0.62 : 0.55, z: cameraView === 'top' ? 0.74 : 1.02, cls: 'is-player' },
       { side: 'banker', fr: 'Banque', en: 'Banker', pay: '0,95:1', x: 0.6, z: -0.82, cls: 'is-banker' },
       { side: 'tie', fr: 'Égalité', en: 'Tie', pay: '8:1', x: 0.62, z: 0.38, cls: 'is-tie' },
     ];
@@ -760,7 +763,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           <span className="t3d__tag-title">{L(lang, 'Banque', 'Banker')}</span>
           <span className="t3d__tag-sub">{baRound ? baRound.bankerTotal : '—'}</span>
         </Hot>
-        <Hot at={pt(0, 1.15)} className="t3d__tag--bet" label={L(lang, 'Joueur', 'Player')}>
+        <Hot at={pt(0, cameraView === 'top' ? 0.84 : 1.15)} className="t3d__tag--bet" label={L(lang, 'Joueur', 'Player')}>
           <span className="t3d__tag-title">{L(lang, 'Joueur', 'Player')}</span>
           <span className="t3d__tag-sub">{baRound ? baRound.playerTotal : '—'}</span>
         </Hot>
@@ -933,7 +936,10 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
       <>
         {seats.map((p) => {
           const pos = POKER_SEAT[p.index] ?? POKER_SEAT[0]!;
-          const style: CSSProperties = { left: `${(pt(pos.x * 1.16, pos.z).x * 100).toFixed(2)}%`, top: `${(pt(pos.x * 1.16, pos.z).y * 100).toFixed(2)}%` };
+          // Phase 37 : en vue de dessus, les étiquettes des sièges sont reculées vers l'extérieur pour laisser voir les cartes.
+          const seatK = cameraView === 'top' ? (Math.abs(pos.x) > 0.6 ? 1.65 : 1.55) : 1.16;
+          const at = pt(pos.x * seatK, pos.z * seatK);
+          const style: CSSProperties = { left: `${(at.x * 100).toFixed(2)}%`, top: `${(at.y * 100).toFixed(2)}%` };
           const won = (pokerHand.outcome?.winnings[p.index] ?? 0) > 0;
           return (
             <div
@@ -955,7 +961,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           );
         })}
 
-        <Hot at={pt(0, -1.42)} className="t3d__tag--pot" label={L(lang, 'Pot', 'Pot')}>
+        <Hot at={pt(0, cameraView === 'top' ? -0.42 : -1.42)} className="t3d__tag--pot" label={L(lang, 'Pot', 'Pot')}>
           <span className="t3d__tag-title">
             {L(lang, 'Pot', 'Pot')} <strong>{formatChips(pkPot)}</strong>
           </span>
@@ -965,7 +971,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         </Hot>
 
         {pkHuman && !pkHuman.out && (
-          <Hot at={pt(0, 1.42)} className="t3d__cards-hot t3d__cards-hot--self" label={L(lang, 'Votre main', 'Your hand')}>
+          <Hot at={pt(cameraView === 'top' ? 0.8 : 0, cameraView === 'top' ? 0.72 : 1.42)} className="t3d__cards-hot t3d__cards-hot--self" label={L(lang, 'Votre main', 'Your hand')}>
             <span className="t3d__cards-label">
               {myValue ? <strong>{msg(lang, myValue.name)}</strong> : null}
               <span>

@@ -32,6 +32,8 @@ export interface GameUiState {
   loadingLabel: string;
   paused: boolean;
   panel: PanelId;
+  /** Phase 37 : origine de l'onglet voyage rapide (plan) — 'pause' ou 'direct' (bouton HUD / touche T). */
+  mapOrigin: 'direct' | 'pause';
   prompt: InteractionPrompt | null;
   quality: QualityLevel;
   /** Mode choisi : « auto » (adaptatif) ou un palier fixe. */
@@ -74,6 +76,8 @@ export interface GameUiState {
   setPaused: (paused: boolean) => void;
   openPanel: (panel: PanelId) => void;
   closePanel: () => void;
+  /** Phase 37 : ouvre le voyage rapide (plan) ; le rappelle pour le refermer. */
+  toggleFastTravel: () => void;
   setPrompt: (prompt: InteractionPrompt | null) => void;
   setQuality: (quality: QualityLevel) => void;
   /** Baisse/remonte automatique : change le palier sans quitter le mode Auto. */
@@ -119,6 +123,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   loadingLabel: 'Préparation du casino…',
   paused: false,
   panel: null,
+  mapOrigin: 'direct',
   prompt: null,
   quality: initialQualityMode === 'auto' ? detectDefaultQuality() : initialQualityMode,
   qualityMode: initialQualityMode,
@@ -151,8 +156,15 @@ export const useGameStore = create<GameUiState>((set, get) => ({
       // La pause n'ouvre le menu que si aucun panneau n'est déjà ouvert.
       panel: paused ? (s.panel === 'credits' || s.panel === 'map' ? s.panel : 'pause') : null,
     })),
-  openPanel: (panel) => set({ panel, paused: panel !== null }),
+  openPanel: (panel) =>
+    set((s) => ({
+      panel,
+      paused: panel !== null,
+      mapOrigin: panel === 'map' && s.panel === 'pause' ? 'pause' : 'direct',
+    })),
   closePanel: () => set({ panel: null, paused: false }),
+  toggleFastTravel: () =>
+    set((s) => (s.panel === 'map' ? { panel: null, paused: false } : { panel: 'map', paused: true, mapOrigin: 'direct' })),
   setPrompt: (prompt) => {
     const current = get().prompt;
     if (current?.id === prompt?.id && current?.label === prompt?.label) return;
