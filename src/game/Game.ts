@@ -21,7 +21,9 @@ import { OnlineAvatars } from '../net/OnlineAvatars';
 import { useOnlineStore } from '../net/onlineStore';
 import { perf } from './perf/perfMonitor';
 import { autoQualityDecision, createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
-import { useGameStore, type InteractionPrompt } from './store';
+import { useGameStore, type InteractionPrompt, type SeatKind } from './store';
+import { totalPot } from '../games/poker';
+import { stepSurfaceFor } from '../audio/settings';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
 import { L } from '../polish/polish';
@@ -162,6 +164,10 @@ export class Game {
   /** Salle dont les PNJ sont masqués pendant une partie en vue de table (Phase 36). */
   private activeTableRoom: string | null = null;
   private lastZone: RoomZone | null = null;
+  /** Phase 38 — pas : distance parcourue cumulée et dernière position du joueur. */
+  private stepAccum = 0;
+  private prevPlayerX = 0;
+  private prevPlayerZ = 12;
   private lastPrestigeNotice = -99;
   /** Caméra de table : montée 0,6 s au-dessus de la table, retour à la fermeture. */
   private readonly tableCamera = new TableCameraRig();
@@ -208,6 +214,13 @@ export class Game {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
       if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
       if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank || state.quiz !== prev.quiz || state.bjSwitch !== prev.bjSwitch || state.auction !== prev.auction || state.cascades !== prev.cascades || state.baccaratRoyal !== prev.baccaratRoyal) this.syncFocusRelease();
+      if (state.seat !== prev.seat || state.seatSpot !== prev.seatSpot) this.handleSeatChange(state.seat, state.seatSpot, prev.seat);
+      // Phase 38 — verre commandé : le barman acquiesce et le verre tinte ; détente : accord doux.
+      if (state.barDrinks !== prev.barDrinks) {
+        audio.orderDrink();
+        if (this.hall) this.hall.nodDealers('win');
+      }
+      if (state.poolRelax && !prev.poolRelax) audio.relaxChime();
       this.syncInputEnabled();
     });
 
@@ -239,6 +252,8 @@ export class Game {
           this.hall.tableGames.shuffle();
         }
         if (state.bjRound) this.tableCamera.setMood(state.bjRound.phase === 'dealer' ? 'dealer' : 'center');
+        // Phase 38 — fin de main : le croupier ramasse les jetons du tapis.
+        if (state.bjRound && prev.bjRound && state.bjRound.phase === 'settled' && prev.bjRound.phase !== 'settled') audio.potCollect();
       }
       if (state.kind === 'blackjack' && (state.bjRound !== prev.bjRound || state.bjBet !== prev.bjBet)) {
         const r = state.bjRound;
@@ -289,6 +304,10 @@ export class Game {
           this.tableCamera.setMood(state.pokerHand.phase === 'complete' ? 'winner' : 'center');
           // Phase 37 : en vue de dessus, le plan « gagnant » est une animation qui revient à la vue de dessus.
           this.schedulePokerWinnerReturn(state.pokerHand.phase === 'complete');
+          // Phase 38 — le son suit les animations : jetons poussés vers le pot, pot ramassé.
+          const prevPot = prev.pokerHand && prev.pokerHand.handNumber === state.pokerHand.handNumber ? totalPot(prev.pokerHand) : 0;
+          if (state.pokerHand.phase === 'complete' && prev.pokerHand?.phase !== 'complete') audio.potCollect();
+          else if (totalPot(state.pokerHand) > prevPot + 0.5) audio.chipPush();
         } else {
           this.tableCamera.setMood('none');
           this.schedulePokerWinnerReturn(false);
@@ -403,12 +422,27 @@ export class Game {
     const store = useGameStore.getState();
     const inMachine = this.slotMachineId !== null;
     const inTable = this.activeTableId !== null;
-    const controlsActive = this.active && !inMachine && !inTable;
+    const controlsActive = this.active && !inMachine && !inTable && store.seat === null;
 
     const frameStart = performance.now();
     // PlayerController remet toujours la caméra sur la tête du joueur ; le mélange
     // vers la caméra de la machine est appliqué ensuite.
     this.player.update(dt, this.inputManager, this.collision, controlsActive);
+    // Phase 38 — bruits de pas discrets, selon le revêtement de la salle.
+    if (controlsActive) {
+      const dxs = this.player.position.x - this.prevPlayerX;
+      const dzs = this.player.position.y - this.prevPlayerZ;
+      const moved = Math.hypot(dxs, dzs);
+      this.stepAccum = moved < 1 ? this.stepAccum + moved : 0;
+      if (this.stepAccum >= 1.75) {
+        this.stepAccum -= 1.75;
+        audio.step(stepSurfaceFor(this.getRoomId() ?? 'corridor'));
+      }
+    } else {
+      this.stepAccum = 0;
+    }
+    this.prevPlayerX = this.player.position.x;
+    this.prevPlayerZ = this.player.position.y;
     this.hall.update(dt, this.elapsed, this.player.position.x, this.player.position.y);
     // Phase 28 — cycle jour/nuit et affluence de la foule, recalculés une fois par seconde.
     if (time - this.lastLifeCheck > 1000) {
@@ -439,14 +473,16 @@ export class Game {
       if (this.inputManager.consumeInteract()) this.interact(this.lastTarget);
     } else {
       this.inputManager.consumeInteract();
-      if (this.lastPrompt !== null && (inMachine || inTable)) {
+      if (this.lastPrompt !== null && (inMachine || inTable || store.seat !== null)) {
         this.lastPrompt = null;
         this.lastTarget = null;
         store.setPrompt(null);
       }
     }
 
-    this.updateCameraBlend(dt);
+    // Phase 38 — assis au bar ou dans le bassin : caméra posée, le mélange de table est suspendu.
+    if (store.seat !== null) this.updateSeatCamera(store.seat, store.seatSpot, store.poolRelax);
+    else this.updateCameraBlend(dt);
     const updateEnd = performance.now();
     this.renderer.info.reset();
     this.postfx.render();
@@ -468,6 +504,17 @@ export class Game {
 
   private interact(target: Interactable | null): void {
     if (!target) return;
+    // Phase 38 — s'asseoir au bar / entrer dans le bassin : pas de plongée de caméra de table.
+    if (target.seatBar !== undefined) {
+      this.inputManager.exitPointerLock();
+      useGameStore.getState().sitAtBar(target.seatBar);
+      return;
+    }
+    if (target.poolEntry) {
+      this.inputManager.exitPointerLock();
+      useGameStore.getState().enterPool();
+      return;
+    }
     // Toute interaction avec une table, une machine ou une borne fait monter
     // la caméra au-dessus de la cible (plongée douce, 0,6 s).
     this.focusOnInteractable(target);
@@ -783,9 +830,74 @@ export class Game {
     if (ts.kind !== 'craps' || ts.crapsPhase !== 'rolling' || !ts.crapsRoll) return;
     this.tableCamera.setMood('dice');
     this.hall.tableGames.rollDice(ts.crapsRoll.dice[0], ts.crapsRoll.dice[1], 1.6, () => {
+      audio.diceLand();
       useTableStore.getState().finishCrapsRoll();
       this.tableCamera.setMood('none');
     });
+  }
+
+  // ============================================================ PHASE 38 — BAR & BASSIN
+  /** Change de siège : installe le joueur sur le tabouret / dans l'eau, ou le relève. */
+  private handleSeatChange(seat: SeatKind | null, spot: number, prevSeat: SeatKind | null): void {
+    const stoolZ = [9.2, 12, 14.8][Math.max(0, Math.min(2, spot))] ?? 12;
+    if (seat === 'bar') {
+      this.player.setPose(33.15, stoolZ, -Math.PI / 2, -0.04);
+      this.lastZone = null;
+      this.updateRoomIndicator();
+    } else if (seat === 'pool') {
+      this.player.setPose(76, 12.5, 0, 0);
+      this.lastZone = null;
+      this.updateRoomIndicator();
+    } else if (prevSeat === 'bar') {
+      const st = useGameStore.getState();
+      this.player.setPose(32.5, [9.2, 12, 14.8][Math.max(0, Math.min(2, st.seatSpot))] ?? 12, -Math.PI / 2, 0);
+      audio.stool(true);
+      this.lastZone = null;
+      this.updateRoomIndicator();
+    } else if (prevSeat === 'pool') {
+      this.player.setPose(76, 8.45, 0, 0);
+      audio.splash(true);
+      this.lastZone = null;
+      this.updateRoomIndicator();
+    }
+    this.syncInputEnabled();
+  }
+
+  /** Phase 38 — caméra posée : au comptoir du bar (assise) ou dans le bassin du Lagon. */
+  private updateSeatCamera(seat: SeatKind, spot: number, relax: boolean): void {
+    const t = this.elapsed;
+    let fov = HALL_FOV;
+    if (seat === 'bar') {
+      const z = [9.2, 12, 14.8][Math.max(0, Math.min(2, spot))] ?? 12;
+      const breathe = Math.sin(t * 0.9) * 0.006;
+      this.camera.position.set(33.22, 1.24 + breathe, z + Math.sin(t * 0.42) * 0.004);
+      // Regard vers le comptoir (+x), légèrement vers le barman et les verres.
+      this.camera.rotation.set(-0.07 + Math.sin(t * 0.6) * 0.004, -Math.PI / 2 + Math.sin(t * 0.3) * 0.012, 0, 'YXZ');
+      fov = 64;
+    } else {
+      const bob = Math.sin(t * (relax ? 0.75 : 1.25)) * (relax ? 0.022 : 0.034);
+      const drift = Math.sin(t * 0.33) * 0.035;
+      this.camera.position.set(75.5 + drift, 0.98 + bob, 12.55 + Math.sin(t * 0.41) * 0.02);
+      const pitch = relax ? -0.22 + Math.sin(t * 0.4) * 0.018 : -0.03 + Math.sin(t * 0.7) * 0.01;
+      const yaw = Math.sin(t * 0.22) * 0.05;
+      const roll = Math.sin(t * 0.55) * (relax ? 0.022 : 0.011);
+      this.camera.rotation.set(pitch, yaw, roll, 'YXZ');
+      fov = relax ? 72 : 66;
+    }
+    if (Math.abs(fov - this.lastFov) > 0.01) {
+      this.lastFov = fov;
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  /** Phase 38 — se lever du tabouret ou sortir du bassin (bouton UI, Échap). */
+  leaveSeat(relock = false): void {
+    const s = useGameStore.getState();
+    if (!s.seat) return;
+    s.leaveSeat();
+    this.syncInputEnabled();
+    if (relock && !isCoarsePointer()) this.inputManager.requestPointerLock();
   }
 
   /** Anime la caméra entre la vue du joueur (hall) et la vue au-dessus de la table / machine. */
@@ -840,6 +952,7 @@ export class Game {
       !s.auction &&
       !s.cascades &&
       !s.baccaratRoyal &&
+      s.seat === null &&
       this.slotMachineId === null &&
       this.activeTableId === null;
     if (enabled === this.active) return;
@@ -880,6 +993,11 @@ export class Game {
     }
     if (store.panel === 'pause') {
       this.resume();
+      return;
+    }
+    // Phase 38 : Échap se lève du tabouret ou sort du bassin avant tout le reste.
+    if (store.seat) {
+      this.leaveSeat(true);
       return;
     }
     const slot = useSlotStore.getState();
@@ -974,6 +1092,7 @@ export class Game {
 
   /** Remet le joueur au point d'apparition (retour au menu puis nouvelle partie). */
   resetPlayer(): void {
+    useGameStore.getState().leaveSeat();
     useSlotStore.getState().leaveMachine();
     useTableStore.getState().leaveTable();
     this.tableCamera.reset();
@@ -1005,6 +1124,8 @@ export class Game {
       pushEncheresLockedNotice();
       return;
     }
+    // Phase 38 : voyage rapide depuis un siège → on se relève d'abord.
+    if (useGameStore.getState().seat) useGameStore.getState().leaveSeat();
     // Phase 25 — fin des gels : la salle cible et sa voisine sont préparées
     // (matrices + lumières) avant le saut, puis un fondu couvre le passage.
     // Un seul moteur 3D reste monté : aucune scène n'est recréée.
@@ -1062,6 +1183,7 @@ export class Game {
 
   /** Place le joueur à une position et une orientation données (outils de développement). */
   teleport(x: number, z: number, yaw: number, pitch = 0): void {
+    if (useGameStore.getState().seat) useGameStore.getState().leaveSeat();
     this.tableCamera.reset();
     this.player.setPose(x, z, yaw, pitch);
     this.lastZone = null;

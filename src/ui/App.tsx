@@ -29,6 +29,8 @@ import '../styles/phase34.css';
 import '../styles/phase35.css';
 import '../styles/phase36.css';
 import '../styles/phase37.css';
+import '../styles/phase38.css';
+import SeatOverlay from './seat/SeatOverlay';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
@@ -94,6 +96,7 @@ export default function App() {
   const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
+  const seat = useGameStore((s) => s.seat);
   const isTouch = useGameStore((s) => s.isTouch);
   const perfVisible = useGameStore((s) => s.perfVisible);
   const error = useGameStore((s) => s.error);
@@ -388,8 +391,9 @@ export default function App() {
           ) : (
             <>
               <Hud />
+              {seat && <SeatOverlay />}
               <Suspense fallback={null}><OnlineBar /></Suspense>
-              {isTouch && panel === null && !phase4 && !bankOpen && <TouchControls />}
+              {isTouch && panel === null && !phase4 && !bankOpen && !seat && <TouchControls />}
             </>
           )}
           {panel === 'pause' && (

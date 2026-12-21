@@ -750,11 +750,39 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
     addConePendant(kit, bx - 0.2, z, 0.42, 0x3a2412);
   }
 
-  // Un seul canapé et une table basse dans le coin ouest.
+  // Un seul canapé et sa table basse dans le coin ouest (table rapprochée du canapé).
   addMinimalSofa(kit, bx - 10.4, 12, Math.PI / 2, mats.velvet, 3.0);
-  kit.cylinder(0.56, 0.58, 0.06, mats.whiteMarble, cx - 9.2, 0.46, 12, { seg: 28 });
-  kit.cylinder(0.16, 0.2, 0.44, mats.darkMetal, cx - 9.2, 0.22, 12, { seg: 16 });
-  kit.obstacleAt(cx - 9.2, 12, 0.65, 0.65);
+  const tableX = bx - 12.2;
+  kit.cylinder(0.56, 0.58, 0.06, mats.whiteMarble, tableX, 0.46, 12, { seg: 28 });
+  kit.cylinder(0.16, 0.2, 0.44, mats.darkMetal, tableX, 0.22, 12, { seg: 16 });
+  kit.obstacleAt(tableX, 12, 0.65, 0.65);
+
+  // Phase 38 — comptoir mis en valeur : pompes à bière en laiton, rangée de verres en
+  // cristal et seau à champagne (matériaux partagés : aucun draw call supplémentaire).
+  for (const z of [10.4, 13.6]) {
+    kit.cylinder(0.05, 0.06, 0.42, mats.gold, bx + 0.1, 1.36, z, { seg: 12, cast: false });
+    kit.cylinder(0.09, 0.09, 0.05, mats.goldBright, bx + 0.1, 1.59, z, { seg: 12, cast: false });
+    kit.box(0.06, 0.06, 0.26, mats.gold, bx + 0.1, 1.62, z + 0.13, { cast: false });
+  }
+  for (let i = 0; i < 7; i++) {
+    const gz = 8.2 + i * 0.42;
+    kit.cylinder(0.045, 0.03, 0.02, mats.crystal, bx - 0.28, 1.16, gz, { seg: 10, cast: false });
+    kit.cylinder(0.012, 0.012, 0.1, mats.crystal, bx - 0.28, 1.22, gz, { seg: 8, cast: false });
+    kit.sphere(0.085, mats.glass, bx - 0.28, 1.33, gz, { seg: 10, cast: false });
+  }
+  // Seau à champagne sur le comptoir (marbre + cuve laiton + bouteille émeraude).
+  kit.cylinder(0.24, 0.2, 0.34, mats.gold, bx - 0.05, 1.32, 15.7, { seg: 18, cast: false });
+  kit.cylinder(0.2, 0.2, 0.2, mats.whiteMarble, bx - 0.05, 1.5, 15.7, { seg: 16, cast: false });
+  kit.cylinder(0.055, 0.085, 0.34, kit.mat({ color: 0x0d4a34, roughness: 0.12, metalness: 0.15, envMapIntensity: 1.3 }), bx - 0.05, 1.66, 15.7, { seg: 12, cast: false });
+  kit.cylinder(0.035, 0.045, 0.14, mats.gold, bx - 0.05, 1.9, 15.7, { seg: 10, cast: false });
+
+  // Phase 38 — le tabouret central est libre : on peut s'y asseoir (interaction E).
+  kit.interactable(
+    { id: 'bar-seat-1', label: '🍸 S’asseoir au bar (tabouret central)', seatBar: 1 },
+    bx - 1.45,
+    1.0,
+    12,
+  );
 
   // Phase 32 : deux lustres cristal aux extrémités du comptoir, appliques et cadres.
   dressP32Lounge(kit, room, {

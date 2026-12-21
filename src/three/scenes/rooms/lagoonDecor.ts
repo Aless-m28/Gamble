@@ -47,12 +47,37 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
       kit.track(waterTex);
     }
   }
-  const waterMat = kit.track(new THREE.MeshBasicMaterial({
-    map: waterTex,
-    color: waterTex ? 0xffffff : 0x0e7f8e,
+  // Phase 38 — shader d'eau : dégradé profond → turquoise, caustiques animées et reflets doux
+  // (un seul maillage, un seul draw call, même en qualité faible).
+  const waterUniforms = { uTime: { value: 0 } };
+  const waterMat = kit.track(new THREE.ShaderMaterial({
+    uniforms: waterUniforms,
     transparent: true,
-    opacity: 0.95,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vec2 uv = vUv * vec2(7.0, 5.0);
+        float w = sin(uv.x * 2.1 + uTime * 0.85) * 0.5 + sin(uv.y * 3.0 - uTime * 0.65 + sin(uv.x * 1.3) * 1.2) * 0.5;
+        float caust = pow(max(0.0, 1.0 - abs(w)), 6.0);
+        float caust2 = pow(max(0.0, 1.0 - abs(sin(uv.y * 4.2 + uTime * 1.05 + uv.x * 1.7))), 10.0);
+        vec3 deep = vec3(0.030, 0.235, 0.300);
+        vec3 shallow = vec3(0.075, 0.520, 0.545);
+        vec3 col = mix(deep, shallow, 0.48 + 0.24 * sin(uv.x * 1.3 + uv.y * 1.1 + uTime * 0.28));
+        col += vec3(0.52, 0.93, 0.88) * (caust * 0.32 + caust2 * 0.22);
+        gl_FragColor = vec4(col, 0.95);
+      }
+    `,
   }));
+  void waterTex;
   const water = kit.box(8.6, 0.08, 6.2, waterMat, cx, 0.16, cz, { cast: false });
   water.name = 'lagoon-water';
   const rim = kit.mat({ color: 0x2b4a52, roughness: 0.35, metalness: 0.2 });
@@ -62,12 +87,25 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
   // Lumière douce du bassin (maillage émissif, pas de lumière).
   for (let i = 0; i < 5; i++) kit.sphere(0.09, kit.glow('#8ff7ef', 1.3), cx - 3 + i * 1.5, 0.24, cz + Math.sin(i * 1.7) * 1.6, { seg: 8, cast: false });
   kit.animations.push((_dt, t) => {
-    if (waterTex) {
-      waterTex.offset.y = (t * 0.025) % 1;
-      waterTex.offset.x = Math.sin(t * 0.12) * 0.03;
-    }
+    waterUniforms.uTime.value = t;
     water.position.y = 0.16 + Math.sin(t * 1.1) * 0.02;
   });
+
+  // Phase 38 — échelle dorée au bord sud du bassin (lecture immédiate de l'entrée) et
+  // point d'interaction « Entrer dans le bassin ».
+  for (const dx of [-0.34, 0.34]) {
+    kit.cylinder(0.032, 0.032, 1.15, mats.gold, cx + dx, 0.62, cz - 3.22, { seg: 10, cast: false });
+    kit.sphere(0.06, mats.goldBright, cx + dx, 1.22, cz - 3.22, { seg: 10, cast: false });
+  }
+  for (const y of [0.34, 0.64, 0.94]) {
+    kit.cylinder(0.024, 0.024, 0.68, mats.gold, cx, y, cz - 3.22, { seg: 8, cast: false }).rotation.z = Math.PI / 2;
+  }
+  kit.interactable(
+    { id: 'lagoon-pool-1', label: '🏊 Entrer dans le bassin du Lagon', poolEntry: true },
+    cx,
+    0.95,
+    cz - 3.1,
+  );
 
   // Quatre transats autour du bassin (bois clair + coussin turquoise), sur les côtés
   // pour laisser l'allée centrale et la vue sur le bassin dégagées depuis l'entrée.

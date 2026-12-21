@@ -702,16 +702,21 @@ function dressCraps(kit: SceneKit, room: RoomDef): void {
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
   const style: P33Style = { marble: 0x1a2a2c, velvet: 0x12565e, canvas: 0x1a4a50 };
-  addP33Column(kit, b.minX + 1.15, b.minZ + 5.0, 0.8, style);
-  addP33Column(kit, b.maxX - 1.15, b.minZ + 5.0, 0.8, style);
+  // Phase 38 : les deux colonnes du fond sont reculées dans les angles (z = -25) au lieu
+  // de border la table n°2 (z = -22) : les couloirs latéraux restent ouverts et le fond de
+  // la salle cesse d'être une zone isolée.
+  addP33Column(kit, b.minX + 1.15, b.minZ + 2.0, 0.8, style);
+  addP33Column(kit, b.maxX - 1.15, b.minZ + 2.0, 0.8, style);
   addP33Column(kit, b.minX + 1.15, b.maxZ - 2.6, 0.8, style);
   addP33Column(kit, b.maxX - 1.15, b.maxZ - 2.6, 0.8, style);
   addP33Chandelier(kit, cx, b.minZ + 3.4, 0.8, style);
   addP33Chandelier(kit, cx, b.maxZ - 2.2, 0.8, style);
   addP33Bench(kit, b.minX + 1.5, b.minZ + 10.2, Math.PI / 2, style);
   addP33Bench(kit, b.maxX - 1.5, b.minZ + 10.2, -Math.PI / 2, style);
-  addP33Armchair(kit, b.minX + 1.6, b.minZ + 7.2, 0.65, style);
-  addP33Armchair(kit, b.maxX - 1.6, b.minZ + 7.2, -0.65, style);
+  // Phase 38 : les fauteuils sont rapprochés de l'entrée, contre les murs, au lieu de
+  // s'asseoir dans les couloirs latéraux des tables (la salle ne fait que 9 m de large).
+  addP33Armchair(kit, b.minX + 1.15, b.maxZ - 4.6, 0.65, style);
+  addP33Armchair(kit, b.maxX - 1.15, b.maxZ - 4.6, -0.65, style);
   addP33Palm(kit, b.minX + 0.85, b.maxZ - 1.2, 0.8, 1);
   addP33Palm(kit, b.maxX - 0.85, b.maxZ - 1.2, 0.8, 2);
   addP33FloorMedallion(kit, cx, b.minZ + 13.4, 1.0, lowMat(kit, kit.mats.goldBright));

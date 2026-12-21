@@ -1,0 +1,162 @@
+/* Phase 38 — panneau de siège (bar / bassin du Lagon) et immersion des salles. */
+
+.seat-overlay {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.1rem, env(safe-area-inset-bottom, 0px) + 0.8rem);
+  transform: translateX(-50%);
+  z-index: 28;
+  width: min(560px, calc(100vw - 1.6rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem 0.95rem 0.9rem;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 214, 130, 0.4);
+  background: linear-gradient(160deg, rgba(22, 15, 10, 0.9), rgba(8, 7, 12, 0.92));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 236, 190, 0.12);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f6ecd8;
+  animation: seat-in 0.22s ease-out;
+}
+
+.seat-overlay--pool {
+  border-color: rgba(110, 226, 222, 0.42);
+  background: linear-gradient(160deg, rgba(8, 26, 30, 0.9), rgba(6, 10, 16, 0.92));
+}
+
+@keyframes seat-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.seat-overlay__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.seat-overlay__title {
+  font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  color: #ffe3ad;
+}
+
+.seat-overlay--pool .seat-overlay__title {
+  color: #b9f4ee;
+}
+
+.seat-overlay__meta {
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
+  color: rgba(246, 236, 216, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.seat-overlay__msg {
+  margin: 0;
+  padding: 0.42rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(255, 214, 130, 0.09);
+  border: 1px solid rgba(255, 214, 130, 0.18);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: #fbeed2;
+}
+
+.seat-overlay--pool .seat-overlay__msg {
+  background: rgba(110, 226, 222, 0.09);
+  border-color: rgba(110, 226, 222, 0.2);
+}
+
+.seat-overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.seat-btn {
+  flex: 1 1 auto;
+  min-height: 38px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 130, 0.38);
+  background: rgba(255, 214, 130, 0.1);
+  color: #ffe9c2;
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.seat-btn:hover:not(:disabled) {
+  background: rgba(255, 214, 130, 0.2);
+  border-color: rgba(255, 232, 178, 0.65);
+}
+
+.seat-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.seat-btn:focus-visible {
+  outline: 2px solid #ffe3ad;
+  outline-offset: 2px;
+}
+
+.seat-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.seat-btn--primary {
+  background: linear-gradient(180deg, #ffd98a, #e0a94a);
+  border-color: rgba(255, 238, 196, 0.85);
+  color: #221507;
+}
+
+.seat-btn--primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffe4a6, #ecb858);
+}
+
+.seat-overlay--pool .seat-btn {
+  border-color: rgba(110, 226, 222, 0.4);
+  background: rgba(110, 226, 222, 0.1);
+  color: #d3fbf7;
+}
+
+.seat-overlay--pool .seat-btn--primary {
+  background: linear-gradient(180deg, #9ff0ea, #4fbfb8);
+  border-color: rgba(205, 250, 246, 0.85);
+  color: #06201f;
+}
+
+.seat-btn--ghost {
+  flex: 0 1 auto;
+  background: transparent;
+  color: rgba(246, 236, 216, 0.82);
+}
+
+@media (max-width: 640px) {
+  .seat-overlay {
+    padding: 0.7rem 0.75rem 0.75rem;
+    gap: 0.45rem;
+  }
+  .seat-btn {
+    flex: 1 1 100%;
+    min-height: 42px;
+  }
+  .seat-btn--ghost {
+    flex: 1 1 100%;
+  }
+}

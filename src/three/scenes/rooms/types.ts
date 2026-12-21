@@ -30,6 +30,10 @@ export interface Interactable {
   p29TableId?: string;
   /** Phase 31 — guichet de la Banque Royale du hall. */
   bank?: boolean;
+  /** Phase 38 — tabouret de bar où s'asseoir (0..2). */
+  seatBar?: number;
+  /** Phase 38 — entrée du bassin du Lagon. */
+  poolEntry?: boolean;
   /** Phase 30 — table 3D utilisée (pour le compteur de succès). */
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;

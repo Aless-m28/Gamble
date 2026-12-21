@@ -3,6 +3,7 @@ import { detectDefaultQuality, isTouchDevice, loadQualityMode, saveQualityMode, 
 import type { RoomZone } from '../data/rooms';
 import type { TableInfo } from '../three/scenes/rooms/types';
 import type { P12GameId } from '../games/p12/games';
+import { useWallet } from '../economy/walletStore';
 
 export interface P12OpenState {
   game: P12GameId;
@@ -11,6 +12,21 @@ export interface P12OpenState {
 
 /** Jeux du Salon Astral ouverts depuis la 3D (Phase 14). */
 export type AstralGameId = 'astral-cascade' | 'astral-bonus';
+
+/** Phase 38 : siège ou bassin où le joueur est installé (bar, piscine). */
+export type SeatKind = 'bar' | 'pool';
+
+/** Prix d'un verre commandé au bar (Royal Chips, débités du solde). */
+export const DRINK_PRICE = 25;
+
+/** Répliques du barman (ambiance pure, aucun effet sur le solde). */
+export const BAR_LINES: readonly string[] = [
+  'Le barman : « Un cocktail maison ? Il est sans alcool, comme tout ici. »',
+  'Le barman : « Belle soirée au Royale. Les tables paient bien, dit-on. »',
+  'Le barman : « Mon secret ? Des glaçons taillés et beaucoup de patience. »',
+  'Le barman : « Le Lagon est ouvert, si vous voulez vous détendre. »',
+  'Le barman : « On m’a dit que la Roue de la Fortune tournait bien ce soir. »',
+];
 
 export type Screen = 'menu' | 'playing';
 export type PanelId =
@@ -67,6 +83,16 @@ export interface GameUiState {
   /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
   roomFadeToken: number;
   lastRoomPrepMs: number;
+  /** Phase 38 — siège au bar (« bar ») ou dans le bassin du Lagon (« pool »), null debout. */
+  seat: SeatKind | null;
+  /** Tabouret du bar occupé (0, 1 ou 2). */
+  seatSpot: number;
+  /** Mode détente dans le bassin (respiration lente, caméra inclinée). */
+  poolRelax: boolean;
+  /** Nombre de verres commandés au bar (bonus d'ambiance affiché). */
+  barDrinks: number;
+  /** Dernier message du siège (verre servi, réplique du barman, insuffisance…). */
+  seatMessage: string | null;
 
   // actions
   setScreen: (screen: Screen) => void;
@@ -111,6 +137,18 @@ export interface GameUiState {
   openBaccaratRoyal: () => void;
   closeBaccaratRoyal: () => void;
   notifyRoomSwitch: (prepMs: number) => void;
+  /** Phase 38 — s'asseoir au bar sur un tabouret (0..2). */
+  sitAtBar: (spot: number) => void;
+  /** Phase 38 — entrer dans le bassin du Lagon. */
+  enterPool: () => void;
+  /** Phase 38 — se lever du bar ou sortir du bassin. */
+  leaveSeat: () => void;
+  /** Phase 38 — commander un verre au bar (25 RC, +1 ambiance). */
+  orderDrink: () => boolean;
+  /** Phase 38 — discuter avec le barman (réplique d'ambiance). */
+  talkToBarman: () => void;
+  /** Phase 38 — se détendre dans le bassin (respiration lente). */
+  togglePoolRelax: () => void;
 }
 
 const initialQualityMode: QualityMode = loadQualityMode('auto');
@@ -145,11 +183,16 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   baccaratRoyal: false,
   roomFadeToken: 0,
   lastRoomPrepMs: 0,
+  seat: null,
+  seatSpot: 1,
+  poolRelax: false,
+  barDrinks: 0,
+  seatMessage: null,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false, seat: null, poolRelax: false, seatMessage: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -212,4 +255,47 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   openP29: (game, tableId) => set({ p29: { game, tableId }, paused: true, panel: null }),
   closeP29: () => set({ p29: null, paused: false }),
   notifyRoomSwitch: (prepMs) => set((st) => ({ roomFadeToken: st.roomFadeToken + 1, lastRoomPrepMs: Math.max(0, prepMs) })),
+  sitAtBar: (spot) => {
+    const s = get();
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal) return;
+    set({ seat: 'bar', seatSpot: Math.max(0, Math.min(2, Math.round(spot))), poolRelax: false, seatMessage: null, paused: false, panel: null });
+  },
+  enterPool: () => {
+    const s = get();
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal) return;
+    set({ seat: 'pool', poolRelax: false, seatMessage: null, paused: false, panel: null });
+  },
+  leaveSeat: () => set({ seat: null, poolRelax: false, seatMessage: null }),
+  orderDrink: () => {
+    const s = get();
+    if (s.seat !== 'bar') return false;
+    if (useWallet.getState().balance < DRINK_PRICE) {
+      set({ seatMessage: `Solde insuffisant : un verre coûte ${DRINK_PRICE} RC.` });
+      return false;
+    }
+    const paid = useWallet.getState().spendChips(DRINK_PRICE, 'Verre au bar Le Royale', 'purchase');
+    if (!paid) {
+      set({ seatMessage: 'La commande n’a pas pu être réglée.' });
+      return false;
+    }
+    const n = s.barDrinks + 1;
+    set({ barDrinks: n, seatMessage: `Le barman sert votre verre : ambiance +1 (${n} verre${n > 1 ? 's' : ''} commandé${n > 1 ? 's' : ''}).` });
+    return true;
+  },
+  talkToBarman: () => {
+    const s = get();
+    if (s.seat !== 'bar') return;
+    const line = BAR_LINES[Math.floor(Math.random() * BAR_LINES.length)] ?? BAR_LINES[0]!;
+    set({ seatMessage: line });
+  },
+  togglePoolRelax: () => {
+    const s = get();
+    if (s.seat !== 'pool') return;
+    set({
+      poolRelax: !s.poolRelax,
+      seatMessage: !s.poolRelax
+        ? 'Vous fermez les yeux : respiration lente, l’eau clapote doucement.'
+        : 'Vous rouvrez les yeux : le Lagon s’étend devant vous.',
+    });
+  },
 }));

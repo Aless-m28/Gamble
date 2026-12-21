@@ -11,6 +11,7 @@ import {
   loadAudioSettings,
   saveAudioSettings,
   sanitizeAudioSettings,
+  stepSurfaceFor,
   type AudioVolumes,
 } from '../settings';
 
@@ -287,6 +288,69 @@ describe('AudioEngine (bus, ambiances, réactions)', () => {
     expect(engine.playingMusic).toBe(true);
     engine.stopMusic();
     expect(engine.playingMusic).toBe(false);
+    engine.stopAmbience();
+  });
+
+  it('Phase 38 : les 18 salles + couloir ont chacune leur thème, volumes par défaut bas', () => {
+    // 19 thèmes (hall, corridor, 17 salles… et les 6 salles auparavant en repli hall).
+    expect(AMBIENCE_ROOMS.length).toBeGreaterThanOrEqual(19);
+    for (const room of ['prestige', 'cabaret', 'lagoon', 'belvedere', 'studio', 'encheres']) {
+      expect(AMBIENCE_ROOMS).toContain(room);
+      expect(ambienceTheme(room)).not.toEqual(ambienceTheme('hall'));
+    }
+    // Chaque salle a une signature sonore distincte (nappe + onde + souffle).
+    const signatures = new Set(AMBIENCE_ROOMS.map((r) => `${ambienceTheme(r).pad.join(',')}|${ambienceTheme(r).wave}|${ambienceTheme(r).airHz}`));
+    expect(signatures.size).toBe(AMBIENCE_ROOMS.length);
+    // Volume bas par défaut : musique et ambiance discrètes, effets contenus.
+    expect(DEFAULT_AUDIO_SETTINGS.master).toBeLessThanOrEqual(0.6);
+    expect(DEFAULT_AUDIO_SETTINGS.music).toBeLessThanOrEqual(0.4);
+    expect(DEFAULT_AUDIO_SETTINGS.effects).toBeLessThanOrEqual(0.6);
+    expect(DEFAULT_AUDIO_SETTINGS.ambience).toBeLessThanOrEqual(0.5);
+    // Bruits de pas selon le revêtement.
+    expect(stepSurfaceFor('bar')).toBe('wood');
+    expect(stepSurfaceFor('taverne')).toBe('wood');
+    expect(stepSurfaceFor('lagoon')).toBe('water');
+    expect(stepSurfaceFor('craps')).toBe('marble');
+    expect(stepSurfaceFor('poker')).toBe('carpet');
+    expect(stepSurfaceFor('inconnue')).toBe('marble');
+  });
+
+  it("Phase 38 : rien avant le premier geste, puis l'ambiance de la salle démarre au déverrouillage", () => {
+    const fake = installFakeAudio();
+    restore = fake.restore;
+    const engine = new AudioEngine({ ...DEFAULT_AUDIO_SETTINGS, muted: false });
+    // Avant unlock (aucun clic) : la salle est mémorisée mais aucun timer ni son ne démarre.
+    engine.setAmbience('bar');
+    expect(engine.playingAmbience).toBeNull();
+    engine.unlock();
+    expect(engine.playingAmbience).toBe('bar');
+    engine.stopAmbience();
+    expect(engine.playingAmbience).toBeNull();
+  });
+
+  it("Phase 38 : bruitages d'ambiance (pas, jetons, verre, plouf, détente) sans exception", () => {
+    const fake = installFakeAudio();
+    restore = fake.restore;
+    const engine = new AudioEngine({ ...DEFAULT_AUDIO_SETTINGS, muted: false });
+    // Avant unlock : silencieux, aucune exception.
+    expect(() => {
+      engine.step('marble');
+      engine.potCollect();
+      engine.orderDrink();
+      engine.splash();
+    }).not.toThrow();
+    engine.unlock();
+    expect(() => {
+      for (const surface of ['marble', 'wood', 'carpet', 'water'] as const) engine.step(surface);
+      engine.chipPush();
+      engine.potCollect();
+      engine.stool(false);
+      engine.stool(true);
+      engine.orderDrink();
+      engine.splash(false);
+      engine.splash(true);
+      engine.relaxChime();
+    }).not.toThrow();
     engine.stopAmbience();
   });
 });

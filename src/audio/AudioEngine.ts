@@ -1,5 +1,5 @@
 import type { SlotMusicDef } from '../slots/types';
-import { ambienceTheme, channelGain, clampVolume, DEFAULT_AUDIO_SETTINGS, type AudioVolumes } from './settings';
+import { ambienceTheme, channelGain, clampVolume, DEFAULT_AUDIO_SETTINGS, type AudioVolumes, type StepSurface } from './settings';
 import { soundscapeFor, winTierFor, type SoundscapeMix } from './phase28/soundscape';
 
 /**
@@ -120,6 +120,12 @@ export class AudioEngine {
     }
     if (this.ctx && this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => undefined);
+    }
+    // Phase 38 : si une salle avait été demandée avant le premier geste (ex. menu), l'ambiance démarre maintenant.
+    if (this.ctx && this.ambienceTimer === null && this.ambienceRoom) {
+      const room = this.ambienceRoom;
+      this.ambienceRoom = null;
+      this.setAmbience(room);
     }
   }
 
@@ -387,6 +393,86 @@ export class AudioEngine {
     this.noise({ duration: 0.05, gain: 0.14, freq: 2100, q: 2 });
     this.tone({ freq: 130, duration: 0.1, type: 'sine', gain: 0.16, when: 0.09, slideTo: 70 });
     this.noise({ duration: 0.045, gain: 0.1, freq: 1700, q: 2, when: 0.09 });
+  }
+
+  // ============================================================ PHASE 38 — bruitages d'ambiance (tous doux, volume bas)
+  /** Pas du joueur : bruit sourd très discret selon le revêtement. */
+  step(surface: StepSurface = 'marble'): void {
+    if (!this.ready) return;
+    if (surface === 'water') {
+      this.noise({ duration: 0.16, gain: 0.05, freq: 820, q: 0.9 });
+      this.tone({ freq: 240, duration: 0.1, type: 'sine', gain: 0.025, slideTo: 150 });
+      return;
+    }
+    if (surface === 'wood') {
+      this.tone({ freq: 150, duration: 0.07, type: 'triangle', gain: 0.05, slideTo: 95 });
+      this.noise({ duration: 0.035, gain: 0.035, freq: 900, q: 1.2 });
+      return;
+    }
+    if (surface === 'carpet') {
+      this.noise({ duration: 0.07, gain: 0.04, freq: 420, q: 0.8 });
+      return;
+    }
+    // marbre : clic mat et bref écho.
+    this.tone({ freq: 190, duration: 0.06, type: 'sine', gain: 0.045, slideTo: 120 });
+    this.noise({ duration: 0.03, gain: 0.03, freq: 1400, q: 1.6 });
+  }
+
+  /** Jetons poussés vers le pot : glissement feutré puis petits cliquetis. */
+  chipPush(): void {
+    if (!this.ready) return;
+    this.noise({ duration: 0.14, gain: 0.06, freq: 1900, q: 1.1 });
+    for (let i = 0; i < 3; i++) {
+      this.tone({ freq: 2300 + i * 260, duration: 0.05, type: 'triangle', gain: 0.035, when: 0.05 + i * 0.05 });
+    }
+  }
+
+  /** Pot ramassé par le croupier : cascade de jetons. */
+  potCollect(): void {
+    if (!this.ready) return;
+    for (let i = 0; i < 6; i++) {
+      const when = i * 0.055;
+      this.noise({ duration: 0.035, gain: 0.06, freq: 2500 + (i % 3) * 500, q: 3, when });
+      this.tone({ freq: 1900 + ((i * 7) % 5) * 220, duration: 0.06, type: 'triangle', gain: 0.04, when: when + 0.01 });
+    }
+    this.tone({ freq: 320, duration: 0.16, type: 'sine', gain: 0.04, when: 0.32, slideTo: 210 });
+  }
+
+  /** Tabouret de bar : petit grincement de bois quand on s'assoit ou se lève. */
+  stool(up = false): void {
+    if (!this.ready) return;
+    this.tone({ freq: up ? 120 : 170, duration: 0.12, type: 'triangle', gain: 0.06, slideTo: up ? 175 : 110 });
+    this.noise({ duration: 0.05, gain: 0.03, freq: 700, q: 1.5 });
+  }
+
+  /** Commande d'un verre au bar : on verse puis le verre tinte doucement. */
+  orderDrink(): void {
+    if (!this.ready) return;
+    for (let i = 0; i < 4; i++) {
+      this.noise({ duration: 0.16, gain: 0.045 - i * 0.006, freq: 620 + i * 140, q: 1.4, when: i * 0.09 });
+    }
+    this.tone({ freq: 1568, duration: 0.16, type: 'triangle', gain: 0.09, when: 0.36 });
+    this.tone({ freq: 2093, duration: 0.2, type: 'sine', gain: 0.07, when: 0.4 });
+    this.tone({ freq: 2093, duration: 0.24, type: 'sine', gain: 0.045, when: 0.47 });
+  }
+
+  /** Entrée ou sortie du bassin : plouf feutré et bulles. */
+  splash(light = false): void {
+    if (!this.ready) return;
+    this.noise({ duration: light ? 0.22 : 0.42, gain: light ? 0.07 : 0.11, freq: 900, q: 0.6 });
+    this.tone({ freq: 180, duration: 0.22, type: 'sine', gain: 0.06, slideTo: 90 });
+    const bubbles = light ? 2 : 4;
+    for (let i = 0; i < bubbles; i++) {
+      this.tone({ freq: 480 + i * 120, duration: 0.09, type: 'sine', gain: 0.035, when: 0.1 + i * 0.07, slideTo: 800 + i * 140 });
+    }
+  }
+
+  /** Détente dans le bassin : accord lent et planant, très discret. */
+  relaxChime(): void {
+    if (!this.ready) return;
+    [261.63, 329.63, 392.0].forEach((freq, i) => {
+      this.tone({ freq, duration: 1.6, type: 'sine', gain: 0.03, when: i * 0.12, attack: 0.6 });
+    });
   }
 
   /** Démarre la musique d'ambiance d'une machine (boucle d'arpèges douce). */

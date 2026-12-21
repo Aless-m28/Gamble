@@ -12,6 +12,7 @@ import { createNpcDefs } from './rooms/npcDefs';
 import { buildRoom } from './rooms/roomBuilders';
 import { buildShell } from './rooms/shell';
 import { mergeStaticMeshes } from './staticMerge';
+import { createDustMotes } from './rooms/roomAtmosphere';
 import { RoomBuildCache } from './roomCache';
 import type { BuildTimings, HallBuild, Interactable, VisualStats } from './rooms/types';
 
@@ -53,6 +54,8 @@ class HallAssemblerImpl implements HallAssembler {
   private readonly machines: SlotMachine[] = [];
   private readonly geos: THREE.BufferGeometry[] = [];
   private readonly extras: Array<{ dispose(): void }> = [];
+  /** Phase 38 — poussière/étincelles par salle (1 Points shader par salle, masqué en faible). */
+  private readonly dustMotes: Array<{ roomId: RoomId; points: THREE.Points; material: THREE.ShaderMaterial }> = [];
 
   private readonly roomGroups: RoomGroup[] = [];
   private readonly roulettes: Array<{ rotor: THREE.Object3D; ball: THREE.Object3D; speed: number; tableId?: string; group?: THREE.Group; wheel?: THREE.Group; radius?: number }> = [];
@@ -126,6 +129,12 @@ class HallAssemblerImpl implements HallAssembler {
       this.root.add(group);
       const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' || room.id === 'cabaret' || room.id === 'hall' ? 3 : 2 });
       buildRoom(kit, room);
+      // Phase 38 — poussière fine et étincelles en suspension (hors fusion, masquées en faible).
+      const dust = createDustMotes(room);
+      group.add(dust.points);
+      this.geos.push(dust.geometry);
+      this.extras.push({ dispose: () => dust.material.dispose() });
+      this.dustMotes.push({ roomId: room.id, points: dust.points, material: dust.material });
       for (const fn of kit.animations) this.roomAnimations.push({ roomId: room.id, fn });
       // Fusions : mobilier/décor statiques par matériau, puis parties statiques de chaque machine.
       mergeStaticMeshes(group, this.geos);
@@ -393,6 +402,7 @@ class HallAssemblerImpl implements HallAssembler {
           if (mat && !Array.isArray(mat) && mat.userData && mat.userData.p32LowHide) mesh.visible = !low;
         });
       }
+      for (const d of this.dustMotes) d.points.visible = !low;
       for (const g of npcStaticGroups) g.visible = !low && g.name !== `NpcStatic_${hiddenNpcRoom}`;
       if (low) npcs.setCrowd(0);
       if (low) garland.visible = false;
@@ -465,6 +475,10 @@ class HallAssemblerImpl implements HallAssembler {
         corridorLights.forEach((l, i) => {
           l.intensity = 5.4 * (1 + nightFactor * 0.35) + Math.sin(elapsed * 1.1 + i * 1.5) * 0.45;
         });
+      }
+      // Phase 38 — poussière/étincelles : seul le temps du shader avance, pour les salles visibles.
+      for (const d of this.dustMotes) {
+        if (d.points.visible && visibleRooms.has(d.roomId)) d.material.uniforms.uTime!.value = elapsed;
       }
       npcs.update(dt, elapsed);
     };

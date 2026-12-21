@@ -22,7 +22,8 @@ export interface AudioVolumes extends AudioSettings {
 
 export const AUDIO_STORAGE_KEY = 'royale-casino:v2:audio';
 
-export const DEFAULT_AUDIO_SETTINGS: AudioSettings = { master: 0.7, music: 0.55, effects: 0.8, ambience: 0.5 };
+// Phase 38 : volumes bas par défaut (ambiance discrète, jamais agressive).
+export const DEFAULT_AUDIO_SETTINGS: AudioSettings = { master: 0.6, music: 0.35, effects: 0.6, ambience: 0.45 };
 
 /** Borne une valeur dans [0, 1] avec deux décimales ; toute valeur invalide retombe sur le défaut. */
 export function clampVolume(value: unknown, fallback: number): number {
@@ -96,7 +97,44 @@ const AMBIENCE_THEMES: Record<string, AmbienceTheme> = {
   bar: { pad: [98.0, 146.83, 174.61, 233.08], wave: 'triangle', airHz: 500, gain: 0.44, events: [{ type: 'glass', freq: 1568 }, { type: 'glass', freq: 1864.66 }, { type: 'chip', freq: 2000 }, { type: 'tone', freq: 349.23 }] },
   astral: { pad: [220, 330, 440, 660], wave: 'sine', airHz: 300, gain: 0.38, events: [{ type: 'bell', freq: 880 }, { type: 'tone', freq: 523.25 }, { type: 'hum', freq: 110 }] },
   taverne: { pad: [146.8, 174.6, 220, 261.6], wave: 'triangle', airHz: 540, gain: 0.46, events: [{ type: 'glass', freq: 1480 }, { type: 'chip', freq: 2100 }, { type: 'tone', freq: 293.66 }, { type: 'hum', freq: 98 }] },
+  // Phase 38 — les six salles qui n'avaient pas encore leur thème : chaque salle a son ambiance.
+  prestige: { pad: [87.31, 130.81, 174.61, 261.63], wave: 'sine', airHz: 300, gain: 0.36, events: [{ type: 'bell', freq: 1567.98 }, { type: 'glass', freq: 2349.32 }, { type: 'tone', freq: 349.23 }] },
+  cabaret: { pad: [116.54, 174.61, 233.08, 293.66], wave: 'triangle', airHz: 460, gain: 0.42, events: [{ type: 'bell', freq: 1046.5 }, { type: 'tone', freq: 466.16 }, { type: 'chip', freq: 2400 }] },
+  lagoon: { pad: [98.0, 146.83, 220.0, 329.63], wave: 'sine', airHz: 760, gain: 0.4, events: [{ type: 'glass', freq: 1760 }, { type: 'tone', freq: 587.33 }, { type: 'hum', freq: 82 }] },
+  belvedere: { pad: [164.81, 246.94, 329.63, 493.88], wave: 'sine', airHz: 340, gain: 0.32, events: [{ type: 'bell', freq: 1318.51 }, { type: 'tone', freq: 659.25 }, { type: 'glass', freq: 2093 }] },
+  studio: { pad: [110.0, 164.81, 220.0, 277.18], wave: 'triangle', airHz: 520, gain: 0.34, events: [{ type: 'bell', freq: 987.77 }, { type: 'tone', freq: 440 }, { type: 'chip', freq: 2600 }] },
+  encheres: { pad: [103.83, 155.56, 207.65, 259.9], wave: 'triangle', airHz: 420, gain: 0.4, events: [{ type: 'glass', freq: 1318.51 }, { type: 'tone', freq: 392 }, { type: 'chip', freq: 2200 }] },
 };
+
+/** Revêtement foulé par le joueur : change le bruit de pas (marbre, bois, moquette, eau). */
+export type StepSurface = 'marble' | 'wood' | 'carpet' | 'water';
+
+const STEP_SURFACES: Record<string, StepSurface> = {
+  corridor: 'marble',
+  hall: 'carpet',
+  slots: 'carpet',
+  blackjack: 'carpet',
+  poker: 'carpet',
+  roulette: 'marble',
+  craps: 'marble',
+  tournaments: 'carpet',
+  vip: 'carpet',
+  social: 'marble',
+  bar: 'wood',
+  astral: 'marble',
+  taverne: 'wood',
+  prestige: 'carpet',
+  cabaret: 'carpet',
+  lagoon: 'water',
+  belvedere: 'carpet',
+  studio: 'carpet',
+  encheres: 'carpet',
+};
+
+/** Revêtement d'une salle (repli : marbre du couloir). */
+export function stepSurfaceFor(room: string): StepSurface {
+  return STEP_SURFACES[room] ?? 'marble';
+}
 
 /** Thème d'ambiance d'une salle (repli : hall). */
 export function ambienceTheme(room: string): AmbienceTheme {
