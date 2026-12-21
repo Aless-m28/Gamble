@@ -633,63 +633,73 @@ export function buildBoutiqueHallItem(itemId: string): BoutiqueBuild | null {
   return { group: b.group, materials: b.materials, geos: b.geos, merge: true };
 }
 
+type PieceBuild = { materials: THREE.Material[]; geos: THREE.BufferGeometry[] };
+
+/** Accessoire construit dans le repère local de son parent (tête, bras droit ou torse du personnage). */
 function addOutfitPiece(
-  b: ReturnType<typeof makeBuilder>,
+  parent: THREE.Object3D,
   look: OutfitLook | undefined,
   slot: 'chapeau' | 'lunettes' | 'montre' | 'bijou',
-): void {
-  if (!look) return;
+): PieceBuild | null {
+  if (!look) return null;
+  const b = makeBuilder(0, 0, 0, 0);
+  b.group.name = `Boutique_accessoire_${slot}`;
+  const { mat, add } = b;
   const c1 = look.color ?? 0xd4af37;
   const c2 = look.color2 ?? 0xffffff;
-  const main = b.mat(c1, { rough: 0.45, metal: 0.45, emissive: c1, ei: 0.08 });
-  const acc = b.mat(c2, { rough: 0.35, metal: 0.6, emissive: c2, ei: 0.22 });
+  const main = mat(c1, { rough: 0.45, metal: 0.45, emissive: c1, ei: 0.08 });
+  const acc = mat(c2, { rough: 0.35, metal: 0.6, emissive: c2, ei: 0.22 });
+  // Repères locaux : tête (pivot du cou à l'origine : yeux y ≈ 0,19, sommet du crâne y ≈ 0,31),
+  // bras droit (épaule à l'origine, poignet y ≈ −0,40), torse (hanches à l'origine : poitrine y ≈ 0,43–0,55).
   if (slot === 'chapeau') {
     const isCrown = look.color === 0xf2c14e && (look.color2 === 0xb0182e || look.color2 === 0x7a1c2c);
     if (look.color === 0xff2bd6) {
       // Casquette néon : calotte + visière.
-      b.add(new THREE.SphereGeometry(0.18, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), main, 0, 1.64, 0.01);
-      b.add(BOX(0.26, 0.025, 0.16), acc, 0, 1.65, 0.19);
+      add(new THREE.SphereGeometry(0.165, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), main, 0, 0.225, 0);
+      add(BOX(0.24, 0.025, 0.16), acc, 0, 0.24, 0.19);
     } else if (look.color === 0x0b0b0e) {
       // Haut-de-forme.
-      b.add(CYL(0.28, 0.29, 0.035, 18), main, 0, 1.67, 0);
-      b.add(CYL(0.19, 0.16, 0.36, 18), main, 0, 1.86, 0);
-      b.add(CYL(0.195, 0.195, 0.05, 18), acc, 0, 1.71, 0);
+      add(CYL(0.28, 0.29, 0.035, 18), main, 0, 0.3, 0);
+      add(CYL(0.19, 0.16, 0.36, 18), main, 0, 0.495, 0);
+      add(CYL(0.195, 0.195, 0.05, 18), acc, 0, 0.345, 0);
     } else if (isCrown) {
       // Couronne : anneau + pointes + rubis.
-      b.add(new THREE.TorusGeometry(0.17, 0.032, 8, 18), main, 0, 1.69, 0, Math.PI / 2, 0, 0);
+      add(new THREE.TorusGeometry(0.16, 0.032, 8, 18), main, 0, 0.305, 0, Math.PI / 2, 0, 0);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        b.add(new THREE.ConeGeometry(0.045, 0.16, 8), main, Math.cos(a) * 0.17, 1.78, Math.sin(a) * 0.17);
-        b.add(SPH(0.03, 8), acc, Math.cos(a) * 0.17, 1.88, Math.sin(a) * 0.17);
+        add(new THREE.ConeGeometry(0.045, 0.16, 8), main, Math.cos(a) * 0.16, 0.395, Math.sin(a) * 0.16);
+        add(SPH(0.03, 8), acc, Math.cos(a) * 0.16, 0.495, Math.sin(a) * 0.16);
       }
     } else {
       // Fedora : bord large + calotte + ruban.
-      b.add(CYL(0.28, 0.3, 0.03, 18), main, 0, 1.66, 0);
-      b.add(CYL(0.16, 0.19, 0.17, 16), main, 0, 1.76, 0);
-      b.add(CYL(0.195, 0.195, 0.045, 16), acc, 0, 1.69, 0);
+      add(CYL(0.28, 0.3, 0.03, 18), main, 0, 0.3, 0);
+      add(CYL(0.16, 0.19, 0.17, 16), main, 0, 0.405, 0);
+      add(CYL(0.195, 0.195, 0.045, 16), acc, 0, 0.335, 0);
     }
   } else if (slot === 'lunettes') {
     for (const sx of [-0.07, 0.07]) {
-      b.add(BOX(0.105, 0.06, 0.03), main, sx, 1.545, 0.148);
-      b.add(BOX(0.08, 0.04, 0.012), acc, sx, 1.545, 0.166);
-      b.add(BOX(0.02, 0.02, 0.15), main, sx * 1.72, 1.55, 0.08);
+      add(BOX(0.105, 0.06, 0.03), main, sx, 0.19, 0.158);
+      add(BOX(0.08, 0.04, 0.012), acc, sx, 0.19, 0.176);
+      add(BOX(0.02, 0.02, 0.15), main, sx * 1.72, 0.2, 0.08);
     }
-    b.add(BOX(0.04, 0.02, 0.02), main, 0, 1.555, 0.16);
+    add(BOX(0.04, 0.02, 0.02), main, 0, 0.2, 0.17);
   } else if (slot === 'montre') {
-    // Poignet droit : bracelet + cadran.
-    b.add(new THREE.TorusGeometry(0.055, 0.018, 8, 14), main, 0.275, 0.99, 0.02, Math.PI / 2, 0, 0);
-    b.add(CYL(0.04, 0.04, 0.022, 12), acc, 0.325, 0.99, 0.03, 0, 0, Math.PI / 2);
-  } else if (slot === 'bijou') {
+    // Poignet droit : bracelet + cadran (bras vers -Y, cadran côté extérieur +X).
+    add(new THREE.TorusGeometry(0.06, 0.018, 8, 14), main, 0, -0.405, 0, Math.PI / 2, 0, 0);
+    add(CYL(0.04, 0.04, 0.022, 12), acc, 0.064, -0.405, 0, 0, 0, Math.PI / 2);
+  } else {
     if (look.color === 0xb0182e) {
-      // Broche rubis au revers.
-      b.add(SPH(0.045, 10), main, 0.13, 1.33, 0.15, 0, 0, 0, 1, 1, 0.5);
-      b.add(new THREE.TorusGeometry(0.055, 0.012, 6, 12), acc, 0.13, 1.33, 0.145);
+      // Broche rubis au revers gauche.
+      add(SPH(0.045, 10), main, -0.11, 0.49, 0.176, 0, 0, 0, 1, 1, 0.5);
+      add(new THREE.TorusGeometry(0.055, 0.012, 6, 12), acc, -0.11, 0.49, 0.172);
     } else {
-      // Chaîne en or.
-      b.add(new THREE.TorusGeometry(0.115, 0.018, 8, 16), main, 0, 1.42, 0.075, 1.05, 0, 0);
-      b.add(SPH(0.035, 8), acc, 0, 1.31, 0.14);
+      // Chaîne en or autour du cou.
+      add(new THREE.TorusGeometry(0.115, 0.018, 8, 16), main, 0, 0.52, 0.04, -1.05, 0, 0);
+      add(SPH(0.035, 8), acc, 0, 0.425, 0.16);
     }
   }
+  parent.add(b.group);
+  return { materials: b.materials, geos: b.geos };
 }
 
 /** Construit l'avatar exposé au hall avec sa tenue et ses accessoires équipés. */
@@ -720,10 +730,17 @@ export function buildBoutiqueAvatar(avatar: BoutiqueHallState['avatar']): Boutiq
   char.group.rotation.y = 0.12;
   b.group.add(char.group);
 
-  addOutfitPiece(b, avatar.chapeau ? shop39Item(avatar.chapeau)?.outfit : undefined, 'chapeau');
-  addOutfitPiece(b, avatar.lunettes ? shop39Item(avatar.lunettes)?.outfit : undefined, 'lunettes');
-  addOutfitPiece(b, avatar.montre ? shop39Item(avatar.montre)?.outfit : undefined, 'montre');
-  addOutfitPiece(b, avatar.bijou ? shop39Item(avatar.bijou)?.outfit : undefined, 'bijou');
+  const pieces: Array<PieceBuild | null> = [
+    addOutfitPiece(char.parts.head, avatar.chapeau ? shop39Item(avatar.chapeau)?.outfit : undefined, 'chapeau'),
+    addOutfitPiece(char.parts.head, avatar.lunettes ? shop39Item(avatar.lunettes)?.outfit : undefined, 'lunettes'),
+    addOutfitPiece(char.parts.armR, avatar.montre ? shop39Item(avatar.montre)?.outfit : undefined, 'montre'),
+    addOutfitPiece(char.parts.torso, avatar.bijou ? shop39Item(avatar.bijou)?.outfit : undefined, 'bijou'),
+  ];
+  for (const p of pieces) {
+    if (!p) continue;
+    b.materials.push(...p.materials);
+    b.geos.push(...p.geos);
+  }
 
   // Les accessoires sont fusionnés entre eux (mêmes matériaux) mais l'avatar reste non fusionné.
   return { group: b.group, materials: b.materials, geos: b.geos, merge: false };

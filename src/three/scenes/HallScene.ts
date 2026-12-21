@@ -10,6 +10,7 @@ import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { SceneKit } from './rooms/kit';
 import { createNpcDefs } from './rooms/npcDefs';
 import { buildRoom } from './rooms/roomBuilders';
+import { refreshBoutiqueFelt } from './rooms/propsTables';
 import { buildShell } from './rooms/shell';
 import { mergeStaticMeshes } from './staticMerge';
 import { createDustMotes } from './rooms/roomAtmosphere';
@@ -533,7 +534,10 @@ class HallAssemblerImpl implements HallAssembler {
         this.boutiqueEntries.set(key, { sig: want.sig, group: built.group });
       }
     };
-    const refreshTableLook = (): void => tableGames.refreshBoutiqueLook();
+    const refreshTableLook = (): void => {
+      tableGames.refreshBoutiqueLook();
+      refreshBoutiqueFelt();
+    };
 
     // Première application : la salle d'apparition (hall) est filtrée dès la construction.
     updateVisibility(0, 12, true);

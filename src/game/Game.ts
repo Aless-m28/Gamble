@@ -38,6 +38,7 @@ import { useRankStore } from '../games/phase26/rankStore';
 import { isBelvedereUnlocked, BELVEDERE_RANK_REQUIRED } from '../games/phase26/rank';
 import { useDecorStore } from '../games/phase26/decorStore';
 import { boutiqueHallState, useShop39Store } from '../games/phase39/shop39Store';
+import { isDemoActive } from '../economy/bank';
 import { useProfile } from '../progression/profileStore';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
@@ -410,7 +411,7 @@ export class Game {
       const s = useShop39Store.getState();
       hall.setBoutiqueDecor(boutiqueHallState());
       // Ne régénère les textures de table que si le dos de cartes, les dés ou les jetons changent.
-      const look = `${s.equipped.cardback ?? ''}|${s.equipped.dice ?? ''}|${s.equipped.chips ?? ''}`;
+      const look = `${s.equipped.cardback ?? ''}|${s.equipped.dice ?? ''}|${s.equipped.chips ?? ''}|${s.equipped.felt ?? ''}`;
       if (look !== lastTableLook) {
         lastTableLook = look;
         hall.refreshTableLook();
@@ -538,10 +539,10 @@ export class Game {
       const shop = useShop39Store.getState();
       if (target.p39Action === 'juke') {
         const on = shop.toggleJuke();
-        useProfile.getState().pushToast({ kind: 'info', icon: '🎵', text: on ? 'Jukebox Néon 80 : la piste s’allume et la musique démarre !' : 'Jukebox Néon 80 : musique coupée.' });
+        useProfile.getState().pushToast({ kind: 'info', icon: '🎵', text: on ? 'Jukebox Néon 80 : la piste s’allume et pulse en rythme !' : 'Jukebox Néon 80 : la piste ralentit.' });
       } else if (target.p39Action === 'telescope') {
         const on = shop.toggleScope();
-        useProfile.getState().pushToast({ kind: 'info', icon: '🔭', text: on ? 'Télescope : la ville scintille sous vos yeux (zoom sur la skyline).' : 'Télescope rangé.' });
+        useProfile.getState().pushToast({ kind: 'info', icon: '🔭', text: on ? 'Télescope : la ville scintille sous vos yeux (les lumières de la skyline s’intensifient).' : 'Télescope rangé.' });
       } else if (target.p39Action === 'concierge') {
         const lines = [
           'Le concierge : « Bienvenue au Cercle d’Or, Monsieur. Le baccara vous attend. »',
@@ -609,7 +610,7 @@ export class Game {
     // Salle Prestige verrouillée : la porte reste fermée, le joueur est refoulé dans le couloir.
     // Phase 39 : une entrée VIP achetée à la boutique ouvre la salle pour cette visite.
     if (zone === 'prestige' && !prestigeUnlockedNow() && !this.vipSession) {
-      if (useShop39Store.getState().consumeVip()) {
+      if (!isDemoActive() && useShop39Store.getState().consumeVip()) {
         this.vipSession = true;
         useProfile.getState().pushToast({ kind: 'info', icon: '🎟️', text: 'Entrée VIP utilisée : bienvenue en Salle Prestige.' });
       } else {
@@ -1157,8 +1158,8 @@ export class Game {
   /** Téléporte le joueur dans une salle (plan du casino), à son point d'arrivée. */
   teleportToRoom(roomId: RoomId): void {
     if (roomId === 'prestige' && !prestigeUnlockedNow()) {
-      // Phase 39 : une entrée VIP achetée à la boutique autorise le voyage vers la Salle Prestige.
-      if (useShop39Store.getState().consumeVip()) {
+      // Phase 39 : une entrée VIP achetée à la boutique autorise le voyage vers la Salle Prestige (jamais consommée en démo).
+      if (!isDemoActive() && useShop39Store.getState().consumeVip()) {
         this.vipSession = true;
         useProfile.getState().pushToast({ kind: 'info', icon: '🎟️', text: 'Entrée VIP utilisée : bienvenue en Salle Prestige.' });
       } else {

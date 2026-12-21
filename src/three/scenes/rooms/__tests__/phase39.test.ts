@@ -12,6 +12,8 @@ import { createNpcDefs } from '../npcDefs';
 import { ambienceTheme, stepSurfaceFor } from '../../../../audio/settings';
 import { createCardTexture, createDiceFaceTexture } from '../../../materials/roomTextures';
 import { buildBoutiqueAvatar, buildBoutiqueHallItem } from '../p39Decor';
+import { refreshBoutiqueFelt } from '../propsTables';
+import { useShop39Store } from '../../../../games/phase39/shop39Store';
 import { buildShell } from '../shell';
 import { CollisionSystem } from '../../../../game/systems/CollisionSystem';
 import { SHOP39_ITEMS } from '../../../../games/phase39/shop39';
@@ -229,6 +231,61 @@ describe('Phase 39 — aperçus 3D de la boutique et hooks de table', () => {
     let fullMeshes = 0;
     full!.group.traverse((o) => { if ((o as THREE.Mesh).isMesh) fullMeshes += 1; });
     expect(fullMeshes).toBeGreaterThan(bareMeshes);
+  });
+
+  it('les accessoires de l’avatar sont attachés à la tête, au poignet et au torse (positions monde)', () => {
+    const full = buildBoutiqueAvatar({
+      tenue: 'tenue-imperiale',
+      chapeau: 'chapeau-couronne',
+      lunettes: 'lunettes-aviateur',
+      montre: 'montre-diamant',
+      bijou: 'bijou-chaine',
+    })!;
+    full.group.updateMatrixWorld(true);
+    const piece = (slot: string) => {
+      const g = full.group.getObjectByName(`Boutique_accessoire_${slot}`);
+      expect(g, slot).toBeDefined();
+      return g!;
+    };
+    const head = full.group.getObjectByName('neck');
+    expect(piece('chapeau').parent).toBe(head);
+    expect(piece('lunettes').parent).toBe(head);
+    // Lunettes au niveau des yeux (et non sur le torse) : monde y ≈ 1,87 m.
+    const glasses = new THREE.Box3().setFromObject(piece('lunettes'));
+    expect(glasses.min.y).toBeGreaterThan(1.82);
+    expect(glasses.max.y).toBeLessThan(1.95);
+    // Couronne au-dessus du crâne (monde y > 1,95 m).
+    const crown = new THREE.Box3().setFromObject(piece('chapeau'));
+    expect(crown.min.y).toBeGreaterThan(1.95);
+    // Montre sur le bras droit segmenté, chaîne sur le torse.
+    expect(piece('montre').parent?.name).toBe('shoulderR');
+    expect(piece('bijou').parent?.name).toBe('hips');
+  });
+
+  it('changer de tapis à la boutique re-texture les feutres des tables déjà construites', () => {
+    const scene = buildScene('blackjack');
+    const felts: THREE.MeshStandardMaterial[] = [];
+    scene.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const mat = m.material as THREE.MeshStandardMaterial;
+      if (mat?.userData?.p39Felt) felts.push(mat);
+    });
+    expect(felts.length).toBeGreaterThan(0);
+    const mat = felts[0]!;
+    const before = mat.map;
+    const prev = useShop39Store.getState().equipped;
+    try {
+      useShop39Store.setState({ equipped: { ...prev, felt: 'felt-bordeaux' } });
+      refreshBoutiqueFelt();
+      expect(mat.map).not.toBe(before);
+      const updated = mat.map;
+      refreshBoutiqueFelt();
+      expect(mat.map).toBe(updated);
+    } finally {
+      useShop39Store.setState({ equipped: prev });
+      refreshBoutiqueFelt();
+    }
   });
 
   it('les murs séparateurs du côté nord (x = 96 et 108) bloquent le passage entre salles', () => {

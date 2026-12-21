@@ -44,6 +44,8 @@ export function addFeltsTable(
   const feltTex = kit.track(createFeltTexture(feltColor));
   feltTex.repeat.set(2, 2);
   const feltMat = kit.mat({ map: feltTex, roughness: 0.95, metalness: 0 });
+  feltMat.userData.p39Felt = true;
+  boutiqueFelts.add({ mat: feltMat, kind, color: feltColor });
 
   if (!glbTable) {
     // Pied et colonne.
@@ -398,6 +400,23 @@ export function addFountain(kit: SceneKit, x: number, z: number): { water: THREE
   return { water, jet };
 }
 
+
+/** Phase 39 — feutres de table déjà construits : re-texturés à chaud quand le tapis équipé change. */
+const boutiqueFelts = new Set<{ mat: THREE.MeshStandardMaterial; kind: string; color: string }>();
+
+export function refreshBoutiqueFelt(): void {
+  for (const entry of boutiqueFelts) {
+    const color = roomFelt(entry.kind);
+    if (color === entry.color) continue;
+    const tex = createFeltTexture(color);
+    tex.repeat.set(2, 2);
+    const old = entry.mat.map;
+    entry.mat.map = tex;
+    entry.mat.needsUpdate = true;
+    if (old) old.dispose();
+    entry.color = color;
+  }
+}
 
 /** Phase bonus 10 : la feutrine 3D des tables lit le tapis cosmétique équipé (profil local). */
 function roomFelt(kind: string): string {

@@ -174,7 +174,8 @@ export const useProfile = create<ProfileState>((set, get) => ({
     });
     const res = applyGame(base, { ...input, balance: demo ? bankBalance() : bank().balance }, now);
     // Phase 39 — boost d'XP de carrière (boutique) : la partie rapporte le double d'XP.
-    const bonusXp = res.xpGained > 0 ? useShop39Store.getState().consumeXpBoost(res.xpGained) : 0;
+    // Jamais consommé en mode démo (le boost acheté reste pour la partie réelle).
+    const bonusXp = !demo && res.xpGained > 0 ? useShop39Store.getState().consumeXpBoost(res.xpGained) : 0;
     const nextProfile = bonusXp > 0 ? { ...res.profile, xp: res.profile.xp + bonusXp } : res.profile;
     set(profilePatch(nextProfile));
     persist(nextProfile, demo);
@@ -185,8 +186,9 @@ export const useProfile = create<ProfileState>((set, get) => ({
     for (const ach of res.unlocked) {
       get().pushToast({ kind: 'achievement', icon: ach.icon, text: `Succès débloqué : ${ach.name} (+${ach.xp} XP${ach.reward ? `, +${ach.reward} RC` : ''})` });
     }
-    if (res.levelAfter > res.levelBefore) {
-      get().pushToast({ kind: 'level', icon: '⭐', text: `Niveau ${res.levelAfter} atteint !` });
+    const levelAfterXp = bonusXp > 0 ? Math.max(res.levelAfter, levelFromXp(nextProfile.xp)) : res.levelAfter;
+    if (levelAfterXp > res.levelBefore) {
+      get().pushToast({ kind: 'level', icon: '⭐', text: `Niveau ${levelAfterXp} atteint !` });
     }
     for (const m of res.completedMissions) {
       get().pushToast({ kind: 'mission', icon: m.icon, text: `Mission terminée : ${m.name} — à réclamer dans Missions` });

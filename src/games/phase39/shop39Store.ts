@@ -1,7 +1,6 @@
 import { create } from 'zustand';
-import { bank } from '../../economy/bank';
+import { bank, isDemoActive, setTableRoundBonusHook } from '../../economy/bank';
 import { browserStorage } from '../../economy/walletPersistence';
-import { setTableRoundBonusHook } from '../../economy/bank';
 import { useChallengesStore } from '../challengeStore';
 import {
   CHIP_PALETTES,
@@ -245,6 +244,8 @@ export function boutiqueHallState(): BoutiqueHallState {
 // Petite aide (10 % du gain net, plafonnée à 500 RC), uniquement sur une main de table
 // avec mise (les récompenses de défi sans mise sont exclues) : les RTP de base ne changent pas.
 setTableRoundBonusHook((round) => {
+  // Mode démo : aucun consommable réel n’est consommé, aucun bonus réel n’est versé.
+  if (isDemoActive()) return null;
   if (round.staked <= 0) return null;
   const s = useShop39Store.getState();
   if (!s.luckyArmed) return null;

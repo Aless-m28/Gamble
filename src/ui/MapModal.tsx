@@ -91,7 +91,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                 ROOM_LIST.filter((room) => room.map.row === row)
                   .sort((a, b) => a.map.col - b.map.col)
                   .map((room) => {
-                    const locked = (room.id === 'prestige' && !prestigeUnlocked) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked) || (room.id === 'encheres' && !encheresUnlocked);
+                    const locked = (room.id === 'prestige' && !prestigeUnlocked && !vipArmed) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked) || (room.id === 'encheres' && !encheresUnlocked);
                     return (
                       <button
                         key={room.id}
