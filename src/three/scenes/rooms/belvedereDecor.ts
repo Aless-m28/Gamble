@@ -45,7 +45,8 @@ function addNightWindow(kit: SceneKit, room: RoomDef): void {
   // Ville : immeubles sombres et fenêtres chaudes, juste derrière le verre.
   const dark = kit.track(new THREE.MeshStandardMaterial({ color: 0x050b18, roughness: 0.9 }));
   const warm = kit.mats.warmGlow;
-  const cool = kit.mats.coolGlow;
+  // Fenêtres éteintes : même matériau chaud que les fenêtres allumées (un draw call de moins).
+  const cool = warm;
   const towers: Array<[number, number, number]> = [
     [-5.6, 2.2, 3.4], [-3.8, 1.5, 5.2], [-1.9, 2.6, 4.1], [0.2, 1.7, 6.1],
     [2.1, 2.4, 4.6], [4.0, 1.4, 5.4], [5.8, 2.0, 3.6],
@@ -67,7 +68,7 @@ function addNightWindow(kit: SceneKit, room: RoomDef): void {
 /** Grand luminaire suspendu au-dessus de l'allée centrale. */
 function addHangingFixture(kit: SceneKit, x: number, z: number): void {
   const mats = kit.mats;
-  kit.cylinder(0.035, 0.035, 1.7, mats.darkMetal, x, H - 0.85, z, { seg: 8, cast: false });
+  kit.cylinder(0.035, 0.035, 1.7, mats.gold, x, H - 0.85, z, { seg: 8, cast: false });
   kit.torus(1.85, 0.06, mats.gold, x, H - 1.85, z, { rotX: Math.PI / 2, seg: 40, cast: false });
   kit.torus(1.05, 0.045, mats.gold, x, H - 2.2, z, { rotX: Math.PI / 2, seg: 32, cast: false });
   for (const sx of [-1.85, 1.85]) kit.box(0.05, 0.05, 0.05, mats.goldBright, x + sx, H - 1.85, z, { cast: false });
