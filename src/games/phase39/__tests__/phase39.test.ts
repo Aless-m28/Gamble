@@ -33,6 +33,7 @@ import {
 } from '../shop39Store';
 import { bank } from '../../../economy/bank';
 import { useWallet } from '../../../economy/walletStore';
+import { usePolish } from '../../../polish/polishStore';
 
 function fakeStorage(): { data: Record<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void } {
   const data: Record<string, string> = {};
@@ -357,6 +358,21 @@ describe('Phase 39 — boutique en jeu (store branché sur le portefeuille)', ()
     bank().settleTableRound({ game: 'challenge', tableId: 'daily', tableName: 'Défi', detail: '', staked: 0, returned: 150 });
     expect(bank().balance).toBe(beforeChallenge + 150);
     expect(useShop39Store.getState().luckyArmed).toBe(true);
+  });
+
+  it('mode démo : le jeton de chance réel n’est ni consommé ni crédité', () => {
+    useShop39Store.getState().buy('conso-chance');
+    useShop39Store.getState().useConsumable('conso-chance');
+    expect(useShop39Store.getState().luckyArmed).toBe(true);
+    const beforeDemo = usePolish.getState().demo.balance;
+    usePolish.getState().enterDemo();
+    try {
+      bank().settleTableRound({ game: 'roulette', tableId: 't', tableName: 'Test', detail: '', staked: 100, returned: 300 });
+      expect(useShop39Store.getState().luckyArmed).toBe(true);
+      expect(usePolish.getState().demo.balance).toBe(beforeDemo + 300);
+    } finally {
+      usePolish.getState().leaveDemo();
+    }
   });
 
   it('le jukebox et le télescope basculent leur état (interactions des nouvelles salles)', () => {
