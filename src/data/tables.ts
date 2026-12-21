@@ -506,6 +506,62 @@ export const TABLE_LIST: readonly TableDef[] = [
     position: [-21.6, -5.2],
     rotationY: -Math.PI / 2,
   },
+
+  // ---------------------------------------------------------------- Phase 39 : nouvelles salles
+  {
+    id: 'neon80-roulette',
+    room: 'neon80',
+    kind: 'roulette',
+    name: 'Roulette Néon 80',
+    rules: 'Roulette européenne 37 numéros, perte simple : le zéro fait perdre toutes les mises.',
+    position: [99.6, -20.4],
+    rotationY: 0,
+  },
+  {
+    id: 'neon80-highcard',
+    room: 'neon80',
+    kind: 'highcard',
+    name: 'Duel High Card Néon 80',
+    rules: 'Duel de cartes contre le croupier : la plus haute carte gagne, égalité remboursée.',
+    position: [104.9, -20.4],
+    rotationY: 0,
+  },
+  {
+    id: 'vista-blackjack',
+    room: 'vista',
+    kind: 'blackjack',
+    name: 'Blackjack de la Terrasse',
+    rules: '21 sans dépasser ; le croupier tire à 16 et reste à 17 ; blackjack naturel 3:2.',
+    position: [111.9, -18.2],
+    rotationY: 0,
+  },
+  {
+    id: 'vista-roulette',
+    room: 'vista',
+    kind: 'roulette',
+    name: 'Roulette Vista',
+    rules: 'Roulette européenne 37 numéros, perte simple : le zéro fait perdre toutes les mises.',
+    position: [116.2, -18.2],
+    rotationY: 0,
+  },
+  {
+    id: 'highroller-baccara',
+    room: 'highroller',
+    kind: 'baccarat',
+    name: 'Baccara du Cercle d’Or',
+    rules: 'Baccara : la main la plus proche de 9 gagne, le joueur ou la banque.',
+    position: [101.6, 17.4],
+    rotationY: 0,
+  },
+  {
+    id: 'highroller-roulette',
+    room: 'highroller',
+    kind: 'roulette',
+    name: 'Roulette du Cercle',
+    rules: 'Roulette européenne 37 numéros, perte simple : le zéro fait perdre toutes les mises.',
+    position: [101.6, 10.4],
+    rotationY: 0,
+  },
 ];
 
 export function getTable(id: string): TableDef | null {

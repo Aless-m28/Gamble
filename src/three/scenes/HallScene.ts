@@ -15,6 +15,9 @@ import { mergeStaticMeshes } from './staticMerge';
 import { createDustMotes } from './rooms/roomAtmosphere';
 import { RoomBuildCache } from './roomCache';
 import type { BuildTimings, HallBuild, Interactable, VisualStats } from './rooms/types';
+import { shop39Item } from '../../games/phase39/shop39';
+import type { BoutiqueHallState } from '../../games/phase39/shop39Store';
+import { buildBoutiqueAvatar, buildBoutiqueHallItem } from './rooms/p39Decor';
 
 export type { BuildTimings, HallBuild, Interactable, TableInfo, VisualStats } from './rooms/types';
 export { getZoneAt };
@@ -61,6 +64,8 @@ class HallAssemblerImpl implements HallAssembler {
   private readonly roulettes: Array<{ rotor: THREE.Object3D; ball: THREE.Object3D; speed: number; tableId?: string; group?: THREE.Group; wheel?: THREE.Group; radius?: number }> = [];
   private readonly fountains: Array<{ water: THREE.Object3D; jet: THREE.Object3D }> = [];
   private readonly roomAnimations: Array<{ roomId: string; fn: (dt: number, elapsed: number) => void }> = [];
+  /** Phase 39 — groupes dynamiques de la boutique (décors, luxe, avatar) par clé logique. */
+  private readonly boutiqueEntries = new Map<string, { sig: string; group: THREE.Group }>();
   private readonly roomCache = new RoomBuildCache<RoomGroup>();
 
   private shellGroup: THREE.Group | null = null;
@@ -109,7 +114,7 @@ class HallAssemblerImpl implements HallAssembler {
     const shellGroup = new THREE.Group();
     shellGroup.name = 'Shell';
     this.root.add(shellGroup);
-    const shellKit = new SceneKit({ ...this.shared, root: shellGroup, lightBudget: 4 });
+    const shellKit = new SceneKit({ ...this.shared, root: shellGroup, lightBudget: 6 });
     buildShell(shellKit, this.renderer);
     this.corridorLights = shellKit.corridorLights;
     this.reflectorsByZone = shellKit.reflectorsByZone;
@@ -491,6 +496,45 @@ class HallAssemblerImpl implements HallAssembler {
       this.root.clear();
     };
 
+    // Phase 39 — boutique : décors du hall et des salles, avatar équipé et pièces de luxe.
+    const setBoutiqueDecor = (state: BoutiqueHallState | null): void => {
+      interface Want { roomId: string; kind: 'decor' | 'luxe' | 'avatar'; itemId: string; sig: string }
+      const desired = new Map<string, Want>();
+      if (state) {
+        for (const [key, itemId] of Object.entries(state.decor)) {
+          const roomId = key.split(':')[0] ?? 'hall';
+          desired.set(key, { roomId, kind: 'decor', itemId, sig: `${roomId}|decor|${itemId}` });
+        }
+        for (const itemId of state.luxe) {
+          const roomId = shop39Item(itemId)?.luxe?.room ?? 'hall';
+          desired.set(`luxe:${itemId}`, { roomId, kind: 'luxe', itemId, sig: `${roomId}|luxe|${itemId}` });
+        }
+        const a = state.avatar;
+        const avatarSig = [a.tenue, a.chapeau ?? '', a.lunettes ?? '', a.montre ?? '', a.bijou ?? ''].join('|');
+        desired.set('avatar', { roomId: 'hall', kind: 'avatar', itemId: a.tenue, sig: `avatar|${avatarSig}` });
+      }
+      for (const [key, entry] of [...this.boutiqueEntries]) {
+        if (!desired.has(key) || desired.get(key)!.sig !== entry.sig) {
+          entry.group.parent?.remove(entry.group);
+          this.boutiqueEntries.delete(key);
+        }
+      }
+      for (const [key, want] of desired) {
+        if (this.boutiqueEntries.has(key)) continue;
+        const target = roomGroups.find((r) => r.id === want.roomId);
+        if (!target) continue;
+        const built = want.kind === 'avatar' ? buildBoutiqueAvatar(state!.avatar) : buildBoutiqueHallItem(want.itemId);
+        if (!built) continue;
+        built.group.name = `Boutique_${key}`;
+        for (const m of built.materials) this.extras.push(m);
+        for (const g of built.geos) this.extras.push(g);
+        if (built.merge) mergeStaticMeshes(built.group, this.geos);
+        target.group.add(built.group);
+        this.boutiqueEntries.set(key, { sig: want.sig, group: built.group });
+      }
+    };
+    const refreshTableLook = (): void => tableGames.refreshBoutiqueLook();
+
     // Première application : la salle d'apparition (hall) est filtrée dès la construction.
     updateVisibility(0, 12, true);
 
@@ -519,6 +563,8 @@ class HallAssemblerImpl implements HallAssembler {
       roomBuildCounts,
       prepareRoom,
       setRoomDecoration,
+      setBoutiqueDecor,
+      refreshTableLook,
       setQuality,
       setDayNight,
       setGrandSoir,

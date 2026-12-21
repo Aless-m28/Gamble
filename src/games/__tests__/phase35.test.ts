@@ -52,7 +52,7 @@ import {
 
 describe('Phase 35 — Les Enchères (18e salle)', () => {
   it('expose la 18e salle avec porte nord, arrivée, brume et carte 11 × 3 complète', () => {
-    expect(ROOM_LIST).toHaveLength(18);
+    expect(ROOM_LIST).toHaveLength(21);
     const room = getRoom('encheres');
     expect(room.name).toBe('Les Enchères');
     expect(room.bounds).toEqual({ minX: 84, maxX: 96, minZ: -27, maxZ: -3 });

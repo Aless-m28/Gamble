@@ -278,16 +278,27 @@ export function createBoardTexture(options: {
   return toTexture(c);
 }
 
-/** Face de dé : points noirs sur fond ivoire. */
-export function createDiceFaceTexture(pips: number): THREE.CanvasTexture {
+/** Phase 39 — palette de dés achetée à la boutique (sinon dés ivoire historiques). */
+export interface DicePalette {
+  bg?: string;
+  pip?: string;
+  edge?: string;
+}
+
+/** Face de dé : points noirs sur fond ivoire (ou palette de la boutique). */
+export function createDiceFaceTexture(pips: number, palette?: DicePalette): THREE.CanvasTexture {
   const size = 128;
   const { c, ctx } = makeCanvas(size, size);
   const g = ctx.createRadialGradient(size * 0.4, size * 0.35, 8, size * 0.5, size * 0.5, size * 0.75);
-  g.addColorStop(0, '#fffdf6');
-  g.addColorStop(1, '#e7dfcd');
-  ctx.fillStyle = g;
+  g.addColorStop(0, palette?.bg ?? '#fffdf6');
+  g.addColorStop(1, palette ? 'rgba(0,0,0,0.28)' : '#e7dfcd');
+  ctx.fillStyle = palette ? (palette.bg ?? '#fffdf6') : g;
   ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = '#c9b98f';
+  if (palette) {
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+  }
+  ctx.strokeStyle = palette?.edge ?? '#c9b98f';
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, size - 6, size - 6);
   const P = [[0.27, 0.27], [0.5, 0.5], [0.73, 0.73], [0.73, 0.27], [0.27, 0.73], [0.5, 0.27], [0.5, 0.73]];
@@ -306,32 +317,86 @@ export function createDiceFaceTexture(pips: number): THREE.CanvasTexture {
     const py = pt[1] ?? 0.5;
     ctx.beginPath();
     ctx.arc(size * px, size * py, size * 0.085, 0, Math.PI * 2);
-    ctx.fillStyle = pips === 1 ? '#b3141f' : '#17171b';
+    ctx.fillStyle = palette ? (palette.pip ?? (pips === 1 ? '#b3141f' : '#17171b')) : (pips === 1 ? '#b3141f' : '#17171b');
     ctx.fill();
   }
   return toTexture(c);
 }
 
+/** Phase 39 — style de dos de cartes acheté à la boutique. */
+export interface CardBackPalette {
+  bg?: string;
+  accent?: string;
+  pattern?: 'check' | 'stripes' | 'monogram' | 'diamond';
+}
+
 /** Carte à jouer (dos ou face). */
-export function createCardTexture(face: 'back' | 'ace' | 'king' = 'back'): THREE.CanvasTexture {
+export function createCardTexture(face: 'back' | 'ace' | 'king' = 'back', backPalette?: CardBackPalette): THREE.CanvasTexture {
   const w = 96;
   const h = 136;
   const { c, ctx } = makeCanvas(w, h);
   if (face === 'back') {
     ctx.fillStyle = '#f2ead6';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#8a1220';
+    ctx.fillStyle = backPalette?.bg ?? '#8a1220';
     ctx.fillRect(6, 6, w - 12, h - 12);
-    ctx.strokeStyle = 'rgba(245,215,140,0.85)';
+    ctx.strokeStyle = backPalette?.accent ?? 'rgba(245,215,140,0.85)';
     ctx.lineWidth = 2;
     ctx.strokeRect(12, 12, w - 24, h - 24);
-    for (let i = 0; i < 6; i++) {
-      for (let j = 0; j < 9; j++) {
-        if ((i + j) % 2 === 0) {
-          ctx.fillStyle = 'rgba(245,215,140,0.35)';
-          ctx.fillRect(16 + i * 11, 16 + j * 12, 8, 8);
+    const pattern = backPalette?.pattern ?? 'check';
+    if (!backPalette || pattern === 'check') {
+      for (let i = 0; i < 6; i++) {
+        for (let j = 0; j < 9; j++) {
+          if ((i + j) % 2 === 0) {
+            ctx.fillStyle = 'rgba(245,215,140,0.35)';
+            ctx.fillRect(16 + i * 11, 16 + j * 12, 8, 8);
+          }
         }
       }
+    } else if (pattern === 'stripes') {
+      ctx.fillStyle = backPalette.accent ?? '#f5d78c';
+      ctx.globalAlpha = 0.45;
+      for (let k = -h; k < w; k += 10) {
+        ctx.beginPath();
+        ctx.moveTo(k, h - 12);
+        ctx.lineTo(k + 22, h - 12);
+        ctx.lineTo(k + 22 + 40, 12);
+        ctx.lineTo(k + 40, 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (pattern === 'diamond') {
+      ctx.fillStyle = backPalette.accent ?? '#f5d78c';
+      ctx.globalAlpha = 0.5;
+      for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 8; j++) {
+          const cx = 22 + i * 13 + (j % 2) * 6;
+          const cy = 24 + j * 12;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - 4);
+          ctx.lineTo(cx + 4, cy);
+          ctx.lineTo(cx, cy + 4);
+          ctx.lineTo(cx - 4, cy);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      // monogramme : médaillon et initiales RC
+      ctx.fillStyle = backPalette.accent ?? '#f5d78c';
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2, 20, 0, Math.PI * 2);
+      ctx.strokeStyle = backPalette.accent ?? '#f5d78c';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 17px Georgia, serif';
+      ctx.fillText('RC', w / 2, h / 2 + 1);
+      ctx.globalAlpha = 1;
     }
   } else {
     ctx.fillStyle = '#fbf7ec';

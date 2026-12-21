@@ -26,6 +26,9 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   lagoon: { main: 'LE LAGON', sub: 'BASSIN · COCKTAILS · TRANATS' },
   studio: { main: 'LE STUDIO', sub: 'PLATEAU TÉLÉVISÉ · GRAND QUIZ DU ROYAL' },
   encheres: { main: 'LES ENCHÈRES', sub: 'VENTE AUX ENCHÈRES · MARTEAU · LOTS UNIQUES' },
+  neon80: { main: 'NÉON 80', sub: 'SALLE ANNÉES 80 · JUKEBOX · PISTE' },
+  vista: { main: 'TERRASSE VISTA', sub: 'VUE SUR LA VILLE · TÉLESCOPE · COCKTAILS' },
+  highroller: { main: 'CLUB HIGH-ROLLER', sub: 'CERCLE PRIVÉ · BACCARA · SUITE DORÉE' },
 };
 
 const T = BUILDING.wallThickness;
@@ -245,11 +248,11 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   buildCorridorWall('north');
   buildCorridorWall('south');
 
-  for (const x of [-20, -11, -2, 8, 17, 30, 40, 54, 68]) {
+  for (const x of [-20, -11, -2, 8, 17, 30, 40, 54, 68, 96, 108]) {
     kit.box(T, H, 24, wallMat, x, H / 2, -15, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.minZ, B.minZ);
   }
-  for (const x of [-16, 16, 40, 56]) {
+  for (const x of [-16, 16, 40, 56, 96]) {
     kit.box(T, H, 19, wallMat, x, H / 2, 12.5, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.maxZ, B.maxZ);
   }
@@ -293,7 +296,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   }
 
   // ---------------------------------------------------------------- DÉCOR DU COULOIR (minimal)
-  const pilasterX = [-38, -26, -6, 4, 24, 44, 58];
+  const pilasterX = [-38, -26, -6, 4, 24, 44, 58, 70, 82, 98, 112];
   for (const side of ['north', 'south'] as const) {
     const wallZ = side === 'north' ? CORRIDOR.minZ : CORRIDOR.maxZ;
     const inZ = wallZ + (side === 'north' ? T / 2 + 0.16 : -(T / 2 + 0.16));
@@ -305,9 +308,9 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
       kit.obstacle(x - 0.26, x + 0.26, inZ - 0.2, inZ + 0.2);
     }
   }
-  // Quatre lustres sobres dans le couloir (4 lumières = budget du couloir).
+  // Lustres sobres dans le couloir (6 lumières pour couvrir l'extension est, phase 39).
   const corridorLights: THREE.PointLight[] = [];
-  for (const x of [-33, -9, 17, 47]) {
+  for (const x of [-33, -9, 17, 47, 74, 100]) {
     const ch = createChandelier(mats, { topRadius: 0.68, tiers: 2 });
     ch.group.position.set(x, CH - 1.25, 0);
     kit.add(ch.group);

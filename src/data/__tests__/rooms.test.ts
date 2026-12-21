@@ -34,6 +34,9 @@ const ROOM_IDS: RoomDef['id'][] = [
   'lagoon',
   'studio',
   'encheres',
+  'neon80',
+  'vista',
+  'highroller',
 ];
 
 const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
@@ -43,10 +46,10 @@ const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
   z <= room.bounds.maxZ - margin;
 
 describe('données des salles', () => {
-  it('contient exactement les 18 salles (10 historiques + Astral + Taverne + Prestige + Cabaret + Belvédère + Lagon + Studio + Enchères)', () => {
-    expect(ROOM_LIST).toHaveLength(18);
+  it('contient exactement les 21 salles (18 historiques + Néon 80 + Terrasse Vista + Club High-Roller)', () => {
+    expect(ROOM_LIST).toHaveLength(21);
     expect(new Set(ROOM_LIST.map((r) => r.id))).toEqual(new Set(ROOM_IDS));
-    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(18);
+    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(21);
   });
 
   it('chaque salle a un nom, une accroche et une couleur d’accent valides', () => {
@@ -132,7 +135,7 @@ describe('données des salles', () => {
     expect(getRoom('hall').spawn).toMatchObject({ x: 0, z: 17.5, yaw: 0 });
   });
 
-  it('la carte du menu place chaque salle sur la grille 11 × 3 sans collision', () => {
+  it('la carte du menu place chaque salle sur la grille 13 × 3 sans collision', () => {
     const cells = new Set<string>();
     for (const room of ROOM_LIST) {
       const { col, row, span } = room.map;
@@ -140,7 +143,7 @@ describe('données des salles', () => {
       expect(row).toBeGreaterThanOrEqual(0);
       expect(row).toBeLessThanOrEqual(2);
       expect(span).toBeGreaterThanOrEqual(1);
-      expect(col + span).toBeLessThanOrEqual(11);
+      expect(col + span).toBeLessThanOrEqual(13);
       for (let c = col; c < col + span; c++) {
         const key = `${c}:${row}`;
         expect(cells.has(key), `${room.id} ${key}`).toBe(false);
@@ -155,7 +158,8 @@ describe('données des salles', () => {
     }
     expect(getZoneAt(0, 0)).toBe('corridor');
     expect(getZoneAt(-39.5, 2.5)).toBe('corridor');
-    expect(getZoneAt(100, 0)).toBeNull();
+    expect(getZoneAt(118, 0)).toBe('corridor');
+    expect(getZoneAt(130, 0)).toBeNull();
     expect(getZoneAt(0, 30)).toBeNull();
     expect(zoneName('corridor')).toBe('Avenue Royale');
     expect(zoneName('slots')).toBe(ROOM_MAP.slots.name);

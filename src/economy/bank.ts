@@ -159,6 +159,14 @@ export type TableRoundInput = {
   returned: number;
 };
 
+/** Phase 39 — hook optionnel d'une boutique (Jeton de chance) appliqué après le règlement de base. */
+export type TableRoundBonusHook = (round: TableRoundInput) => { bonus: number; label: string } | null;
+let tableRoundBonusHook: TableRoundBonusHook | null = null;
+/** Enregistre (ou retire) le hook de bonus de main ; branché par shop39Store. */
+export function setTableRoundBonusHook(fn: TableRoundBonusHook | null): void {
+  tableRoundBonusHook = fn;
+}
+
 /** Règle une partie de table : crédite le retour et enregistre l'historique du bon solde. */
 export function bankSettleTableRound(round: TableRoundInput): TableHistoryEntry {
   useSessionStore.getState().record(round.staked, round.returned);
@@ -180,9 +188,18 @@ export function bankSettleTableRound(round: TableRoundInput): TableHistoryEntry 
       demo: true,
     };
     useDemoLedger.getState().addTable(entry);
-    return entry;
+    return applyTableRoundBonus(round, entry);
   }
-  return useWallet.getState().settleTableRound(round);
+  return applyTableRoundBonus(round, useWallet.getState().settleTableRound(round));
+}
+
+/** Applique le bonus éventuel (hors RTP de base : crédité à part) et renvoie l'entrée de base. */
+function applyTableRoundBonus(round: TableRoundInput, entry: TableHistoryEntry): TableHistoryEntry {
+  const hook = tableRoundBonusHook;
+  if (!hook) return entry;
+  const res = hook(round);
+  if (res && res.bonus > 0) bankCredit(res.bonus, res.label, 'bonus');
+  return entry;
 }
 
 /** Adapter utilisé par les stores de jeu : même interface que le portefeuille, routée démo/réel. */

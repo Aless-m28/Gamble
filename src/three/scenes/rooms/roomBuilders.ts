@@ -26,6 +26,7 @@ import {
 import { dressP33Room } from './p33Decor';
 import { addPersonalJackpotBoard, buildStudioDecor } from './studioDecor';
 import { buildEncheresDecor } from './p35Decor';
+import { buildHighrollerDecor, buildNeon80Decor, buildVistaDecor } from './p39Decor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -61,7 +62,32 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   lagoon: buildLagoonRoom,
   studio: buildStudioRoom,
   encheres: buildEncheresRoom,
+  // Phase 39 — trois nouvelles salles thématiques.
+  neon80: buildNeon80Room,
+  vista: buildVistaRoom,
+  highroller: buildHighrollerRoom,
 };
+
+/** Phase 39 — Néon 80 : piste shader, DJ, jukebox interactif et tables roulette + High Card. */
+function buildNeon80Room(kit: SceneKit, room: RoomDef): void {
+  artLights(kit, room, -15);
+  roomSign(kit, room, 'NÉON 80', 'SALLE ANNÉES 80 · JUKEBOX · PISTE', undefined, 4.6);
+  buildNeon80Decor(kit, room);
+}
+
+/** Phase 39 — Terrasse Vista : ciel shader, skyline, télescope interactif, bar et blackjack/roulette. */
+function buildVistaRoom(kit: SceneKit, room: RoomDef): void {
+  artLights(kit, room, -14);
+  roomSign(kit, room, 'TERRASSE VISTA', 'VUE SUR LA VILLE · TÉLESCOPE · COCKTAILS', -26.62, 4.4);
+  buildVistaDecor(kit, room);
+}
+
+/** Phase 39 — Club High-Roller : panneau d'or shader, concierge interactif, baccara, roulette et salon privé. */
+function buildHighrollerRoom(kit: SceneKit, room: RoomDef): void {
+  artLights(kit, room, 12.5);
+  roomSign(kit, room, 'CLUB HIGH-ROLLER', 'CERCLE PRIVÉ · BACCARA · SUITE DORÉE', undefined, 5.2);
+  buildHighrollerDecor(kit, room);
+}
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */
 export function buildRoom(kit: SceneKit, room: RoomDef): void {

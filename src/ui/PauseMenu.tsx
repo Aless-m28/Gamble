@@ -4,6 +4,7 @@ import { getCurrentGame } from '../game/engineBridge';
 import { useGameStore } from '../game/store';
 import AudioPanel from './AudioPanel';
 import ChallengesPanel from './arcade/ChallengesPanel';
+import BoutiquePanel from './phase39/BoutiquePanel';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
@@ -14,6 +15,7 @@ export default function PauseMenu() {
   const isTouch = useGameStore((s) => s.isTouch);
   const lang = usePolish((s) => s.lang);
   const [showChallenges, setShowChallenges] = useState(false);
+  const [showBoutique, setShowBoutique] = useState(false);
 
   const resume = () => getCurrentGame()?.resume();
 
@@ -117,7 +119,14 @@ export default function PauseMenu() {
           >
             {L(lang, 'Plan du casino · voyage rapide', 'Casino map · fast travel')}
           </button>
-          <p className="pause-hint">{L(lang, 'Le plan permet de se rendre directement dans n’importe laquelle des 18 salles.', 'The map takes you straight to any of the 18 rooms.')}</p>
+          <button
+            type="button"
+            className="btn btn--gold pause-map-btn p39-pause-boutique"
+            onClick={() => setShowBoutique(true)}
+          >
+            {L(lang, '🛍️ Boutique du Royale · décors, tenues, luxe', '🛍️ Royale Shop · decor, outfits, luxury')}
+          </button>
+          <p className="pause-hint">{L(lang, 'Le plan permet de se rendre directement dans n’importe laquelle des 21 salles.', 'The map takes you straight to any of the 21 rooms.')}</p>
         </section>
 
         <section className="pause-section">
@@ -189,6 +198,7 @@ export default function PauseMenu() {
         </div>
       </div>
     )}
+    {showBoutique && <BoutiquePanel onClose={() => setShowBoutique(false)} />}
     </>
   );
 }

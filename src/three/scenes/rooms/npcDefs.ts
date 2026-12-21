@@ -312,5 +312,29 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'encheres-guest-3', room: 'encheres', pose: 'drink', palette: 0, variant: 2, position: [87.4, -6.8], yaw: Math.atan2(1.6, -8.2), phase: 2.3 });
   add({ id: 'encheres-guest-4', room: 'encheres', pose: 'drink', palette: 4, variant: 5, position: [92.6, -6.8], yaw: Math.atan2(-1.6, -8.2), phase: 3.1 });
 
+  // ---------------------------------------------------------------- Néon 80 (Phase 39)
+  // DJ derrière la console, danseuse sur la piste, deux joueurs autour de la roulette et du High Card.
+  add({ id: 'neon80-dj', room: 'neon80', pose: 'stand', role: 'host', palette: 0, variant: 4, position: [102, -25.1], yaw: FACE_SOUTH, phase: 0.4 });
+  add({ id: 'neon80-dancer', room: 'neon80', pose: 'walk', palette: 2, variant: 6, path: [[99.4, -12.2], [104.6, -12.2], [104.6, -15.4], [99.4, -15.4]], speed: 1.05, phase: 0.6 });
+  add({ id: 'neon80-guest-1', room: 'neon80', pose: 'stand', palette: 5, variant: 3, position: [97.4, -21.9], yaw: look(97.4, -21.9, 99.6, -20.4), phase: 1.1 });
+  add({ id: 'neon80-guest-2', room: 'neon80', pose: 'drink', palette: 1, variant: 2, position: [105.4, -17.2], yaw: look(105.4, -17.2, 104.9, -20.4), phase: 2.0 });
+  add({ id: 'neon80-roulette-dealer', room: 'neon80', pose: 'stand', role: 'dealer', palette: 1, position: [99.6, -22.5], yaw: FACE_SOUTH, phase: 1.5 });
+
+  // ---------------------------------------------------------------- Terrasse Vista (Phase 39)
+  add({ id: 'vista-waiter', room: 'vista', pose: 'stand', role: 'host', palette: 0, variant: 5, position: [118.4, -12.4], yaw: look(118.4, -12.4, 114, -11), phase: 0.5 });
+  add({ id: 'vista-guest-scope', room: 'vista', pose: 'stand', palette: 4, variant: 2, position: [112.4, -22.6], yaw: look(112.4, -22.6, 110.6, -23.8), phase: 1.4 });
+  add({ id: 'vista-guest-drink', room: 'vista', pose: 'drink', palette: 2, variant: 5, position: [116.9, -12.0], yaw: look(116.9, -12.0, 114, -12.5), phase: 2.3 });
+  add({ id: 'vista-guest-stand', room: 'vista', pose: 'stand', palette: 1, variant: 1, position: [111.2, -10.8], yaw: look(111.2, -10.8, 114, -6), phase: 3.0 });
+  add({ id: 'vista-bj-dealer', room: 'vista', pose: 'stand', role: 'dealer', palette: 1, position: [111.9, -20.4], yaw: FACE_SOUTH, phase: 0.8 });
+  add({ id: 'vista-roulette-dealer', room: 'vista', pose: 'stand', role: 'dealer', palette: 0, position: [116.2, -20.4], yaw: FACE_SOUTH, phase: 1.7 });
+
+  // ---------------------------------------------------------------- Club High-Roller (Phase 39)
+  // Concierge derrière le bureau d'accueil, croupiers de roulette et de baccara, deux membres du cercle.
+  add({ id: 'highroller-concierge', room: 'highroller', pose: 'stand', role: 'host', palette: 0, variant: 3, position: [108, 21.25], yaw: FACE_NORTH, phase: 0.3 });
+  add({ id: 'highroller-roulette-dealer', room: 'highroller', pose: 'stand', role: 'dealer', palette: 1, position: [101.6, 8.4], yaw: FACE_SOUTH, phase: 0.9 });
+  add({ id: 'highroller-baccara-dealer', room: 'highroller', pose: 'stand', role: 'dealer', palette: 0, position: [101.6, 15.2], yaw: FACE_SOUTH, phase: 1.8 });
+  add({ id: 'highroller-guest-1', room: 'highroller', pose: 'drink', palette: 4, variant: 6, position: [104.8, 17.4], yaw: look(104.8, 17.4, 101.6, 17.4), phase: 2.4 });
+  add({ id: 'highroller-guest-2', room: 'highroller', pose: 'stand', palette: 1, variant: 2, position: [114.6, 9.8], yaw: look(114.6, 9.8, 109, 13), phase: 3.2 });
+
   return defs;
 }

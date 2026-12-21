@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createCardTexture } from '../../materials/roomTextures';
+import { shop39CardBack } from '../../../games/phase39/shop39Store';
 import { instantiateModel, instantiateVariant, tintCharacter } from '../../assets/ModelLibrary';
 import type { SceneKit } from './kit';
 
@@ -44,7 +45,7 @@ export function addCard(
   rotY = 0,
   face: 'back' | 'ace' | 'king' = 'back',
 ): void {
-  const tex = kit.track(createCardTexture(face));
+  const tex = kit.track(createCardTexture(face, face === 'back' ? shop39CardBack() ?? undefined : undefined));
   const mat = kit.mat({ map: tex, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(0.12, 0.17)), mat);
   mesh.name = 'static-card';

@@ -4,6 +4,7 @@ import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_
 import { useCareerStore } from '../games/phase20/careerStore';
 import { BELVEDERE_RANK_REQUIRED, isBelvedereUnlocked } from '../games/phase26/rank';
 import { useRankStore } from '../games/phase26/rankStore';
+import { useShop39Store } from '../games/phase39/shop39Store';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
@@ -14,7 +15,7 @@ interface MapModalProps {
 }
 
 /**
- * Plan du casino : les 18 salles et l'Avenue Royale sur une grille 11 × 3.
+ * Plan du casino : les 21 salles et l'Avenue Royale sur une grille 13 × 3.
  * Un clic sur une salle y téléporte le joueur.
  */
 export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps) {
@@ -26,9 +27,10 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
   const belvedereUnlocked = isBelvedereUnlocked(rank);
   const studioUnlocked = isStudioUnlocked(completedCount);
   const encheresUnlocked = isEncheresUnlocked(completedCount);
+  const vipArmed = useShop39Store((s) => s.vipArmed);
   const [lockedNotice, setLockedNotice] = useState('');
   const pick = (roomId: RoomId) => {
-    if (roomId === 'prestige' && !prestigeUnlocked) {
+    if (roomId === 'prestige' && !prestigeUnlocked && !vipArmed) {
       setLockedNotice(
         L(lang,
           `Salle Prestige verrouillée : atteignez le niveau ${PRESTIGE_LEVEL_REQUIRED} ou terminez ${PRESTIGE_CHAPTERS_REQUIRED} chapitres de carrière (niveau ${level}, ${completedCount} chapitre${completedCount > 1 ? 's' : ''}).`,

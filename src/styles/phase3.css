@@ -121,8 +121,8 @@
 
 .casino-map__row {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
-  gap: 0.45rem;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 0.4rem;
 }
 
 .casino-map__corridor {

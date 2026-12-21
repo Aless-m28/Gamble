@@ -10,6 +10,7 @@ import {
 } from '../../materials/roomTextures';
 import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary';
 import { tableFelt3D } from '../../../games/social/social';
+import { shop39Dice, shop39FeltColor } from '../../../games/phase39/shop39Store';
 import type { SceneKit } from './kit';
 import {
   POKER_NPC_PALETTES,
@@ -269,7 +270,8 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
     feltC.receiveShadow = true;
     g.add(feltC);
     // Dés à points : animés par TableGames3D (masqués quand la table est jouée).
-    const faces = [3, 4, 1, 6, 2, 5].map((pips) => kit.mat({ map: kit.track(createDiceFaceTexture(pips)), roughness: 0.35, metalness: 0, envMapIntensity: 0.9 }));
+    const diceLook = shop39Dice() ?? undefined;
+    const faces = [3, 4, 1, 6, 2, 5].map((pips) => kit.mat({ map: kit.track(createDiceFaceTexture(pips, diceLook)), roughness: 0.35, metalness: 0, envMapIntensity: 0.9 }));
     const dieGeo = kit.geo(new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.04));
     const mkStaticDie = (px: number, py: number, pz: number, rot: [number, number, number]) => {
       const d = new THREE.Mesh(dieGeo, faces);
@@ -312,8 +314,9 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
     kit.box(0.05, 0.03, d, kit.mats.darkMetal, sx * (w / 2 - 0.02), 1.045, 0, { parent: g, cast: false });
   }
   // Deux gros dés ivoire à points.
+  const diceLook = shop39Dice() ?? undefined;
   const diceFaces = [3, 4, 1, 6, 2, 5].map((pips) => {
-    const tex = kit.track(createDiceFaceTexture(pips));
+    const tex = kit.track(createDiceFaceTexture(pips, diceLook));
     return kit.mat({ map: tex, roughness: 0.35, metalness: 0, envMapIntensity: 0.9 });
   });
   const dieGeo = kit.geo(new RoundedBoxGeometry(0.3, 0.3, 0.3, 3, 0.04));
@@ -398,6 +401,9 @@ export function addFountain(kit: SceneKit, x: number, z: number): { water: THREE
 
 /** Phase bonus 10 : la feutrine 3D des tables lit le tapis cosmétique équipé (profil local). */
 function roomFelt(kind: string): string {
+  // Phase 39 — tapis de table acheté à la boutique (prioritaire sur le tapis de profil).
+  const boutiqueFelt = shop39FeltColor();
+  if (boutiqueFelt) return boutiqueFelt;
   try {
     const raw = (globalThis as { localStorage?: { getItem(k: string): string | null } }).localStorage?.getItem('royale-casino:v2:profile');
     const parsed = raw ? (JSON.parse(raw) as { equipped?: { table?: string } }) : null;

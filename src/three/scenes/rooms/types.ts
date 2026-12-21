@@ -34,6 +34,8 @@ export interface Interactable {
   seatBar?: number;
   /** Phase 38 — entrée du bassin du Lagon. */
   poolEntry?: boolean;
+  /** Phase 39 — interaction propre aux nouvelles salles (jukebox Néon 80, télescope Vista, concierge High-Roller). */
+  p39Action?: 'juke' | 'telescope' | 'concierge';
   /** Phase 30 — table 3D utilisée (pour le compteur de succès). */
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;
@@ -81,6 +83,10 @@ export interface HallBuild {
   prepareRoom: (roomId: RoomId) => number;
   /** Phase 26 : applique (ou retire) une décoration achetée dans une salle. */
   setRoomDecoration: (roomId: RoomId, itemId: string | null) => void;
+  /** Phase 39 : applique les décors, l'avatar et les pièces de luxe achetés dans la boutique. */
+  setBoutiqueDecor: (state: import('../../../games/phase39/shop39Store').BoutiqueHallState | null) => void;
+  /** Phase 39 : rafraîchit dos de cartes, dés et jetons de TableGames3D après un changement d'équipement. */
+  refreshTableLook: () => void;
   /** Applique les options de qualité sans reconstruire la scène. */
   setQuality: (runtime: QualityRuntime) => void;
   /** Phase 28 — applique le cycle jour/nuit (0 = jour, 1 = nuit) aux lumières des salles. */

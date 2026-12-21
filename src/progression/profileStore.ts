@@ -22,6 +22,7 @@ import {
 } from './engine';
 import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catalog';
 import { useLeagueStore } from '../games/phase21/leagueStore';
+import { useShop39Store } from '../games/phase39/shop39Store';
 
 export const PROFILE_STORAGE_KEY = 'royale-casino:v2:profile';
 /** Profil du mode démo : stats, XP, succès et historique séparés du compte réel. */
@@ -172,8 +173,11 @@ export const useProfile = create<ProfileState>((set, get) => ({
       at: now,
     });
     const res = applyGame(base, { ...input, balance: demo ? bankBalance() : bank().balance }, now);
-    set(profilePatch(res.profile));
-    persist(res.profile, demo);
+    // Phase 39 — boost d'XP de carrière (boutique) : la partie rapporte le double d'XP.
+    const bonusXp = res.xpGained > 0 ? useShop39Store.getState().consumeXpBoost(res.xpGained) : 0;
+    const nextProfile = bonusXp > 0 ? { ...res.profile, xp: res.profile.xp + bonusXp } : res.profile;
+    set(profilePatch(nextProfile));
+    persist(nextProfile, demo);
     if (res.reward > 0) {
       const label = res.unlocked.length === 1 ? achieveRewardLabel(res.unlocked[0]?.name ?? 'Succès') : 'Récompenses de succès';
       bank().creditChips(res.reward, label, 'reward');

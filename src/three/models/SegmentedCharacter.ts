@@ -379,10 +379,10 @@ function simpleLegGeometry(pal: SegmentedPalette): THREE.BufferGeometry {
 
 const geoCache = new Map<string, Record<string, THREE.BufferGeometry>>();
 
-function geometriesFor(role: SegmentedRole, pal: SegmentedPalette, paletteIndex: number, variant: number, low: boolean): Record<string, THREE.BufferGeometry> {
+function geometriesFor(role: SegmentedRole, pal: SegmentedPalette, paletteIndex: number, variant: number, low: boolean, overrideTag = ''): Record<string, THREE.BufferGeometry> {
   const hairStyle = ((variant % 4) + 4) % 4;
   const facialHair = role !== 'dealer' && variant % 5 === 4;
-  const key = `${role}|${paletteIndex}|${variant % 10}|${low ? 'l' : 'd'}`;
+  const key = `${role}|${paletteIndex}|${variant % 10}|${low ? 'l' : 'd'}${overrideTag ? `|${overrideTag}` : ''}`;
   const hit = geoCache.get(key);
   if (hit) return hit;
   const bowTie = role === 'dealer' || variant % 3 === 0;
@@ -425,6 +425,8 @@ export interface SegmentedOptions {
   variant?: number;
   /** Version simplifiée (qualité faible) : 6 segments au lieu de 12. */
   low?: boolean;
+  /** Phase 39 — tenue personnalisée (avatar de la boutique) : remplace des couleurs de la palette. */
+  paletteOverride?: Partial<SegmentedPalette>;
 }
 
 /**
@@ -437,8 +439,10 @@ export function buildSegmentedCharacter(role: SegmentedRole, opts: SegmentedOpti
   const variant = opts.variant ?? paletteIndex;
   const low = !!opts.low;
   const basePal = SEGMENTED_PALETTES[paletteIndex]!;
-  const pal: SegmentedPalette = role === 'dealer' ? { ...basePal, ...DEALER_OVERRIDE } : basePal;
-  const geo = geometriesFor(role, pal, paletteIndex, variant, low);
+  let pal: SegmentedPalette = role === 'dealer' ? { ...basePal, ...DEALER_OVERRIDE } : { ...basePal };
+  if (opts.paletteOverride) pal = { ...pal, ...opts.paletteOverride };
+  const overrideTag = opts.paletteOverride ? Object.entries(opts.paletteOverride).map(([k, v]) => `${k}${v}`).join('') : '';
+  const geo = geometriesFor(role, pal, paletteIndex, variant, low, overrideTag);
   const mat = low ? matLow : matDetailed;
   const cast = role !== 'bot-sit';
   const sit = role === 'bot-sit';

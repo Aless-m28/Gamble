@@ -30,6 +30,7 @@ import '../styles/phase35.css';
 import '../styles/phase36.css';
 import '../styles/phase37.css';
 import '../styles/phase38.css';
+import '../styles/phase39.css';
 import SeatOverlay from './seat/SeatOverlay';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :

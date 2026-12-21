@@ -20,6 +20,7 @@ export default function ChallengesPanel() {
   const lang = usePolish((s) => s.lang);
   const state = useChallengesStore((s) => s.state);
   const now = useChallengesStore((s) => s.now);
+  const variant = useChallengesStore((s) => s.variant);
   const balance = useWallet((s) => s.balance);
   const [claimedNow, setClaimedNow] = useState<number | null>(null);
 
@@ -30,7 +31,7 @@ export default function ChallengesPanel() {
   }, []);
 
   const at = now;
-  const def = dailyChallenge(at);
+  const def = dailyChallenge(at, variant);
   const progress = Math.max(0, Math.min(def.target, state.progress));
   const complete = progress >= def.target;
   const claimed = state.claimed;

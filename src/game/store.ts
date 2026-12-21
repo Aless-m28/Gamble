@@ -4,6 +4,7 @@ import type { RoomZone } from '../data/rooms';
 import type { TableInfo } from '../three/scenes/rooms/types';
 import type { P12GameId } from '../games/p12/games';
 import { useWallet } from '../economy/walletStore';
+import { useShop39Store } from '../games/phase39/shop39Store';
 
 export interface P12OpenState {
   game: P12GameId;
@@ -269,6 +270,12 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   orderDrink: () => {
     const s = get();
     if (s.seat !== 'bar') return false;
+    // Phase 39 — verre offert acheté à la boutique : le barman sert sans débiter les RC.
+    if (useShop39Store.getState().consumeKind('verre')) {
+      const n = s.barDrinks + 1;
+      set({ barDrinks: n, seatMessage: `Le barman vous offre votre verre (verre offert de la Boutique) : ambiance +1 (${n} verre${n > 1 ? 's' : ''} au total).` });
+      return true;
+    }
     if (useWallet.getState().balance < DRINK_PRICE) {
       set({ seatMessage: `Solde insuffisant : un verre coûte ${DRINK_PRICE} RC.` });
       return false;

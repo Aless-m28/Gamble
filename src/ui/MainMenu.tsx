@@ -19,6 +19,7 @@ const P12Hub = lazy(() => import('./p12/P12Hub'));
 const Phase19Hub = lazy(() => import('./phase19/Phase19Hub'));
 const GrandTournoiPanel = lazy(() => import('./phase26/GrandTournoiPanel'));
 const DecorationShopPanel = lazy(() => import('./phase26/DecorationShopPanel'));
+const BoutiquePanel = lazy(() => import('./phase39/BoutiquePanel'));
 const ChallengesPanel = lazy(() => import('./arcade/ChallengesPanel'));
 import { L, msg, t } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
@@ -43,6 +44,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const [showPhase19, setShowPhase19] = useState(false);
   const [showGrand, setShowGrand] = useState(false);
   const [showDecor, setShowDecor] = useState(false);
+  const [showBoutique, setShowBoutique] = useState(false);
   const showcase = useMeta((s) => s.showcase);
   const syncMeta = useMeta((s) => s.syncProgress);
   const passTier = useMeta((s) => s.pass.xp);
@@ -201,6 +203,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
             <button type="button" className="btn btn--gold p26-menu-grand-btn p32-chip" onClick={() => setShowGrand(true)}>
               {L(lang, '🏟️ Grand Tournoi', '🏟️ Grand Tournament')}
             </button>
+            <button type="button" className="btn btn--gold p39-menu-boutique-btn p32-chip" onClick={() => setShowBoutique(true)}>
+              {L(lang, '🛍️ Boutique du Royale', '🛍️ Royale Shop')}
+            </button>
             <button type="button" className="btn btn--gold p26-menu-decor-btn p32-chip" onClick={() => setShowDecor(true)}>
               {L(lang, '🛋️ Décorations', '🛋️ Decorations')}
             </button>
@@ -253,6 +258,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
       {showPhase19 && <Phase19Hub onClose={() => setShowPhase19(false)} />}
 
       {showGrand && <GrandTournoiPanel onClose={() => setShowGrand(false)} />}
+
+      {showBoutique && <BoutiquePanel onClose={() => setShowBoutique(false)} />}
 
       {showDecor && <DecorationShopPanel onClose={() => setShowDecor(false)} />}
 

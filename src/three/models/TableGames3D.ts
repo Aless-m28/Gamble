@@ -5,6 +5,7 @@ import type { BlackjackRound, Card } from '../../games/blackjack';
 import type { PokerHand } from '../../games/poker';
 import { ROULETTE_WHEEL_ORDER, type RouletteBet } from '../../games/roulette';
 import { createCardTexture, createDiceFaceTexture, createPlayingCardTexture } from '../materials/roomTextures';
+import { shop39CardBack, shop39ChipColor, shop39Dice } from '../../games/phase39/shop39Store';
 import type { RouletteSpin } from '../scenes/rooms/props';
 import { useGameStore } from '../../game/store';
 import { useTableStore } from '../../games/tableStore';
@@ -160,12 +161,15 @@ const CHIP_COLORS: Record<number, number> = {
 };
 
 function chipColorFor(amount: number): number {
-  if (CHIP_COLORS[amount] !== undefined) return CHIP_COLORS[amount] as number;
-  if (amount >= 500) return 0x7a1fa2;
-  if (amount >= 100) return 0x111114;
-  if (amount >= 50) return 0xd4a53a;
-  if (amount >= 20) return 0x0f8a3c;
-  return 0xc8102e;
+  let base: number;
+  if (CHIP_COLORS[amount] !== undefined) base = CHIP_COLORS[amount] as number;
+  else if (amount >= 500) base = 0x7a1fa2;
+  else if (amount >= 100) base = 0x111114;
+  else if (amount >= 50) base = 0xd4a53a;
+  else if (amount >= 20) base = 0x0f8a3c;
+  else base = 0xc8102e;
+  // Phase 39 — palette de jetons équipée à la boutique.
+  return shop39ChipColor(amount, base);
 }
 
 /** Position sur le tapis de la roulette (repère local de la table) d'une mise. */
@@ -261,18 +265,38 @@ export class TableGames3D {
   constructor(roulettes: RouletteRef[]) {
     this.roulettes = roulettes;
     this.group.name = 'TableGames3D';
-    this.backTex = createCardTexture('back');
+    this.backTex = createCardTexture('back', shop39CardBack() ?? undefined);
     this.backMat = new THREE.MeshBasicMaterial({ map: this.backTex, side: THREE.DoubleSide });
+    const diceLook = shop39Dice() ?? undefined;
     this.diceFaces = [3, 4, 1, 6, 2, 5].map(
       (pips) =>
         new THREE.MeshStandardMaterial({
-          map: createDiceFaceTexture(pips),
+          map: createDiceFaceTexture(pips, diceLook),
           roughness: 0.35,
           metalness: 0,
           emissive: new THREE.Color(0xfff1d6),
           emissiveIntensity: 0.08,
         }),
     );
+  }
+
+  /** Phase 39 — applique un dos de cartes, des dés ou une palette de jetons équipés (sans reconstruire la scène). */
+  refreshBoutiqueLook(): void {
+    const nextBack = createCardTexture('back', shop39CardBack() ?? undefined);
+    const oldBack = this.backMat.map;
+    this.backMat.map = nextBack;
+    this.backMat.needsUpdate = true;
+    if (oldBack && oldBack !== nextBack) oldBack.dispose();
+    const diceLook = shop39Dice() ?? undefined;
+    const order = [3, 4, 1, 6, 2, 5];
+    this.diceFaces.forEach((mat, i) => {
+      const old = mat.map;
+      mat.map = createDiceFaceTexture(order[i] ?? 1, diceLook);
+      mat.needsUpdate = true;
+      if (old) old.dispose();
+    });
+    for (const m of this.chipMats.values()) m.dispose();
+    this.chipMats.clear();
   }
 
   get activeTable(): string | null {

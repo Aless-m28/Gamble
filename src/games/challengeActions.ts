@@ -13,7 +13,7 @@ export function claimDailyChallenge(): number {
     audio.error();
     return 0;
   }
-  const def = dailyChallenge(Date.now());
+  const def = dailyChallenge(Date.now(), useChallengesStore.getState().variant);
   bank().settleTableRound({
     game: 'challenge',
     tableId: 'daily-challenge',

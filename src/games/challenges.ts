@@ -62,9 +62,10 @@ export function dayNumber(at: number): number {
   return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
 }
 
-/** Défi du jour (déterministe pour une date donnée). */
-export function dailyChallenge(at: number): ChallengeDef {
-  const idx = ((dayNumber(at) % CHALLENGE_POOL.length) + CHALLENGE_POOL.length) % CHALLENGE_POOL.length;
+/** Défi du jour (déterministe pour une date donnée) ; `variant` = relance de défi (boutique). */
+export function dailyChallenge(at: number, variant = 0): ChallengeDef {
+  const v = Number.isFinite(variant) ? Math.trunc(variant) : 0;
+  const idx = (((dayNumber(at) + v) % CHALLENGE_POOL.length) + CHALLENGE_POOL.length) % CHALLENGE_POOL.length;
   return CHALLENGE_POOL[idx]!;
 }
 
@@ -78,20 +79,20 @@ export function defaultChallengeState(at: number): ChallengeState {
   return { day: dateKey(at), progress: 0, claimed: false };
 }
 
-export function sanitizeChallengeState(raw: unknown, at: number): ChallengeState {
+export function sanitizeChallengeState(raw: unknown, at: number, variant = 0): ChallengeState {
   const base = defaultChallengeState(at);
   if (!raw || typeof raw !== 'object') return base;
   const d = raw as Record<string, unknown>;
   if (d.day !== base.day) return base;
-  const def = dailyChallenge(at);
+  const def = dailyChallenge(at, variant);
   const progress = typeof d.progress === 'number' && Number.isFinite(d.progress) ? Math.max(0, Math.min(def.target, d.progress)) : 0;
   return { day: base.day, progress, claimed: d.claimed === true && progress >= def.target };
 }
 
 /** Ajoute de la progression pour l'événement `key` (ignore les autres jours et les défis terminés). */
-export function applyChallengeEvent(state: ChallengeState, at: number, key: string, value: number): ChallengeState {
+export function applyChallengeEvent(state: ChallengeState, at: number, key: string, value: number, variant = 0): ChallengeState {
   const fresh = state.day === dateKey(at) ? state : defaultChallengeState(at);
-  const def = dailyChallenge(at);
+  const def = dailyChallenge(at, variant);
   if (def.key !== key) return fresh;
   const amount = Math.max(0, Number.isFinite(value) ? value : 0);
   if (amount <= 0) return fresh;
@@ -102,9 +103,9 @@ export function applyChallengeEvent(state: ChallengeState, at: number, key: stri
   return { day: fresh.day, progress: Math.min(def.target, progress), claimed: fresh.claimed };
 }
 
-export function isChallengeComplete(state: ChallengeState, at: number): boolean {
+export function isChallengeComplete(state: ChallengeState, at: number, variant = 0): boolean {
   if (state.day !== dateKey(at)) return false;
-  return state.progress >= dailyChallenge(at).target;
+  return state.progress >= dailyChallenge(at, variant).target;
 }
 
 export function msUntilMidnight(at: number): number {
@@ -113,12 +114,12 @@ export function msUntilMidnight(at: number): number {
   return Math.max(0, next - at);
 }
 
-export function loadChallengeState(storage: StorageLike | null, at: number): ChallengeState {
+export function loadChallengeState(storage: StorageLike | null, at: number, variant = 0): ChallengeState {
   if (!storage) return defaultChallengeState(at);
   try {
     const raw = storage.getItem(CHALLENGE_STORAGE_KEY);
     if (!raw) return defaultChallengeState(at);
-    return sanitizeChallengeState(JSON.parse(raw) as unknown, at);
+    return sanitizeChallengeState(JSON.parse(raw) as unknown, at, variant);
   } catch {
     return defaultChallengeState(at);
   }

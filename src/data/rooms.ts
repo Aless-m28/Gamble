@@ -26,7 +26,10 @@ export type RoomId =
   | 'belvedere'
   | 'lagoon'
   | 'studio'
-  | 'encheres';
+  | 'encheres'
+  | 'neon80'
+  | 'vista'
+  | 'highroller';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -56,7 +59,7 @@ export interface RoomDef {
   door: RoomDoor;
   /** Point d'arrivée (téléportation / entrée par la porte) et orientation du regard. */
   spawn: { x: number; z: number; yaw: number };
-  /** Emplacement sur la carte du menu (grille 9 colonnes × 3 rangées). */
+  /** Emplacement sur la carte du menu (grille 13 colonnes × 3 rangées, phase 39). */
   map: { col: number; row: number; span: number };
   /** Brume propre à la salle (Phase 13 : Salon Astral, Taverne du Pirate). */
   fog?: { color: string; density: number };
@@ -64,7 +67,7 @@ export interface RoomDef {
 
 export const BUILDING = {
   minX: -40,
-  maxX: 96,
+  maxX: 120,
   minZ: -27,
   maxZ: 22,
   roomHeight: 6.5,
@@ -77,7 +80,7 @@ export const CORRIDOR = {
   id: 'corridor' as const,
   name: 'Avenue Royale',
   minX: -40,
-  maxX: 96,
+  maxX: 120,
   minZ: -3,
   maxZ: 3,
 } as const;
@@ -290,6 +293,45 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 90, z: -5.5, yaw: 0 },
     map: { col: 10, row: 0, span: 1 },
     fog: { color: '#120b08', density: 0.013 },
+  },
+  // Phase 39 — 19e salle : Néon 80, la salle années 80 à l'est des Enchères.
+  {
+    id: 'neon80',
+    name: 'Néon 80',
+    shortName: 'Néon 80',
+    tagline: 'Piste lumineuse, jukebox et néons magenta — la salle années 80 du Royale.',
+    accent: '#ff2bd6',
+    bounds: { minX: 96, maxX: 108, minZ: -27, maxZ: -3 },
+    door: { x: 102, width: 4, side: 'north' },
+    spawn: { x: 102, z: -5.5, yaw: 0 },
+    map: { col: 11, row: 0, span: 1 },
+    fog: { color: '#12041c', density: 0.015 },
+  },
+  // Phase 39 — 20e salle : La Terrasse Vista, ouverte sur la ville étoilée.
+  {
+    id: 'vista',
+    name: 'La Terrasse Vista',
+    shortName: 'Terrasse Vista',
+    tagline: 'Terrasse ouverte sur la ville : skyline étoilée, long drink et télescope.',
+    accent: '#38cfff',
+    bounds: { minX: 108, maxX: 120, minZ: -27, maxZ: -3 },
+    door: { x: 114, width: 4, side: 'north' },
+    spawn: { x: 114, z: -5.5, yaw: 0 },
+    map: { col: 12, row: 0, span: 1 },
+    fog: { color: '#05101f', density: 0.011 },
+  },
+  // Phase 39 — 21e salle : Le Club High-Roller, cercle privé au sud-est du casino.
+  {
+    id: 'highroller',
+    name: 'Le Club High-Roller',
+    shortName: 'High-Roller',
+    tagline: 'Cercle privé : baccara, roulette et suite dorée pour les gros joueurs.',
+    accent: '#f2c14e',
+    bounds: { minX: 96, maxX: 120, minZ: 3, maxZ: 22 },
+    door: { x: 108, width: 4, side: 'south' },
+    spawn: { x: 108, z: 5.5, yaw: Math.PI },
+    map: { col: 10, row: 2, span: 2 },
+    fog: { color: '#0b0810', density: 0.015 },
   },
 ];
 

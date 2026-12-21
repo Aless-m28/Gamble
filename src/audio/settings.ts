@@ -104,6 +104,10 @@ const AMBIENCE_THEMES: Record<string, AmbienceTheme> = {
   belvedere: { pad: [164.81, 246.94, 329.63, 493.88], wave: 'sine', airHz: 340, gain: 0.32, events: [{ type: 'bell', freq: 1318.51 }, { type: 'tone', freq: 659.25 }, { type: 'glass', freq: 2093 }] },
   studio: { pad: [110.0, 164.81, 220.0, 277.18], wave: 'triangle', airHz: 520, gain: 0.34, events: [{ type: 'bell', freq: 987.77 }, { type: 'tone', freq: 440 }, { type: 'chip', freq: 2600 }] },
   encheres: { pad: [103.83, 155.56, 207.65, 259.9], wave: 'triangle', airHz: 420, gain: 0.4, events: [{ type: 'glass', freq: 1318.51 }, { type: 'tone', freq: 392 }, { type: 'chip', freq: 2200 }] },
+  // Phase 39 — ambiances des trois nouvelles salles.
+  neon80: { pad: [146.83, 220.0, 293.66, 440.0], wave: 'triangle', airHz: 640, gain: 0.34, events: [{ type: 'bell', freq: 880 }, { type: 'bell', freq: 1318.51 }, { type: 'chip', freq: 3000 }, { type: 'tone', freq: 587.33 }] },
+  vista: { pad: [130.81, 196.0, 261.63, 392.0], wave: 'sine', airHz: 300, gain: 0.34, events: [{ type: 'glass', freq: 2093 }, { type: 'bell', freq: 1046.5 }, { type: 'tone', freq: 523.25 }] },
+  highroller: { pad: [98.0, 146.83, 196.0, 293.66], wave: 'sine', airHz: 280, gain: 0.36, events: [{ type: 'bell', freq: 1567.98 }, { type: 'glass', freq: 2349.32 }, { type: 'chip', freq: 2400 }, { type: 'tone', freq: 392 }] },
 };
 
 /** Revêtement foulé par le joueur : change le bruit de pas (marbre, bois, moquette, eau). */
@@ -129,6 +133,9 @@ const STEP_SURFACES: Record<string, StepSurface> = {
   belvedere: 'carpet',
   studio: 'carpet',
   encheres: 'carpet',
+  neon80: 'carpet',
+  vista: 'wood',
+  highroller: 'carpet',
 };
 
 /** Revêtement d'une salle (repli : marbre du couloir). */
