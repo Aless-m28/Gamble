@@ -780,7 +780,7 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
   kit.interactable(
     { id: 'bar-seat-1', label: '🍸 S’asseoir au bar (tabouret central)', seatBar: 1 },
     bx - 1.45,
-    1.0,
+    1.4,
     12,
   );
 

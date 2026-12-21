@@ -9,6 +9,7 @@ import { PLAYER } from '../../../../config/settings';
 import type { AABB } from '../../../../game/systems/CollisionSystem';
 import type { Interactable } from '../types';
 import { createNpcDefs } from '../npcDefs';
+import { findInteractable } from '../../../../game/systems/InteractionSystem';
 
 /** Stub DOM minimal pour générer les textures procédurales en Node. */
 beforeAll(() => {
@@ -341,6 +342,26 @@ describe('Phase 38 — plan des salles : circulation, collisions et interactions
     }
   });
 
+  it('bar : devant le tabouret central, E propose de s’asseoir (et non le comptoir décoratif)', () => {
+    const bar = allPlans().find((p) => p.id === 'bar')!;
+    const cam = new THREE.PerspectiveCamera(68, 1.6, 0.14, 88);
+    cam.rotation.order = 'YXZ';
+    // Joueur debout devant le tabouret central (bloqué par le tabouret vers x ≈ 32,5 ; z ≈ 12), regard vers +x.
+    for (const [px, pz] of [[32.5, 12], [32.6, 12.3], [32.5, 11.5]] as const) {
+      cam.position.set(px, 1.68, pz);
+      cam.rotation.set(0, -Math.PI / 2, 0);
+      cam.updateMatrixWorld(true);
+      const hit = findInteractable(cam, bar.plan.interactables);
+      expect(hit?.seatBar, `depuis (${px}, ${pz}) : ${hit?.id ?? 'aucune cible'}`).toBe(1);
+    }
+    // À l'inverse, devant le comptoir à côté du tabouret, le comptoir reste la cible.
+    cam.position.set(32.5, 1.68, 12.9);
+    cam.rotation.set(0, -Math.PI / 2, 0);
+    cam.updateMatrixWorld(true);
+    const counter = findInteractable(cam, bar.plan.interactables);
+    expect(counter?.id, counter?.id ?? 'aucune cible').toBe('table-bar-counter');
+  });
+
   it('Lagon : le bassin a son point d’interaction « entrer dans le bassin »', () => {
     const lagoon = allPlans().find((p) => p.id === 'lagoon')!;
     const entries = lagoon.plan.interactables.filter((it) => it.poolEntry);
@@ -349,5 +370,15 @@ describe('Phase 38 — plan des salles : circulation, collisions et interactions
     expect(p.x).toBeCloseTo(76, 0);
     expect(p.z).toBeGreaterThan(8.5);
     expect(p.z).toBeLessThan(10);
+    // Joueur au bord sud du bassin (z ≈ 8,45), regard vers le bassin (+z) : E propose d'entrer dans le bassin.
+    const cam = new THREE.PerspectiveCamera(68, 1.6, 0.14, 88);
+    cam.rotation.order = 'YXZ';
+    for (const pz of [8.45, 8.7] as const) {
+      cam.position.set(76, 1.68, pz);
+      cam.rotation.set(0, Math.PI, 0);
+      cam.updateMatrixWorld(true);
+      const hit = findInteractable(cam, lagoon.plan.interactables);
+      expect(hit?.poolEntry, `depuis z=${pz} : ${hit?.id ?? 'aucune cible'}`).toBe(true);
+    }
   });
 });

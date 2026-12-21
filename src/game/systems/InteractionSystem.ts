@@ -28,9 +28,13 @@ export function findInteractable(
     if (dist > maxDistance || dist < 0.01) continue;
     toTarget.divideScalar(dist);
     const dot = toTarget.dot(forward);
-    if (dot < minDot) continue;
+    // Phase 38 : s'asseoir au bar / entrer dans le bassin sont des cibles basses et
+    // proches : cône d'angle élargi (+0,16) et priorité sur le comptoir décoratif
+    // ou le décor voisin dès qu'elles sont dans le champ et à portée.
+    const isSeat = item.seatBar !== undefined || item.poolEntry === true;
+    if (dot < (isSeat ? minDot - 0.16 : minDot)) continue;
     // Priorité au meilleur alignement, puis à la proximité.
-    const score = dot - dist * 0.04;
+    const score = dot - dist * 0.04 + (isSeat ? 0.35 : 0);
     if (score > bestScore) {
       bestScore = score;
       best = item;
