@@ -240,6 +240,65 @@ function headGeometry(pal: SegmentedPalette, hairStyle: number, facialHair: bool
   return bake(pieces);
 }
 
+/** Tête simplifiée (qualité faible) : mêmes volumes, segments réduits, visage lisible. */
+function lowHeadGeometry(pal: SegmentedPalette, hairStyle: number, facialHair: boolean): THREE.BufferGeometry {
+  const skin = pal.skin;
+  const hair = pal.hair;
+  const pieces: Piece[] = [
+    { geo: cyl(0.046, 0.056, 0.12, 8), color: shade(skin, 0.9), pos: [0, 0.035, 0] },
+    { geo: sph(0.125, 12, 8), color: skin, pos: [0, 0.176, 0], scale: [0.94, 1.07, 0.98] },
+    { geo: sph(0.088, 8, 6), color: skin, pos: [0, 0.108, 0.026], scale: [0.9, 0.74, 0.86] },
+    { geo: sph(0.024, 6, 4), color: shade(skin, 0.9), pos: [0, 0.155, 0.124], scale: [0.72, 1.15, 0.95] },
+    { geo: sph(0.022, 6, 4), color: 0xf8f4ec, pos: [-0.048, 0.19, 0.11], scale: [1, 0.7, 0.4] },
+    { geo: sph(0.022, 6, 4), color: 0xf8f4ec, pos: [0.048, 0.19, 0.11], scale: [1, 0.7, 0.4] },
+    { geo: sph(0.011, 6, 4), color: pal.eyes, pos: [-0.048, 0.19, 0.121] },
+    { geo: sph(0.011, 6, 4), color: pal.eyes, pos: [0.048, 0.19, 0.121] },
+    { geo: box(0.056, 0.012, 0.014), color: hair, pos: [-0.05, 0.232, 0.111], rot: [0, 0, -0.14] },
+    { geo: box(0.056, 0.012, 0.014), color: hair, pos: [0.05, 0.232, 0.111], rot: [0, 0, 0.14] },
+    { geo: box(0.056, 0.013, 0.012), color: mix(skin, 0xb04a4a, 0.55), pos: [0, 0.104, 0.113] },
+    { geo: sph(0.132, 12, 6, Math.PI * 0.52), color: hair, pos: [0, 0.19, 0], rot: [-0.17, 0, 0] },
+    { geo: sph(0.112, 8, 5), color: hair, pos: [0, 0.195, -0.036], scale: [1.04, 0.86, 0.78] },
+  ];
+  if (hairStyle === 1) {
+    pieces.push({ geo: sph(0.055, 6, 4), color: shade(hair, 1.2), pos: [0.036, 0.292, 0.052], scale: [1.38, 0.72, 1.0] });
+  } else if (hairStyle === 2) {
+    pieces.push({ geo: sph(0.062, 6, 4), color: hair, pos: [0, 0.226, -0.132] });
+  } else if (hairStyle === 3) {
+    pieces.push({ geo: box(0.045, 0.17, 0.1), color: hair, pos: [-0.108, 0.13, -0.012] });
+    pieces.push({ geo: box(0.045, 0.17, 0.1), color: hair, pos: [0.108, 0.13, -0.012] });
+  }
+  if (facialHair) pieces.push({ geo: box(0.074, 0.015, 0.014), color: hair, pos: [0, 0.124, 0.114] });
+  return bake(pieces);
+}
+
+/** Torse simplifié (qualité faible) : veste, gilet, chemise et nœud papillon en volumes réduits. */
+function lowTorsoGeometry(pal: SegmentedPalette, bowTie: boolean, pocket: number): THREE.BufferGeometry {
+  const suitDark = shade(pal.suit, 0.6);
+  const gold = 0xe7c15a;
+  const pieces: Piece[] = [
+    { geo: cyl(0.176, 0.168, 0.16, 8), color: suitDark, pos: [0, 0.03, 0], scale: [1, 1, 0.72] },
+    { geo: cyl(0.236, 0.176, 0.5, 10), color: pal.suit, pos: [0, 0.32, 0], scale: [1, 1, 0.68] },
+    { geo: sph(0.135, 10, 6), color: pal.suit, pos: [0, 0.552, 0], scale: [1.86, 0.64, 1.12] },
+    { geo: box(0.15, 0.36, 0.03), color: pal.shirt, pos: [0, 0.4, 0.143] },
+    { geo: box(0.17, 0.43, 0.036), color: pal.vest, pos: [0, 0.345, 0.15] },
+    { geo: box(0.04, 0.31, 0.02), color: shade(pal.suit, 0.48), pos: [-0.1, 0.465, 0.158], rot: [0, 0, 0.17] },
+    { geo: box(0.04, 0.31, 0.02), color: shade(pal.suit, 0.48), pos: [0.1, 0.465, 0.158], rot: [0, 0, -0.17] },
+    { geo: cyl(0.072, 0.084, 0.055, 8), color: pal.shirt, pos: [0, 0.588, 0.012], scale: [1, 1, 0.9] },
+    { geo: sph(0.015, 6, 4), color: gold, pos: [0.014, 0.25, 0.176] },
+    { geo: sph(0.015, 6, 4), color: gold, pos: [0.014, 0.15, 0.176] },
+    { geo: box(0.058, 0.028, 0.014), color: gold, pos: [-0.132, 0.452, 0.148] },
+    { geo: box(0.04, 0.02, 0.012), color: pocket, pos: [0.14, 0.435, 0.142] },
+  ];
+  if (bowTie) {
+    pieces.push({ geo: box(0.062, 0.052, 0.026), color: pal.tie, pos: [-0.038, 0.546, 0.162], rot: [0, 0, 0.42] });
+    pieces.push({ geo: box(0.062, 0.052, 0.026), color: pal.tie, pos: [0.038, 0.546, 0.162], rot: [0, 0, -0.42] });
+    pieces.push({ geo: box(0.028, 0.038, 0.032), color: shade(pal.tie, 0.78), pos: [0, 0.546, 0.168] });
+  } else {
+    pieces.push({ geo: box(0.042, 0.27, 0.018), color: pal.tie, pos: [0, 0.415, 0.162] });
+  }
+  return bake(pieces);
+}
+
 /** Bras supérieur détaillé (pivot à l'épaule, vers -Y). */
 function upperArmGeometry(pal: SegmentedPalette): THREE.BufferGeometry {
   return bake([
@@ -298,10 +357,10 @@ function shinGeometry(pal: SegmentedPalette): THREE.BufferGeometry {
 /** Bras simplifié (qualité faible) : une seule pièce épaule → manchette → main. */
 function simpleArmGeometry(pal: SegmentedPalette): THREE.BufferGeometry {
   return bake([
-    { geo: sph(0.072, 10, 8), color: pal.suit, pos: [0, 0, 0] },
-    { geo: cap(0.057, 0.33, 8), color: pal.suit, pos: [0, -0.26, 0] },
-    { geo: cyl(0.054, 0.05, 0.04, 8), color: pal.shirt, pos: [0, -0.445, 0] },
-    { geo: sph(0.055, 10, 8), color: pal.skin, pos: [0, -0.495, 0.01], scale: [1, 1.18, 0.7] },
+    { geo: sph(0.072, 8, 5), color: pal.suit, pos: [0, 0, 0] },
+    { geo: cap(0.057, 0.33, 6), color: pal.suit, pos: [0, -0.26, 0] },
+    { geo: cyl(0.054, 0.05, 0.04, 6), color: pal.shirt, pos: [0, -0.445, 0] },
+    { geo: sph(0.055, 8, 5), color: pal.skin, pos: [0, -0.495, 0.01], scale: [1, 1.18, 0.7] },
   ]);
 }
 
@@ -309,8 +368,8 @@ function simpleArmGeometry(pal: SegmentedPalette): THREE.BufferGeometry {
 function simpleLegGeometry(pal: SegmentedPalette): THREE.BufferGeometry {
   const trouser = shade(pal.suit, 0.6);
   return bake([
-    { geo: sph(0.084, 10, 8), color: trouser, pos: [0, -0.02, 0], scale: [1, 0.82, 0.95] },
-    { geo: cap(0.076, 0.56, 8), color: trouser, pos: [0, -0.42, 0] },
+    { geo: sph(0.084, 8, 5), color: trouser, pos: [0, -0.02, 0], scale: [1, 0.82, 0.95] },
+    { geo: cap(0.076, 0.56, 6), color: trouser, pos: [0, -0.42, 0] },
     { geo: box(0.105, 0.08, 0.25), color: 0x111116, pos: [0, -0.815, 0.045] },
     { geo: box(0.112, 0.02, 0.27), color: 0x050507, pos: [0, -0.855, 0.045] },
   ]);
@@ -329,8 +388,8 @@ function geometriesFor(role: SegmentedRole, pal: SegmentedPalette, paletteIndex:
   const bowTie = role === 'dealer' || variant % 3 === 0;
   const pocket = mix(pal.vest, 0xffffff, 0.55);
   const g: Record<string, THREE.BufferGeometry> = {
-    torso: torsoGeometry(pal, bowTie, pocket),
-    head: headGeometry(pal, hairStyle, facialHair),
+    torso: low ? lowTorsoGeometry(pal, bowTie, pocket) : torsoGeometry(pal, bowTie, pocket),
+    head: low ? lowHeadGeometry(pal, hairStyle, facialHair) : headGeometry(pal, hairStyle, facialHair),
   };
   if (low) {
     g.simpleArm = simpleArmGeometry(pal);
