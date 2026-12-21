@@ -1,0 +1,35 @@
+name: p38-apply
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5; do
+            page=$(curl -sS -L "https://tmpfiles.org/wVA1kwZJWXYx/p38e.tgz" || true)
+            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*p38e.tgz' | head -1 || true)
+            echo "try $i url=$url"
+            if [ -n "$url" ]; then
+              curl -sS -L -o /tmp/p.tgz "$url" || true
+              if tar tzf /tmp/p.tgz >/dev/null 2>&1; then ok=1; break; fi
+            fi
+            sleep 6
+          done
+          test "$ok" = "1"
+          tar xzf /tmp/p.tgz
+          git rm -q .github/workflows/p38-apply.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add -A
+          shopt -s nullglob
+          for f in shots/p35-*.png shots/p36-*.png shots/p37-*.png shots/p38-*.png; do git add -f "$f"; done
+          git commit -m "fix: phase 38 - bassin : cible alignee depuis le bord, camera vers le panneau, verres devant le tabouret"
+          git push origin main
