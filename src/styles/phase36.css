@@ -536,3 +536,9 @@
     transition: none;
   }
 }
+
+/* Phase 36 — en vue de table 3D, la barre de session laisse la place au dock de jeu
+   (sinon elle recouvre le bouton « Main suivante » et la relance). */
+body:has(.table--3d) .session-bar {
+  display: none;
+}
