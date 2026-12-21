@@ -57,8 +57,8 @@ Relevés du test `phase22.test.ts` (repli procédural) : toutes les salles reste
 | Tournois | 83 | 208 557 | 124 094 | 38 | 38 |
 | VIP | 123 | 226 873 | 122 982 | 60 | 60 |
 | Social | 116 | 217 401 | 149 112 | 74 | 74 |
-| Roulette | 148 | 210 715 | 112 720 | 86 | 55 |
-| Craps | 147 | 232 661 | 142 998 | 74 | 82 |
+| Roulette | 149 | 210 715 | 112 720 | 86 | 55 |
+| Craps | 148 | 232 661 | 142 998 | 74 | 82 |
 
 Toutes les salles sont **≤ 150 draw calls** (total rendu, coque et PNJ compris) et **≤ 150 000 triangles de décor** par salle ; les triangles rendus de l’overlay incluent en plus la coque du casino (48 360 triangles, 44 maillages) et les PNJ animés. En qualité faible, les ornements p33 sont masqués (`p32LowHide`) et le spawn du hall reste sous 60 draw calls (28 draw calls / 55 694 triangles relevés au spawn lors de la vérification ; ligne de salle `hall` en Élevée : 335 calls / 497 329 triangles / 60 maillages — la ligne `hall` cumule la coque, la roue et les PNJ).
 
@@ -75,8 +75,8 @@ Overlay déployé : **DOM 334 ms**, **scène 1 702 ms** (< 2 s ; coque 84 ms, sa
 
 ## 3. Vérification sur le site déployé
 
-- Commits : `b2130ae` (lot 1 : modèles p33, décors, découpage du bundle — étape Blender en échec), `dda21ff` (génération Blender p33 corrigée, plafond de draw calls du Lagon, bassin bleu-vert), `561b4a2` (allègements Roulette/Belvédère, tests Phase 33), `4ba980e` et `c3d337d` (Roulette et Belvédère sous 150 draw calls), puis commit documentation/captures (workflow `deploy.yml` vert, vérifié après déploiement).
-- Workflow `deploy.yml` **succès** pour `dda21ff` (run 50700530485), `561b4a2` (run 50703862107) et `c3d337d` (run 50705756770) : typecheck, 614 tests front, tests serveur, génération des 9 GLB p33, build et déploiement Pages.
+- Commits : `b2130ae` (lot 1 : modèles p33, décors, découpage du bundle — étape Blender en échec), `dda21ff` (génération Blender p33 corrigée, plafond de draw calls du Lagon, bassin bleu-vert), `561b4a2` (allègements Roulette/Belvédère, tests Phase 33), `4ba980e` `c3d337d` (Belvédère sous 150 draw calls) et `80c4208` (mutualisation des abat-jour de suspensions, documentation, README et captures), puis correction des chiffres de la documentation. Workflows `deploy.yml` verts, vérifiés après déploiement.
+- Workflow `deploy.yml` **succès** pour `dda21ff` (run 50700530485), `561b4a2` (run 50703862107) `c3d337d` (run 50705756770) et `80c4208` (run 50706812099) : typecheck, 614 tests front, tests serveur, génération des 9 GLB p33, build et déploiement Pages. Vérification finale sur `80c4208` : Roulette **149 draw calls** / 210 715 triangles rendus ; Craps **148 draw calls** / 232 661 triangles rendus.
 - **Premier écran** : l’accueil déployé s’affiche avec le titre, le bouton **JOUER** doré et le panneau « Le Salon · Progression & services » complet (capture `shots/refonte-p33-accueil.png`) ; le clic sur **JOUER** charge le moteur différé et entre dans le hall ; la **Banque Royale** s’ouvre depuis l’accueil (capture `shots/refonte-p33-banque.png`).
 - **Les 11 salles** parcourues une par une via le plan du casino sur le déployé en qualité Élevée, avec capture et relevé de l’overlay : `shots/refonte-p33-astral.png`, `taverne`, `prestige`, `cabaret`, `belvedere`, `lagoon`, `tournaments`, `vip`, `social`, `roulette`, `craps`. Les enseignes sont lisibles, les sols ne sont plus voilés, le bassin du Lagon est bleu-vert et dégagé, les colonnes, lustres, cadres, appliques et fauteuils p33 sont visibles.
 - **Qualité Ultra** : testée sur le déployé (Belvédère) — rendu correct, pas d’écran noir ni d’artefact, overlay « PERF · Ultra » actif (capture `shots/refonte-p33-ultra.png`).
