@@ -608,7 +608,7 @@ function buildRouletteRoom(kit: SceneKit, room: RoomDef): void {
   decorateWalls(kit, room, {});
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
-  dressP32TableRoom(kit, room, { tint: 0xb07a72, shade: 0x4a1218, seed: 31 });
+  dressP32TableRoom(kit, room, { tint: 0xb07a72, shade: 0x4a1218, seed: 31, skipPlanters: true });
   // Lustre cristal et roue lumineuse : signature de la salle.
   addP32Chandelier(kit, cx, -19.2, 1.25);
   for (const table of tablesInRoom('roulette')) {

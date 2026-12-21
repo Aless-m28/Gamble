@@ -397,7 +397,7 @@ export function dressP32Lounge(
 export function dressP32TableRoom(
   kit: SceneKit,
   room: RoomDef,
-  opts: { tint: number; shade: number; seed: number },
+  opts: { tint: number; shade: number; seed: number; skipPlanters?: boolean },
 ): void {
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
@@ -428,8 +428,10 @@ export function dressP32TableRoom(
   const entranceZ = room.door.side === 'north' ? b.maxZ - 1.25 : b.minZ + 1.25;
   const inward = room.door.side === 'north' ? -1 : 1;
   const off = room.door.width / 2 + 1.15;
-  addP32Planter(kit, room.door.x - off, entranceZ, opts.seed);
-  addP32Planter(kit, room.door.x + off, entranceZ, opts.seed + 1);
+  if (!opts.skipPlanters) {
+    addP32Planter(kit, room.door.x - off, entranceZ, opts.seed);
+    addP32Planter(kit, room.door.x + off, entranceZ, opts.seed + 1);
+  }
   addP32Chandelier(kit, cx, entranceZ + inward * 3.4, 0.92, 0.12, true);
 }
 
