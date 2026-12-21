@@ -317,26 +317,35 @@ export function addP32Rug(kit: SceneKit, x: number, z: number, w: number, d: num
 }
 
 /** Tapis de table : pendentifs Blender au-dessus de chaque table (repli : cône). */
+const pendantShadeCache = new WeakMap<SceneKit, Map<string, THREE.Material>>();
+
 export function addP32TablePendant(kit: SceneKit, x: number, z: number, shadeColor: number, radius = 0.52): void {
   const glb = instantiateVariant('pendant_lamp', `${x},${z}`);
   if (glb) {
     const s = radius / 0.42;
     glb.scale.setScalar(s);
     glb.position.set(x, H - 1.9, z);
+    let cache = pendantShadeCache.get(kit);
+    if (!cache) {
+      cache = new Map();
+      pendantShadeCache.set(kit, cache);
+    }
     const tint = new THREE.Color(shadeColor);
-    const cloned = new Map<THREE.Material, THREE.Material>();
     glb.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const mat = mesh.material as THREE.MeshStandardMaterial;
       if (!mat?.name?.startsWith('shade_lamp')) return;
-      let c = cloned.get(mat);
+      // Un seul matériau d'abat-jour par couleur et par salle : les 3 suspensions
+      // d'une même table se fusionnent en un seul draw call.
+      const key = `${mat.uuid}:${shadeColor}`;
+      let c = cache!.get(key);
       if (!c) {
         const cl = mat.clone();
         (cl as THREE.MeshStandardMaterial).color.copy(tint);
         (cl as THREE.MeshStandardMaterial).emissive = tint.clone().multiplyScalar(0.35);
         kit.track(cl);
-        cloned.set(mat, cl);
+        cache!.set(key, cl);
         c = cl;
       }
       mesh.material = c;
