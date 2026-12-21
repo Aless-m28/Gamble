@@ -14,8 +14,8 @@ jobs:
           set -euo pipefail
           ok=0
           for i in 1 2 3 4 5; do
-            page=$(curl -sS -L "https://tmpfiles.org/wHAXh84nOq6s/p36-patch1.tgz" || true)
-            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*p36-patch1.tgz' | head -1 || true)
+            page=$(curl -sS -L "https://tmpfiles.org/w1Aah9PfSewK/p36-code1.tgz" || true)
+            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*p36-code1.tgz' | head -1 || true)
             echo "try $i url=$url"
             if [ -n "$url" ]; then
               curl -sS -L -o /tmp/p.tgz "$url" || true
@@ -28,5 +28,6 @@ jobs:
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
           git add -A
-          git commit -m "docs: Phase 35 (Les Enchères, Baccarat Royal, Cascades) et captures p35"
+          git add -f shots/p35-*.png shots/p36-*.png
+          git commit -m "feat: Phase 36 — vue de table 3D jouable, animations de croupier, règles retravaillées"
           git push origin main
