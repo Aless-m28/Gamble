@@ -376,6 +376,7 @@ class HallAssemblerImpl implements HallAssembler {
     // Phase 25 : dans le couloir, la salle la plus proche se prépare à l'avance.
     const warmed = new Set<string>();
 
+    let hiddenNpcRoom: string | null = null;
     const setQuality = (next: QualityRuntime) => {
       this.runtime.floorReflection = next.floorReflection;
       this.runtime.reflectionInterval = next.reflectionInterval;
@@ -392,7 +393,7 @@ class HallAssemblerImpl implements HallAssembler {
           if (mat && !Array.isArray(mat) && mat.userData && mat.userData.p32LowHide) mesh.visible = !low;
         });
       }
-      for (const g of npcStaticGroups) g.visible = !low;
+      for (const g of npcStaticGroups) g.visible = !low && g.name !== `NpcStatic_${hiddenNpcRoom}`;
       if (low) npcs.setCrowd(0);
       if (low) garland.visible = false;
       if (this.shellGroup) this.shellGroup.visible = !low || getZoneAt(lastX, lastZ) === 'corridor';
@@ -426,6 +427,13 @@ class HallAssemblerImpl implements HallAssembler {
     const setGrandSoir = (active: boolean): void => { garland.visible = active; };
     const setCrowd = (factor: number): void => npcs.setCrowd(factor);
     const nodDealers = (kind: 'win' | 'lose' | 'push'): void => npcs.nodDealers(kind);
+    // Phase 36 : en vue de table, les PNJ de la salle sont masqués pour dégager le siège du joueur.
+    const setRoomNpcsHidden = (room: string, hidden: boolean): void => {
+      hiddenNpcRoom = hidden ? room : hiddenNpcRoom === room ? null : hiddenNpcRoom;
+      for (const g of npcStaticGroups) {
+        if (g.name === `NpcStatic_${room}`) g.visible = hidden ? false : !lowQuality;
+      }
+    };
 
     const update = (dt: number, elapsed: number, playerX?: number, playerZ?: number) => {
       if (playerX !== undefined && playerZ !== undefined) updateVisibility(playerX, playerZ);
@@ -502,6 +510,7 @@ class HallAssemblerImpl implements HallAssembler {
       setGrandSoir,
       setCrowd,
       nodDealers,
+      setRoomNpcsHidden,
       update,
       dispose,
     };

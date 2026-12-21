@@ -218,6 +218,25 @@ export function resolveCrapsRoll(
     }
   };
 
+  // Mises Come / Don't Come ayant déjà trouvé leur numéro : elles se règlent AVANT
+  // que les mises Come en attente ne voyagent sur le numéro sorti à ce lancer.
+  const resolveComePoints = (): void => {
+    const remainingCome: CrapsPointBet[] = [];
+    for (const cp of b.comePoints) {
+      if (total === cp.point) win('comePoint', `Come ${cp.point}`, cp.amount, cp.amount * 2);
+      else if (total === 7) lose('comePoint', `Come ${cp.point}`, cp.amount);
+      else remainingCome.push(cp);
+    }
+    b.comePoints = remainingCome;
+    const remainingDontCome: CrapsPointBet[] = [];
+    for (const cp of b.dontComePoints) {
+      if (total === 7) win('dontComePoint', `Don’t Come ${cp.point}`, cp.amount, cp.amount * 2);
+      else if (total === cp.point) lose('dontComePoint', `Don’t Come ${cp.point}`, cp.amount);
+      else remainingDontCome.push(cp);
+    }
+    b.dontComePoints = remainingDontCome;
+  };
+
   if (phase === 'comeout' || point === null) {
     // ---- Come-out
     if (b.pass > 0) {
@@ -241,6 +260,7 @@ export function resolveCrapsRoll(
         b.dontPass = 0;
       }
     }
+    resolveComePoints();
     resolveComeWaiting();
     resolvePlace();
     if (isPointNumber(total)) {
@@ -290,22 +310,8 @@ export function resolveCrapsRoll(
         b.oddsDont = 0;
       }
     }
+    resolveComePoints();
     resolveComeWaiting();
-    // Mises Come / Don't Come ayant trouvé leur numéro.
-    const remainingCome: CrapsPointBet[] = [];
-    for (const cp of b.comePoints) {
-      if (total === cp.point) win('comePoint', `Come ${cp.point}`, cp.amount, cp.amount * 2);
-      else if (total === 7) lose('comePoint', `Come ${cp.point}`, cp.amount);
-      else remainingCome.push(cp);
-    }
-    b.comePoints = remainingCome;
-    const remainingDontCome: CrapsPointBet[] = [];
-    for (const cp of b.dontComePoints) {
-      if (total === 7) win('dontComePoint', `Don’t Come ${cp.point}`, cp.amount, cp.amount * 2);
-      else if (total === cp.point) lose('dontComePoint', `Don’t Come ${cp.point}`, cp.amount);
-      else remainingDontCome.push(cp);
-    }
-    b.dontComePoints = remainingDontCome;
     resolvePlace();
 
     if (total === 7) {

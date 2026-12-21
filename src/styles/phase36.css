@@ -1,0 +1,538 @@
+/* ============================================================
+   Phase 36 — Vue de table 3D : HUD minimal, zones cliquables
+   sur le tapis, tapis de mise virtuel, sièges et résultat.
+   ============================================================ */
+
+.table--3d {
+  background: linear-gradient(
+    180deg,
+    rgba(4, 4, 8, 0.78) 0%,
+    rgba(4, 4, 8, 0) 17%,
+    rgba(4, 4, 8, 0) 60%,
+    rgba(4, 4, 8, 0.9) 100%
+  );
+}
+
+.table__view-btn {
+  border-color: rgba(212, 165, 58, 0.7);
+  color: #ffe9a8;
+}
+
+/* ---------- Dock (barre d'actions basse) ---------- */
+.t3d__dock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(0.55rem + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 18;
+  width: min(66rem, calc(100vw - 1.4rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.9rem;
+  background: rgba(6, 8, 14, 0.78);
+  border: 1px solid rgba(212, 165, 58, 0.28);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.t3d__dock > * {
+  pointer-events: auto;
+}
+
+.t3d__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.t3d__chips {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.t3d__chip {
+  min-width: 2.2rem;
+}
+
+.t3d__total {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #f3e9d2;
+}
+
+.t3d__total strong {
+  color: #ffe9a8;
+}
+
+.t3d__total--center {
+  text-align: center;
+}
+
+.t3d__turn {
+  color: #ffd666;
+  font-weight: 600;
+}
+
+.t3d__warn {
+  color: #ff9b8a;
+}
+
+.t3d__notice {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #ffb4a6;
+}
+
+.t3d__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.t3d__actions--center {
+  justify-content: center;
+}
+
+.t3d__kbd {
+  display: inline-block;
+  margin-left: 0.25rem;
+  padding: 0 0.3rem;
+  border-radius: 0.28rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 0.64rem;
+  line-height: 1.05rem;
+  font-family: inherit;
+  opacity: 0.9;
+}
+
+.t3d__raise {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.t3d__raise input[type='range'] {
+  flex: 1;
+  min-width: 6rem;
+}
+
+/* ---------- Zones cliquables projetées sur le tapis 3D ---------- */
+.t3d__hot {
+  position: absolute;
+  z-index: 17;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  padding: 0.28rem 0.55rem;
+  min-height: 2rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgba(212, 165, 58, 0.75);
+  background: rgba(8, 10, 16, 0.72);
+  color: #f6edd8;
+  font-size: 0.76rem;
+  line-height: 1.15;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.t3d__hot:hover:not(:disabled),
+.t3d__hot:focus-visible {
+  transform: translate(-50%, -50%) scale(1.06);
+  border-color: #ffd666;
+  box-shadow: 0 0 16px rgba(255, 214, 102, 0.35);
+  outline: none;
+}
+
+.t3d__hot:disabled {
+  cursor: default;
+  opacity: 0.82;
+}
+
+.t3d__tag {
+  position: absolute;
+  z-index: 16;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  padding: 0.24rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(6, 8, 14, 0.62);
+  border: 1px solid rgba(212, 165, 58, 0.38);
+  color: #f6edd8;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.t3d__tag-title {
+  font-weight: 700;
+  color: #ffe9a8;
+}
+
+.t3d__tag-sub {
+  font-size: 0.7rem;
+  opacity: 0.92;
+}
+
+.t3d__cards-hot {
+  min-width: 8.5rem;
+  max-width: 22rem;
+  text-align: center;
+  padding: 0.35rem 0.7rem;
+}
+
+.t3d__cards-hot.is-live {
+  border-color: #ffd666;
+  box-shadow: 0 0 16px rgba(255, 214, 102, 0.5);
+}
+
+.t3d__cards-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  font-size: 0.76rem;
+}
+
+.t3d__cards-label .is-active {
+  color: #ffd666;
+}
+
+.t3d__hint {
+  font-size: 0.68rem;
+  color: #ffd666;
+}
+
+/* ---------- Zones de mise (baccara, craps) ---------- */
+.t3d__zone {
+  min-width: 5.4rem;
+  padding: 0.32rem 0.55rem;
+  font-size: 0.76rem;
+}
+
+.t3d__zone--small {
+  min-width: 4.4rem;
+  padding: 0.24rem 0.42rem;
+  font-size: 0.68rem;
+}
+
+.t3d__zone-label {
+  font-weight: 700;
+}
+
+.t3d__zone-pay {
+  font-size: 0.64rem;
+  opacity: 0.85;
+}
+
+.t3d__zone.is-player {
+  border-color: rgba(96, 165, 250, 0.85);
+}
+
+.t3d__zone.is-banker {
+  border-color: rgba(248, 113, 113, 0.85);
+}
+
+.t3d__zone.is-tie {
+  border-color: rgba(74, 222, 128, 0.85);
+}
+
+.t3d__zone.is-pass {
+  border-color: rgba(74, 222, 128, 0.85);
+}
+
+.t3d__zone.is-dont {
+  border-color: rgba(167, 139, 250, 0.85);
+}
+
+.t3d__zone.is-come {
+  border-color: rgba(212, 165, 58, 0.85);
+}
+
+.t3d__zone.is-odds {
+  border-color: rgba(56, 189, 248, 0.85);
+}
+
+.t3d__zone.is-place {
+  border-color: rgba(251, 146, 60, 0.85);
+}
+
+.t3d__zone.has-chip,
+.t3d__hot.has-chip {
+  box-shadow: 0 0 0 2px rgba(255, 214, 102, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.t3d__zone.is-winner {
+  border-color: #7ee2a8;
+  box-shadow: 0 0 16px rgba(126, 226, 168, 0.6);
+}
+
+.t3d__zone-win {
+  color: #8ff0b6;
+  font-weight: 800;
+  font-size: 0.68rem;
+}
+
+.t3d__amt {
+  display: inline-block;
+  margin-left: 0.2rem;
+  padding: 0 0.34rem;
+  border-radius: 999px;
+  background: #ffd666;
+  color: #1a1206;
+  font-weight: 800;
+  font-size: 0.64rem;
+  line-height: 1rem;
+}
+
+/* ---------- Tapis de mise virtuel de la roulette ---------- */
+.t3d__mat {
+  position: absolute;
+  z-index: 17;
+  left: 50%;
+  bottom: calc(10.4rem + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(40rem, 54vw);
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.45rem;
+  border-radius: 0.75rem;
+  background: rgba(6, 28, 18, 0.74);
+  border: 1px solid rgba(212, 165, 58, 0.5);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.t3d__mat button {
+  pointer-events: auto;
+}
+
+.t3d__zero-row {
+  display: flex;
+  gap: 0.3rem;
+  align-items: stretch;
+}
+
+.t3d__zero-row > .t3d__num {
+  width: 3.1rem;
+  flex: none;
+}
+
+.t3d__dozens {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.t3d__numbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.16rem;
+}
+
+.t3d__num {
+  position: relative;
+  padding: 0.15rem 0;
+  border-radius: 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.74rem;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.t3d__num.is-red {
+  background: #9a1424;
+}
+
+.t3d__num.is-black {
+  background: #16161c;
+}
+
+.t3d__num.is-green {
+  background: #0f7a3c;
+}
+
+.t3d__num:disabled,
+.t3d__outside:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.t3d__num .t3d__amt {
+  position: absolute;
+  top: -0.28rem;
+  right: -0.2rem;
+  margin: 0;
+  font-size: 0.56rem;
+  line-height: 0.9rem;
+  padding: 0 0.24rem;
+}
+
+.t3d__num.has-chip {
+  outline: 2px solid #ffd666;
+  outline-offset: -1px;
+}
+
+.t3d__outside {
+  padding: 0.2rem 0.3rem;
+  border-radius: 0.34rem;
+  border: 1px solid rgba(212, 165, 58, 0.45);
+  background: rgba(12, 14, 22, 0.72);
+  color: #f6edd8;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.t3d__outside.is-red-bet {
+  border-color: rgba(248, 113, 113, 0.85);
+}
+
+.t3d__outside.is-black-bet {
+  border-color: rgba(148, 163, 184, 0.85);
+}
+
+.t3d__outside.has-chip {
+  box-shadow: 0 0 0 2px rgba(255, 214, 102, 0.65);
+}
+
+.t3d__simple {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.25rem;
+}
+
+/* ---------- Sièges de poker et résultat ---------- */
+.t3d__seat {
+  position: absolute;
+  z-index: 16;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.04rem;
+  padding: 0.18rem 0.45rem;
+  border-radius: 0.5rem;
+  background: rgba(6, 8, 14, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f1e7d0;
+  font-size: 0.68rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.t3d__seat.is-turn {
+  border-color: #ffd666;
+  box-shadow: 0 0 0 1px #ffd666, 0 0 14px rgba(255, 214, 102, 0.45);
+}
+
+.t3d__seat.is-folded {
+  opacity: 0.45;
+}
+
+.t3d__seat.is-winner {
+  border-color: #7ee2a8;
+  box-shadow: 0 0 14px rgba(126, 226, 168, 0.5);
+}
+
+.t3d__seat-name {
+  font-weight: 700;
+  color: #ffe9a8;
+}
+
+.t3d__seat-bet {
+  color: #ffd666;
+  font-weight: 700;
+}
+
+.t3d__seat-action {
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.t3d__seat-win {
+  color: #8ff0b6;
+  font-weight: 800;
+}
+
+.t3d__btn-dealer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-left: 0.25rem;
+  border-radius: 50%;
+  background: #ffd666;
+  color: #1a1206;
+  font-size: 0.6rem;
+  font-weight: 800;
+}
+
+.t3d__result {
+  position: absolute;
+  z-index: 18;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-width: 28rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.6rem;
+  background: rgba(8, 10, 16, 0.84);
+  border: 1px solid #d4a53a;
+  color: #ffe9a8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 900px) {
+  .t3d__mat {
+    width: min(32rem, 84vw);
+    bottom: calc(11rem + var(--safe-bottom));
+  }
+
+  .t3d__dock {
+    padding: 0.45rem 0.55rem;
+  }
+
+  .t3d__hot {
+    font-size: 0.72rem;
+    padding: 0.24rem 0.42rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t3d__hot {
+    transition: none;
+  }
+}

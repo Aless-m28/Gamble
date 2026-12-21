@@ -36,24 +36,38 @@ interface CameraProfile {
   eyeY: number;
   dist: number;
   lookY: number;
+  /** Décalage du regard vers le croupier (côté -Z local) pour le cadrer dans le champ. */
+  lookZ?: number;
   fov: number;
   offsetX?: number;
 }
 
 /**
- * Hauteurs et distances de vue au-dessus des tables : la caméra monte
- * (plongée douce) et la table reste centrée dans le regard.
+ * Phase 36 — vue depuis le siège du joueur : l'œil descend à hauteur d'assise
+ * (1,6–1,8 m) et recule pour cadrer le tapis au premier plan, le croupier au
+ * fond et les sièges voisins sur les côtés. Les machines et bornes gardent
+ * un cadrage frontal légèrement au-dessus.
  */
 const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
-  blackjack: { eyeY: 2.1, dist: 2.8, lookY: 0.92, fov: 60 },
-  poker: { eyeY: 2.15, dist: 3.0, lookY: 0.92, fov: 60 },
-  baccarat: { eyeY: 2.1, dist: 2.8, lookY: 0.92, fov: 60 },
-  roulette: { eyeY: 2.25, dist: 3.05, lookY: 0.84, fov: 60, offsetX: 0.15 },
-  craps: { eyeY: 2.45, dist: 3.6, lookY: 0.9, fov: 60, offsetX: 0.25 },
-  p12: { eyeY: 2.25, dist: 2.9, lookY: 1.0, fov: 60 },
-  machine: { eyeY: 1.95, dist: 2.2, lookY: 1.35, fov: 62 },
-  kiosk: { eyeY: 2.1, dist: 2.5, lookY: 1.1, fov: 60 },
+  blackjack: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  poker: { eyeY: 1.76, dist: 2.75, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  baccarat: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  roulette: { eyeY: 1.72, dist: 2.8, lookY: 0.88, lookZ: -0.4, fov: 58, offsetX: 0.2 },
+  craps: { eyeY: 1.76, dist: 3.1, lookY: 0.9, lookZ: -0.42, fov: 58, offsetX: 0.25 },
+  p12: { eyeY: 1.72, dist: 2.8, lookY: 0.95, lookZ: -0.38, fov: 58 },
+  machine: { eyeY: 1.6, dist: 2.35, lookY: 1.3, fov: 60 },
+  kiosk: { eyeY: 1.7, dist: 2.6, lookY: 1.05, fov: 58 },
 };
+
+/** Types de tables jouées « assis » (vue siège avec croupier au fond). */
+export const SEAT_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = [
+  'blackjack',
+  'poker',
+  'baccarat',
+  'roulette',
+  'craps',
+  'p12',
+];
 
 /** Traduit le type d'une table (`data/tables`) en type de caméra, ou null si l'objet n'est pas une table. */
 export function tableCameraKindFor(kind: string): TableCameraKind | null {
@@ -93,12 +107,112 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
   const cos = Math.cos(ry);
   const sin = Math.sin(ry);
   const lx = p.offsetX ?? 0;
+  const lz = p.lookZ ?? 0;
   const toWorld = (x: number, y: number, z: number) =>
     new THREE.Vector3(spec.x + x * cos + z * sin, y, spec.z - x * sin + z * cos);
   return {
     eye: toWorld(lx, p.eyeY, p.dist),
-    look: toWorld(lx, p.lookY, 0),
+    look: toWorld(lx, p.lookY, lz),
     fov: p.fov,
+  };
+}
+
+/** Plans de caméra doux qui accompagnent chaque étape d'une main. */
+export type TableCameraMood = 'none' | 'dealer' | 'center' | 'wheel' | 'dice' | 'winner';
+
+interface CameraAccent {
+  /** Décalage latéral du regard (mètres, repère local de la table). */
+  lookX: number;
+  /** Décalage du regard vers le croupier (-Z local). */
+  lookZ: number;
+  /** Facteur de zoom : < 1 rapproche la caméra du regard. */
+  zoom: number;
+}
+
+const MOOD_ACCENTS: Record<TableCameraMood, CameraAccent> = {
+  none: { lookX: 0, lookZ: 0, zoom: 1 },
+  dealer: { lookX: 0, lookZ: -0.28, zoom: 0.82 },
+  center: { lookX: 0, lookZ: 0.04, zoom: 0.88 },
+  wheel: { lookX: 0.22, lookZ: -0.12, zoom: 0.78 },
+  dice: { lookX: 0.12, lookZ: -0.04, zoom: 0.82 },
+  winner: { lookX: 0, lookZ: 0.3, zoom: 0.86 },
+};
+
+/** Durée de transition (s) entre deux plans de caméra. */
+export const TABLE_MOOD_BLEND = 1.1;
+
+/** Amplitude du léger travelling latéral (m) et vitesse (rad/s). */
+const SWAY_AMPLITUDE = 0.07;
+const SWAY_SPEED = 0.32;
+
+/**
+ * Chef opérateur de la vue de table (Phase 36) : applique un léger travelling
+ * latéral permanent et des gros plans doux (croupier, cartes, roue, dés,
+ * pot) sans jamais quitter la table. Logique pure, testable sans WebGL.
+ */
+export class TableCameraDirector {
+  private spec: TableCameraSpec | null = null;
+  private mood: TableCameraMood = 'none';
+  private accent: CameraAccent = { ...MOOD_ACCENTS.none };
+  private clock = 0;
+
+  setSpec(spec: TableCameraSpec): void {
+    this.spec = spec;
+  }
+
+  get currentMood(): TableCameraMood {
+    return this.mood;
+  }
+
+  setMood(mood: TableCameraMood): void {
+    this.mood = mood;
+  }
+
+  /** Avance le travelling et l'interpolation vers le plan courant, puis renvoie la pose. */
+  update(dt: number, base: TableCameraPose): TableCameraPose {
+    this.clock += dt;
+    const goal = MOOD_ACCENTS[this.mood];
+    const k = Math.min(1, dt / TABLE_MOOD_BLEND || 1);
+    // Interpolation exponentielle stable quel que soit le pas de temps.
+    this.accent.lookX += (goal.lookX - this.accent.lookX) * k;
+    this.accent.lookZ += (goal.lookZ - this.accent.lookZ) * k;
+    this.accent.zoom += (goal.zoom - this.accent.zoom) * k;
+    const ry = this.spec?.rotationY ?? 0;
+    const cos = Math.cos(ry);
+    const sin = Math.sin(ry);
+    const sway = Math.sin(this.clock * SWAY_SPEED) * SWAY_AMPLITUDE;
+    const lx = this.accent.lookX + sway;
+    const lz = this.accent.lookZ;
+    const dx = lx * cos + lz * sin;
+    const dz = -lx * sin + lz * cos;
+    const look = base.look.clone().add(new THREE.Vector3(dx, 0, dz));
+    // Zoom autour du nouveau regard : l'œil se rapproche sans traverser la table.
+    const eye = look.clone().add(base.eye.clone().sub(base.look).multiplyScalar(this.accent.zoom));
+    return { eye, look, fov: base.fov };
+  }
+}
+
+/** Point de l'écran (fractions 0..1, origine en haut à gauche) d'un point 3D local de la table. */
+export function tableScreenPoint(
+  kind: TableCameraKind,
+  local: { x: number; y?: number; z: number },
+  aspect = 16 / 9,
+  mood: TableCameraMood = 'none',
+): { x: number; y: number } {
+  const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0 };
+  const base = computeTablePose(spec);
+  const pose = kind === 'anchor' ? base : new TableCameraDirector().update(1, base);
+  const acc = MOOD_ACCENTS[mood];
+  const look = pose.look.clone().add(new THREE.Vector3(acc.lookX, 0, acc.lookZ));
+  const eye = look.clone().add(pose.eye.clone().sub(pose.look).multiplyScalar(acc.zoom));
+  const cam = new THREE.PerspectiveCamera(pose.fov, Math.max(0.4, aspect), 0.1, 60);
+  cam.position.copy(eye);
+  cam.lookAt(look);
+  cam.updateMatrixWorld(true);
+  const v = new THREE.Vector3(local.x, local.y ?? 0.93, local.z).project(cam);
+  return {
+    x: Math.min(0.98, Math.max(0.02, (v.x + 1) / 2)),
+    y: Math.min(0.98, Math.max(0.02, (1 - v.y) / 2)),
   };
 }
 
@@ -113,6 +227,7 @@ export class TableCameraRig {
   private progress = 0;
   private hasTarget = false;
   private readonly duration: number;
+  private readonly director = new TableCameraDirector();
 
   constructor(duration = TABLE_CAMERA_DURATION) {
     this.duration = duration;
@@ -122,11 +237,22 @@ export class TableCameraRig {
   focus(spec: TableCameraSpec): void {
     this.pose = computeTablePose(spec);
     this.hasTarget = true;
+    this.director.setSpec(spec);
+  }
+
+  /** Demande un plan doux (croupier, cartes, roue, dés, pot) sans quitter la table. */
+  setMood(mood: TableCameraMood): void {
+    this.director.setMood(mood);
+  }
+
+  get mood(): TableCameraMood {
+    return this.director.currentMood;
   }
 
   /** Demande le retour à la vue normale (le rig termine l'animation). */
   release(): void {
     this.hasTarget = false;
+    this.director.setMood('none');
   }
 
   /** Retour immédiat à la vue normale (téléportation, reset). */
@@ -134,6 +260,7 @@ export class TableCameraRig {
     this.hasTarget = false;
     this.progress = 0;
     this.pose = null;
+    this.director.setMood('none');
   }
 
   /** Vrai si une vue de table est demandée (même pendant le retour). */
@@ -152,8 +279,9 @@ export class TableCameraRig {
   }
 
   /**
-   * Avance l'animation de `dt` secondes. Renvoie la pose de table et le mélange
-   * easé, ou null si la caméra doit rester sur la vue normale.
+   * Avance l'animation de `dt` secondes. Renvoie la pose de table (avec le
+   * travelling et le plan courant) et le mélange easé, ou null si la caméra
+   * doit rester sur la vue normale.
    */
   update(dt: number): { pose: TableCameraPose; blend: number } | null {
     const goal = this.hasTarget ? 1 : 0;
@@ -166,6 +294,6 @@ export class TableCameraRig {
       return null;
     }
     if (!this.pose) return null;
-    return { pose: this.pose, blend: easeTableCamera(this.progress) };
+    return { pose: this.director.update(dt, this.pose), blend: easeTableCamera(this.progress) };
   }
 }

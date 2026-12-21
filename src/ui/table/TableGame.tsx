@@ -19,6 +19,8 @@ import PokerGame from './PokerGame';
 import RouletteGame from './RouletteGame';
 import TableHistory from './TableHistory';
 import TableCompanions from './TableCompanions';
+import Table3DView from './Table3DView';
+import { readTableViewPreference, saveTableViewPreference } from './tableViewPref';
 import HelpButton from '../help/HelpButton';
 import { tableHelpId } from '../help/helpContent';
 
@@ -68,6 +70,8 @@ interface TableHeaderProps {
   tableName: string;
   tableId: string;
   limitsNow: number;
+  view: '3d' | '2d';
+  onToggleView: () => void;
   onOverlay: (overlay: 'rules' | 'history') => void;
   onQuit: () => void;
 }
@@ -76,7 +80,7 @@ interface TableHeaderProps {
  * Phase 27 — en-tête isolé et mémoïsé : seule cette barre se re-rend quand le solde
  * change à chaque mise, au lieu de tout l'écran de table et de ses effets.
  */
-const TableHeader = memo(function TableHeader({ kind, roomName, tableName, tableId, limitsNow, onOverlay, onQuit }: TableHeaderProps) {
+const TableHeader = memo(function TableHeader({ kind, roomName, tableName, tableId, limitsNow, view, onToggleView, onOverlay, onQuit }: TableHeaderProps) {
   const lang = usePolish((s) => s.lang);
   const balance = useBankBalance();
   const muted = useWallet((s) => s.muted);
@@ -102,6 +106,18 @@ const TableHeader = memo(function TableHeader({ kind, roomName, tableName, table
           <span className="wallet-pill__value">{formatChips(balance)}</span>
           <span className="wallet-pill__unit">Royal Chips</span>
         </div>
+        <button
+          type="button"
+          className="slot-icon-btn table__view-btn"
+          onClick={() => {
+            audio.unlock();
+            audio.click();
+            onToggleView();
+          }}
+          title={L(lang, 'Basculer entre la vue de table 3D et la fenêtre 2D', 'Switch between the 3D table view and the 2D window')}
+        >
+          {view === '3d' ? L(lang, 'Vue 2D', '2D view') : L(lang, 'Vue 3D', '3D view')}
+        </button>
         <HelpButton id={tableHelpId(kind)} />
         <button
           type="button"
@@ -229,8 +245,18 @@ export default function TableGame() {
   }, []);
 
   const [limitsNow] = useState(() => Date.now());
+  // Phase 36 : vue de table 3D par défaut sur écran large, fenêtre 2D en secours ou par choix.
+  const [view, setView] = useState<'3d' | '2d'>(() => readTableViewPreference());
+  const toggleView = () => {
+    setView((v) => {
+      const next = v === '3d' ? '2d' : '3d';
+      saveTableViewPreference(next);
+      return next;
+    });
+  };
 
   if (!kind) return null;
+  const table3d = view === '3d';
 
   const quit = () => {
     audio.unlock();
@@ -247,13 +273,15 @@ export default function TableGame() {
   };
 
   return (
-    <div className={`table table--${kind}`}>
+    <div className={`table table--${kind}${table3d ? ' table--3d' : ''}`}>
       <TableHeader
         kind={kind}
         roomName={roomName ?? ''}
         tableName={tableName ?? ''}
         tableId={tableId ?? ''}
         limitsNow={limitsNow}
+        view={view}
+        onToggleView={toggleView}
         onOverlay={openOverlay}
         onQuit={quit}
       />
@@ -276,13 +304,23 @@ export default function TableGame() {
         </div>
       )}
 
-      <TableCompanions kind={kind} />
+      {!table3d && <TableCompanions kind={kind} />}
 
-      {kind === 'roulette' && <RouletteGame />}
-      {kind === 'blackjack' && <BlackjackGame />}
-      {kind === 'baccarat' && <BaccaratGame />}
-      {kind === 'poker' && <PokerGame />}
-      {kind === 'craps' && <CrapsGame />}
+      {table3d ? (
+        kind === 'poker' && !pokerHand ? (
+          <PokerGame />
+        ) : (
+          <Table3DView kind={kind} />
+        )
+      ) : (
+        <>
+          {kind === 'roulette' && <RouletteGame />}
+          {kind === 'blackjack' && <BlackjackGame />}
+          {kind === 'baccarat' && <BaccaratGame />}
+          {kind === 'poker' && <PokerGame />}
+          {kind === 'craps' && <CrapsGame />}
+        </>
+      )}
 
       {overlay === 'rules' && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="table-rules-title">

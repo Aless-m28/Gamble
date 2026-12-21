@@ -27,6 +27,7 @@ import '../styles/phase28.css';
 import '../styles/phase31.css';
 import '../styles/phase34.css';
 import '../styles/phase35.css';
+import '../styles/phase36.css';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.

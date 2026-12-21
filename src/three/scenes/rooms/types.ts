@@ -87,6 +87,8 @@ export interface HallBuild {
   setCrowd: (factor: number) => void;
   /** Phase 28 — fait acquiescer les croupiers de la salle visible. */
   nodDealers: (kind: 'win' | 'lose' | 'push') => void;
+  /** Phase 36 — masque les PNJ d'une salle pendant qu'on joue à une table (vue siège). */
+  setRoomNpcsHidden: (room: string, hidden: boolean) => void;
   update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;
   dispose: () => void;
 }

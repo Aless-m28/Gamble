@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   TABLE_CAMERA_DURATION,
   TableCameraRig,
+  SEAT_CAMERA_KINDS,
+  TableCameraDirector,
   computeTablePose,
   easeTableCamera,
   tableCameraKindFor,
+  tableScreenPoint,
   type TableCameraKind,
 } from '../tableCamera';
 
@@ -20,18 +23,23 @@ describe('caméra de table — poses', () => {
     'kiosk',
   ];
 
-  it('monte au-dessus de la table et regarde vers le bas (plongée douce)', () => {
-    for (const kind of kinds) {
+  it('vue depuis le siège du joueur : œil bas et reculé, regard vers le tapis et le croupier', () => {
+    for (const kind of SEAT_CAMERA_KINDS) {
       const pose = computeTablePose({ kind, x: 3, z: -12, rotationY: 0 });
-      // La caméra est nettement au-dessus du regard de marche (1,62 m) et au-dessus de la table.
-      expect(pose.eye.y).toBeGreaterThan(1.9);
-      expect(pose.eye.y).toBeGreaterThan(pose.look.y + 0.5);
-      // Plongée douce : pente verticale modérée (entre ~15° et ~40°).
+      // Œil à hauteur d'assise (1,6–1,8 m), plus bas qu'avant mais au-dessus du tapis.
+      expect(pose.eye.y).toBeGreaterThan(1.5);
+      expect(pose.eye.y).toBeLessThan(1.9);
+      expect(pose.eye.y).toBeGreaterThan(pose.look.y + 0.4);
+      // Plongée douce : pente verticale modérée (environ 10° à 35°).
       const run = pose.eye.z - pose.look.z;
       const pitch = Math.atan2(pose.eye.y - pose.look.y, Math.max(0.001, run));
-      expect(pitch).toBeGreaterThan(0.2);
-      expect(pitch).toBeLessThan(0.75);
-      expect(pose.fov).toBeGreaterThan(55);
+      expect(pitch).toBeGreaterThan(0.12);
+      expect(pitch).toBeLessThan(0.65);
+      expect(pose.fov).toBeGreaterThan(52);
+      // Le regard est porté vers le croupier (côté -Z local) pour le cadrer au fond.
+      expect(pose.look.z).toBeLessThan(-0.2);
+      // L'œil est reculé côté joueur, juste derrière le bord du tapis.
+      expect(pose.eye.z - -12).toBeGreaterThan(2.4);
     }
   });
 
@@ -40,20 +48,25 @@ describe('caméra de table — poses', () => {
       const pose = computeTablePose({ kind, x: 3, z: -12, rotationY: 0 });
       // Table centrée : le regard tombe sur l'axe de la table (seul un léger décalage X est permis).
       expect(Math.abs(pose.look.x - 3)).toBeLessThanOrEqual(0.3);
-      expect(Math.abs(pose.look.z - -12)).toBeLessThanOrEqual(0.05);
       // Œil reculé du côté du joueur.
       expect(pose.eye.z).toBeGreaterThan(-12 + 1.5);
-      expect(Math.abs(pose.eye.x - pose.look.x)).toBeLessThan(0.001);
+      expect(Math.abs(pose.eye.x - pose.look.x)).toBeLessThan(0.06);
+      expect(pose.eye.y).toBeGreaterThan(pose.look.y);
+    }
+    for (const kind of ['machine', 'kiosk'] as const) {
+      const pose = computeTablePose({ kind, x: 3, z: -12, rotationY: 0 });
+      expect(pose.eye.y).toBeGreaterThan(pose.look.y + 0.25);
+      expect(pose.eye.z).toBeGreaterThan(-12);
     }
   });
 
   it('respecte la rotation de la table (œil côté +Z local)', () => {
     const ry = Math.PI / 2;
     const pose = computeTablePose({ kind: 'blackjack', x: 10, z: 5, rotationY: ry });
-    // +Z local tourné de 90° donne +X monde.
-    expect(pose.eye.x).toBeGreaterThan(10 + 2);
+    // +Z local tourné de 90° donne +X monde ; le regard porté vers -Z local part vers -X.
+    expect(pose.eye.x).toBeGreaterThan(10 + 1.9);
     expect(pose.eye.z).toBeCloseTo(5, 5);
-    expect(pose.look.x).toBeCloseTo(10, 5);
+    expect(pose.look.x).toBeCloseTo(10 - 0.48, 5);
     expect(pose.look.z).toBeCloseTo(5, 5);
     expect(pose.eye.y).toBeGreaterThan(pose.look.y);
   });
@@ -103,7 +116,7 @@ describe('caméra de table — rig et animation', () => {
     // Fin : 0,6 s → pose de table complète.
     const end = rig.update(0.3);
     expect(end!.blend).toBeCloseTo(1, 5);
-    expect(end!.pose.eye.y).toBeGreaterThan(2);
+    expect(end!.pose.eye.y).toBeGreaterThan(1.4);
     expect(rig.idle).toBe(false);
 
     // La fermeture (Échap / Fermer) déclenche le retour, sans à-coup.
@@ -133,11 +146,11 @@ describe('caméra de table — rig et animation', () => {
     rig.focus({ kind: 'blackjack', x: -17.2, z: -11.5, rotationY: 0 });
     rig.update(0.6);
     const first = rig.update(0)!;
-    expect(first.pose.look.x).toBeCloseTo(-17.2, 5);
+    expect(Math.abs(first.pose.look.x - -17.2)).toBeLessThan(0.1);
     rig.focus({ kind: 'poker', x: -8.4, z: -11.5, rotationY: 0 });
     const second = rig.update(0)!;
     expect(second.blend).toBe(1);
-    expect(second.pose.look.x).toBeCloseTo(-8.4, 5);
+    expect(Math.abs(second.pose.look.x - -8.4)).toBeLessThan(0.1);
   });
 
   it('easeTableCamera est bornée et symétrique', () => {
@@ -147,5 +160,56 @@ describe('caméra de table — rig et animation', () => {
     expect(easeTableCamera(-1)).toBe(0);
     expect(easeTableCamera(2)).toBe(1);
     expect(easeTableCamera(0.25)).toBeCloseTo(1 - easeTableCamera(0.75), 6);
+  });
+});
+
+describe('caméra de table — chef opérateur (plans doux et travelling)', () => {
+  it('grossit sur le croupier puis revient au plan large, sans quitter la table', () => {
+    const director = new TableCameraDirector();
+    const spec = { kind: 'poker' as const, x: 0, z: 0, rotationY: 0 };
+    director.setSpec(spec);
+    const base = computeTablePose(spec);
+    const baseDist = base.eye.distanceTo(base.look);
+    director.setMood('none');
+    const wide = director.update(5, base);
+    director.setMood('dealer');
+    for (let i = 0; i < 90; i++) director.update(1 / 60, base);
+    const close = director.update(1 / 60, base);
+    expect(close.look.z).toBeLessThan(-0.2);
+    expect(close.eye.distanceTo(close.look)).toBeLessThan(baseDist * 0.9);
+    // L'œil reste du côté joueur et au-dessus de la table.
+    expect(close.eye.z).toBeGreaterThan(1.6);
+    expect(close.eye.y).toBeGreaterThan(1.3);
+    director.setMood('none');
+    for (let i = 0; i < 400; i++) director.update(1 / 60, base);
+    const back = director.update(1 / 60, base);
+    expect(Math.abs(back.eye.distanceTo(back.look) - baseDist)).toBeLessThan(0.03);
+    expect(Math.abs(wide.look.x)).toBeLessThan(0.1);
+  });
+
+  it('fait un léger travelling latéral permanent autour de la table', () => {
+    const director = new TableCameraDirector();
+    const spec = { kind: 'roulette' as const, x: 0, z: 0, rotationY: 0 };
+    director.setSpec(spec);
+    const base = computeTablePose(spec);
+    const xs: number[] = [];
+    for (let i = 0; i < 400; i++) xs.push(director.update(1 / 30, base).look.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.05);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.2);
+  });
+
+  it('projette les ancres 3D en fractions d’écran cohérentes (croupier en haut, joueur en bas)', () => {
+    const dealer = tableScreenPoint('poker', { x: 0, y: 0.93, z: -0.42 });
+    const player = tableScreenPoint('poker', { x: 0, y: 0.93, z: 0.86 });
+    const pot = tableScreenPoint('poker', { x: 0, y: 0.93, z: 0.42 });
+    for (const p of [dealer, player, pot]) {
+      expect(p.x).toBeGreaterThanOrEqual(0.02);
+      expect(p.x).toBeLessThanOrEqual(0.98);
+      expect(p.y).toBeGreaterThanOrEqual(0.02);
+      expect(p.y).toBeLessThanOrEqual(0.98);
+    }
+    expect(dealer.y).toBeLessThan(pot.y);
+    expect(pot.y).toBeLessThan(player.y);
+    expect(Math.abs(dealer.x - 0.5)).toBeLessThan(0.12);
   });
 });

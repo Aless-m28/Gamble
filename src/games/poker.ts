@@ -500,6 +500,25 @@ export function applyAction(hand: PokerHand, index: number, action: PokerAction)
   } else {
     // raise / allin
     const wantAllIn = action.type === 'allin';
+    if (wantAllIn && !legal.canRaise) {
+      // Tapis pour suivre : le joueur n'a pas assez pour relancer (ou pour couvrir la mise).
+      // Règle du Hold'em : il peut engager tout son tapis, la mise à suivre est plafonnée à son stack.
+      if (p.bet >= next.currentBet) {
+        // Rien à suivre : un tapis sans relance n'a pas de sens, on refuse.
+        return hand;
+      }
+      const amount = p.stack;
+      if (amount <= 0) return hand;
+      p.stack = 0;
+      p.bet += amount;
+      p.totalBet += amount;
+      p.allIn = true;
+      p.hasActed = true;
+      p.lastAction = `Tapis ${p.bet}`;
+      addLog(next, `${p.name} fait tapis pour ${p.bet}`);
+      progress(next, index);
+      return next;
+    }
     let to = wantAllIn ? legal.maxRaiseTo : Math.round(action.to);
     if (!Number.isFinite(to)) return hand;
     if (to >= legal.maxRaiseTo) to = legal.maxRaiseTo;

@@ -160,6 +160,8 @@ export class Game {
 
   private slotMachineId: string | null = null;
   private activeTableId: string | null = null;
+  /** Salle dont les PNJ sont masqués pendant une partie en vue de table (Phase 36). */
+  private activeTableRoom: string | null = null;
   private lastZone: RoomZone | null = null;
   private lastPrestigeNotice = -99;
   /** Caméra de table : montée 0,6 s au-dessus de la table, retour à la fermeture. */
@@ -229,12 +231,27 @@ export class Game {
       }
       if (state.bjRound !== prev.bjRound && state.kind === 'blackjack') {
         this.hall.tableGames.syncBlackjack(state.bjRound);
+        if (state.bjRound && state.roundToken !== prev.roundToken) {
+          // Nouvelle main : le croupier mélange puis distribue.
+          this.hall.tableGames.shuffle();
+        }
+        if (state.bjRound) this.tableCamera.setMood(state.bjRound.phase === 'dealer' ? 'dealer' : 'center');
       }
       if ((state.baRound !== prev.baRound || state.baPhase !== prev.baPhase) && state.kind === 'baccarat') {
         this.hall.tableGames.syncBaccarat(state.baRound);
+        if (state.baPhase === 'dealing' && prev.baPhase !== 'dealing') this.hall.tableGames.shuffle();
+        if (state.baPhase === 'dealing') this.tableCamera.setMood('dealer');
+        else if (state.baPhase === 'result') this.tableCamera.setMood('center');
       }
       if (state.pokerHand !== prev.pokerHand && state.kind === 'poker') {
         this.hall.tableGames.syncPoker(state.pokerHand);
+        if (state.pokerHand) {
+          const newHand = !prev.pokerHand || state.pokerHand.handNumber !== prev.pokerHand.handNumber;
+          if (newHand) this.hall.tableGames.shuffle();
+          this.tableCamera.setMood(state.pokerHand.phase === 'complete' ? 'winner' : 'center');
+        } else {
+          this.tableCamera.setMood('none');
+        }
       }
       if (state.crapsRollToken !== prev.crapsRollToken) {
         this.beginCrapsRoll();
@@ -638,10 +655,21 @@ export class Game {
       this.activeTableId = tableId;
       if (def) {
         const camKind = tableCameraKindFor(def.kind);
+        if (this.activeTableRoom && this.activeTableRoom !== def.room) this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
+        this.activeTableRoom = def.room;
+        this.hall.setRoomNpcsHidden(def.room, true);
         if (camKind) this.tableCamera.focus({ kind: camKind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
         this.hall.tableGames.enter(tableId, kind, def.position[0], def.position[1], def.rotationY);
       }
       const ts = useTableStore.getState();
+      // Phase 36 : plan de caméra initial propre à chaque table.
+      if (kind === 'roulette') this.tableCamera.setMood('wheel');
+      else if (kind === 'craps') this.tableCamera.setMood('dice');
+      else if (kind === 'poker' && ts.pokerHand) this.tableCamera.setMood(ts.pokerHand.phase === 'complete' ? 'winner' : 'center');
+      else if (kind === 'blackjack' && ts.bjRound) this.tableCamera.setMood(ts.bjRound.phase === 'dealer' ? 'dealer' : 'center');
+      else if (kind === 'baccarat' && ts.baPhase === 'dealing') this.tableCamera.setMood('dealer');
+      else this.tableCamera.setMood('none');
+      if (kind === 'poker' && ts.pokerHand?.phase === 'betting') this.hall.tableGames.shuffle();
       if (kind === 'roulette') this.hall.tableGames.syncRouletteChips(ts.rouletteBets);
       if (kind === 'blackjack') this.hall.tableGames.syncBlackjack(ts.bjRound);
       if (kind === 'baccarat') this.hall.tableGames.syncBaccarat(ts.baRound);
@@ -649,6 +677,10 @@ export class Game {
       if (kind === 'roulette' && ts.roulettePhase === 'spinning' && ts.rouletteResult) this.beginRouletteSpin();
     } else {
       this.activeTableId = null;
+      if (this.activeTableRoom) {
+        this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
+        this.activeTableRoom = null;
+      }
       this.hall.tableGames.resetRouletteSpin();
       this.hall.tableGames.leave();
       this.syncFocusRelease();
@@ -665,17 +697,21 @@ export class Game {
   private beginRouletteSpin(): void {
     const ts = useTableStore.getState();
     if (ts.kind !== 'roulette' || !ts.rouletteResult) return;
+    this.tableCamera.setMood('wheel');
     this.hall.tableGames.spinRoulette(ts.rouletteResult.result, ROULETTE_SPIN_SECONDS, () => {
       useTableStore.getState().finishRoulette();
       this.hall.tableGames.clearRouletteChips();
+      this.tableCamera.setMood('none');
     });
   }
 
   private beginCrapsRoll(): void {
     const ts = useTableStore.getState();
     if (ts.kind !== 'craps' || ts.crapsPhase !== 'rolling' || !ts.crapsRoll) return;
+    this.tableCamera.setMood('dice');
     this.hall.tableGames.rollDice(ts.crapsRoll.dice[0], ts.crapsRoll.dice[1], 1.6, () => {
       useTableStore.getState().finishCrapsRoll();
+      this.tableCamera.setMood('none');
     });
   }
 
