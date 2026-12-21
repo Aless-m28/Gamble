@@ -44,8 +44,8 @@ function addNightWindow(kit: SceneKit, room: RoomDef): void {
   for (const my of [0.85, 3.25, 5.65]) kit.box(14.7, 0.12, 0.14, gold, cx, my, glassZ + 0.09, { cast: false });
   // Ville : immeubles sombres et fenêtres chaudes, juste derrière le verre.
   const dark = kit.track(new THREE.MeshStandardMaterial({ color: 0x050b18, roughness: 0.9 }));
-  const warm = kit.glow('#ffd98a', 1.5);
-  const cool = kit.glow('#7fb6ff', 1.2);
+  const warm = kit.mats.warmGlow;
+  const cool = kit.mats.coolGlow;
   const towers: Array<[number, number, number]> = [
     [-5.6, 2.2, 3.4], [-3.8, 1.5, 5.2], [-1.9, 2.6, 4.1], [0.2, 1.7, 6.1],
     [2.1, 2.4, 4.6], [4.0, 1.4, 5.4], [5.8, 2.0, 3.6],

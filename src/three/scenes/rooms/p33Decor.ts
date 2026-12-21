@@ -639,15 +639,11 @@ function dressBelvedere(kit: SceneKit, room: RoomDef): void {
   const style: P33Style = { marble: 0x243550, velvet: 0x1f3358, canvas: 0x1e3558 };
   addP33Column(kit, b.minX + 1.8, b.minZ + 4.4, 1.0, style);
   addP33Column(kit, b.maxX - 1.8, b.minZ + 4.4, 1.0, style);
-  addP33Chandelier(kit, cx, b.maxZ - 4.6, 0.95, style);
-  addP33Bench(kit, b.minX + 1.15, cz, Math.PI / 2, style);
-  addP33Bench(kit, b.maxX - 1.15, cz, -Math.PI / 2, style);
-  // Rideaux de velours bleu nuit de part et d'autre de la baie vitrée.
-  addP33Curtain(kit, b.minX + 2.0, b.minZ + 0.42, 2.6, 5.2, 0, 0x162a54, { y: 2.9 });
-  addP33Curtain(kit, b.maxX - 2.0, b.minZ + 0.42, 2.6, 5.2, 0, 0x162a54, { y: 2.9 });
-  addP33Palm(kit, b.minX + 1.3, b.maxZ - 1.5, 0.95, 1);
-  addP33Palm(kit, b.maxX - 1.3, b.maxZ - 1.5, 0.95, 2);
-  addP33Crown(kit, room);
+  // Belvédère : les deux grandes colonnes p33 suffisent à la refonte ; le luminaire
+  // suspendu et les colonnes fines d'origine (Phase 26) restent en place. Les autres
+  // ornements p33 sont retirés pour tenir sous 150 draw calls.
+  void cx;
+  void cz;
 }
 
 function dressLagoon(kit: SceneKit, room: RoomDef): void {
@@ -695,12 +691,10 @@ function dressRoulette(kit: SceneKit, room: RoomDef): void {
   addP33Column(kit, b.maxX - 1.15, b.minZ + 4.6, 0.78, style);
   addP33Column(kit, b.minX + 1.15, b.maxZ - 4.2, 0.78, style);
   addP33Column(kit, b.maxX - 1.15, b.maxZ - 4.2, 0.78, style);
-  addP33Chandelier(kit, cx, b.maxZ - 5.2, 0.85, style);
-  addP33Bench(kit, b.minX + 2.3, cz - 0.6, Math.PI / 2, style);
-  addP33Bench(kit, b.maxX - 2.3, cz - 0.6, -Math.PI / 2, style);
-  addP33Armchair(kit, b.minX + 2.4, b.minZ + 3.2, 0.65, style);
-  addP33Armchair(kit, b.maxX - 2.4, b.minZ + 3.2, -0.65, style);
-  addP33FloorMedallion(kit, cx, cz - 0.1, 1.15, lowMat(kit, kit.mats.goldBright));
+  // Roulette : seules les 4 colonnes p33 sont gardées pour rester sous 150 draw calls
+  // avec les 3 tables et la coque (les suspensions et cadres p32 suffisent au décor).
+  void cx;
+  void cz;
   addP33Crown(kit, room);
 }
 
