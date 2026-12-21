@@ -14,8 +14,8 @@ jobs:
           set -euo pipefail
           ok=0
           for i in 1 2 3 4 5; do
-            page=$(curl -sS -L "https://tmpfiles.org/w6ALhqRjVJAE/p35-patch4.tgz" || true)
-            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*p35-patch4.tgz' | head -1 || true)
+            page=$(curl -sS -L "https://tmpfiles.org/wtA8h0Iy0G8F/p35-patch5.tgz" || true)
+            url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*p35-patch5.tgz' | head -1 || true)
             echo "try $i url=$url"
             if [ -n "$url" ]; then
               curl -sS -L -o /tmp/p35.tgz "$url" || true
@@ -28,5 +28,5 @@ jobs:
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
           git add -A
-          git commit -m "test: carte des Enchères en colonne 10 (grille 11 × 3)"
+          git commit -m "perf: budget draw calls des Enchères (palette P35 fusionnée, PNJ sans ombre, 2 palettes)"
           git push origin main
