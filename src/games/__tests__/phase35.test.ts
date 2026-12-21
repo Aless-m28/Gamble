@@ -51,7 +51,7 @@ import {
 } from '../phase26/decorations';
 
 describe('Phase 35 — Les Enchères (18e salle)', () => {
-  it('expose la 18e salle avec porte nord, arrivée, brume et carte 10 × 3 complète', () => {
+  it('expose la 18e salle avec porte nord, arrivée, brume et carte 11 × 3 complète', () => {
     expect(ROOM_LIST).toHaveLength(18);
     const room = getRoom('encheres');
     expect(room.name).toBe('Les Enchères');
@@ -60,8 +60,8 @@ describe('Phase 35 — Les Enchères (18e salle)', () => {
     expect(room.spawn).toEqual({ x: 90, z: -5.5, yaw: 0 });
     expect(room.accent).toBe('#e0a13c');
     expect(room.fog?.color).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(room.map).toEqual({ col: 4, row: 1, span: 1 });
-    // La carte 10 × 3 reste sans collision.
+    expect(room.map).toEqual({ col: 10, row: 0, span: 1 });
+    // La carte 11 × 3 reste sans collision.
     const cells = new Set<string>();
     for (const r of ROOM_LIST) {
       for (let c = r.map.col; c < r.map.col + r.map.span; c++) {
