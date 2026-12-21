@@ -242,12 +242,15 @@ interface TableSessionState {
   crapsHistory: CrapsRollRecord[];
 
   // --- Commun
+  /** Phase 37 — cadrage des tables 3D : vue de dessus par défaut, siège en option. */
+  cameraView: 'top' | 'seat';
   banner: TableResultBanner | null;
   roundToken: number;
 
   enterTable: (tableId: string) => boolean;
   leaveTable: () => boolean;
   setChip: (chip: number) => void;
+  toggleCameraView: () => void;
   clearNotice: () => void;
   openOverlay: (overlay: Exclude<TableOverlay, null>) => void;
   closeOverlay: () => void;
@@ -422,6 +425,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   crapsRollToken: 0,
   crapsHistory: [],
 
+  cameraView: 'top',
   banner: null,
   roundToken: 0,
 
@@ -485,6 +489,8 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     });
     return true;
   },
+
+  toggleCameraView: () => set((s) => ({ cameraView: s.cameraView === 'top' ? 'seat' : 'top' })),
 
   leaveTable: () => {
     const s = get();

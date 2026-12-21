@@ -15,6 +15,13 @@ export type TableCameraKind =
   | 'kiosk'
   | 'anchor';
 
+/**
+ * Phase 37 — deux cadrages pour les tables jouables : `top` (défaut, vue de
+ * dessus à la verticale du tapis) et `seat` (vue depuis le siège du joueur,
+ * Phase 36, conservée en option).
+ */
+export type TableCameraView = 'top' | 'seat';
+
 export interface TableCameraSpec {
   kind: TableCameraKind;
   /** Position au sol de la table (ou position monde de l'ancre pour `anchor`). */
@@ -24,11 +31,15 @@ export interface TableCameraSpec {
   rotationY?: number;
   /** Hauteur monde de l'ancre (uniquement pour `kind: 'anchor'`). */
   y?: number;
+  /** Cadrage demandé (défaut : `seat` ; les tables jouables passent `top` par défaut). */
+  view?: TableCameraView;
 }
 
 export interface TableCameraPose {
   eye: THREE.Vector3;
   look: THREE.Vector3;
+  /** Vecteur « haut » de la caméra (0,0,-1 local en vue de dessus : croupier en haut de l'écran). */
+  up: THREE.Vector3;
   fov: number;
 }
 
@@ -58,6 +69,28 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
   machine: { eyeY: 1.6, dist: 2.35, lookY: 1.3, fov: 60 },
   kiosk: { eyeY: 1.7, dist: 2.6, lookY: 1.05, fov: 58 },
 };
+
+/**
+ * Phase 37 — vue de dessus : caméra à la verticale du tapis (4,20 m, soit
+ * 3,27 m au-dessus du feutre), objectif 60° : le tapis occupe ~3,78 m de haut
+ * (tout le feutre, les sièges, les cartes et les jetons) et reste droit
+ * (croupier en haut, joueur en bas, aucun lacet).
+ */
+const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: number; lookY: number; fov: number }>> = {
+  blackjack: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  poker: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  baccarat: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  roulette: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  craps: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+};
+
+/** Tables jouables qui disposent de la vue de dessus. */
+export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = ['blackjack', 'poker', 'baccarat', 'roulette', 'craps'];
+
+/** Vrai si la table accepte la vue de dessus (poker, blackjack, baccara, roulette, craps). */
+export function isTopCameraKind(kind: TableCameraKind): boolean {
+  return (TOP_CAMERA_KINDS as ReadonlyArray<string>).includes(kind);
+}
 
 /** Types de tables jouées « assis » (vue siège avec croupier au fond). */
 export const SEAT_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = [
@@ -99,20 +132,33 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
     return {
       eye: new THREE.Vector3(spec.x, y + 0.8, spec.z + 2.0),
       look: new THREE.Vector3(spec.x, y - 0.3, spec.z - 0.25),
+      up: new THREE.Vector3(0, 1, 0),
       fov: 60,
     };
   }
-  const p = PROFILES[spec.kind];
   const ry = spec.rotationY ?? 0;
   const cos = Math.cos(ry);
   const sin = Math.sin(ry);
-  const lx = p.offsetX ?? 0;
-  const lz = p.lookZ ?? 0;
   const toWorld = (x: number, y: number, z: number) =>
     new THREE.Vector3(spec.x + x * cos + z * sin, y, spec.z - x * sin + z * cos);
+  // Phase 37 — vue de dessus : œil à la verticale du centre du tapis, regard
+  // vers le bas, « haut » de l'image aligné sur le côté croupier (-Z local).
+  const top = spec.view === 'top' ? TOP_PROFILES[spec.kind] : undefined;
+  if (top) {
+    return {
+      eye: toWorld(0, top.eyeY, 0),
+      look: toWorld(0, top.lookY, 0),
+      up: new THREE.Vector3(-sin, 0, -cos),
+      fov: top.fov,
+    };
+  }
+  const p = PROFILES[spec.kind];
+  const lx = p.offsetX ?? 0;
+  const lz = p.lookZ ?? 0;
   return {
     eye: toWorld(lx, p.eyeY, p.dist),
     look: toWorld(lx, p.lookY, lz),
+    up: new THREE.Vector3(0, 1, 0),
     fov: p.fov,
   };
 }
@@ -143,6 +189,8 @@ export const TABLE_MOOD_BLEND = 1.1;
 
 /** Amplitude du léger travelling latéral (m) et vitesse (rad/s). */
 const SWAY_AMPLITUDE = 0.07;
+/** Vue de dessus : travelling réduit pour garder les cartes et zones stables. */
+const SWAY_AMPLITUDE_TOP = 0.02;
 const SWAY_SPEED = 0.32;
 
 /**
@@ -180,7 +228,7 @@ export class TableCameraDirector {
     const ry = this.spec?.rotationY ?? 0;
     const cos = Math.cos(ry);
     const sin = Math.sin(ry);
-    const sway = Math.sin(this.clock * SWAY_SPEED) * SWAY_AMPLITUDE;
+    const sway = Math.sin(this.clock * SWAY_SPEED) * (this.spec?.view === 'top' ? SWAY_AMPLITUDE_TOP : SWAY_AMPLITUDE);
     const lx = this.accent.lookX + sway;
     const lz = this.accent.lookZ;
     const dx = lx * cos + lz * sin;
@@ -188,24 +236,30 @@ export class TableCameraDirector {
     const look = base.look.clone().add(new THREE.Vector3(dx, 0, dz));
     // Zoom autour du nouveau regard : l'œil se rapproche sans traverser la table.
     const eye = look.clone().add(base.eye.clone().sub(base.look).multiplyScalar(this.accent.zoom));
-    return { eye, look, fov: base.fov };
+    return { eye, look, up: base.up.clone(), fov: base.fov };
   }
 }
 
-/** Point de l'écran (fractions 0..1, origine en haut à gauche) d'un point 3D local de la table. */
+/**
+ * Point de l'écran (fractions 0..1, origine en haut à gauche) d'un point 3D
+ * local de la table, pour le cadrage `view` (défaut : siège) et l'humeur `mood`.
+ * Projection déterministe (sans le travelling) : les zones restent calées sur
+ * le tapis, y compris en vue de dessus.
+ */
 export function tableScreenPoint(
   kind: TableCameraKind,
   local: { x: number; y?: number; z: number },
   aspect = 16 / 9,
   mood: TableCameraMood = 'none',
+  view: TableCameraView = 'seat',
 ): { x: number; y: number } {
-  const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0 };
+  const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0, view };
   const base = computeTablePose(spec);
-  const pose = kind === 'anchor' ? base : new TableCameraDirector().update(1, base);
   const acc = MOOD_ACCENTS[mood];
-  const look = pose.look.clone().add(new THREE.Vector3(acc.lookX, 0, acc.lookZ));
-  const eye = look.clone().add(pose.eye.clone().sub(pose.look).multiplyScalar(acc.zoom));
-  const cam = new THREE.PerspectiveCamera(pose.fov, Math.max(0.4, aspect), 0.1, 60);
+  const look = base.look.clone().add(new THREE.Vector3(acc.lookX, 0, acc.lookZ));
+  const eye = look.clone().add(base.eye.clone().sub(base.look).multiplyScalar(acc.zoom));
+  const cam = new THREE.PerspectiveCamera(base.fov, Math.max(0.4, aspect), 0.1, 60);
+  cam.up.copy(base.up);
   cam.position.copy(eye);
   cam.lookAt(look);
   cam.updateMatrixWorld(true);
@@ -222,6 +276,7 @@ export function tableScreenPoint(
  * Logique pure : aucune dépendance au joueur ni au renderer.
  */
 export class TableCameraRig {
+  private spec: TableCameraSpec | null = null;
   private pose: TableCameraPose | null = null;
   /** Avancement brut 0..1 vers la pose de table (mis à l'échelle par l'easing). */
   private progress = 0;
@@ -235,9 +290,24 @@ export class TableCameraRig {
 
   /** Active la vue de table (ou change de cible sans repartir de zéro). */
   focus(spec: TableCameraSpec): void {
-    this.pose = computeTablePose(spec);
+    const withView: TableCameraSpec = { ...spec, view: spec.view ?? 'seat' };
+    this.spec = withView;
+    this.pose = computeTablePose(withView);
     this.hasTarget = true;
-    this.director.setSpec(spec);
+    this.director.setSpec(withView);
+  }
+
+  /** Change le cadrage (vue de dessus / vue au siège) sans quitter la table. */
+  setView(view: TableCameraView): void {
+    if (!this.spec || this.spec.view === view) return;
+    this.spec = { ...this.spec, view };
+    this.pose = computeTablePose(this.spec);
+    this.director.setSpec(this.spec);
+  }
+
+  /** Cadrage courant (`seat` par défaut tant qu'aucune table n'est visée). */
+  get view(): TableCameraView {
+    return this.spec?.view ?? 'seat';
   }
 
   /** Demande un plan doux (croupier, cartes, roue, dés, pot) sans quitter la table. */
@@ -260,6 +330,7 @@ export class TableCameraRig {
     this.hasTarget = false;
     this.progress = 0;
     this.pose = null;
+    this.spec = null;
     this.director.setMood('none');
   }
 

@@ -84,6 +84,7 @@ const TableHeader = memo(function TableHeader({ kind, roomName, tableName, table
   const lang = usePolish((s) => s.lang);
   const balance = useBankBalance();
   const muted = useWallet((s) => s.muted);
+  const cameraView = useTableStore((s) => s.cameraView);
   const toggleMute = () => {
     audio.unlock();
     useWallet.getState().setMuted(!muted);
@@ -118,6 +119,24 @@ const TableHeader = memo(function TableHeader({ kind, roomName, tableName, table
         >
           {view === '3d' ? L(lang, 'Vue 2D', '2D view') : L(lang, 'Vue 3D', '3D view')}
         </button>
+        {view === '3d' && (
+          <button
+            type="button"
+            className="slot-icon-btn table__cam-btn"
+            onClick={() => {
+              audio.unlock();
+              audio.click();
+              useTableStore.getState().toggleCameraView();
+            }}
+            title={L(
+              lang,
+              'Basculer entre la vue de dessus et la vue au siège (touche V)',
+              'Switch between top-down view and seat view (V key)',
+            )}
+          >
+            {cameraView === 'top' ? L(lang, 'Vue au siège', 'Seat view') : L(lang, 'Vue de dessus', 'Top view')}
+          </button>
+        )}
         <HelpButton id={tableHelpId(kind)} />
         <button
           type="button"

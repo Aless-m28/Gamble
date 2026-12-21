@@ -14,7 +14,7 @@ import { MaterialLibrary } from '../three/materials/MaterialLibrary';
 import type { SlotMachine } from '../three/models/SlotMachine';
 import { createHallAssembler, type BuildTimings, type HallBuild, type Interactable } from '../three/scenes/HallScene';
 import { roomFog } from '../three/scenes/rooms/artDirection';
-import { TableCameraRig, tableCameraKindFor } from './camera/tableCamera';
+import { TableCameraRig, isTopCameraKind, tableCameraKindFor } from './camera/tableCamera';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
 import { OnlineAvatars } from '../net/OnlineAvatars';
@@ -118,7 +118,6 @@ const nextFrame = (): Promise<void> =>
   });
 
 const tempMatrix = new THREE.Matrix4();
-const tempUp = new THREE.Vector3(0, 1, 0);
 const tempFocus = new THREE.Vector3();
 
 /**
@@ -223,6 +222,9 @@ export class Game {
         return;
       }
       if (!this.activeTableId) return;
+      if (state.cameraView !== prev.cameraView) {
+        this.tableCamera.setView(state.cameraView);
+      }
       if (state.rouletteBets !== prev.rouletteBets && state.kind === 'roulette') {
         this.hall.tableGames.syncRouletteChips(state.rouletteBets);
       }
@@ -603,7 +605,14 @@ export class Game {
     if (def) {
       const kind = tableCameraKindFor(def.kind === 'paigow' ? 'poker' : def.kind === 'cheminfer' ? 'baccarat' : def.kind);
       if (kind) {
-        this.tableCamera.focus({ kind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
+        // Phase 37 : vue de dessus par défaut sur les tables jouables (siège en option).
+        this.tableCamera.focus({
+          kind,
+          x: def.position[0],
+          z: def.position[1],
+          rotationY: def.rotationY,
+          view: isTopCameraKind(kind) ? useTableStore.getState().cameraView : 'seat',
+        });
         return;
       }
     }
@@ -693,7 +702,15 @@ export class Game {
         if (this.activeTableRoom && this.activeTableRoom !== def.room) this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
         this.activeTableRoom = def.room;
         this.hall.setRoomNpcsHidden(def.room, true);
-        if (camKind) this.tableCamera.focus({ kind: camKind, x: def.position[0], z: def.position[1], rotationY: def.rotationY });
+        if (camKind) {
+          this.tableCamera.focus({
+            kind: camKind,
+            x: def.position[0],
+            z: def.position[1],
+            rotationY: def.rotationY,
+            view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
+          });
+        }
         this.hall.tableGames.enter(tableId, kind, def.position[0], def.position[1], def.rotationY);
       }
       const ts = useTableStore.getState();
@@ -773,7 +790,7 @@ export class Game {
       THREE.MathUtils.lerp(this.hallPos.y, pose.eye.y + swayY, s),
       THREE.MathUtils.lerp(this.hallPos.z, pose.eye.z, s),
     );
-    tempMatrix.lookAt(pose.eye, pose.look, tempUp);
+    tempMatrix.lookAt(pose.eye, pose.look, pose.up);
     this.machineQuat.setFromRotationMatrix(tempMatrix);
     this.camera.quaternion.slerpQuaternions(this.hallQuat, this.machineQuat, s);
     const fov = HALL_FOV + (pose.fov - HALL_FOV) * s;

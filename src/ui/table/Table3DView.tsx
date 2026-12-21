@@ -162,6 +162,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   // --- État commun ---
   const notice = useTableStore((s) => s.notice);
   const chip = useTableStore((s) => s.chip);
+  const cameraView = useTableStore((s) => s.cameraView);
   const balance = useBankBalance();
 
   // --- Roulette ---
@@ -232,7 +233,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                 ? 'winner'
                 : 'center'
               : 'none';
-  const pt = (x: number, z: number, y = 0.93): ScreenPoint => tableScreenPoint(cam, { x, y, z }, aspect, mood);
+  const pt = (x: number, z: number, y = 0.93): ScreenPoint => tableScreenPoint(cam, { x, y, z }, aspect, mood, cameraView);
 
   // --- Poker : actions légales ---
   const pkLegal =
@@ -305,6 +306,11 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
       audio.unlock();
       fn();
     };
+    // Phase 37 : bascule vue de dessus / vue au siège.
+    if (key === 'v') {
+      primary(() => store.toggleCameraView());
+      return;
+    }
     if (kind === 'blackjack') {
       if (key === 'h' && bjRound && bjPhase === 'player' && bjGateOpen) primary(() => store.bjHit());
       else if (key === 's' && bjRound && bjPhase === 'player' && bjGateOpen) primary(() => store.bjStand());
