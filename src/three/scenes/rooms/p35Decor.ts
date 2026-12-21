@@ -17,7 +17,7 @@ const H = 6.5;
 type P35Model = 'p35_estrade' | 'p35_marteau' | 'p35_ecran' | 'p35_pupitre' | 'p35_vitrine';
 
 function glb(kit: SceneKit, name: P35Model, x: number, y: number, z: number, rotY = 0, scale = 1): THREE.Group | null {
-  const model = instantiateModel(name);
+  const model = instantiateModel(name, false);
   if (!model) return null;
   model.position.set(x, y, z);
   model.rotation.y = rotY;
@@ -31,12 +31,14 @@ export function buildEncheresDecor(kit: SceneKit, room: RoomDef): void {
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2; // 90
   const mats = kit.mats;
-  const velvet = kit.mat({ color: 0x8e1424, roughness: 0.92 });
+  // Phase 35 — réutilise la palette partagée (velours, bois, or, marbre) pour
+  // limiter le nombre de matériaux uniques, donc de draw calls après fusion.
+  const velvet = mats.velvet;
   const velvetDark = kit.mat({ color: 0x4a0d18, roughness: 0.94 });
-  const wood = kit.mat({ color: 0x4b2a16, roughness: 0.6 });
-  const woodDark = kit.mat({ color: 0x2e180d, roughness: 0.68 });
-  const goldSoft = kit.mat({ color: 0xe8c35e, metalness: 0.9, roughness: 0.26 });
-  const cream = kit.mat({ color: 0xe9e1d2, roughness: 0.55 });
+  const wood = mats.wood;
+  const woodDark = mats.darkMetal;
+  const goldSoft = mats.goldBright;
+  const cream = mats.whiteMarble;
   const neon = kit.glow('#ffb347', 1.9);
 
   // ------------------------------------------------------------ Estrade du commissaire-priseur

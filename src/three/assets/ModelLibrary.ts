@@ -158,6 +158,22 @@ export type ModelName = (typeof MODEL_NAMES)[number];
 const templates = new Map<string, THREE.Group>();
 /** Matériaux partagés par nom entre tous les modèles (or, marbre, bois…). */
 const sharedMaterials = new Map<string, THREE.Material>();
+/**
+ * Phase 35 — palette resserrée des modèles `p35_*` : 15 matériaux Blender
+ * ramenés à 6 matériaux canoniques pour tenir le budget de draw calls de la
+ * salle des Enchères (fusion par matériau dans `mergeStaticMeshes`).
+ */
+const P35_PALETTE: Record<string, string> = {
+  P35GoldBright: 'P35Gold',
+  P35Brass: 'P35Gold',
+  P35Black: 'P35Dark',
+  P35Marble: 'P35Dark',
+  P35WoodDark: 'P35Dark',
+  P35VelvetDark: 'P35Velvet',
+  P35Cream: 'P35Screen',
+  P35Lens: 'P35Neon',
+  P35Red: 'P35Neon',
+};
 let loadPromise: Promise<void> | null = null;
 
 function assetUrl(path: string): string {
@@ -181,12 +197,23 @@ export function preloadModels(onProgress?: (loaded: number, total: number) => vo
           const gltf = await loader.loadAsync(assetUrl(`models/${name}.glb`));
           const root = gltf.scene;
           root.name = name;
+          const isP35 = name.startsWith('p35_');
           root.traverse((obj) => {
             const mesh = obj as THREE.Mesh;
             if (!mesh.isMesh) return;
             mesh.castShadow = true;
             mesh.receiveShadow = true;
-            const mat = mesh.material as THREE.Material;
+            let mat = mesh.material as THREE.Material;
+            if (isP35 && mat && mat.name && P35_PALETTE[mat.name]) {
+              const alias = P35_PALETTE[mat.name]!;
+              const existingAlias = sharedMaterials.get(alias);
+              if (existingAlias) mat = existingAlias;
+              else {
+                mat.name = alias;
+                sharedMaterials.set(alias, mat);
+              }
+              mesh.material = mat;
+            }
             if (mat && mat.name && !mat.userData?.noDedupe) {
               const key = mat.name;
               const existing = sharedMaterials.get(key);

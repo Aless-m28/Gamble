@@ -161,7 +161,17 @@ class HallAssemblerImpl implements HallAssembler {
     // Les PNJ fixes de chaque salle sont dans un conteneur NpcStatic_<salle> :
     // une seule fusion par matériau pour toute la salle (budget de draw calls).
     const npcStaticGroups = this.root.children.filter((child) => child.name.startsWith('NpcStatic_'));
-    for (const npcGroup of npcStaticGroups) mergeStaticMeshes(npcGroup, this.geos);
+    for (const npcGroup of npcStaticGroups) {
+      mergeStaticMeshes(npcGroup, this.geos);
+      // Phase 35 — les PNJ des Enchères (8 personnages) ne projettent pas
+      // d'ombre : le budget de triangles de la salle reste sous 150 000.
+      if (npcGroup.name === 'NpcStatic_encheres') {
+        npcGroup.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) m.castShadow = false;
+        });
+      }
+    }
 
     // ---------------------------------------------------------------- DIAGNOSTIC (maillages par zone)
     const countMeshes = (obj: THREE.Object3D): number => {
