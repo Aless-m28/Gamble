@@ -8,9 +8,9 @@ import type { SceneKit } from './kit';
  * Phase 35 — Les Enchères (18e salle) et la machine à sous « Cascades ».
  * Estrade, marteau, grand écran des lots, pupitres d'enchérisseurs et vitrines
  * viennent des GLB Blender `p35_*` (tools/blender/p35.py), avec un repli
- * procédural sinon. Les pupitres, vitrines et cordons portent `p32LowHide`
- * pour rester sous 60 draw calls en qualité faible : l'estrade, le marteau et
- * l'écran des lots restent visibles dans les deux qualités.
+ * procédural sinon. Les cinq modèles Blender (estrade, marteau, écran,
+ * pupitres, vitrines) restent visibles en qualité faible : seuls les cordons
+ * et petites lampes portent `p32LowHide`, la salle restant sous 60 draw calls.
  */
 const H = 6.5;
 
@@ -108,9 +108,7 @@ export function buildEncheresDecor(kit: SceneKit, room: RoomDef): void {
   for (let i = 0; i < 3; i++) {
     const px = cx + (i - 1) * 3.3; // 86.7, 90, 93.3
     const pupitre = glb(kit, 'p35_pupitre', px, 0, bidderZ, Math.PI, 0.95);
-    if (pupitre) {
-      tagLowDetail(kit, pupitre);
-    } else {
+    if (!pupitre) {
       kit.box(0.9, 0.14, 0.8, velvet, px, 0.66, bidderZ + 0.1);
       kit.box(0.92, 0.86, 0.16, velvetDark, px, 1.08, bidderZ + 0.46);
       kit.box(0.95, 0.07, 0.6, wood, px, 0.98, bidderZ - 0.36);
@@ -128,9 +126,7 @@ export function buildEncheresDecor(kit: SceneKit, room: RoomDef): void {
   ];
   for (const [vx, vz, ry] of vitrines) {
     const v = glb(kit, 'p35_vitrine', vx, 0, vz, ry, 0.82);
-    if (v) {
-      tagLowDetail(kit, v);
-    } else {
+    if (!v) {
       kit.box(1.0, 0.95, 1.0, mats.blackMarble, vx, 0.475, vz);
       kit.box(1.06, 0.06, 1.06, mats.gold, vx, 0.98, vz, { cast: false });
       kit.box(0.9, 0.1, 0.9, velvet, vx, 1.06, vz, { cast: false });
