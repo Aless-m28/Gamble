@@ -382,10 +382,14 @@ export class TableGames3D {
     this.setupPokerBots(low);
   }
 
-  /** Phase 37 : quatre bots assis autour du tapis de poker, bustes et bras articulés. */
+  /**
+   * Phase 37 : quatre bots assis autour du tapis de poker, bustes et bras articulés.
+   * En qualité faible ils sont masqués (comme les PNJ statiques des salles) pour que
+   * la table de poker reste sous 60 draw calls (croupier simplifié à 6 segments seul).
+   */
   private setupPokerBots(low: boolean): void {
     this.pokerBots = [];
-    if (!this.activeGroup || this.activeKind !== 'poker') return;
+    if (!this.activeGroup || this.activeKind !== 'poker' || low) return;
     for (let seat = 1; seat <= 4; seat++) {
       const p = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
       const len = Math.hypot(p.x, p.z) || 1;
