@@ -250,7 +250,7 @@ export function createNpcDefs(): NpcDef[] {
     add({ id: 'lagoon-paigow-dealer', room: 'lagoon', pose: 'stand', role: 'dealer', palette: 0, position: [72, 16.95], yaw: FACE_SOUTH, phase: 0.9 });
     add({ id: 'lagoon-guest-1', room: 'lagoon', pose: 'drink', palette: 1, variant: 3, position: [78.2, 10.2], yaw: (-Math.PI / 2), phase: 0.9 });
     add({ id: 'lagoon-guest-2', room: 'lagoon', pose: 'stand', palette: 4, variant: 5, position: [71.4, 9.0], yaw: (Math.PI / 2), phase: 1.5 });
-    add({ id: 'lagoon-guest-3', room: 'lagoon', pose: 'sit', palette: 5, variant: 2, position: [74.2, 8.0], yaw: FACE_NORTH, phase: 2.1 });
+    add({ id: 'lagoon-guest-3', room: 'lagoon', pose: 'sit', palette: 5, variant: 2, position: [71.0, 8.3], yaw: (Math.PI / 2), phase: 2.1 });
     add({ id: 'lagoon-guest-4', room: 'lagoon', pose: 'drink', palette: 0, variant: 6, position: [71.2, 15.4], yaw: (Math.PI / 2), phase: 2.8 });
   }
 

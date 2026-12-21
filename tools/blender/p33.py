@@ -75,11 +75,11 @@ def build_lustre() -> None:
     c.lathe("chaine", [(0.0, 2.62), (0.16, 2.58), (0.12, 2.46), (0.07, 2.36), (0.07, 2.2), (0.16, 2.12), (0.16, 2.06), (0.06, 1.98), (0.0, 1.96)], "P33Gold", parent=root, segments=16)
     c.lathe("fleur", [(0.0, -0.08), (0.12, -0.06), (0.2, 0.0), (0.14, 0.08), (0.3, 0.14), (0.2, 0.2), (0.0, 0.2)], "P33GoldBright", parent=root, segments=20)
     # Étage 1 (haut) : petite couronne.
-    for idx, (rad, zc, n, arms) in enumerate(((0.42, 1.86, 6, 0.3), (0.78, 1.5, 6, 0.34), (1.08, 1.1, 10, 0.38))):
+    for idx, (rad, zc, n, arm_count, arm_rise) in enumerate(((0.42, 1.86, 6, 6, 0.24), (0.78, 1.5, 6, 6, 0.3), (1.08, 1.1, 10, 10, 0.34))):
         c.torus(f"couronne_{idx}", rad, 0.045, "P33Gold", loc=(0, 0, zc), parent=root, major_segments=40, minor_segments=8)
         c.torus(f"couronne_bas_{idx}", rad * 0.94, 0.028, "P33GoldBright", loc=(0, 0, zc - 0.14), parent=root, major_segments=36, minor_segments=6)
-        _scallop_arms(f"etage_{idx}", arms, rad * 0.2, rad, zc - 0.05, "P33Gold", rise=0.26)
-        _ring(f"couronne_{idx}", arms * 2, rad * 0.97, zc - 0.22, "P33Crystal", r=0.045, phase=0.2)
+        _scallop_arms(f"etage_{idx}", arm_count, rad * 0.2, rad, zc - 0.05, "P33Gold", rise=arm_rise)
+        _ring(f"couronne_{idx}", arm_count * 2, rad * 0.97, zc - 0.22, "P33Crystal", r=0.045, phase=0.2)
         for i in range(n):
             a = (i / n) * math.tau + idx * 0.3
             x, y = math.cos(a) * rad, math.sin(a) * rad

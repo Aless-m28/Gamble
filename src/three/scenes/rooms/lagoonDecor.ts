@@ -12,9 +12,46 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
   const cz = (b.minZ + b.maxZ) / 2; // 12.5
   const mats = kit.mats;
 
-  // Bassin central : eau émissive bleu-vert animée (vaguelette douce).
-  const waterMat = kit.track(new THREE.MeshStandardMaterial({
-    color: 0x0e6b78, emissive: 0x19c7c0, emissiveIntensity: 0.65, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.9,
+  // Bassin central : eau bleu-vert peinte (texture de caustiques non éclairée pour
+  // garder la teinte froide sous les lumières chaudes de la salle), animée doucement.
+  let waterTex: THREE.CanvasTexture | null = null;
+  if (typeof document !== 'undefined') {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 256;
+    const ctx = cv.getContext('2d');
+    if (ctx) {
+      const g = ctx.createLinearGradient(0, 0, 256, 256);
+      g.addColorStop(0, '#0c6576');
+      g.addColorStop(0.5, '#0e7f8e');
+      g.addColorStop(1, '#0a5868');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 26; i++) {
+        const y = (i * 37) % 256;
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(160,240,235,0.38)' : 'rgba(60,190,195,0.24)';
+        ctx.lineWidth = 1.4 + (i % 3) * 0.8;
+        ctx.beginPath();
+        for (let x = -8; x <= 264; x += 8) {
+          const yy = y + Math.sin((x + i * 23) * 0.055) * 5 + Math.sin(x * 0.11 + i) * 2;
+          if (x === -8) ctx.moveTo(x, yy);
+          else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(210,255,250,0.35)';
+      for (let i = 0; i < 18; i++) ctx.fillRect((i * 53) % 248, (i * 97) % 248, 7, 1.4);
+      waterTex = new THREE.CanvasTexture(cv);
+      waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping;
+      waterTex.colorSpace = THREE.SRGBColorSpace;
+      kit.track(waterTex);
+    }
+  }
+  const waterMat = kit.track(new THREE.MeshBasicMaterial({
+    map: waterTex,
+    color: waterTex ? 0xffffff : 0x0e7f8e,
+    transparent: true,
+    opacity: 0.95,
   }));
   const water = kit.box(8.6, 0.08, 6.2, waterMat, cx, 0.16, cz, { cast: false });
   water.name = 'lagoon-water';
@@ -25,14 +62,19 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
   // Lumière douce du bassin (maillage émissif, pas de lumière).
   for (let i = 0; i < 5; i++) kit.sphere(0.09, kit.glow('#8ff7ef', 1.3), cx - 3 + i * 1.5, 0.24, cz + Math.sin(i * 1.7) * 1.6, { seg: 8, cast: false });
   kit.animations.push((_dt, t) => {
-    waterMat.emissiveIntensity = 0.55 + Math.sin(t * 1.4) * 0.18;
-    water.position.y = 0.16 + Math.sin(t * 1.1) * 0.025;
+    if (waterTex) {
+      waterTex.offset.y = (t * 0.025) % 1;
+      waterTex.offset.x = Math.sin(t * 0.12) * 0.03;
+    }
+    water.position.y = 0.16 + Math.sin(t * 1.1) * 0.02;
   });
 
-  // Quatre transats autour du bassin (bois clair + coussin turquoise).
+  // Quatre transats autour du bassin (bois clair + coussin turquoise), sur les côtés
+  // pour laisser l'allée centrale et la vue sur le bassin dégagées depuis l'entrée.
   const wood = kit.mat({ color: 0x9a7a55, roughness: 0.8 });
   const cushion = kit.mat({ color: 0x1f8f8a, roughness: 0.9 });
-  for (const [dx, dz, rot] of [[-3.2, -4.6, 0], [-1.0, -4.6, 0], [1.0, -4.6, 0], [3.2, -4.6, 0]] as Array<[number, number, number]>) {
+  const half = Math.PI / 2;
+  for (const [dx, dz, rot] of [[-5.0, -4.3, half], [-3.0, -4.3, half], [3.0, -4.3, -half], [5.0, -4.3, -half]] as Array<[number, number, number]>) {
     const g = new THREE.Group();
     g.position.set(cx + dx, 0, cz + dz);
     g.rotation.y = rot;

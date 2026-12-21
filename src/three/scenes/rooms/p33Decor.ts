@@ -666,7 +666,7 @@ function dressLagoon(kit: SceneKit, room: RoomDef): void {
   // Comptoir du bar : étagères, miroirs et bouteilles sur le mur est.
   const wood = lowMat(kit, kit.mats.wood);
   const gold = lowMat(kit, kit.mats.gold);
-  const mirror = lowMat(kit, kit.mats.glass);
+  const mirror = lowMat(kit, kit.mat({ color: 0x9fd7dd, metalness: 0.9, roughness: 0.08, envMapIntensity: 1.2 }));
   const shelfX = b.maxX - 0.72;
   for (const y of [1.75, 2.42, 3.08]) {
     kit.box(0.42, 0.065, 6.6, wood, shelfX, y, cz, { cast: false });
@@ -700,8 +700,6 @@ function dressRoulette(kit: SceneKit, room: RoomDef): void {
   addP33Bench(kit, b.maxX - 2.3, cz - 0.6, -Math.PI / 2, style);
   addP33Armchair(kit, b.minX + 2.4, b.minZ + 3.2, 0.65, style);
   addP33Armchair(kit, b.maxX - 2.4, b.minZ + 3.2, -0.65, style);
-  addP33Palm(kit, b.minX + 0.85, b.minZ + 1.2, 0.82, 1);
-  addP33Palm(kit, b.maxX - 0.85, b.minZ + 1.2, 0.82, 2);
   addP33FloorMedallion(kit, cx, cz - 0.1, 1.15, lowMat(kit, kit.mats.goldBright));
   addP33Crown(kit, room);
 }
