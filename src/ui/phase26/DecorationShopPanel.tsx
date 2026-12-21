@@ -52,7 +52,10 @@ export default function DecorationShopPanel({ onClose }: { onClose: () => void }
   const appliedHere = applied[roomId] ?? null;
   const isOwned = owned.includes(selected.id);
   const isPreviewing = preview?.roomId === roomId && preview?.itemId === selected.id;
-  const rows = useMemo(() => DECOR_ITEMS.filter((i) => category === 'all' || i.category === category), [category]);
+  const rows = useMemo(
+    () => DECOR_ITEMS.filter((i) => (category === 'all' || i.category === category) && (!i.auctionOnly || owned.includes(i.id))),
+    [category, owned],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -184,7 +187,8 @@ export default function DecorationShopPanel({ onClose }: { onClose: () => void }
             <p className="p19-text">{L(lang, selected.descFr, selected.descEn)}</p>
             <p className="p26-price">
               {L(lang, 'Prix', 'Price')} : <strong>{decorPriceLabel(selected, lang)}</strong>
-              {!isOwned && selected.currency === 'rc' && balance < selected.price ? ` · ${L(lang, 'solde insuffisant', 'not enough RC')}` : ''}
+              {!isOwned && selected.auctionOnly ? ` · ${L(lang, 'à gagner aux Enchères uniquement', 'auction-only prize')}` : ''}
+              {!isOwned && !selected.auctionOnly && selected.currency === 'rc' && balance < selected.price ? ` · ${L(lang, 'solde insuffisant', 'not enough RC')}` : ''}
               {!isOwned && selected.currency === 'keys' && keys < selected.price ? ` · ${L(lang, 'clés insuffisantes', 'not enough keys')}` : ''}
             </p>
             <div className="p26-preview-actions">
@@ -199,7 +203,7 @@ export default function DecorationShopPanel({ onClose }: { onClose: () => void }
                   className="btn btn--gold"
                   data-testid="decor-buy"
                   onClick={buy}
-                  disabled={selected.currency === 'rc' ? balance < selected.price : keys < selected.price}
+                  disabled={!!selected.auctionOnly || (selected.currency === 'rc' ? balance < selected.price : keys < selected.price)}
                 >
                   {L(lang, `Acheter — ${decorPriceLabel(selected, lang)}`, `Buy — ${decorPriceLabel(selected, lang)}`)}
                 </button>

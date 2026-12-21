@@ -301,6 +301,19 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     switchHandsWon: getCareerSnapshot().switchHandsWon,
     personalJackpotWins: getCareerSnapshot().personalJackpotWins,
     personalJackpotWon: getCareerSnapshot().personalJackpotWon,
+    auctionVisits: getCareerSnapshot().auctionVisits,
+    auctionPlays: getCareerSnapshot().auctionPlays,
+    auctionBids: getCareerSnapshot().auctionBids,
+    auctionLotsWon: getCareerSnapshot().auctionLotsWon,
+    auctionExclusiveWon: getCareerSnapshot().auctionExclusiveWon,
+    auctionSpent: getCareerSnapshot().auctionSpent,
+    royalPlays: getCareerSnapshot().royalPlays,
+    royalWins: getCareerSnapshot().royalWins,
+    royalPairWins: getCareerSnapshot().royalPairWins,
+    cascadeSpins: getCareerSnapshot().cascadeSpins,
+    cascadeWins: getCareerSnapshot().cascadeWins,
+    cascadeFreeSpins: getCareerSnapshot().cascadeFreeSpins,
+    cascadeBonusTriggers: getCareerSnapshot().cascadeBonusTriggers,
   };
 }
 

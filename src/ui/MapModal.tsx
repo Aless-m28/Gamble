@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CORRIDOR, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
-import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
+import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { BELVEDERE_RANK_REQUIRED, isBelvedereUnlocked } from '../games/phase26/rank';
 import { useRankStore } from '../games/phase26/rankStore';
@@ -25,6 +25,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
   const rank = useRankStore((s) => s.rank);
   const belvedereUnlocked = isBelvedereUnlocked(rank);
   const studioUnlocked = isStudioUnlocked(completedCount);
+  const encheresUnlocked = isEncheresUnlocked(completedCount);
   const [lockedNotice, setLockedNotice] = useState('');
   const pick = (roomId: RoomId) => {
     if (roomId === 'prestige' && !prestigeUnlocked) {
@@ -48,6 +49,14 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
         L(lang,
           `Studio verrouillé : terminez les ${STUDIO_CHAPTERS_REQUIRED} chapitres des saisons 1 à 4 pour ouvrir la saison 5 (${completedCount}/${STUDIO_CHAPTERS_REQUIRED}).`,
           `Studio locked: finish the ${STUDIO_CHAPTERS_REQUIRED} chapters from seasons 1 to 4 to open season 5 (${completedCount}/${STUDIO_CHAPTERS_REQUIRED}).`),
+      );
+      return;
+    }
+    if (roomId === 'encheres' && !encheresUnlocked) {
+      setLockedNotice(
+        L(lang,
+          `Les Enchères verrouillées : terminez les ${ENCHERES_CHAPTERS_REQUIRED} chapitres des saisons 1 à 5 pour ouvrir la saison 6 (${completedCount}/${ENCHERES_CHAPTERS_REQUIRED}).`,
+          `Les Enchères locked: finish the ${ENCHERES_CHAPTERS_REQUIRED} chapters from seasons 1 to 5 to open season 6 (${completedCount}/${ENCHERES_CHAPTERS_REQUIRED}).`),
       );
       return;
     }
@@ -80,7 +89,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                 ROOM_LIST.filter((room) => room.map.row === row)
                   .sort((a, b) => a.map.col - b.map.col)
                   .map((room) => {
-                    const locked = (room.id === 'prestige' && !prestigeUnlocked) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked);
+                    const locked = (room.id === 'prestige' && !prestigeUnlocked) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked) || (room.id === 'encheres' && !encheresUnlocked);
                     return (
                       <button
                         key={room.id}
@@ -102,7 +111,9 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                               ? L(lang, `Rang ${BELVEDERE_RANK_REQUIRED} requis`, `Rank ${BELVEDERE_RANK_REQUIRED} required`)
                               : room.id === 'studio'
                                 ? L(lang, '60 chapitres terminés requis', '60 completed chapters required')
-                                : L(lang, 'Niveau 5 ou 2 chapitres de carrière', 'Level 5 or 2 career chapters')}
+                                : room.id === 'encheres'
+                                  ? L(lang, '70 chapitres terminés requis', '70 completed chapters required')
+                                  : L(lang, 'Niveau 5 ou 2 chapitres de carrière', 'Level 5 or 2 career chapters')}
                           </span>
                         )}
                         {currentRoom === room.id && <span className="casino-map__you">{L(lang, 'Vous êtes ici', 'You are here')}</span>}

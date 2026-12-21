@@ -25,7 +25,8 @@ export type RoomId =
   | 'cabaret'
   | 'belvedere'
   | 'lagoon'
-  | 'studio';
+  | 'studio'
+  | 'encheres';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -276,6 +277,19 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 90, z: 5.5, yaw: Math.PI },
     map: { col: 4, row: 2, span: 1 },
     fog: { color: '#0b0714', density: 0.014 },
+  },
+  // Phase 35 — 18e salle : la salle de vente aux enchères, au nord du Studio.
+  {
+    id: 'encheres',
+    name: 'Les Enchères',
+    shortName: 'Enchères',
+    tagline: 'Estrade, marteau, écrans de lots et trois enchérisseurs IA — la vente aux enchères du Royale.',
+    accent: '#e0a13c',
+    bounds: { minX: 84, maxX: 96, minZ: -27, maxZ: -3 },
+    door: { x: 90, width: 4, side: 'north' },
+    spawn: { x: 90, z: -5.5, yaw: 0 },
+    map: { col: 4, row: 1, span: 1 },
+    fog: { color: '#120b08', density: 0.013 },
   },
 ];
 

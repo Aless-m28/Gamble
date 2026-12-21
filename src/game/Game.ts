@@ -23,7 +23,7 @@ import { perf } from './perf/perfMonitor';
 import { autoQualityDecision, createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
 import { useGameStore, type InteractionPrompt } from './store';
 import { useCareerStore } from '../games/phase20/careerStore';
-import { PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
+import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
 import { L } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import { audio } from '../audio';
@@ -64,6 +64,21 @@ function prestigeUnlockedNow(): boolean {
 
 function studioUnlockedNow(): boolean {
   return isStudioUnlocked(useCareerStore.getState().completed.length);
+}
+
+function encheresUnlockedNow(): boolean {
+  return isEncheresUnlocked(useCareerStore.getState().completed.length);
+}
+
+function pushEncheresLockedNotice(): void {
+  const lang = usePolish.getState().lang;
+  useProfile.getState().pushToast({
+    kind: 'info',
+    icon: '🔨',
+    text: L(lang,
+      `Les Enchères ouvrent après les ${ENCHERES_CHAPTERS_REQUIRED} chapitres des saisons 1 à 5 (${useCareerStore.getState().completed.length}/${ENCHERES_CHAPTERS_REQUIRED}).`,
+      `Les Enchères opens after the ${ENCHERES_CHAPTERS_REQUIRED} chapters from seasons 1 to 5 (${useCareerStore.getState().completed.length}/${ENCHERES_CHAPTERS_REQUIRED}).`),
+  });
 }
 
 function pushStudioLockedNotice(): void {
@@ -190,7 +205,7 @@ export class Game {
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
       if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
-      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank || state.quiz !== prev.quiz || state.bjSwitch !== prev.bjSwitch) this.syncFocusRelease();
+      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank || state.quiz !== prev.quiz || state.bjSwitch !== prev.bjSwitch || state.auction !== prev.auction || state.cascades !== prev.cascades || state.baccaratRoyal !== prev.baccaratRoyal) this.syncFocusRelease();
       this.syncInputEnabled();
     });
 
@@ -435,6 +450,11 @@ export class Game {
     if (target.table) {
       if (target.table.kind === 'quiz') useGameStore.getState().openQuiz();
       else if (target.table.kind === 'switch') useGameStore.getState().openSwitch();
+      else if (target.table.kind === 'auction') {
+        if (encheresUnlockedNow()) useGameStore.getState().openAuction();
+        else pushEncheresLockedNotice();
+      } else if (target.table.kind === 'cascades') useGameStore.getState().openCascades();
+      else if (target.table.kind === 'baccarat-royal') useGameStore.getState().openBaccaratRoyal();
       else useGameStore.getState().openPhase4(target.table);
       this.inputManager.exitPointerLock();
     }
@@ -461,6 +481,16 @@ export class Game {
       if (this.elapsed - this.lastPrestigeNotice > 4) {
         this.lastPrestigeNotice = this.elapsed;
         pushBelvedereLockedNotice();
+      }
+    }
+    // Phase 35 — Les Enchères ouvrent après les 70 chapitres des saisons 1 à 5.
+    if (zone === 'encheres' && !encheresUnlockedNow()) {
+      const gate = getRoom('encheres').door;
+      this.player.setPose(gate.x, 2.2, Math.PI, 0);
+      zone = 'corridor';
+      if (this.elapsed - this.lastPrestigeNotice > 4) {
+        this.lastPrestigeNotice = this.elapsed;
+        pushEncheresLockedNotice();
       }
     }
     // Phase 34 — Le Studio ouvre après les 60 chapitres des saisons 1 à 4.
@@ -533,7 +563,7 @@ export class Game {
   /** Rend la vue normale quand plus aucune interface de table / machine n'est ouverte. */
   private syncFocusRelease(): void {
     const s = useGameStore.getState();
-    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null || s.bank || s.quiz || s.bjSwitch;
+    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null || s.bank || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal;
     if (this.slotMachineId === null && this.activeTableId === null && !uiOpen) this.tableCamera.release();
   }
 
@@ -696,6 +726,11 @@ export class Game {
       !s.fortuneWheel &&
       !s.p29 &&
       !s.bank &&
+      !s.quiz &&
+      !s.bjSwitch &&
+      !s.auction &&
+      !s.cascades &&
+      !s.baccaratRoyal &&
       this.slotMachineId === null &&
       this.activeTableId === null;
     if (enabled === this.active) return;
@@ -850,6 +885,10 @@ export class Game {
     }
     if (roomId === 'studio' && !studioUnlockedNow()) {
       pushStudioLockedNotice();
+      return;
+    }
+    if (roomId === 'encheres' && !encheresUnlockedNow()) {
+      pushEncheresLockedNotice();
       return;
     }
     // Phase 25 — fin des gels : la salle cible et sa voisine sont préparées

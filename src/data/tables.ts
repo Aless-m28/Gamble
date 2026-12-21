@@ -30,7 +30,10 @@ export type TableKind =
   | 'paigow'
   | 'cheminfer'
   | 'quiz'
-  | 'switch';
+  | 'switch'
+  | 'auction'
+  | 'cascades'
+  | 'baccarat-royal';
 
 export interface TableDef {
   id: string;
@@ -475,6 +478,34 @@ export const TABLE_LIST: readonly TableDef[] = [
     position: [90, 14.2],
     rotationY: Math.PI,
   },
+  // Phase 35 — estrade des Enchères, table Baccarat Royal et machine Cascades.
+  {
+    id: 'auction-1',
+    room: 'encheres',
+    kind: 'auction',
+    name: 'Estrade des Enchères',
+    rules: 'Lots uniques mis à prix : 3 enchérisseurs IA avec budget et tempérament, chrono, tout en Royal Chips.',
+    position: [90, -19.5],
+    rotationY: 0,
+  },
+  {
+    id: 'baccarat-royal-1',
+    room: 'blackjack',
+    kind: 'baccarat-royal',
+    name: 'Table de Baccarat Royal',
+    rules: 'Punto Banco 6 jeux : Joueur 1:1, Banque 0,95:1, Égalité 8:1 et pari annexe Paire Royale 11:1.',
+    position: [-12.9, -11.5],
+    rotationY: 0,
+  },
+  {
+    id: 'cascades-1',
+    room: 'slots',
+    kind: 'cascades',
+    name: 'Machine à sous « Cascades »',
+    rules: '5 rouleaux, 10 lignes, chutes en cascade avec multiplicateur croissant et tours gratuits ×2.',
+    position: [-21.6, -5.2],
+    rotationY: -Math.PI / 2,
+  },
 ];
 
 export function getTable(id: string): TableDef | null {
@@ -528,6 +559,9 @@ export function tablePromptLabel(table: TableDef): string {
   if (table.p29Game === 'chemin') return `Jouer au Chemin de fer — ${table.name} : ${table.rules}`;
   if (table.kind === 'quiz') return `Jouer au Grand Quiz du Royal — ${table.name} : ${table.rules}`;
   if (table.kind === 'switch') return `Jouer au Blackjack Switch — ${table.name} : ${table.rules}`;
+  if (table.kind === 'auction') return `Jouer à « La Vente aux enchères » — ${table.name} : ${table.rules}`;
+  if (table.kind === 'cascades') return `Jouer à « Cascades » — ${table.name} : ${table.rules}`;
+  if (table.kind === 'baccarat-royal') return `Jouer au Baccarat Royal — ${table.name} : ${table.rules}`;
   if (isPlayableTable(table) || isArcadeTableKind(table.kind)) return `Jouer à « ${table.name} » — ${table.rules}`;
   return `${table.name} — ${table.rules}`;
 }

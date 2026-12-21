@@ -167,10 +167,10 @@ describe('Phase 25 — Cabaret d’Or : spectacle automatique de 40 s toutes les
 
 describe('Phase 25 — Carrière saison 4 (chapitres 31 à 40), 8 succès et rendez-vous du jour', () => {
   it('saison 4 (chapitres 31 à 40) : nouveaux objectifs cabaret/Keno/Sic Bo (50 chapitres depuis la Phase 26)', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(70);
+    expect(CAREER_CHAPTERS).toHaveLength(80);
     const season4 = CAREER_CHAPTERS.filter((c) => c.number >= 31 && c.number <= 40);
     expect(season4.map((c) => c.number)).toEqual([31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(70);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(80);
     const metrics = new Set(season4.map((c) => c.objective.metric));
     for (const key of ['cabaretVisits', 'cabaretShows', 'kenoPlays', 'kenoBestHits', 'kenoWins', 'sicboRolls', 'sicboWins']) {
       expect(metrics.has(key as never), key).toBe(true);

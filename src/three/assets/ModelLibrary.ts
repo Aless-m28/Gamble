@@ -145,6 +145,12 @@ export const MODEL_NAMES = [
   'p34_camera',
   'p34_ecran',
   'p34_pupitre',
+  // Phase 35 : salle des Enchères et machine Cascades (tools/blender/p35.py)
+  'p35_estrade',
+  'p35_marteau',
+  'p35_ecran',
+  'p35_pupitre',
+  'p35_vitrine',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];

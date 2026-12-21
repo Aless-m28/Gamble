@@ -57,7 +57,7 @@ describe('Phase 20 — carrière solo « Devenir un habitué »', () => {
     expect(CAREER_CHAPTERS.length).toBeGreaterThanOrEqual(20);
     expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(CAREER_CHAPTERS.length);
     const speakers = new Set(CAREER_CHAPTERS.map((c) => c.speaker));
-    expect(speakers).toEqual(new Set(['physionomiste', 'croupier', 'patron', 'banquier', 'croupiere', 'directeur', 'legende', 'meneur', 'hotesse']));
+    expect(speakers).toEqual(new Set(['physionomiste', 'croupier', 'patron', 'banquier', 'croupiere', 'directeur', 'legende', 'meneur', 'hotesse', 'commissaire']));
     const season1 = CAREER_CHAPTERS.filter((c) => c.number <= 10);
     expect(season1).toHaveLength(10);
     for (const c of CAREER_CHAPTERS) {
@@ -151,7 +151,7 @@ describe('Phase 20 — carrière solo « Devenir un habitué »', () => {
 
 describe('Phase 20 — Salle Prestige, limites et budget', () => {
   it('expose la 13e salle avec porte sud, arrivée, brume et 3 tables à hautes limites', () => {
-    expect(ROOM_LIST).toHaveLength(17);
+    expect(ROOM_LIST).toHaveLength(18);
     const room = getRoom('prestige');
     expect(room.bounds).toEqual({ minX: 40, maxX: 56, minZ: 3, maxZ: 22 });
     expect(room.door).toEqual({ x: 47, width: 4, side: 'south' });

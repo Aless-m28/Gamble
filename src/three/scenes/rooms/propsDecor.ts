@@ -7,6 +7,7 @@ import type { SceneKit } from './kit';
 import { addP12Table, type P12RoomStyle } from './p12Decor';
 import { p12GameOf } from '../../../data/tables';
 import { addCrapsTable, addFeltsTable, addFountain, addRouletteTable } from './propsTables';
+import { addCascadeCabinet } from './p35Decor';
 
 /** Statue dorée sur socle (décor). */
 export function addStatue(kit: SceneKit, x: number, z: number, rotY = 0, accent = '#d4a53a'): void {
@@ -326,6 +327,21 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
     case 'quiz':
       // Phase 34 — pupitre du Grand Quiz (construit par studioDecor).
       anchorY = 1.15;
+      break;
+    case 'auction':
+      // Phase 35 — estrade des Enchères (construite par p35Decor).
+      anchorY = 1.3;
+      anchorZ = z - 0.6;
+      break;
+    case 'cascades':
+      // Phase 35 — machine à sous Cascades (salle des machines).
+      addCascadeCabinet(kit, x, z, table.rotationY);
+      anchorY = 1.4;
+      break;
+    case 'baccarat-royal':
+      // Phase 35 — table de Baccarat Royal en feutre vert (salle des tables).
+      addFeltsTable(kit, x, z, table.rotationY, 'baccarat', table.id);
+      anchorY = 1.0;
       break;
     case 'roulette':
       kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3' || table.room === 'prestige', table.id));

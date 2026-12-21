@@ -69,6 +69,10 @@ export interface CareerState extends CareerPersisted {
   recordQuiz: (info: { correct: number; total: number; perfect: boolean; won: boolean; stake: number }) => void;
   recordSwitch: (info: { won: boolean; handsWon: number }) => void;
   recordPersonalJackpot: (amount: number) => void;
+  /** Phase 35 — Les Enchères, Baccarat Royal et Cascades. */
+  recordAuction: (info: { bids: number; won: boolean; price: number; exclusive: boolean; completed: boolean }) => void;
+  recordBaccaratRoyal: (info: { won: boolean; pairWon: boolean }) => void;
+  recordCascade: (info: { bet: number; win: number; freeSpins: number; bonusTriggered: boolean }) => void;
   /** Phase 24 — fréquentation du casino (salles et couloir). */
   recordVisit: (room: string) => void;
   recordAstral: () => void;
@@ -190,6 +194,19 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     switchHandsWon: int(d.switchHandsWon),
     personalJackpotWins: int(d.personalJackpotWins),
     personalJackpotWon: int(d.personalJackpotWon),
+    auctionVisits: int(d.auctionVisits),
+    auctionPlays: int(d.auctionPlays),
+    auctionBids: int(d.auctionBids),
+    auctionLotsWon: int(d.auctionLotsWon),
+    auctionExclusiveWon: int(d.auctionExclusiveWon),
+    auctionSpent: int(d.auctionSpent),
+    royalPlays: int(d.royalPlays),
+    royalWins: int(d.royalWins),
+    royalPairWins: int(d.royalPairWins),
+    cascadeSpins: int(d.cascadeSpins),
+    cascadeWins: int(d.cascadeWins),
+    cascadeFreeSpins: int(d.cascadeFreeSpins),
+    cascadeBonusTriggers: int(d.cascadeBonusTriggers),
   };
 }
 
@@ -308,6 +325,19 @@ function syncSnapshot(s: CareerPersisted): void {
     switchHandsWon: s.metrics.switchHandsWon,
     personalJackpotWins: s.metrics.personalJackpotWins,
     personalJackpotWon: s.metrics.personalJackpotWon,
+    auctionVisits: s.metrics.auctionVisits,
+    auctionPlays: s.metrics.auctionPlays,
+    auctionBids: s.metrics.auctionBids,
+    auctionLotsWon: s.metrics.auctionLotsWon,
+    auctionExclusiveWon: s.metrics.auctionExclusiveWon,
+    auctionSpent: s.metrics.auctionSpent,
+    royalPlays: s.metrics.royalPlays,
+    royalWins: s.metrics.royalWins,
+    royalPairWins: s.metrics.royalPairWins,
+    cascadeSpins: s.metrics.cascadeSpins,
+    cascadeWins: s.metrics.cascadeWins,
+    cascadeFreeSpins: s.metrics.cascadeFreeSpins,
+    cascadeBonusTriggers: s.metrics.cascadeBonusTriggers,
   });
 }
 
@@ -650,6 +680,52 @@ export const useCareerStore = create<CareerState>((set, get) => {
       useProfile.getState().refreshAchievements();
     },
 
+
+    recordAuction: ({ bids, won, price, exclusive, completed }) => {
+      commit((s) => {
+        if (completed) {
+          s.metrics.gamesPlayed += 1;
+          addGameKey(s.metrics, 'encheres');
+          s.metrics.auctionPlays += 1;
+        }
+        s.metrics.auctionBids += Math.max(0, Math.floor(bids));
+        if (won) {
+          s.metrics.auctionLotsWon += 1;
+          if (exclusive) s.metrics.auctionExclusiveWon += 1;
+          s.metrics.auctionSpent += Math.max(0, Math.round(price));
+        }
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordBaccaratRoyal: ({ won, pairWon }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'baccarat-royal');
+        s.metrics.royalPlays += 1;
+        if (won) s.metrics.royalWins += 1;
+        if (pairWon) s.metrics.royalPairWins += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordCascade: ({ bet, win, freeSpins, bonusTriggered }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'cascades');
+        s.metrics.cascadeSpins += 1;
+        s.metrics.cascadeFreeSpins += Math.max(0, Math.floor(freeSpins));
+        if (bonusTriggered) s.metrics.cascadeBonusTriggers += 1;
+        if (win > 0) s.metrics.cascadeWins += 1;
+        s.metrics.slotsSpins += 1;
+        s.metrics.slotsNetWon += Math.round(win - bet);
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
     recordDecorations: ({ owned, applied }) => {
       const prev = get().metrics;
       if (prev.decorationsOwned === owned && prev.decorationsApplied === applied) return;
@@ -668,6 +744,7 @@ export const useCareerStore = create<CareerState>((set, get) => {
         if (room === 'belvedere') s.metrics.belvedereVisits += 1;
         if (room === 'lagoon') s.metrics.lagoonVisits += 1;
         if (room === 'studio') s.metrics.studioVisits += 1;
+        if (room === 'encheres') s.metrics.auctionVisits += 1;
         if (room !== 'corridor' && !s.metrics.visitedRooms.includes(room)) {
           s.metrics.visitedRooms = [...s.metrics.visitedRooms, room];
           s.metrics.distinctRooms = s.metrics.visitedRooms.length;

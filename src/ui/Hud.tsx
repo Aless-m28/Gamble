@@ -9,7 +9,7 @@ import { usePolish } from '../polish/polishStore';
 import RankBadge from './phase26/RankBadge';
 import RoyalCrest from './RoyalCrest';
 import HelpButton from './help/HelpButton';
-import { roomHelpId } from './help/helpContent';
+import { roomHelpId } from './help/roomHelp';
 
 export default function Hud() {
   const lang = usePolish((s) => s.lang);

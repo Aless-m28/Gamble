@@ -2,21 +2,12 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { isArcadeTableKind } from '../data/tables';
-import { useWallet } from '../economy/walletStore';
 import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
-import { useSlotStore } from '../slots/slotStore';
-import { useTableStore } from '../games/tableStore';
-import { useOnlineStore } from '../net/onlineStore';
-import { useProfile } from '../progression/profileStore';
-import { perf } from '../game/perf/perfMonitor';
-import { useBonusStore } from '../games/bonus/bonusStore';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
-import OnlineBar from './online/OnlineBar';
-import { NoticeToast } from './online/parts';
 import ProgressToasts from './progression/ProgressToasts';
 import VfxLayer from './VfxLayer';
 import TouchControls from './TouchControls';
@@ -25,17 +16,9 @@ import DayNightBadge from './phase28/DayNightBadge';
 import GrandSoirBanner from './phase29/GrandSoirBanner';
 import CasinoLifeTicker from './phase19/CasinoLifeTicker';
 import { useLoyaltyStore } from '../games/phase19/loyaltyStore';
-import { useHoldemStore } from '../games/phase19/holdemStore';
-import { useTournamentStore } from '../games/phase19/tournamentStore';
-import { useRankStore } from '../games/phase26/rankStore';
-import { useDecorStore } from '../games/phase26/decorStore';
-import { useGrandTournoiStore } from '../games/phase26/grandTournoiStore';
-import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
-import { useCareerStore } from '../games/phase20/careerStore';
 import { L, msg } from '../polish/polish';
-import { useLeagueStore } from '../games/phase21/leagueStore';
 import { SvgSprite } from './icons/UiIcon';
 import '../styles/phase25.css';
 import '../styles/phase26.css';
@@ -43,6 +26,7 @@ import '../styles/phase27.css';
 import '../styles/phase28.css';
 import '../styles/phase31.css';
 import '../styles/phase34.css';
+import '../styles/phase35.css';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
@@ -60,6 +44,12 @@ const P29TableOverlay = lazy(() => import('./phase29/P29TablesGame').then((m) =>
 // Phase 34 — Grand Quiz du Royal et Blackjack Switch, chargés au clic.
 const StudioQuizOverlay = lazy(() => import('./studio/StudioQuizOverlay'));
 const SwitchOverlay = lazy(() => import('./studio/SwitchOverlay'));
+// Phase 35 — La Vente aux enchères, Cascades et Baccarat Royal, chargés au clic.
+const AuctionOverlay = lazy(() => import('./auction/AuctionOverlay'));
+const CascadeSlotOverlay = lazy(() => import('./cascade/CascadeSlotOverlay'));
+const BaccaratRoyalOverlay = lazy(() => import('./studio/BaccaratRoyalOverlay'));
+const OnlineBar = lazy(() => import('./online/OnlineBar'));
+const NoticeToast = lazy(() => import('./online/parts').then((m) => ({ default: m.NoticeToast })));
 const CreditsModal = lazy(() => import('./CreditsModal'));
 const MapModal = lazy(() => import('./MapModal'));
 const OnlineLobby = lazy(() => import('./online/OnlineLobby'));
@@ -97,21 +87,58 @@ export default function App() {
   const bankOpen = useGameStore((s) => s.bank);
   const quizOpen = useGameStore((s) => s.quiz);
   const switchOpen = useGameStore((s) => s.bjSwitch);
+  const auctionOpen = useGameStore((s) => s.auction);
+  const cascadesOpen = useGameStore((s) => s.cascades);
+  const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
   const perfVisible = useGameStore((s) => s.perfVisible);
   const error = useGameStore((s) => s.error);
-  const inMachine = useSlotStore((s) => s.machineId !== null);
-  const inTable = useTableStore((s) => s.tableId !== null);
-  const onlineTable = useOnlineStore((s) => s.table !== null);
+  // Phase 35 — les stores de jeu (machines, tables, multijoueur) sont chargés après le premier écran.
+  const [inMachine, setInMachine] = useState(false);
+  const [inTable, setInTable] = useState(false);
+  const [onlineTable, setOnlineTable] = useState(false);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
   const lang = usePolish((s) => s.lang);
 
-  // Connexion automatique au serveur multijoueur si le build en configure un (sinon solo).
+  // Connexion automatique au serveur multijoueur et abonnements aux stores de jeu,
+  // chargés à la demande (après le premier écran) pour alléger le JS initial.
   useEffect(() => {
-    useOnlineStore.getState().init();
+    let alive = true;
+    const offs: Array<() => void> = [];
+    const timers: number[] = [];
+    const loadSlots = () => {
+      void import('../slots/slotStore').then(({ useSlotStore }) => {
+        if (!alive) return;
+        setInMachine(useSlotStore.getState().machineId !== null);
+        offs.push(useSlotStore.subscribe((s) => setInMachine(s.machineId !== null)));
+      });
+    };
+    const loadTables = () => {
+      void import('../games/tableStore').then(({ useTableStore }) => {
+        if (!alive) return;
+        setInTable(useTableStore.getState().tableId !== null);
+        offs.push(useTableStore.subscribe((s) => setInTable(s.tableId !== null)));
+      });
+    };
+    const loadOnline = () => {
+      void import('../net/onlineStore').then(({ useOnlineStore }) => {
+        if (!alive) return;
+        useOnlineStore.getState().init();
+        setOnlineTable(useOnlineStore.getState().table !== null);
+        offs.push(useOnlineStore.subscribe((s) => setOnlineTable(s.table !== null)));
+      });
+    };
+    timers.push(window.setTimeout(loadSlots, 300));
+    timers.push(window.setTimeout(loadTables, 300));
+    timers.push(window.setTimeout(loadOnline, 1800));
+    return () => {
+      alive = false;
+      offs.forEach((f) => f());
+      timers.forEach((t) => window.clearTimeout(t));
+    };
   }, []);
 
   // Phase 27 — aucune animation en arrière-plan : l'onglet caché met le CSS en pause
@@ -178,60 +205,7 @@ export default function App() {
           instance.start();
           if (import.meta.env.DEV) {
             // Outils de développement uniquement (absents du build de production).
-            (window as unknown as Record<string, unknown>).__royale = {
-              teleport: (x: number, z: number, yaw: number, pitch?: number) => instance.teleport(x, z, yaw, pitch),
-              state: () => instance.getPlayerState(),
-              room: () => instance.getRoomId(),
-              rooms: () => instance.getRoomIds(),
-              roomTo: (id: RoomId) => instance.teleportToRoom(id),
-              slot: () => useSlotStore.getState(),
-              wallet: () => useWallet.getState(),
-              enterMachine: (id: string) => useSlotStore.getState().enterMachine(id),
-              spin: () => useSlotStore.getState().spin(),
-              leave: () => useSlotStore.getState().leaveMachine(),
-              table: () => useTableStore.getState(),
-              enterTable: (id: string) => useTableStore.getState().enterTable(id),
-              leaveTable: () => useTableStore.getState().leaveTable(),
-              slotDebug: () => instance.getSlotDebug(),
-              online: () => useOnlineStore.getState(),
-              progress: () => useProfile.getState(),
-              career: () => useCareerStore.getState(),
-              league: () => useLeagueStore.getState(),
-              unlockPrestige: () => useCareerStore.setState({ completed: ['ch1-premier-pas', 'ch2-roue-tourne'] }),
-              bonus: () => useBonusStore.getState(),
-              perf: () => perf.snapshot(),
-              perfReset: () => perf.resetRoomStats(),
-              openHub: (tab: string) => useGameStore.getState().openPanel(tab as never),
-              p12: () => useGameStore.getState().p12,
-              openP12: (game: string, tableId?: string) => useGameStore.getState().openP12(game as never, tableId),
-              closeP12: () => useGameStore.getState().closeP12(),
-              astral: () => useGameStore.getState().astral,
-              openAstral: (game: string) => useGameStore.getState().openAstral(game as never),
-              closeAstral: () => useGameStore.getState().closeAstral(),
-              fortuneWheel: () => useGameStore.getState().fortuneWheel,
-              openFortuneWheel: () => useGameStore.getState().openFortuneWheel(),
-              closeFortuneWheel: () => useGameStore.getState().closeFortuneWheel(),
-              buildTimings: () => instance.getBuildTimings(),
-              roomDebug: (id: RoomId) => instance.getRoomDebug(id),
-              roomBuildCounts: () => instance.getRoomBuildCounts(),
-              visualStats: () => instance.getVisualStats(),
-              renderStats: () => instance.getRenderStats(),
-              camera: () => instance.getCameraState(),
-              holdem: () => useHoldemStore.getState(),
-              startHoldem: () => useHoldemStore.getState().start(),
-              holdemAct: (action: Parameters<ReturnType<typeof useHoldemStore.getState>['act']>[0]) => useHoldemStore.getState().act(action),
-              tournaments: () => useTournamentStore.getState(),
-              rank: () => useRankStore.getState(),
-              decor: () => useDecorStore.getState(),
-              grand: () => useGrandTournoiStore.getState(),
-              loyalty: () => useLoyaltyStore.getState(),
-              casinoLife: () => useCasinoLifeStore.getState(),
-              session: () => useSessionStore.getState(),
-              enterRoulette: () => {
-                useGameStore.getState().enterGame();
-                useTableStore.getState().enterTable('rl-1');
-              },
-            };
+            void import('./devBridge').then(({ attachDevBridge }) => attachDevBridge(instance));
           }
           setGameReady(true);
         }
@@ -356,7 +330,7 @@ export default function App() {
           <MainMenu ready={gameReady} />
           {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
           {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
-          <OnlineBar />
+          <Suspense fallback={null}><OnlineBar /></Suspense>
           {panel === 'online' && <OnlineLobby />}
           {panel === 'credits' && <CreditsModal />}
           <ProgressHub />
@@ -396,7 +370,7 @@ export default function App() {
           ) : (
             <>
               <Hud />
-              <OnlineBar />
+              <Suspense fallback={null}><OnlineBar /></Suspense>
               {isTouch && panel === null && !phase4 && !bankOpen && <TouchControls />}
             </>
           )}
@@ -426,9 +400,12 @@ export default function App() {
             {p29 && <P29TableOverlay game={p29.game} onClose={() => useGameStore.getState().closeP29()} />}
             {quizOpen && <StudioQuizOverlay onClose={() => useGameStore.getState().closeQuiz()} />}
             {switchOpen && <SwitchOverlay onClose={() => useGameStore.getState().closeSwitch()} />}
+            {auctionOpen && <AuctionOverlay onClose={() => useGameStore.getState().closeAuction()} />}
+            {cascadesOpen && <CascadeSlotOverlay onClose={() => useGameStore.getState().closeCascades()} />}
+            {baccaratRoyalOpen && <BaccaratRoyalOverlay onClose={() => useGameStore.getState().closeBaccaratRoyal()} />}
           </Suspense>
           {perfVisible && <PerfOverlay />}
-          <NoticeToast />
+          <Suspense fallback={null}><NoticeToast /></Suspense>
         </>
       )}
       {roomFadeToken > 0 && <div key={`room-fade-${roomFadeToken}`} className="room-fade" aria-hidden="true" />}

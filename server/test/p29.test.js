@@ -30,6 +30,6 @@ test('Phase 29 — Lagon, Pai Gow, Chemin de fer, Grand Soir, carrière 51-60, s
   const catalog = read('src/progression/catalog.ts');
   assert.equal((catalog.match(/id: 'ach-p29-/g) ?? []).length, 10, '10 succès Phase 29');
   const decor = read('src/games/phase26/decorations.ts');
-  assert.equal((decor.match(/id: 'decor-/g) ?? []).length, 40, '40 décorations');
+  assert.equal((decor.match(/id: 'decor-/g) ?? []).length, 60, '60 décorations');
   for (const id of ['decor-belvedere-velours', 'decor-belvedere-lustre', 'decor-belvedere-city', 'decor-belvedere-olivier']) assert.ok(decor.includes(`id: '${id}'`));
 });

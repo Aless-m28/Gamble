@@ -181,6 +181,17 @@ const ACH_RAW = [
   ['ach-p34-switch-win', 'Le bon échange', '🔄', 100, 200, 'gameWins', 1, 'blackjack-switch'],
   ['ach-p34-jackpot-personal', 'Mon jackpot à moi', '💰', 150, 400, 'jackpots', 1],
   ['ach-p34-decor-studio', 'Décorateur de plateau', '🛋️', 150, 350, 'decorationsOwned', 30],
+  // Phase 35 — Les Enchères, Baccarat Royal et Cascades.
+  ['ach-p35-encheres-first', 'Les portes des Enchères', '🔨', 70, 150, 'played', 1],
+  ['ach-p35-auction-first', 'Premier coup de marteau', '🧾', 60, 120, 'gamePlayed', 1, 'encheres'],
+  ['ach-p35-auction-bid-10', 'Enchérisseur acharné', '🙋', 130, 260, 'gamePlayed', 10, 'encheres'],
+  ['ach-p35-auction-win', 'Lot adjugé !', '🏷️', 100, 200, 'gameWins', 1, 'encheres'],
+  ['ach-p35-auction-exclusive', 'Pièce unique', '💎', 160, 380, 'gameWins', 1, 'encheres'],
+  ['ach-p35-auction-5', 'Collectionneur des Enchères', '📦', 180, 420, 'gameWins', 5, 'encheres'],
+  ['ach-p35-royal-first', 'Baccarat Royal', '👑', 60, 120, 'gamePlayed', 1, 'baccarat-royal'],
+  ['ach-p35-royal-pair', 'Paire Royale', '🃏', 120, 260, 'gameWins', 1, 'baccarat-royal'],
+  ['ach-p35-cascade-first', 'Première cascade', '💧', 60, 120, 'gamePlayed', 1, 'cascades'],
+  ['ach-p35-cascade-free', 'Tours gratuits', '🎁', 140, 300, 'gameWins', 1, 'cascades'],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 

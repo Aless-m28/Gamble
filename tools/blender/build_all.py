@@ -9,7 +9,7 @@ Usage (depuis la racine du projet, pour écrire dans public/models) :
     python tools/blender/build_all.py slots decor     # une partie seulement
     python tools/blender/build_all.py slots:classic-slots
 
-Parties : textures, slots, tables, props, decor, characters, bonus, p12, p20, p24, p25, p26, p31.
+Parties : textures, slots, tables, props, decor, characters, bonus, p12, p20, p24, p25, p26, p31, p33, p34, p35.
 """
 
 from __future__ import annotations
@@ -93,6 +93,10 @@ def run(parts: list[str]) -> None:
             import p34
 
             p34.build_all()
+        elif name == "p35":
+            import p35
+
+            p35.build_all()
         elif name == "textures":
             pass
         else:
@@ -103,4 +107,4 @@ def run(parts: list[str]) -> None:
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-") and a != os.path.basename(__file__)]
-    run(args or ["slots", "tables", "props", "decor", "characters", "bonus", "p12", "p20", "p24", "p25", "p26", "p31", "p33", "p34"])
+    run(args or ["slots", "tables", "props", "decor", "characters", "bonus", "p12", "p20", "p24", "p25", "p26", "p31", "p33", "p34", "p35"])

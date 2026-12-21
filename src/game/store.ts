@@ -58,6 +58,10 @@ export interface GameUiState {
   /** Phase 34 — Grand Quiz du Royal (Studio) et Blackjack Switch (salle des tables). */
   quiz: boolean;
   bjSwitch: boolean;
+  /** Phase 35 — La Vente aux enchères, Cascades et Baccarat Royal. */
+  auction: boolean;
+  cascades: boolean;
+  baccaratRoyal: boolean;
   /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
   roomFadeToken: number;
   lastRoomPrepMs: number;
@@ -96,6 +100,12 @@ export interface GameUiState {
   closeQuiz: () => void;
   openSwitch: () => void;
   closeSwitch: () => void;
+  openAuction: () => void;
+  closeAuction: () => void;
+  openCascades: () => void;
+  closeCascades: () => void;
+  openBaccaratRoyal: () => void;
+  closeBaccaratRoyal: () => void;
   notifyRoomSwitch: (prepMs: number) => void;
 }
 
@@ -125,13 +135,16 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   bank: false,
   quiz: false,
   bjSwitch: false,
+  auction: false,
+  cascades: false,
+  baccaratRoyal: false,
   roomFadeToken: 0,
   lastRoomPrepMs: 0,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -167,6 +180,12 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   closeQuiz: () => set({ quiz: false, paused: false }),
   openSwitch: () => set({ bjSwitch: true, paused: true, panel: null }),
   closeSwitch: () => set({ bjSwitch: false, paused: false }),
+  openAuction: () => set({ auction: true, paused: true, panel: null }),
+  closeAuction: () => set({ auction: false, paused: false }),
+  openCascades: () => set({ cascades: true, paused: true, panel: null }),
+  closeCascades: () => set({ cascades: false, paused: false }),
+  openBaccaratRoyal: () => set({ baccaratRoyal: true, paused: true, panel: null }),
+  closeBaccaratRoyal: () => set({ baccaratRoyal: false, paused: false }),
   closePhase4: () => set({ phase4: null, paused: false }),
   openP12: (game, tableId) => set({ p12: { game, tableId }, astral: null, paused: true }),
   closeP12: () => set({ p12: null, paused: false }),

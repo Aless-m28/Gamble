@@ -25,6 +25,7 @@ import {
 } from './p32Decor';
 import { dressP33Room } from './p33Decor';
 import { addPersonalJackpotBoard, buildStudioDecor } from './studioDecor';
+import { buildEncheresDecor } from './p35Decor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -59,6 +60,7 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   belvedere: buildBelvedereRoom,
   lagoon: buildLagoonRoom,
   studio: buildStudioRoom,
+  encheres: buildEncheresRoom,
 };
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */
@@ -861,6 +863,15 @@ function buildStudioRoom(kit: SceneKit, room: RoomDef): void {
   buildStudioDecor(kit, room);
   artLights(kit, room, 11.5);
   roomSign(kit, room, 'LE STUDIO', 'GRAND QUIZ DU ROYAL · PLATEAU TÉLÉVISÉ', b.minZ + 0.34, 6.8);
+}
+
+// ============================================================ LES ENCHÈRES (Phase 35)
+function buildEncheresRoom(kit: SceneKit, room: RoomDef): void {
+  const b = room.bounds;
+  decorateWalls(kit, room, {});
+  buildEncheresDecor(kit, room);
+  artLights(kit, room, -14.5);
+  roomSign(kit, room, 'LES ENCHÈRES', 'VENTE AUX ENCHÈRES · MARTEAU · LOTS UNIQUES', b.minZ + 0.34, 6.8);
 }
 
 /** Liste des salles dans l'ordre de construction. */

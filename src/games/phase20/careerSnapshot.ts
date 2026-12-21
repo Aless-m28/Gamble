@@ -65,6 +65,20 @@ export interface CareerSnapshot {
   switchHandsWon: number;
   personalJackpotWins: number;
   personalJackpotWon: number;
+  // Phase 35 — Les Enchères, Baccarat Royal et Cascades.
+  auctionVisits: number;
+  auctionPlays: number;
+  auctionBids: number;
+  auctionLotsWon: number;
+  auctionExclusiveWon: number;
+  auctionSpent: number;
+  royalPlays: number;
+  royalWins: number;
+  royalPairWins: number;
+  cascadeSpins: number;
+  cascadeWins: number;
+  cascadeFreeSpins: number;
+  cascadeBonusTriggers: number;
 }
 
 const initial: CareerSnapshot = {
@@ -125,6 +139,19 @@ const initial: CareerSnapshot = {
   switchHandsWon: 0,
   personalJackpotWins: 0,
   personalJackpotWon: 0,
+  auctionVisits: 0,
+  auctionPlays: 0,
+  auctionBids: 0,
+  auctionLotsWon: 0,
+  auctionExclusiveWon: 0,
+  auctionSpent: 0,
+  royalPlays: 0,
+  royalWins: 0,
+  royalPairWins: 0,
+  cascadeSpins: 0,
+  cascadeWins: 0,
+  cascadeFreeSpins: 0,
+  cascadeBonusTriggers: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

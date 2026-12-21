@@ -22,7 +22,7 @@ import {
 
 describe('Phase 34 — Le Studio (17e salle)', () => {
   it('expose la 17e salle avec bornes, porte sud, arrivée et carte 10 × 3 complète', () => {
-    expect(ROOM_LIST).toHaveLength(17);
+    expect(ROOM_LIST).toHaveLength(18);
     const s = getRoom('studio');
     expect(s.name).toBe('Le Studio');
     expect(s.bounds).toEqual({ minX: 84, maxX: 96, minZ: 3, maxZ: 22 });
@@ -287,8 +287,8 @@ describe('Phase 34 — Jackpot personnel', () => {
 
 describe('Phase 34 — Carrière saison 5, succès, quête et décorations', () => {
   it('carrière : 70 chapitres dont la saison 5 (61 à 70) mène au Studio', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(70);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(70);
+    expect(CAREER_CHAPTERS).toHaveLength(80);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(80);
     const s5 = CAREER_CHAPTERS.filter((c) => c.number >= 61 && c.number <= 70);
     expect(s5.map((c) => c.number)).toEqual([61, 62, 63, 64, 65, 66, 67, 68, 69, 70]);
     const metrics = new Set(s5.map((c) => c.objective.metric));
@@ -329,9 +329,9 @@ describe('Phase 34 — Carrière saison 5, succès, quête et décorations', () 
 
   it('quête du jour liée au Studio et 20 nouvelles décorations (40 au total, 10 par catégorie)', () => {
     expect(CHALLENGE_POOL.some((c) => c.id === 'studio-quiz-play' && c.key === 'studio-quiz-play' && c.target === 1)).toBe(true);
-    expect(DECOR_ITEMS).toHaveLength(40);
-    expect(new Set(DECOR_ITEMS.map((d) => d.id)).size).toBe(40);
-    for (const cat of DECOR_CATEGORIES) expect(DECOR_ITEMS.filter((d) => d.category === cat.id)).toHaveLength(10);
+    expect(DECOR_ITEMS).toHaveLength(60);
+    expect(new Set(DECOR_ITEMS.map((d) => d.id)).size).toBe(60);
+    for (const cat of DECOR_CATEGORIES) expect(DECOR_ITEMS.filter((d) => d.category === cat.id)).toHaveLength(15);
     const studio = DECOR_ITEMS.filter((d) => ['decor-tapis-studio', 'decor-luminaire-projecteur', 'decor-tableau-grand-ecran', 'decor-plante-ficus-studio', 'decor-tableau-jackpot-hall', 'decor-luminaire-enseigne-direct'].includes(d.id));
     expect(studio.length).toBeGreaterThanOrEqual(6);
     for (const id of ['decor-tapis-camera', 'decor-luminaire-poursuite', 'decor-tableau-coulisses', 'decor-plante-palmier-neon']) {

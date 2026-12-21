@@ -25,6 +25,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   belvedere: { main: 'LE BELVÉDÈRE', sub: 'VUE SUR LA VILLE · 4 TABLES HAUTE LIMITE' },
   lagoon: { main: 'LE LAGON', sub: 'BASSIN · COCKTAILS · TRANATS' },
   studio: { main: 'LE STUDIO', sub: 'PLATEAU TÉLÉVISÉ · GRAND QUIZ DU ROYAL' },
+  encheres: { main: 'LES ENCHÈRES', sub: 'VENTE AUX ENCHÈRES · MARTEAU · LOTS UNIQUES' },
 };
 
 const T = BUILDING.wallThickness;

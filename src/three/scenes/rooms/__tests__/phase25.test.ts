@@ -91,7 +91,7 @@ function buildCabaret(lightBudget = 3): { decor: Stats; total: Stats; root: THRE
 
 describe('Phase 25 — Le Cabaret d’Or : 14e salle, décor, danseuses et visiteurs', () => {
   it('expose la 14e salle avec porte sud, arrivée, brume et direction artistique', () => {
-    expect(ROOM_LIST).toHaveLength(17);
+    expect(ROOM_LIST).toHaveLength(18);
     const room = getRoom('cabaret');
     expect(room.name).toBe("Le Cabaret d'Or");
     expect(room.door.side).toBe('south');

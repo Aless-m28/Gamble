@@ -41,6 +41,10 @@ export const CHALLENGE_POOL: readonly ChallengeDef[] = [
   // Phase 34 — quête du jour liée au Studio et au Grand Quiz du Royal.
   { id: 'studio-quiz-play', title: 'Jouer une manche du Grand Quiz du Royal au Studio', key: 'studio-quiz-play', mode: 'count', target: 1, reward: 350 },
   { id: 'studio-switch-play', title: 'Jouer une manche de Blackjack Switch', key: 'studio-switch-play', mode: 'count', target: 1, reward: 300 },
+  // Phase 35 — quêtes du jour liées aux Enchères et à la machine Cascades.
+  { id: 'auction-bid', title: 'Placer 3 enchères aux Enchères', key: 'auction-bid', mode: 'count', target: 3, reward: 300 },
+  { id: 'auction-win', title: 'Remporter un lot aux Enchères', key: 'auction-win', mode: 'count', target: 1, reward: 400 },
+  { id: 'cascade-play', title: 'Jouer 5 tours à la machine Cascades', key: 'cascade-play', mode: 'count', target: 5, reward: 300 },
 ];
 
 /** Clé locale du jour : AAAA-MM-JJ (heure locale du joueur). */

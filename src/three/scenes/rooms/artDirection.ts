@@ -310,6 +310,22 @@ export const ROOM_ART: Record<RoomId, RoomArt> = {
     signColor: '#ff8fb8',
     signSubColor: '#ffd166',
   },
+  encheres: {
+    name: 'Or et cramoisi',
+    fogColor: 0x120b08,
+    fogDensity: 0.013,
+    wainscot: 'wood',
+    wainscotTint: 0x3a2416,
+    upper: 0x140c08,
+    accent: '#e0a13c',
+    accent2: '#ffb347',
+    accentGlow: 0.5,
+    keyLight: 0xffe6c4,
+    fillLight: 0xffb347,
+    floor: { kind: 'wood', color: '#1c120c' },
+    signColor: '#ffd88a',
+    signSubColor: '#ffb347',
+  },
 };
 
 /** Budgets visuels par salle (après fusion statique, hors PNJ et machines à sous dynamiques). */

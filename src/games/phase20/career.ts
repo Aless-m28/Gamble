@@ -6,7 +6,7 @@
  * Aucun achat réel.
  */
 
-export type StaffRole = 'physionomiste' | 'croupier' | 'patron' | 'banquier' | 'croupiere' | 'directeur' | 'legende' | 'meneur' | 'hotesse';
+export type StaffRole = 'physionomiste' | 'croupier' | 'patron' | 'banquier' | 'croupiere' | 'directeur' | 'legende' | 'meneur' | 'hotesse' | 'commissaire';
 
 export interface CareerStaff {
   role: StaffRole;
@@ -26,6 +26,8 @@ export const CAREER_STAFF: Record<StaffRole, CareerStaff> = {
   // Phase 24 — Saison 3 « Les gens du casino et la Roue de la Fortune ».
   meneur: { role: 'meneur', fr: 'Léo, meneur de la Roue de la Fortune', en: 'Léo, Wheel of Fortune host' },
   hotesse: { role: 'hotesse', fr: 'Nora, hôtesse du hall', en: 'Nora, hall host' },
+  // Phase 35 — Saison 6 « Les Enchères ».
+  commissaire: { role: 'commissaire', fr: 'Maître Bellac, commissaire-priseur', en: 'Maître Bellac, auctioneer' },
 };
 
 export type CareerMetricKey =
@@ -96,7 +98,21 @@ export type CareerMetricKey =
   | 'switchWins'
   | 'switchHandsWon'
   | 'personalJackpotWins'
-  | 'personalJackpotWon';
+  | 'personalJackpotWon'
+  // Phase 35 — Les Enchères, Baccarat Royal et Cascades.
+  | 'auctionVisits'
+  | 'auctionPlays'
+  | 'auctionBids'
+  | 'auctionLotsWon'
+  | 'auctionExclusiveWon'
+  | 'auctionSpent'
+  | 'royalPlays'
+  | 'royalWins'
+  | 'royalPairWins'
+  | 'cascadeSpins'
+  | 'cascadeWins'
+  | 'cascadeFreeSpins'
+  | 'cascadeBonusTriggers';
 
 export interface CareerMetrics {
   level: number;
@@ -180,6 +196,20 @@ export interface CareerMetrics {
   switchHandsWon: number;
   personalJackpotWins: number;
   personalJackpotWon: number;
+  // Phase 35 — Les Enchères, Baccarat Royal et Cascades.
+  auctionVisits: number;
+  auctionPlays: number;
+  auctionBids: number;
+  auctionLotsWon: number;
+  auctionExclusiveWon: number;
+  auctionSpent: number;
+  royalPlays: number;
+  royalWins: number;
+  royalPairWins: number;
+  cascadeSpins: number;
+  cascadeWins: number;
+  cascadeFreeSpins: number;
+  cascadeBonusTriggers: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -260,6 +290,19 @@ export function emptyCareerMetrics(): CareerMetrics {
     switchHandsWon: 0,
     personalJackpotWins: 0,
     personalJackpotWon: 0,
+    auctionVisits: 0,
+    auctionPlays: 0,
+    auctionBids: 0,
+    auctionLotsWon: 0,
+    auctionExclusiveWon: 0,
+    auctionSpent: 0,
+    royalPlays: 0,
+    royalWins: 0,
+    royalPairWins: 0,
+    cascadeSpins: 0,
+    cascadeWins: 0,
+    cascadeFreeSpins: 0,
+    cascadeBonusTriggers: 0,
   };
 }
 
@@ -995,6 +1038,68 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     sceneFr: "Sonia, légende du Royale. Le Grand Quiz, le Blackjack Switch, le jackpot personnel et le plateau sous les projecteurs : la saison 5 est à vous. Le Royale n'a jamais été aussi lumineux.", sceneEn: "Sonia, Royale legend. The Grand Quiz, Blackjack Switch, the personal jackpot and the set under the spotlights: season 5 is yours. The Royale has never shone brighter.",
     objective: { metric: 'quizWins', target: 3, unit: 'count', fr: 'Terminer 3 manches du Grand Quiz avec 5 bonnes réponses ou plus', en: 'Finish 3 Grand Quiz rounds with 5 or more correct answers' }, reward: { rc: 3500 }, accent: '#f6d77a',
   },
+
+  // ================================================================ SAISON 6 — « Les Enchères » (chapitres 71 à 80, Phase 35)
+  {
+    id: 'ch71-portes-encheres', number: 71, titleFr: 'Les portes des Enchères', titleEn: 'Gates of the Auction', speaker: 'commissaire',
+    sceneFr: "Maître Bellac, commissaire-priseur. Bienvenue dans la 18e salle du Royale : ici, chaque lot est unique et le marteau ne pardonne pas l'hésitation. Entrez aux Enchères pour ouvrir la saison 6.",
+    sceneEn: "Maître Bellac, auctioneer. Welcome to the Royale's 18th room: here every lot is unique and the gavel shows no mercy to hesitation. Enter Les Enchères to open season 6.",
+    objective: { metric: 'auctionVisits', target: 1, unit: 'count', fr: 'Entrer aux Enchères', en: 'Enter Les Enchères' }, reward: { rc: 3200 }, accent: '#e0a13c',
+  },
+  {
+    id: 'ch72-premier-marteau', number: 72, titleFr: 'Le premier coup de marteau', titleEn: 'The first gavel strike', speaker: 'commissaire',
+    sceneFr: "Maître Bellac. Trois enchérisseurs IA ont chacun leur budget et leur tempérament : la Comtesse est prudente, Marco est agressif, Dorian est un bluffeur. Suivez une vente jusqu'au coup de marteau.",
+    sceneEn: "Maître Bellac. Three AI bidders each have their own budget and temperament: the Countess is cautious, Marco is aggressive, Dorian is a bluffer. Follow one sale through to the gavel.",
+    objective: { metric: 'auctionPlays', target: 1, unit: 'count', fr: 'Suivre une vente aux enchères jusqu’au bout', en: 'Follow one auction through to the end' }, reward: { rc: 3300 }, accent: '#e0a13c',
+  },
+  {
+    id: 'ch73-enchérisseur', number: 73, titleFr: 'Enchérisseur', titleEn: 'Bidder', speaker: 'hotesse',
+    sceneFr: "Nora, hôtesse des Enchères. Lever la palette au bon moment, c'est tout un art. Placez cinq enchères pendant vos ventes : chaque enchère monte le prix et fait monter la tension.",
+    sceneEn: "Nora, auction host. Raising the paddle at the right moment is an art. Place five bids during your sales: each bid raises the price and the tension.",
+    objective: { metric: 'auctionBids', target: 5, unit: 'count', fr: 'Placer 5 enchères aux Enchères', en: 'Place 5 bids at the auction' }, reward: { rc: 3400 }, accent: '#ffb25e',
+  },
+  {
+    id: 'ch74-lot-adjuge', number: 74, titleFr: 'Lot adjugé !', titleEn: 'Sold!', speaker: 'commissaire',
+    sceneFr: "Maître Bellac. « Une fois, deux fois, trois fois, adjugé ! » Remportez votre premier lot et rapportez-le au Royale : les lots uniques ne repassent jamais sur l'estrade.",
+    sceneEn: "Maître Bellac. “Going once, going twice, sold!” Win your first lot and bring it back to the Royale: unique lots never return to the stage.",
+    objective: { metric: 'auctionLotsWon', target: 1, unit: 'count', fr: 'Remporter 1 lot aux enchères', en: 'Win 1 auction lot' }, reward: { rc: 3600 }, accent: '#e0a13c',
+  },
+  {
+    id: 'ch75-collection', number: 75, titleFr: 'La collection s’agrandit', titleEn: 'The collection grows', speaker: 'patron',
+    sceneFr: "Mme Royale. Machines à thème, tableaux de la salle, décorations rares : une collection digne du Royale se construit lot après lot. Remportez trois lots au total.",
+    sceneEn: "Mrs Royale. Themed machines, room paintings, rare decorations: a collection worthy of the Royale is built lot by lot. Win three lots in total.",
+    objective: { metric: 'auctionLotsWon', target: 3, unit: 'count', fr: 'Remporter 3 lots aux enchères', en: 'Win 3 auction lots' }, reward: { rc: 3800 }, accent: '#d4a53a',
+  },
+  {
+    id: 'ch76-piece-unique', number: 76, titleFr: 'Pièce unique', titleEn: 'One of a kind', speaker: 'commissaire',
+    sceneFr: "Maître Bellac. Six lots exclusifs ne s'achètent pas en boutique : ils ne se gagnent qu'ici. Décrochez une décoration exclusive et faites-vous l'âme de la salle des Enchères.",
+    sceneEn: "Maître Bellac. Six exclusive lots cannot be bought in the shop: they are only won here. Claim an exclusive decoration and become the soul of the auction room.",
+    objective: { metric: 'auctionExclusiveWon', target: 1, unit: 'count', fr: 'Remporter 1 lot exclusif (décoration)', en: 'Win 1 exclusive lot (decoration)' }, reward: { rc: 4000 }, accent: '#ffd166',
+  },
+  {
+    id: 'ch77-baccarat-royal', number: 77, titleFr: 'Baccarat Royal', titleEn: 'Royal Baccarat', speaker: 'croupier',
+    sceneFr: "Marcel, croupier. Dans la salle des tables, une nouvelle table vous attend : le Baccarat Royal et son pari Paire Royale à 11:1. Jouez trois mains pour vous échauffer.",
+    sceneEn: "Marcel, dealer. In the table room, a new table awaits: Royal Baccarat and its Royal Pair side bet at 11:1. Play three hands to warm up.",
+    objective: { metric: 'royalPlays', target: 3, unit: 'count', fr: 'Jouer 3 mains de Baccarat Royal', en: 'Play 3 Royal Baccarat hands' }, reward: { rc: 4000 }, accent: '#2fbf71',
+  },
+  {
+    id: 'ch78-paire-royale', number: 78, titleFr: 'La Paire Royale', titleEn: 'The Royal Pair', speaker: 'croupier',
+    sceneFr: "Marcel. Deux cartes du Joueur du même rang, et hop : la Paire Royale paie 11:1. Remportez deux mains au Baccarat Royal pour montrer votre maîtrise du sabot.",
+    sceneEn: "Marcel. Two Player cards of the same rank, and there: the Royal Pair pays 11:1. Win two Royal Baccarat hands to show your command of the shoe.",
+    objective: { metric: 'royalWins', target: 2, unit: 'count', fr: 'Gagner 2 mains de Baccarat Royal', en: 'Win 2 Royal Baccarat hands' }, reward: { rc: 4200 }, accent: '#2fbf71',
+  },
+  {
+    id: 'ch79-premieres-cascades', number: 79, titleFr: 'Premières cascades', titleEn: 'First cascades', speaker: 'meneur',
+    sceneFr: "Léo, meneur de jeu. Dans la salle des machines, la nouvelle machine « Cascades » fait tomber les symboles gagnants et remonte le multiplicateur à chaque chute. Jouez dix tours.",
+    sceneEn: "Léo, host. In the slots room, the new “Cascades” machine drops winning symbols and raises the multiplier with every tumble. Play ten spins.",
+    objective: { metric: 'cascadeSpins', target: 10, unit: 'count', fr: 'Jouer 10 tours à la machine Cascades', en: 'Play 10 Cascade slot spins' }, reward: { rc: 4300 }, accent: '#5ad8ff',
+  },
+  {
+    id: 'ch80-roi-des-encheres', number: 80, titleFr: 'Roi des Enchères', titleEn: 'King of the Auction', speaker: 'legende',
+    sceneFr: "Sonia, légende du Royale. Le marteau, le Baccarat Royal, les cascades et une collection de pièces uniques : la saison 6 vous consacre. Déclenchez les tours gratuits de Cascades pour finir en beauté.",
+    sceneEn: "Sonia, Royale legend. The gavel, Royal Baccarat, the cascades and a collection of one-of-a-kind pieces: season 6 crowns you. Trigger Cascades free spins to finish in style.",
+    objective: { metric: 'cascadeBonusTriggers', target: 1, unit: 'count', fr: 'Déclencher les tours gratuits de Cascades', en: 'Trigger Cascades free spins' }, reward: { rc: 5000 }, accent: '#f6d77a',
+  },
 ];
 
 export function careerChapter(id: string): CareerChapterDef | undefined {
@@ -1049,6 +1154,12 @@ export function isPrestigeUnlocked(level: number, chaptersCompleted: number): bo
 export const STUDIO_CHAPTERS_REQUIRED = 60;
 export function isStudioUnlocked(chaptersCompleted: number): boolean {
   return chaptersCompleted >= STUDIO_CHAPTERS_REQUIRED;
+}
+
+/** Phase 35 — Les Enchères ouvrent après les 70 chapitres des saisons 1 à 5. */
+export const ENCHERES_CHAPTERS_REQUIRED = 70;
+export function isEncheresUnlocked(chaptersCompleted: number): boolean {
+  return chaptersCompleted >= ENCHERES_CHAPTERS_REQUIRED;
 }
 
 /** Niveau « casino » : maximum du niveau de fidélité (mises) et du niveau du profil. */

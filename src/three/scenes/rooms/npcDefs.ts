@@ -298,5 +298,16 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'studio-sitter-4', room: 'studio', pose: 'drink', palette: 5, variant: 6, position: [93.9, 9.3], yaw: -Math.PI / 2, phase: 2.7 });
   add({ id: 'studio-cam-op', room: 'studio', pose: 'stand', palette: 4, variant: 3, position: [87.2, 13.4], yaw: Math.atan2(1.5, 2), phase: 1.1 });
 
+  // ---------------------------------------------------------------- Les Enchères (Phase 35)
+  // Maître Bellac derrière l'estrade, les 3 enchérisseurs IA à leurs pupitres, des spectateurs dans l'allée.
+  add({ id: 'encheres-commissaire', room: 'encheres', pose: 'stand', role: 'host', palette: 0, variant: 5, position: [90, -25.2], yaw: FACE_SOUTH, phase: 0.3 });
+  add({ id: 'encheres-bidder-vera', room: 'encheres', pose: 'sit', palette: 4, variant: 2, position: [86.7, -14.05], yaw: FACE_NORTH, phase: 0.6 });
+  add({ id: 'encheres-bidder-marco', room: 'encheres', pose: 'sit', palette: 3, variant: 1, position: [90, -14.05], yaw: FACE_NORTH, phase: 1.4 });
+  add({ id: 'encheres-bidder-dorian', room: 'encheres', pose: 'sit', palette: 5, variant: 4, position: [93.3, -14.05], yaw: FACE_NORTH, phase: 2.2 });
+  add({ id: 'encheres-guest-1', room: 'encheres', pose: 'stand', palette: 1, variant: 3, position: [86.6, -9.4], yaw: Math.atan2(2.4, -6.6), phase: 0.7 });
+  add({ id: 'encheres-guest-2', room: 'encheres', pose: 'stand', palette: 2, variant: 6, position: [93.4, -9.2], yaw: Math.atan2(-2.4, -6.6), phase: 1.5 });
+  add({ id: 'encheres-guest-3', room: 'encheres', pose: 'drink', palette: 0, variant: 2, position: [87.4, -6.8], yaw: Math.atan2(1.6, -8.2), phase: 2.3 });
+  add({ id: 'encheres-guest-4', room: 'encheres', pose: 'drink', palette: 4, variant: 5, position: [92.6, -6.8], yaw: Math.atan2(-1.6, -8.2), phase: 3.1 });
+
   return defs;
 }

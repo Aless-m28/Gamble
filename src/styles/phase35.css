@@ -1,0 +1,79 @@
+/* Phase 35 — Les Enchères, La Vente aux enchères, Baccarat Royal, Cascades. */
+.p35-overlay {
+  background: radial-gradient(circle at 50% 20%, rgba(224, 161, 60, 0.2), rgba(10, 6, 4, 0.94) 62%);
+}
+.p35-card {
+  width: min(1040px, 100%);
+  border-color: rgba(246, 196, 83, 0.42);
+  background: linear-gradient(160deg, #20140c 0%, #100907 58%, #170d09 100%);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.68), 0 0 42px rgba(224, 161, 60, 0.18);
+}
+.p35-card .p34-eyebrow { color: #ffc46b; }
+
+/* ---------- Enchères : vente en cours */
+.p35-sale { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-top: 10px; }
+.p35-lot { padding: 14px; border-radius: 14px; background: linear-gradient(165deg, rgba(142, 20, 36, 0.28), rgba(16, 9, 7, 0.9)); border: 1px solid rgba(224, 161, 60, 0.4); }
+.p35-lot-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.p35-lot-index { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #ffe3a6; text-transform: uppercase; }
+.p35-lot-cat { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #eadcc4; }
+.p35-lot-exclusive { font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: rgba(246, 196, 83, 0.2); border: 1px solid rgba(246, 196, 83, 0.65); color: #ffe08a; }
+.p35-lot-main { display: flex; gap: 12px; align-items: flex-start; }
+.p35-lot-emoji { font-size: 44px; line-height: 1; flex: 0 0 auto; filter: drop-shadow(0 4px 10px rgba(224, 161, 60, 0.4)); }
+.p35-lot-name { margin: 0 0 4px; font-family: Georgia, 'Times New Roman', serif; font-size: 22px; color: #ffe3a6; }
+.p35-lot-desc { margin: 0 0 6px; font-size: 13px; color: #d9cbb7; line-height: 1.45; }
+.p35-lot-prices { margin: 0; font-size: 12px; color: #c9b89c; }
+.p35-lot-prices strong { color: #ffe08a; }
+.p35-timer { margin: 12px 0; }
+.p35-timer-bar { height: 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.09); overflow: hidden; margin-bottom: 7px; }
+.p35-timer-bar i { display: block; height: 100%; background: linear-gradient(90deg, #e0a13c, #ffe08a); transition: width 0.12s linear; }
+.p35-timer-bar i.is-hot { background: linear-gradient(90deg, #ff4d4d, #ffb347); animation: p35-pulse 0.6s ease-in-out infinite alternate; }
+@keyframes p35-pulse { from { filter: brightness(1); } to { filter: brightness(1.4); } }
+.p35-timer-row { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 12.5px; color: #eadcc4; }
+.p35-timer-row strong { color: #ffe08a; }
+.p35-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+.p35-sold { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 6px; padding: 12px; border-radius: 12px; background: rgba(246, 196, 83, 0.1); border: 1px solid rgba(246, 196, 83, 0.45); color: #ffe7b0; font-size: 14px; animation: p34-pop 0.35s ease; }
+.p35-side { display: flex; flex-direction: column; gap: 12px; }
+.p35-bidders, .p35-log { padding: 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.32); border: 1px solid rgba(255, 255, 255, 0.1); }
+.p35-bidders h4, .p35-log h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #ffc46b; }
+.p35-bidder { display: flex; gap: 9px; align-items: flex-start; padding: 7px 8px; border-radius: 9px; border: 1px solid transparent; }
+.p35-bidder + .p35-bidder { margin-top: 4px; }
+.p35-bidder strong { display: block; font-size: 13px; color: #f7efe2; }
+.p35-bidder small { display: block; font-size: 11.5px; color: #c9b89c; line-height: 1.35; }
+.p35-bidder-emoji { font-size: 22px; line-height: 1.1; }
+.p35-bidder.is-high { background: rgba(246, 196, 83, 0.12); border-color: rgba(246, 196, 83, 0.55); }
+.p35-bidder.is-passed { opacity: 0.5; }
+.p35-log p { margin: 0 0 4px; font-size: 12px; color: #d9cbb7; }
+.p35-log p span { color: #9c8a70; }
+.p35-log p.is-player { color: #ffe08a; }
+.p35-log-empty { margin: 0; font-size: 12px; color: #9c8a70; }
+
+/* ---------- Cascades */
+.p35-slot-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
+.p35-bet-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.p35-free { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: rgba(90, 216, 255, 0.12); border: 1px solid rgba(90, 216, 255, 0.45); color: #c4f3ff; font-weight: 700; font-size: 13px; text-align: center; animation: p34-pop 0.3s ease; }
+.p35-reels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 12px; border-radius: 14px; background: radial-gradient(ellipse at 50% 0%, rgba(42, 76, 143, 0.35), rgba(5, 8, 16, 0.92)); border: 1px solid rgba(90, 216, 255, 0.35); box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6); }
+.p35-reel { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.08); }
+.p35-sym { display: flex; align-items: center; justify-content: center; height: 58px; border-radius: 9px; font-size: 28px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--sym) 32%, transparent), rgba(0, 0, 0, 0.45)); border: 1px solid color-mix(in srgb, var(--sym) 60%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--sym-glow) 28%, transparent); }
+.p35-sym.is-tumbling { animation: p35-tumble 0.42s ease; }
+@keyframes p35-tumble { 0% { transform: translateY(-14px) scale(0.92); opacity: 0.35; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+.p35-slot-status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.p35-step { margin: 10px 0 4px; text-align: center; font-size: 13px; font-weight: 700; color: #b8e6ff; min-height: 18px; }
+
+/* ---------- Baccarat Royal */
+.p35-odds-table { margin: 10px 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(47, 191, 113, 0.32); background: rgba(6, 20, 14, 0.55); }
+.p35-odds-row { display: grid; grid-template-columns: 1.2fr 0.8fr 0.8fr 0.9fr 1.1fr; gap: 8px; align-items: center; padding: 7px 12px; font-size: 12.5px; color: #e6f3ea; }
+.p35-odds-row + .p35-odds-row { border-top: 1px solid rgba(47, 191, 113, 0.18); }
+.p35-odds-head { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #8fd9b0; background: rgba(47, 191, 113, 0.12); font-weight: 700; }
+.p35-odds-row input { width: 100%; max-width: 110px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(0, 0, 0, 0.35); color: #fff3dd; font-size: 13px; }
+.p35-royal-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.p35-pair-badge { margin-top: 8px; display: inline-block; padding: 3px 10px; border-radius: 999px; background: rgba(246, 196, 83, 0.2); border: 1px solid rgba(246, 196, 83, 0.6); color: #ffe08a; font-weight: 800; font-size: 12px; }
+.p35-royal-outcome { text-align: center; margin: 12px 0 8px; font-size: 14px; color: #e6f3ea; }
+.p35-royal-outcome strong { color: #ffe3a6; font-size: 16px; }
+.p35-payouts { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
+
+@media (max-width: 760px) {
+  .p35-sale, .p35-royal-hands { grid-template-columns: 1fr; }
+  .p35-reels { gap: 4px; padding: 6px; }
+  .p35-sym { height: 46px; font-size: 22px; }
+  .p35-odds-row { grid-template-columns: 1fr 0.6fr 0.7fr 0.7fr 0.9fr; font-size: 11px; padding: 6px 8px; }
+}

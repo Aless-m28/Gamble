@@ -353,6 +353,20 @@ export interface AchievementContext extends AchievementStats {
   switchHandsWon?: number;
   personalJackpotWins?: number;
   personalJackpotWon?: number;
+  /** Phase 35 — Les Enchères, Baccarat Royal et Cascades. */
+  auctionVisits?: number;
+  auctionPlays?: number;
+  auctionBids?: number;
+  auctionLotsWon?: number;
+  auctionExclusiveWon?: number;
+  auctionSpent?: number;
+  royalPlays?: number;
+  royalWins?: number;
+  royalPairWins?: number;
+  cascadeSpins?: number;
+  cascadeWins?: number;
+  cascadeFreeSpins?: number;
+  cascadeBonusTriggers?: number;
 }
 export interface AchievementDef {
   id: string;
@@ -478,7 +492,19 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p34-switch-win', name: 'Le bon échange', description: 'Gagner une manche de Blackjack Switch.', icon: '🔄', xp: 100, reward: 200, progress: (c) => p(c.switchWins ?? 0, 1) },
   { id: 'ach-p34-jackpot-personal', name: 'Mon jackpot à moi', description: 'Décrocher le jackpot personnel.', icon: '💰', xp: 150, reward: 400, progress: (c) => p(c.personalJackpotWins ?? 0, 1) },
   { id: 'ach-p34-decor-studio', name: 'Décorateur de plateau', description: 'Posséder 30 décorations de la boutique.', icon: '🛋️', xp: 150, reward: 350, progress: (c) => p(c.decorationsOwned, 30) },
+  // Phase 35 — Les Enchères, Baccarat Royal et Cascades.
+  { id: 'ach-p35-encheres-first', name: 'Les portes des Enchères', description: 'Entrer aux Enchères pour la première fois.', icon: '🔨', xp: 70, reward: 150, progress: (c) => p(c.auctionVisits ?? 0, 1) },
+  { id: 'ach-p35-auction-first', name: 'Premier coup de marteau', description: 'Suivre une vente aux enchères jusqu’au bout.', icon: '🧾', xp: 60, reward: 120, progress: (c) => p(c.auctionPlays ?? 0, 1) },
+  { id: 'ach-p35-auction-bid-10', name: 'Enchérisseur acharné', description: 'Placer 10 enchères aux Enchères.', icon: '🙋', xp: 130, reward: 260, progress: (c) => p(c.auctionBids ?? 0, 10) },
+  { id: 'ach-p35-auction-win', name: 'Lot adjugé !', description: 'Remporter un lot aux enchères.', icon: '🏷️', xp: 100, reward: 200, progress: (c) => p(c.auctionLotsWon ?? 0, 1) },
+  { id: 'ach-p35-auction-exclusive', name: 'Pièce unique', description: 'Remporter un lot exclusif (décoration introuvable en boutique).', icon: '💎', xp: 160, reward: 380, progress: (c) => p(c.auctionExclusiveWon ?? 0, 1) },
+  { id: 'ach-p35-auction-5', name: 'Collectionneur des Enchères', description: 'Remporter 5 lots aux enchères.', icon: '📦', xp: 180, reward: 420, progress: (c) => p(c.auctionLotsWon ?? 0, 5) },
+  { id: 'ach-p35-royal-first', name: 'Baccarat Royal', description: 'Jouer une main de Baccarat Royal.', icon: '👑', xp: 60, reward: 120, progress: (c) => p(c.royalPlays ?? 0, 1) },
+  { id: 'ach-p35-royal-pair', name: 'Paire Royale', description: 'Gagner le pari Paire Royale au Baccarat Royal.', icon: '🃏', xp: 120, reward: 260, progress: (c) => p(c.royalPairWins ?? 0, 1) },
+  { id: 'ach-p35-cascade-first', name: 'Première cascade', description: 'Jouer un tour à la machine à sous Cascades.', icon: '💧', xp: 60, reward: 120, progress: (c) => p(c.cascadeSpins ?? 0, 1) },
+  { id: 'ach-p35-cascade-free', name: 'Tours gratuits', description: 'Déclencher les tours gratuits de Cascades.', icon: '🎁', xp: 140, reward: 300, progress: (c) => p(c.cascadeBonusTriggers ?? 0, 1) },
 ];
+
 
 export function achievementDef(id: string): AchievementDef | undefined {
   return ACHIEVEMENTS.find((a) => a.id === id);
