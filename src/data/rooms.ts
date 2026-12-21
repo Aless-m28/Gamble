@@ -24,7 +24,8 @@ export type RoomId =
   | 'prestige'
   | 'cabaret'
   | 'belvedere'
-  | 'lagoon';
+  | 'lagoon'
+  | 'studio';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -62,7 +63,7 @@ export interface RoomDef {
 
 export const BUILDING = {
   minX: -40,
-  maxX: 84,
+  maxX: 96,
   minZ: -27,
   maxZ: 22,
   roomHeight: 6.5,
@@ -75,7 +76,7 @@ export const CORRIDOR = {
   id: 'corridor' as const,
   name: 'Avenue Royale',
   minX: -40,
-  maxX: 84,
+  maxX: 96,
   minZ: -3,
   maxZ: 3,
 } as const;
@@ -90,7 +91,7 @@ export const ROOM_LIST: readonly RoomDef[] = [
     bounds: { minX: -16, maxX: 16, minZ: 3, maxZ: 22 },
     door: { x: 0, width: 5, side: 'south' },
     spawn: { x: 0, z: 17.5, yaw: 0 },
-    map: { col: 2, row: 2, span: 3 },
+    map: { col: 2, row: 2, span: 2 },
   },
   {
     id: 'slots',
@@ -262,6 +263,19 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 76, z: -5.5, yaw: 0 },
     map: { col: 9, row: 0, span: 1 },
     fog: { color: '#050914', density: 0.012 },
+  },
+  // Phase 34 — 17e salle : le plateau télévisé du Grand Quiz du Royal.
+  {
+    id: 'studio',
+    name: 'Le Studio',
+    shortName: 'Studio',
+    tagline: 'Plateau télévisé : gradins, projecteurs, caméras, grand écran et Grand Quiz du Royal.',
+    accent: '#ff4d8d',
+    bounds: { minX: 84, maxX: 96, minZ: 3, maxZ: 22 },
+    door: { x: 90, width: 4, side: 'south' },
+    spawn: { x: 90, z: 5.5, yaw: Math.PI },
+    map: { col: 4, row: 2, span: 1 },
+    fog: { color: '#0b0714', density: 0.014 },
   },
 ];
 

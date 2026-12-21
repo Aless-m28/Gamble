@@ -84,7 +84,19 @@ export type CareerMetricKey =
   | 'roueSpins'
   | 'roueWins'
   | 'table3dPlays'
-  | 'soirWins';
+  | 'soirWins'
+  // Phase 34 — Le Studio, Grand Quiz, Blackjack Switch et jackpot personnel.
+  | 'studioVisits'
+  | 'quizPlays'
+  | 'quizWins'
+  | 'quizPerfects'
+  | 'quizBestCorrect'
+  | 'quizCorrectTotal'
+  | 'switchPlays'
+  | 'switchWins'
+  | 'switchHandsWon'
+  | 'personalJackpotWins'
+  | 'personalJackpotWon';
 
 export interface CareerMetrics {
   level: number;
@@ -156,6 +168,18 @@ export interface CareerMetrics {
   roueWins: number;
   table3dPlays: number;
   soirWins: number;
+  // Phase 34 — Le Studio, Grand Quiz, Blackjack Switch et jackpot personnel.
+  studioVisits: number;
+  quizPlays: number;
+  quizWins: number;
+  quizPerfects: number;
+  quizBestCorrect: number;
+  quizCorrectTotal: number;
+  switchPlays: number;
+  switchWins: number;
+  switchHandsWon: number;
+  personalJackpotWins: number;
+  personalJackpotWon: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -225,6 +249,17 @@ export function emptyCareerMetrics(): CareerMetrics {
     roueWins: 0,
     table3dPlays: 0,
     soirWins: 0,
+    studioVisits: 0,
+    quizPlays: 0,
+    quizWins: 0,
+    quizPerfects: 0,
+    quizBestCorrect: 0,
+    quizCorrectTotal: 0,
+    switchPlays: 0,
+    switchWins: 0,
+    switchHandsWon: 0,
+    personalJackpotWins: 0,
+    personalJackpotWon: 0,
   };
 }
 
@@ -909,6 +944,57 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     sceneFr: "Sonia. Le Lagon, le Pai Gow, le Chemin de fer, la table d'exhibition : vous avez tout vu de la saison 4. Le Grand Soir n'a plus de secret pour vous.", sceneEn: "Sonia. The Lagoon, Pai Gow, Chemin de fer, the exhibition table: you have seen everything in season 4. The Grand Soir holds no more secrets for you.",
     objective: { metric: 'exhibitionPlays', target: 3, unit: 'count', fr: 'Jouer 3 mains à la table d’exhibition', en: 'Play 3 hands at the exhibition table' }, reward: { rc: 3000 }, accent: '#f6d77a',
   },
+  // ================================================================ SAISON 5 — « Le Studio » (chapitres 61 à 70, Phase 34)
+  {
+    id: 'ch61-direct-studio', number: 61, titleFr: 'En direct du Studio', titleEn: 'Live from the Studio', speaker: 'meneur',
+    sceneFr: "Léo, meneur du Studio. Bienvenue sur le plateau ! Projecteurs, caméras, gradins : la 17e salle du Royale est en direct. Entrez au Studio pour commencer la saison 5.", sceneEn: "Léo, Studio host. Welcome to the set! Spotlights, cameras, bleachers: the Royale's 17th room is live. Enter the Studio to start season 5.",
+    objective: { metric: 'studioVisits', target: 1, unit: 'count', fr: 'Entrer au Studio', en: 'Enter the Studio' }, reward: { rc: 2000 }, accent: '#ff4d8d',
+  },
+  {
+    id: 'ch62-grand-quiz', number: 62, titleFr: 'Le Grand Quiz du Royal', titleEn: 'The Royal Grand Quiz', speaker: 'meneur',
+    sceneFr: "Léo. Dix questions de casino, trois jokers et une cagnotte qui grimpe à chaque bonne réponse. Asseyez-vous au pupitre et jouez votre première manche.", sceneEn: "Léo. Ten casino questions, three jokers and a pot that grows with every correct answer. Take the podium and play your first round.",
+    objective: { metric: 'quizPlays', target: 1, unit: 'count', fr: 'Jouer une manche du Grand Quiz', en: 'Play one Grand Quiz round' }, reward: { rc: 2200 }, accent: '#ff4d8d',
+  },
+  {
+    id: 'ch63-bonnes-reponses', number: 63, titleFr: 'Les bonnes réponses', titleEn: 'The right answers', speaker: 'hotesse',
+    sceneFr: "Nora, hôtesse du Studio. Le public adore quand vous enchaînez les bonnes réponses. Cumulez 10 bonnes réponses au Grand Quiz, tous jokers bienvenus.", sceneEn: "Nora, Studio host. The audience loves it when you chain correct answers. Rack up 10 correct answers at the Grand Quiz, jokers welcome.",
+    objective: { metric: 'quizCorrectTotal', target: 10, unit: 'count', fr: 'Donner 10 bonnes réponses au Grand Quiz', en: 'Give 10 correct answers at the Grand Quiz' }, reward: { rc: 2400 }, accent: '#ffd166',
+  },
+  {
+    id: 'ch64-sans-faute', number: 64, titleFr: 'Le sans-faute', titleEn: 'The perfect run', speaker: 'patron',
+    sceneFr: "Mme Royale. Un sans-faute au Grand Quiz, c'est la cagnotte entière qui tombe. Trois bonnes réponses dans une même manche, et le plateau se souviendra de vous.", sceneEn: "Mrs Royale. A perfect Grand Quiz run brings down the whole pot. Three correct answers in one round, and the set will remember you.",
+    objective: { metric: 'quizBestCorrect', target: 3, unit: 'count', fr: 'Réussir 3 bonnes réponses dans une même manche', en: 'Get 3 correct answers in a single round' }, reward: { rc: 2600 }, accent: '#ff4d8d',
+  },
+  {
+    id: 'ch65-blackjack-switch', number: 65, titleFr: 'Blackjack Switch', titleEn: 'Blackjack Switch', speaker: 'croupier',
+    sceneFr: "Marcel, croupier. Dans la salle des tables, une nouvelle table vous attend : deux mains, un échange de seconde carte et la règle du 22. Jouez trois manches de Blackjack Switch.", sceneEn: "Marcel, dealer. In the table room, a new table awaits: two hands, a second-card swap and the 22 rule. Play three Blackjack Switch rounds.",
+    objective: { metric: 'switchPlays', target: 3, unit: 'count', fr: 'Jouer 3 manches de Blackjack Switch', en: 'Play 3 Blackjack Switch rounds' }, reward: { rc: 2600 }, accent: '#2fbf71',
+  },
+  {
+    id: 'ch66-switch-gagnant', number: 66, titleFr: 'Le bon échange', titleEn: 'The right swap', speaker: 'croupier',
+    sceneFr: "Marcel. Échanger la seconde carte au bon moment change tout. Remportez deux manches de Blackjack Switch et laissez le 22 du croupier travailler pour vous.", sceneEn: "Marcel. Swapping the second card at the right time changes everything. Win two Blackjack Switch rounds and let the dealer's 22 work for you.",
+    objective: { metric: 'switchWins', target: 2, unit: 'count', fr: 'Gagner 2 manches de Blackjack Switch', en: 'Win 2 Blackjack Switch rounds' }, reward: { rc: 2800 }, accent: '#2fbf71',
+  },
+  {
+    id: 'ch67-jackpot-personnel', number: 67, titleFr: 'Votre jackpot personnel', titleEn: 'Your personal jackpot', speaker: 'directeur',
+    sceneFr: "M. Diamant, directeur des opérations. Chaque mise aux machines alimente désormais votre propre jackpot, affiché dans le hall et au Studio. Il tombe au hasard : tentez votre chance jusqu'à le décrocher.", sceneEn: "Mr Diamond, operations director. Every slot bet now feeds your own jackpot, shown in the hall and the Studio. It drops at random: try until you claim it.",
+    objective: { metric: 'personalJackpotWins', target: 1, unit: 'count', fr: 'Décrocher le jackpot personnel', en: 'Win the personal jackpot' }, reward: { rc: 3000 }, accent: '#f6d77a',
+  },
+  {
+    id: 'ch68-studio-habitué', number: 68, titleFr: 'Habitué du plateau', titleEn: 'Set regular', speaker: 'hotesse',
+    sceneFr: "Nora. Le Studio est votre terrain de jeu : trois passages sur le plateau, et les caméras vous reconnaîtront.", sceneEn: "Nora. The Studio is your playground: three visits to the set, and the cameras will know you.",
+    objective: { metric: 'studioVisits', target: 3, unit: 'count', fr: 'Visiter Le Studio 3 fois', en: 'Visit The Studio 3 times' }, reward: { rc: 2800 }, accent: '#ff4d8d',
+  },
+  {
+    id: 'ch69-decorateur-plateau', number: 69, titleFr: 'Décorateur de plateau', titleEn: 'Set decorator', speaker: 'patron',
+    sceneFr: "Mme Royale. La boutique compte vingt nouvelles décorations inspirées du Studio et du plateau. Décorez une salle de plus pour habiller le casino comme un décor de télévision.", sceneEn: "Mrs Royale. The shop has twenty new decorations inspired by the Studio and the set. Decorate one more room to dress the casino like a TV set.",
+    objective: { metric: 'decorationsApplied', target: 3, unit: 'count', fr: 'Appliquer des décorations dans 3 salles', en: 'Apply decorations in 3 rooms' }, reward: { rc: 3000 }, accent: '#d4a53a',
+  },
+  {
+    id: 'ch70-roi-du-studio', number: 70, titleFr: 'Roi du Studio', titleEn: 'King of the Studio', speaker: 'legende',
+    sceneFr: "Sonia, légende du Royale. Le Grand Quiz, le Blackjack Switch, le jackpot personnel et le plateau sous les projecteurs : la saison 5 est à vous. Le Royale n'a jamais été aussi lumineux.", sceneEn: "Sonia, Royale legend. The Grand Quiz, Blackjack Switch, the personal jackpot and the set under the spotlights: season 5 is yours. The Royale has never shone brighter.",
+    objective: { metric: 'quizWins', target: 3, unit: 'count', fr: 'Terminer 3 manches du Grand Quiz avec 5 bonnes réponses ou plus', en: 'Finish 3 Grand Quiz rounds with 5 or more correct answers' }, reward: { rc: 3500 }, accent: '#f6d77a',
+  },
 ];
 
 export function careerChapter(id: string): CareerChapterDef | undefined {
@@ -957,6 +1043,12 @@ export const PRESTIGE_CHAPTERS_REQUIRED = 2;
 
 export function isPrestigeUnlocked(level: number, chaptersCompleted: number): boolean {
   return level >= PRESTIGE_LEVEL_REQUIRED || chaptersCompleted >= PRESTIGE_CHAPTERS_REQUIRED;
+}
+
+/** Phase 34 — Le Studio ouvre quand les 60 chapitres des saisons 1 à 4 sont terminés. */
+export const STUDIO_CHAPTERS_REQUIRED = 60;
+export function isStudioUnlocked(chaptersCompleted: number): boolean {
+  return chaptersCompleted >= STUDIO_CHAPTERS_REQUIRED;
 }
 
 /** Niveau « casino » : maximum du niveau de fidélité (mises) et du niveau du profil. */

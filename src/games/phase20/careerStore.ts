@@ -65,6 +65,10 @@ export interface CareerState extends CareerPersisted {
   recordGrandSoir: () => void;
   recordExhibition: () => void;
   recordDecorations: (info: { owned: number; applied: number }) => void;
+  /** Phase 34 — Grand Quiz, Blackjack Switch et jackpot personnel. */
+  recordQuiz: (info: { correct: number; total: number; perfect: boolean; won: boolean; stake: number }) => void;
+  recordSwitch: (info: { won: boolean; handsWon: number }) => void;
+  recordPersonalJackpot: (amount: number) => void;
   /** Phase 24 — fréquentation du casino (salles et couloir). */
   recordVisit: (room: string) => void;
   recordAstral: () => void;
@@ -175,6 +179,17 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     roueWins: int(d.roueWins),
     table3dPlays: int(d.table3dPlays),
     soirWins: int(d.soirWins),
+    studioVisits: int(d.studioVisits),
+    quizPlays: int(d.quizPlays),
+    quizWins: int(d.quizWins),
+    quizPerfects: int(d.quizPerfects),
+    quizBestCorrect: Math.min(10, int(d.quizBestCorrect)),
+    quizCorrectTotal: int(d.quizCorrectTotal),
+    switchPlays: int(d.switchPlays),
+    switchWins: int(d.switchWins),
+    switchHandsWon: int(d.switchHandsWon),
+    personalJackpotWins: int(d.personalJackpotWins),
+    personalJackpotWon: int(d.personalJackpotWon),
   };
 }
 
@@ -282,6 +297,17 @@ function syncSnapshot(s: CareerPersisted): void {
     roueWins: s.metrics.roueWins,
     table3dPlays: s.metrics.table3dPlays,
     soirWins: s.metrics.soirWins,
+    studioVisits: s.metrics.studioVisits,
+    quizPlays: s.metrics.quizPlays,
+    quizWins: s.metrics.quizWins,
+    quizPerfects: s.metrics.quizPerfects,
+    quizBestCorrect: s.metrics.quizBestCorrect,
+    quizCorrectTotal: s.metrics.quizCorrectTotal,
+    switchPlays: s.metrics.switchPlays,
+    switchWins: s.metrics.switchWins,
+    switchHandsWon: s.metrics.switchHandsWon,
+    personalJackpotWins: s.metrics.personalJackpotWins,
+    personalJackpotWon: s.metrics.personalJackpotWon,
   });
 }
 
@@ -588,6 +614,42 @@ export const useCareerStore = create<CareerState>((set, get) => {
       useProfile.getState().refreshAchievements();
     },
 
+    recordQuiz: ({ correct, total, perfect, won, stake }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'grand-quiz');
+        s.metrics.quizPlays += 1;
+        s.metrics.quizCorrectTotal += Math.max(0, Math.floor(correct));
+        s.metrics.quizBestCorrect = Math.max(s.metrics.quizBestCorrect, Math.min(total, Math.max(0, Math.floor(correct))));
+        if (correct >= Math.ceil(total / 2)) s.metrics.quizWins += 1;
+        if (perfect) s.metrics.quizPerfects += 1;
+        if (won && stake > 0) s.metrics.quizWins = Math.max(s.metrics.quizWins, 0);
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordSwitch: ({ won, handsWon }) => {
+      commit((s) => {
+        s.metrics.gamesPlayed += 1;
+        addGameKey(s.metrics, 'blackjack-switch');
+        s.metrics.switchPlays += 1;
+        s.metrics.switchHandsWon += Math.max(0, Math.floor(handsWon));
+        if (won) s.metrics.switchWins += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordPersonalJackpot: (amount) => {
+      commit((s) => {
+        s.metrics.personalJackpotWins += 1;
+        s.metrics.personalJackpotWon += Math.max(0, Math.round(amount));
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
     recordDecorations: ({ owned, applied }) => {
       const prev = get().metrics;
       if (prev.decorationsOwned === owned && prev.decorationsApplied === applied) return;
@@ -605,6 +667,7 @@ export const useCareerStore = create<CareerState>((set, get) => {
         if (room === 'cabaret') s.metrics.cabaretVisits += 1;
         if (room === 'belvedere') s.metrics.belvedereVisits += 1;
         if (room === 'lagoon') s.metrics.lagoonVisits += 1;
+        if (room === 'studio') s.metrics.studioVisits += 1;
         if (room !== 'corridor' && !s.metrics.visitedRooms.includes(room)) {
           s.metrics.visitedRooms = [...s.metrics.visitedRooms, room];
           s.metrics.distinctRooms = s.metrics.visitedRooms.length;

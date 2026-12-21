@@ -170,6 +170,17 @@ const ACH_RAW = [
   ['ach-p26-belvedere-first', 'Vue sur la ville', '🌃', 70, 150, 'belvedereVisits', 1],
   ['ach-p26-decor-buy', 'Décorateur du Royale', '🛍️', 60, 120, 'decorationsOwned', 1],
   ['ach-p26-decor-apply', 'Une salle à soi', '🖼️', 80, 150, 'decorationsApplied', 1],
+  // Phase 34 — Le Studio, Grand Quiz du Royal, Blackjack Switch et jackpot personnel.
+  ['ach-p34-studio-first', 'Entrée en scène', '🎬', 70, 150, 'played', 1],
+  ['ach-p34-studio-3', 'Habitué du plateau', '📺', 110, 220, 'played', 3],
+  ['ach-p34-quiz-first', 'Première manche', '❓', 60, 120, 'gamePlayed', 1, 'grand-quiz'],
+  ['ach-p34-quiz-10', 'Candidat sérieux', '🧠', 130, 260, 'gamePlayed', 10, 'grand-quiz'],
+  ['ach-p34-quiz-win', 'Le public applaudit', '👏', 100, 200, 'gameWins', 1, 'grand-quiz'],
+  ['ach-p34-quiz-perfect', 'Sans-faute !', '💯', 200, 600, 'gameWins', 1, 'grand-quiz'],
+  ['ach-p34-switch-first', 'Deux mains à la fois', '🃏', 60, 120, 'gamePlayed', 1, 'blackjack-switch'],
+  ['ach-p34-switch-win', 'Le bon échange', '🔄', 100, 200, 'gameWins', 1, 'blackjack-switch'],
+  ['ach-p34-jackpot-personal', 'Mon jackpot à moi', '💰', 150, 400, 'jackpots', 1],
+  ['ach-p34-decor-studio', 'Décorateur de plateau', '🛋️', 150, 350, 'decorationsOwned', 30],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 

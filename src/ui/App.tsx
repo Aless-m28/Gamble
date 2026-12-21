@@ -42,6 +42,7 @@ import '../styles/phase26.css';
 import '../styles/phase27.css';
 import '../styles/phase28.css';
 import '../styles/phase31.css';
+import '../styles/phase34.css';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
@@ -56,6 +57,9 @@ const FortuneWheelOverlay = lazy(() => import('./fortunewheel/FortuneWheelOverla
 // Phase 33 — jeux et écrans lourds chargés au clic (le premier écran ne télécharge ni Three.js ni les jeux).
 const BankPanel = lazy(() => import('./bank/BankPanel').then((m) => ({ default: m.BankPanel })));
 const P29TableOverlay = lazy(() => import('./phase29/P29TablesGame').then((m) => ({ default: m.P29TableOverlay })));
+// Phase 34 — Grand Quiz du Royal et Blackjack Switch, chargés au clic.
+const StudioQuizOverlay = lazy(() => import('./studio/StudioQuizOverlay'));
+const SwitchOverlay = lazy(() => import('./studio/SwitchOverlay'));
 const CreditsModal = lazy(() => import('./CreditsModal'));
 const MapModal = lazy(() => import('./MapModal'));
 const OnlineLobby = lazy(() => import('./online/OnlineLobby'));
@@ -91,6 +95,8 @@ export default function App() {
   const fortuneWheel = useGameStore((s) => s.fortuneWheel);
   const p29 = useGameStore((s) => s.p29);
   const bankOpen = useGameStore((s) => s.bank);
+  const quizOpen = useGameStore((s) => s.quiz);
+  const switchOpen = useGameStore((s) => s.bjSwitch);
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const isTouch = useGameStore((s) => s.isTouch);
@@ -418,6 +424,8 @@ export default function App() {
             {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
             {fortuneWheel && <FortuneWheelOverlay onClose={closeFortuneWheel} />}
             {p29 && <P29TableOverlay game={p29.game} onClose={() => useGameStore.getState().closeP29()} />}
+            {quizOpen && <StudioQuizOverlay onClose={() => useGameStore.getState().closeQuiz()} />}
+            {switchOpen && <SwitchOverlay onClose={() => useGameStore.getState().closeSwitch()} />}
           </Suspense>
           {perfVisible && <PerfOverlay />}
           <NoticeToast />

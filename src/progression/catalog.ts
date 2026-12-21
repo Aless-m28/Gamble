@@ -341,6 +341,18 @@ export interface AchievementContext extends AchievementStats {
   roueWins: number;
   table3dPlays: number;
   soirWins: number;
+  /** Phase 34 — Le Studio, Grand Quiz, Blackjack Switch et jackpot personnel. */
+  studioVisits?: number;
+  quizPlays?: number;
+  quizWins?: number;
+  quizPerfects?: number;
+  quizBestCorrect?: number;
+  quizCorrectTotal?: number;
+  switchPlays?: number;
+  switchWins?: number;
+  switchHandsWon?: number;
+  personalJackpotWins?: number;
+  personalJackpotWon?: number;
 }
 export interface AchievementDef {
   id: string;
@@ -455,6 +467,17 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p30-roue-3', name: 'Trois tours, trois chances', description: 'Lancer la Roue du Grand Soir 3 fois.', icon: '🎠', xp: 100, reward: 200, progress: (c) => p(c.roueSpins, 3) },
   { id: 'ach-p30-roue-win', name: 'La roue a parlé', description: 'Gagner un tour de la Roue du Grand Soir.', icon: '💫', xp: 90, reward: 180, progress: (c) => p(c.roueWins, 1) },
   { id: 'ach-p30-soir-win', name: 'Gain du soir', description: 'Réaliser un gain net pendant Le Grand Soir.', icon: '🌙', xp: 120, reward: 250, progress: (c) => p(c.soirWins, 1) },
+  // Phase 34 — Le Studio, Grand Quiz du Royal, Blackjack Switch et jackpot personnel.
+  { id: 'ach-p34-studio-first', name: 'Entrée en scène', description: 'Entrer au Studio pour la première fois.', icon: '🎬', xp: 70, reward: 150, progress: (c) => p(c.studioVisits ?? 0, 1) },
+  { id: 'ach-p34-studio-3', name: 'Habitué du plateau', description: 'Visiter le Studio 3 fois.', icon: '📺', xp: 110, reward: 220, progress: (c) => p(c.studioVisits ?? 0, 3) },
+  { id: 'ach-p34-quiz-first', name: 'Première manche', description: 'Jouer une manche du Grand Quiz du Royal.', icon: '❓', xp: 60, reward: 120, progress: (c) => p(c.quizPlays ?? 0, 1) },
+  { id: 'ach-p34-quiz-10', name: 'Candidat sérieux', description: 'Jouer 10 manches du Grand Quiz du Royal.', icon: '🧠', xp: 130, reward: 260, progress: (c) => p(c.quizPlays ?? 0, 10) },
+  { id: 'ach-p34-quiz-win', name: 'Le public applaudit', description: 'Terminer une manche du Grand Quiz avec 5 bonnes réponses ou plus.', icon: '👏', xp: 100, reward: 200, progress: (c) => p(c.quizWins ?? 0, 1) },
+  { id: 'ach-p34-quiz-perfect', name: 'Sans-faute !', description: 'Réussir un sans-faute 10/10 au Grand Quiz.', icon: '💯', xp: 200, reward: 600, progress: (c) => p(c.quizPerfects ?? 0, 1) },
+  { id: 'ach-p34-switch-first', name: 'Deux mains à la fois', description: 'Jouer une manche de Blackjack Switch.', icon: '🃏', xp: 60, reward: 120, progress: (c) => p(c.switchPlays ?? 0, 1) },
+  { id: 'ach-p34-switch-win', name: 'Le bon échange', description: 'Gagner une manche de Blackjack Switch.', icon: '🔄', xp: 100, reward: 200, progress: (c) => p(c.switchWins ?? 0, 1) },
+  { id: 'ach-p34-jackpot-personal', name: 'Mon jackpot à moi', description: 'Décrocher le jackpot personnel.', icon: '💰', xp: 150, reward: 400, progress: (c) => p(c.personalJackpotWins ?? 0, 1) },
+  { id: 'ach-p34-decor-studio', name: 'Décorateur de plateau', description: 'Posséder 30 décorations de la boutique.', icon: '🛋️', xp: 150, reward: 350, progress: (c) => p(c.decorationsOwned, 30) },
 ];
 
 export function achievementDef(id: string): AchievementDef | undefined {

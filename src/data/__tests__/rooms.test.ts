@@ -32,6 +32,7 @@ const ROOM_IDS: RoomDef['id'][] = [
   'cabaret',
   'belvedere',
   'lagoon',
+  'studio',
 ];
 
 const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
@@ -41,10 +42,10 @@ const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
   z <= room.bounds.maxZ - margin;
 
 describe('données des salles', () => {
-  it('contient exactement les 16 salles (10 historiques + Astral + Taverne + Prestige + Cabaret + Belvédère + Lagon)', () => {
-    expect(ROOM_LIST).toHaveLength(16);
+  it('contient exactement les 17 salles (10 historiques + Astral + Taverne + Prestige + Cabaret + Belvédère + Lagon + Studio)', () => {
+    expect(ROOM_LIST).toHaveLength(17);
     expect(new Set(ROOM_LIST.map((r) => r.id))).toEqual(new Set(ROOM_IDS));
-    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(16);
+    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(17);
   });
 
   it('chaque salle a un nom, une accroche et une couleur d’accent valides', () => {
@@ -255,7 +256,7 @@ describe('données des tables et objets interactifs', () => {
   it('les tables jouables (roulette, blackjack, baccarat, poker, craps) ouvrent le jeu', () => {
     for (const room of ['roulette', 'blackjack', 'vip', 'poker', 'craps'] as const) {
       for (const table of tablesInRoom(room)) {
-        const playable = isPlayableTable(table) || isArcadeTableKind(table.kind) || !!table.p29Game;
+        const playable = isPlayableTable(table) || isArcadeTableKind(table.kind) || !!table.p29Game || table.kind === 'quiz' || table.kind === 'switch';
         expect(playable, table.id).toBe(true);
         if (isPlayableTable(table)) expect(playableKind(table), table.id).not.toBeNull();
         const label = tablePromptLabel(table);

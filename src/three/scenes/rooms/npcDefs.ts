@@ -289,5 +289,14 @@ export function createNpcDefs(): NpcDef[] {
     crowd: true,
   });
 
+  // ---------------------------------------------------------------- Le Studio (Phase 34)
+  // Léo anime le Grand Quiz derrière le pupitre, quatre spectateurs dans les gradins.
+  add({ id: 'studio-host', room: 'studio', pose: 'stand', role: 'host', palette: 1, variant: 5, position: [90, 16.6], yaw: 0, phase: 0.4 });
+  add({ id: 'studio-sitter-1', room: 'studio', pose: 'sit', palette: 0, variant: 2, position: [86.1, 7.4], yaw: Math.PI / 2, phase: 0.5 });
+  add({ id: 'studio-sitter-2', room: 'studio', pose: 'drink', palette: 2, variant: 4, position: [86.1, 9.3], yaw: Math.PI / 2, phase: 1.3 });
+  add({ id: 'studio-sitter-3', room: 'studio', pose: 'sit', palette: 3, variant: 1, position: [93.9, 7.4], yaw: -Math.PI / 2, phase: 2.0 });
+  add({ id: 'studio-sitter-4', room: 'studio', pose: 'drink', palette: 5, variant: 6, position: [93.9, 9.3], yaw: -Math.PI / 2, phase: 2.7 });
+  add({ id: 'studio-cam-op', room: 'studio', pose: 'stand', palette: 4, variant: 3, position: [87.2, 13.4], yaw: Math.atan2(1.5, 2), phase: 1.1 });
+
   return defs;
 }

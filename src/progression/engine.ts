@@ -290,6 +290,17 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     table3dPlays: getCareerSnapshot().table3dPlays,
     soirWins: getCareerSnapshot().soirWins,
     lagoonVisits: getCareerSnapshot().lagoonVisits,
+    studioVisits: getCareerSnapshot().studioVisits,
+    quizPlays: getCareerSnapshot().quizPlays,
+    quizWins: getCareerSnapshot().quizWins,
+    quizPerfects: getCareerSnapshot().quizPerfects,
+    quizBestCorrect: getCareerSnapshot().quizBestCorrect,
+    quizCorrectTotal: getCareerSnapshot().quizCorrectTotal,
+    switchPlays: getCareerSnapshot().switchPlays,
+    switchWins: getCareerSnapshot().switchWins,
+    switchHandsWon: getCareerSnapshot().switchHandsWon,
+    personalJackpotWins: getCareerSnapshot().personalJackpotWins,
+    personalJackpotWon: getCareerSnapshot().personalJackpotWon,
   };
 }
 

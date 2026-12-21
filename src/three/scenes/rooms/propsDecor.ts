@@ -318,6 +318,15 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       addFeltsTable(kit, x, z, table.rotationY, 'baccarat', table.id);
       anchorY = 1.0;
       break;
+    case 'switch':
+      // Phase 34 — Blackjack Switch : table à deux mains en feutre vert.
+      addFeltsTable(kit, x, z, table.rotationY, 'blackjack', table.id);
+      anchorY = 1.0;
+      break;
+    case 'quiz':
+      // Phase 34 — pupitre du Grand Quiz (construit par studioDecor).
+      anchorY = 1.15;
+      break;
     case 'roulette':
       kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3' || table.room === 'prestige', table.id));
       anchorY = 1.05;

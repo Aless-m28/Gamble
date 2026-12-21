@@ -38,6 +38,9 @@ export const CHALLENGE_POOL: readonly ChallengeDef[] = [
   // Phase 26 — défis du jour liés au Grand Tournoi.
   { id: 'grand-tournoi-play', title: 'Participer au Grand Tournoi du jour', key: 'grand-tournoi-play', mode: 'count', target: 1, reward: 300 },
   { id: 'grand-tournoi-top5', title: 'Terminer dans le top 5 du Grand Tournoi du jour', key: 'grand-tournoi-top5', mode: 'count', target: 1, reward: 400 },
+  // Phase 34 — quête du jour liée au Studio et au Grand Quiz du Royal.
+  { id: 'studio-quiz-play', title: 'Jouer une manche du Grand Quiz du Royal au Studio', key: 'studio-quiz-play', mode: 'count', target: 1, reward: 350 },
+  { id: 'studio-switch-play', title: 'Jouer une manche de Blackjack Switch', key: 'studio-switch-play', mode: 'count', target: 1, reward: 300 },
 ];
 
 /** Clé locale du jour : AAAA-MM-JJ (heure locale du joueur). */

@@ -24,6 +24,7 @@ import {
   dressP32TableRoom,
 } from './p32Decor';
 import { dressP33Room } from './p33Decor';
+import { addPersonalJackpotBoard, buildStudioDecor } from './studioDecor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -57,6 +58,7 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   cabaret: buildCabaretRoom,
   belvedere: buildBelvedereRoom,
   lagoon: buildLagoonRoom,
+  studio: buildStudioRoom,
 };
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */
@@ -65,6 +67,8 @@ export function buildRoom(kit: SceneKit, room: RoomDef): void {
   ROOM_BUILDERS[room.id](kit, room);
   // Phase 33 : colonnes, lustres, cadres, velours, laiton et palmiers Blender p33.
   dressP33Room(kit, room);
+  // Phase 34 — jackpot personnel affiché dans le hall (mur nord, à droite de l'entrée).
+  if (room.id === 'hall') addPersonalJackpotBoard(kit, 9.5, 3.15, 3.42, 2.4, 1.2, 0);
 }
 
 /** Lumière clé conique + appoint doux : exactement 2 lumières par salle. */
@@ -848,6 +852,15 @@ function buildCabaretRoom(kit: SceneKit, room: RoomDef): void {
   artLights(kit, room, 11.5);
   roomSign(kit, room, 'LE CABARET D’OR', 'SCÈNE · DANSEUSES · SPECTACLE TOUTES LES 6 MINUTES', b.minZ + 0.34, 6.8);
   void cx;
+}
+
+// ============================================================ LE STUDIO (Phase 34)
+function buildStudioRoom(kit: SceneKit, room: RoomDef): void {
+  const b = room.bounds;
+  decorateWalls(kit, room, {});
+  buildStudioDecor(kit, room);
+  artLights(kit, room, 11.5);
+  roomSign(kit, room, 'LE STUDIO', 'GRAND QUIZ DU ROYAL · PLATEAU TÉLÉVISÉ', b.minZ + 0.34, 6.8);
 }
 
 /** Liste des salles dans l'ordre de construction. */

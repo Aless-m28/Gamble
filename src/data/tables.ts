@@ -28,7 +28,9 @@ export type TableKind =
   | 'target'
   | 'p12'
   | 'paigow'
-  | 'cheminfer';
+  | 'cheminfer'
+  | 'quiz'
+  | 'switch';
 
 export interface TableDef {
   id: string;
@@ -77,6 +79,15 @@ export const TABLE_LIST: readonly TableDef[] = [
     name: 'Table de blackjack n°2',
     rules: '21 sans dépasser ; le croupier tire à 16 et reste à 17 ; blackjack naturel 3:2.',
     position: [-13.4, -17],
+    rotationY: 0,
+  },
+  {
+    id: 'switch-1',
+    room: 'blackjack',
+    kind: 'switch',
+    name: 'Table de Blackjack Switch',
+    rules: 'Deux mains, échange de la seconde carte, blackjack 1:1, le 22 du croupier pousse.',
+    position: [-12.9, -22.5],
     rotationY: 0,
   },
   {
@@ -454,6 +465,16 @@ export const TABLE_LIST: readonly TableDef[] = [
     position: [35, -20.6],
     rotationY: 0,
   },
+  // Phase 34 — pupitre du Grand Quiz du Royal au Studio.
+  {
+    id: 'studio-quiz',
+    room: 'studio',
+    kind: 'quiz',
+    name: 'Pupitre du Grand Quiz du Royal',
+    rules: '10 questions sur 120, 3 jokers, cagnotte qui monte à chaque bonne réponse ; 10/10 remporte la cagnotte.',
+    position: [90, 14.2],
+    rotationY: Math.PI,
+  },
 ];
 
 export function getTable(id: string): TableDef | null {
@@ -505,6 +526,8 @@ export function tablePromptLabel(table: TableDef): string {
   if (p12GameOf(table)) return p12TableLabel(table);
   if (table.p29Game === 'paigow') return `Jouer au Pai Gow — ${table.name} : ${table.rules}`;
   if (table.p29Game === 'chemin') return `Jouer au Chemin de fer — ${table.name} : ${table.rules}`;
+  if (table.kind === 'quiz') return `Jouer au Grand Quiz du Royal — ${table.name} : ${table.rules}`;
+  if (table.kind === 'switch') return `Jouer au Blackjack Switch — ${table.name} : ${table.rules}`;
   if (isPlayableTable(table) || isArcadeTableKind(table.kind)) return `Jouer à « ${table.name} » — ${table.rules}`;
   return `${table.name} — ${table.rules}`;
 }

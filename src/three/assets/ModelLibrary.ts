@@ -139,6 +139,12 @@ export const MODEL_NAMES = [
   'p33_cadre',
   'p33_palmier',
   'p33_lanterne',
+  // Phase 34 : plateau télévisé du Studio (tools/blender/p34.py)
+  'p34_gradins',
+  'p34_projecteur',
+  'p34_camera',
+  'p34_ecran',
+  'p34_pupitre',
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];

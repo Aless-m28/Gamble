@@ -151,7 +151,7 @@ describe('Phase 20 — carrière solo « Devenir un habitué »', () => {
 
 describe('Phase 20 — Salle Prestige, limites et budget', () => {
   it('expose la 13e salle avec porte sud, arrivée, brume et 3 tables à hautes limites', () => {
-    expect(ROOM_LIST).toHaveLength(16);
+    expect(ROOM_LIST).toHaveLength(17);
     const room = getRoom('prestige');
     expect(room.bounds).toEqual({ minX: 40, maxX: 56, minZ: 3, maxZ: 22 });
     expect(room.door).toEqual({ x: 47, width: 4, side: 'south' });

@@ -294,6 +294,22 @@ export const ROOM_ART: Record<RoomId, RoomArt> = {
     signColor: '#b8d6ff',
     signSubColor: '#e6c15c',
   },
+  studio: {
+    name: 'Plateau télévisé',
+    fogColor: 0x0b0714,
+    fogDensity: 0.012,
+    wainscot: 'lacquer',
+    wainscotTint: 0x241a32,
+    upper: 0x0a0714,
+    accent: '#ff4d8d',
+    accent2: '#5ad8ff',
+    accentGlow: 0.5,
+    keyLight: 0xffe6f0,
+    fillLight: 0xff4d8d,
+    floor: { kind: 'marble', color: '#0e0a16' },
+    signColor: '#ff8fb8',
+    signSubColor: '#ffd166',
+  },
 };
 
 /** Budgets visuels par salle (après fusion statique, hors PNJ et machines à sous dynamiques). */

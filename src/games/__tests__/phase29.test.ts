@@ -103,7 +103,7 @@ describe('Phase 29 — Le Grand Soir', () => {
 
 describe('Phase 29 — Contenu : Lagon, carrière saison 4, succès, décorations', () => {
   it('16e salle Le Lagon, bornes, porte sud, PNJ et budget', () => {
-    expect(ROOM_LIST).toHaveLength(16);
+    expect(ROOM_LIST).toHaveLength(17);
     const l = ROOM_LIST.find((r) => r.id === 'lagoon');
     expect(l).toBeDefined();
     expect(l!.name).toBe('Le Lagon');
@@ -112,7 +112,7 @@ describe('Phase 29 — Contenu : Lagon, carrière saison 4, succès, décoration
     expect(l!.accent).toBe('#19c7c0');
   });
   it('carrière saison 4 : chapitres 51 à 60 liés aux nouveaux jeux et au Grand Soir', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(60);
+    expect(CAREER_CHAPTERS).toHaveLength(70);
     const s4 = CAREER_CHAPTERS.filter((c) => c.number >= 51 && c.number <= 60);
     expect(s4.map((c) => c.number)).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60]);
     const metrics = new Set(s4.map((c) => c.objective.metric));
@@ -126,7 +126,7 @@ describe('Phase 29 — Contenu : Lagon, carrière saison 4, succès, décoration
       const ctx = { played: 0, wins: 0, losses: 0, staked: 0, won: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, level: 1, xp: 0, balance: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, maxBet: 0, games: {}, casinoVisits: 0, distinctRooms: 0, cabaretShows: 0, kenoPlays: 0, kenoWins: 0, kenoBestHits: 0, sicboRolls: 0, sicboWins: 0, grandTournoisPlayed: 0, grandTournoiTop5: 0, grandTournoiWins: 0, rankUps: 0, playerRank: 1, belvedereVisits: 0, belvedereRounds: 0, decorationsOwned: 0, decorationsApplied: 0, paiGowPlays: 0, paiGowWins: 0, cheminPlays: 0, cheminWins: 0, grandSoirNights: 0, exhibitionPlays: 0, lagoonVisits: 0, leagueSessions: 0, leagueNet: 0, leagueBestNet: 0, leagueTiers: 0, slotsSpins: 0, slotsNetWon: 0, wheelSpins: 0, wheelWins: 0, wheelNetWon: 0, wheelBestMultiplier: 0, prestigeVisits: 0, prestigeRounds: 0, prestigeWagered: 0, astralPlays: 0, holdemWins: 0, videoPokerWins: 0, baccaratWins: 0, baccaratBankerWins: 0, baccaratNaturals: 0, crapsWins: 0, crapsNetWon: 0, careerChapters: 0, careerReplays: 0 };
       expect(a.progress(ctx as never).target).toBeGreaterThan(0);
     }
-    expect(DECOR_ITEMS).toHaveLength(20);
+    expect(DECOR_ITEMS).toHaveLength(40);
     for (const id of ['decor-belvedere-velours', 'decor-belvedere-lustre', 'decor-belvedere-city', 'decor-belvedere-olivier']) {
       expect(DECOR_ITEMS.some((d) => d.id === id)).toBe(true);
     }

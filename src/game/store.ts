@@ -55,6 +55,9 @@ export interface GameUiState {
   p29: { game: 'paigow' | 'chemin'; tableId: string } | null;
   /** Phase 31 — guichet de la Banque Royale ouvert. */
   bank: boolean;
+  /** Phase 34 — Grand Quiz du Royal (Studio) et Blackjack Switch (salle des tables). */
+  quiz: boolean;
+  bjSwitch: boolean;
   /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
   roomFadeToken: number;
   lastRoomPrepMs: number;
@@ -89,6 +92,10 @@ export interface GameUiState {
   closeP29: () => void;
   openBank: () => void;
   closeBank: () => void;
+  openQuiz: () => void;
+  closeQuiz: () => void;
+  openSwitch: () => void;
+  closeSwitch: () => void;
   notifyRoomSwitch: (prepMs: number) => void;
 }
 
@@ -116,13 +123,15 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   fortuneWheel: false,
   p29: null,
   bank: false,
+  quiz: false,
+  bjSwitch: false,
   roomFadeToken: 0,
   lastRoomPrepMs: 0,
 
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -154,6 +163,10 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   openPhase4: (phase4) => set({ phase4, paused: true }),
   openBank: () => set({ bank: true, paused: true, panel: null }),
   closeBank: () => set({ bank: false, paused: false }),
+  openQuiz: () => set({ quiz: true, paused: true, panel: null }),
+  closeQuiz: () => set({ quiz: false, paused: false }),
+  openSwitch: () => set({ bjSwitch: true, paused: true, panel: null }),
+  closeSwitch: () => set({ bjSwitch: false, paused: false }),
   closePhase4: () => set({ phase4: null, paused: false }),
   openP12: (game, tableId) => set({ p12: { game, tableId }, astral: null, paused: true }),
   closeP12: () => set({ p12: null, paused: false }),

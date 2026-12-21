@@ -38,10 +38,12 @@ describe('Défis quotidiens — moteur', () => {
   it('progression « count » : +1 par événement, plafonnée à l’objectif', () => {
     let day = base;
     let def = dailyChallenge(day);
-    for (let i = 0; i < 20 && def.mode !== 'count'; i++) {
+    for (let i = 0; i < CHALLENGE_POOL.length && (def.mode !== 'count' || def.target < 2); i++) {
       day += DAY;
       def = dailyChallenge(day);
     }
+    expect(def.mode).toBe('count');
+    expect(def.target).toBeGreaterThan(1);
     let state = defaultChallengeState(day);
     state = applyChallengeEvent(state, day, def.key, 1);
     expect(state.progress).toBe(1);

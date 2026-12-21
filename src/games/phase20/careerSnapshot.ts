@@ -53,6 +53,18 @@ export interface CareerSnapshot {
   roueWins: number;
   table3dPlays: number;
   soirWins: number;
+  // Phase 34 — Le Studio, Grand Quiz, Blackjack Switch et jackpot personnel.
+  studioVisits: number;
+  quizPlays: number;
+  quizWins: number;
+  quizPerfects: number;
+  quizBestCorrect: number;
+  quizCorrectTotal: number;
+  switchPlays: number;
+  switchWins: number;
+  switchHandsWon: number;
+  personalJackpotWins: number;
+  personalJackpotWon: number;
 }
 
 const initial: CareerSnapshot = {
@@ -102,6 +114,17 @@ const initial: CareerSnapshot = {
   roueWins: 0,
   table3dPlays: 0,
   soirWins: 0,
+  studioVisits: 0,
+  quizPlays: 0,
+  quizWins: 0,
+  quizPerfects: 0,
+  quizBestCorrect: 0,
+  quizCorrectTotal: 0,
+  switchPlays: 0,
+  switchWins: 0,
+  switchHandsWon: 0,
+  personalJackpotWins: 0,
+  personalJackpotWon: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };
