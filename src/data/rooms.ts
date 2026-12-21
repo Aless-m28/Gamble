@@ -288,7 +288,7 @@ export const ROOM_LIST: readonly RoomDef[] = [
     bounds: { minX: 84, maxX: 96, minZ: -27, maxZ: -3 },
     door: { x: 90, width: 4, side: 'north' },
     spawn: { x: 90, z: -5.5, yaw: 0 },
-    map: { col: 4, row: 1, span: 1 },
+    map: { col: 10, row: 0, span: 1 },
     fog: { color: '#120b08', density: 0.013 },
   },
 ];

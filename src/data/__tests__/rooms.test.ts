@@ -132,7 +132,7 @@ describe('données des salles', () => {
     expect(getRoom('hall').spawn).toMatchObject({ x: 0, z: 17.5, yaw: 0 });
   });
 
-  it('la carte du menu place chaque salle sur la grille 10 × 3 sans collision', () => {
+  it('la carte du menu place chaque salle sur la grille 11 × 3 sans collision', () => {
     const cells = new Set<string>();
     for (const room of ROOM_LIST) {
       const { col, row, span } = room.map;
@@ -140,7 +140,7 @@ describe('données des salles', () => {
       expect(row).toBeGreaterThanOrEqual(0);
       expect(row).toBeLessThanOrEqual(2);
       expect(span).toBeGreaterThanOrEqual(1);
-      expect(col + span).toBeLessThanOrEqual(10);
+      expect(col + span).toBeLessThanOrEqual(11);
       for (let c = col; c < col + span; c++) {
         const key = `${c}:${row}`;
         expect(cells.has(key), `${room.id} ${key}`).toBe(false);
