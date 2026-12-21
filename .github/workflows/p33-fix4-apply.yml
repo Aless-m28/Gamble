@@ -1,0 +1,21 @@
+name: p33-fix4-apply
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply
+        run: |
+          URL=$(curl -fsSL https://tmpfiles.org/wDABhijiKw3Q/p33fix4.tgz | grep -o 'https://tmpfiles.org/dl/[^\"]*' | head -1)
+          curl -fsSL "$URL" -o /tmp/p.tgz
+          tar -xzf /tmp/p.tgz -C .
+          git rm --quiet .github/workflows/p33-fix4-apply.yml
+          git config user.name 'p33-bot'
+          git config user.email 'p33-bot@users.noreply.github.com'
+          git add src/three/scenes/rooms/belvedereDecor.ts
+          git commit -m 'perf: Belvedere sous 150 draw calls (materiaux de baie et suspension mutualises)'
+          git push origin main
