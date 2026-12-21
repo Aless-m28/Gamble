@@ -305,16 +305,21 @@ describe('Phase 38 — plan des salles : circulation, collisions et interactions
     expect(tinyTotal).toBeLessThanOrEqual(14);
   });
 
-  it('craps : les colonnes du fond ne bouchent plus les couloirs latéraux de la table n°2', () => {
+  it('craps : deux allées latérales nettes le long des tables (aucun obstacle de z = -24 à -10,9)', () => {
     const craps = allPlans().find((p) => p.id === 'craps')!;
-    // Aucun obstacle entre x 8.6 et 9.9 (couloir latéral ouest) ni 15.1 et 16.4 (est) sur la plage de la table n°2.
-    const laneBlockers = craps.plan.obstacles.filter((o) => {
-      const overlapsZ = o.maxZ > -23.2 && o.minZ < -20.2;
-      const inWestLane = o.minX < 9.9 && o.maxX > 8.6 && o.maxX < 10.15;
-      const inEastLane = o.maxX > 15.1 && o.minX < 16.4 && o.minX > 14.85;
-      return overlapsZ && (inWestLane || inEastLane);
+    // Bandes libres : ouest x ∈ [8,53 ; 9,9], est x ∈ [15,1 ; 16,47], z ∈ [-24 ; -10,9].
+    const blockers = craps.plan.obstacles.filter((o) => o.maxZ > -24.0 && o.minZ < -10.9 && ((o.minX < 9.9 && o.maxX > 8.53) || (o.minX < 16.47 && o.maxX > 15.1)));
+    expect(blockers).toEqual([]);
+    // Colonnes du fond reculées hors des allées (z ≤ -24,5).
+    const backCols = craps.plan.obstacles.filter((o) => Math.abs((o.minX + o.maxX) / 2 - 9.15) < 0.05 && (o.minZ + o.maxZ) / 2 < -24);
+    expect(backCols.length).toBe(1);
+    // Aucun obstacle dans la bande de circulation entre les deux tables (z ∈ [-20,3 ; -18,4], x ∈ [8,53 ; 16,47]) hors tables.
+    const passBand = craps.plan.obstacles.filter((o) => {
+      const cz = (o.minZ + o.maxZ) / 2;
+      const cx = (o.minX + o.maxX) / 2;
+      return cz > -20.3 && cz < -18.4 && cx > 8.6 && cx < 16.4;
     });
-    expect(laneBlockers).toEqual([]);
+    expect(passBand).toEqual([]);
   });
 
   it('bar : un tabouret libre avec point d’interaction « s’asseoir », aucun PNJ dessus', () => {
