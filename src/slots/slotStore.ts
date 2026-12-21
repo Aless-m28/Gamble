@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
 import { getSlotConfig, ROOM_JACKPOT_KEY, sharedJackpot } from '../data/machines';
+import { usePersonalJackpot } from '../games/personalJackpot';
 import { bank } from '../economy/bank';
 import { useSessionStore } from '../economy/session';
 import { HALL_JACKPOT_MACHINE } from '../games/phase19/casinoLife';
@@ -159,6 +160,8 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       useSessionStore.getState().record(0, hallBonus);
     }
     useCareerStore.getState().recordSlots({ win: outcome.totalWin + hallBonus, bet: outcome.bet, jackpot: outcome.jackpotHit || hallBonus > 0 });
+    // Phase 34 — chaque mise alimente le jackpot personnel ; il tombe au hasard (1/300).
+    usePersonalJackpot.getState().registerSpin(outcome.bet);
     set({ stoppedReels: stopped, phase: 'result' });
 
     if (outcome.jackpotHit) {
