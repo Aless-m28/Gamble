@@ -219,7 +219,10 @@ export class TableCameraDirector {
   /** Avance le travelling et l'interpolation vers le plan courant, puis renvoie la pose. */
   update(dt: number, base: TableCameraPose): TableCameraPose {
     this.clock += dt;
-    const goal = MOOD_ACCENTS[this.mood];
+    // Phase 37 : en vue de dessus, le plan « center » (repos de la vue siège)
+    // n'applique aucun décalage : la caméra revient exactement à la verticale.
+    const activeMood: TableCameraMood = this.spec?.view === 'top' && this.mood === 'center' ? 'none' : this.mood;
+    const goal = MOOD_ACCENTS[activeMood];
     const k = Math.min(1, dt / TABLE_MOOD_BLEND || 1);
     // Interpolation exponentielle stable quel que soit le pas de temps.
     this.accent.lookX += (goal.lookX - this.accent.lookX) * k;
@@ -255,7 +258,7 @@ export function tableScreenPoint(
 ): { x: number; y: number } {
   const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0, view };
   const base = computeTablePose(spec);
-  const acc = MOOD_ACCENTS[mood];
+  const acc = MOOD_ACCENTS[view === 'top' && mood === 'center' ? 'none' : mood];
   const look = base.look.clone().add(new THREE.Vector3(acc.lookX, 0, acc.lookZ));
   const eye = look.clone().add(base.eye.clone().sub(base.look).multiplyScalar(acc.zoom));
   const cam = new THREE.PerspectiveCamera(base.fov, Math.max(0.4, aspect), 0.1, 60);

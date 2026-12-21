@@ -318,6 +318,13 @@ describe('Phase 37 — caméra vue de dessus (défaut des tables jouables)', () 
       const hh = (p.eye.y - 0.93) * Math.tan((p.fov * Math.PI) / 360);
       expect(hh).toBeGreaterThan(1.4);
     }
+    // En vue de dessus, le plan de repos « center » de la vue siège rend la main : la caméra reste à la verticale exacte.
+    director.setMood('center');
+    for (let i = 0; i < 600; i++) director.update(1 / 60, base);
+    const rest = director.update(1 / 60, base);
+    expect(rest.eye.y).toBeCloseTo(base.eye.y, 3);
+    expect(rest.eye.x - rest.look.x).toBeCloseTo(0, 5);
+    expect(rest.look.z).toBeCloseTo(base.look.z, 3);
     // Retour à la vue de dessus : zoom 1, regard recentré (travelling ≤ 0,02 m).
     director.setMood('none');
     for (let i = 0; i < 600; i++) director.update(1 / 60, base);

@@ -207,7 +207,18 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
 
   // --- Plans de caméra (identiques à Game.ts) pour caler les zones sur le tapis 3D ---
   const pokerComplete = pokerHand?.phase === 'complete';
-  const mood: TableCameraMood =
+  // Phase 37 : en vue de dessus, le plan « gagnant » du poker revient à la vue de dessus après 3 s.
+  const [winnerSettled, setWinnerSettled] = useState(false);
+  useEffect(() => {
+    if (kind !== 'poker' || !pokerComplete || cameraView !== 'top') {
+      setWinnerSettled(false);
+      return;
+    }
+    setWinnerSettled(false);
+    const id = window.setTimeout(() => setWinnerSettled(true), 3000);
+    return () => window.clearTimeout(id);
+  }, [kind, pokerComplete, pokerHand?.handNumber, cameraView]);
+  const rawMood: TableCameraMood =
     kind === 'roulette'
       ? ruPhase === 'spinning'
         ? 'wheel'
@@ -233,6 +244,13 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                 ? 'winner'
                 : 'center'
               : 'none';
+  // En vue de dessus, « center » = repos à la verticale ; « winner » (poker) revient à la verticale après 3 s.
+  const mood: TableCameraMood =
+    cameraView === 'top'
+      ? rawMood === 'center' || (rawMood === 'winner' && winnerSettled)
+        ? 'none'
+        : rawMood
+      : rawMood;
   const pt = (x: number, z: number, y = 0.93): ScreenPoint => tableScreenPoint(cam, { x, y, z }, aspect, mood, cameraView);
 
   // --- Poker : actions légales ---

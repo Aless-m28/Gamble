@@ -165,6 +165,7 @@ export class Game {
   private lastPrestigeNotice = -99;
   /** Caméra de table : montée 0,6 s au-dessus de la table, retour à la fermeture. */
   private readonly tableCamera = new TableCameraRig();
+  private winnerTimer: number | null = null;
   private lastFov = HALL_FOV;
   private readonly hallPos = new THREE.Vector3();
   private readonly hallQuat = new THREE.Quaternion();
@@ -286,8 +287,11 @@ export class Game {
           const newHand = !prev.pokerHand || state.pokerHand.handNumber !== prev.pokerHand.handNumber;
           if (newHand) this.hall.tableGames.shuffle();
           this.tableCamera.setMood(state.pokerHand.phase === 'complete' ? 'winner' : 'center');
+          // Phase 37 : en vue de dessus, le plan « gagnant » est une animation qui revient à la vue de dessus.
+          this.schedulePokerWinnerReturn(state.pokerHand.phase === 'complete');
         } else {
           this.tableCamera.setMood('none');
+          this.schedulePokerWinnerReturn(false);
         }
       }
       if (state.crapsRollToken !== prev.crapsRollToken) {
@@ -694,6 +698,7 @@ export class Game {
   // ============================================================ JEUX DE TABLE (Phase 4a)
   private handleTableChange(tableId: string | null, kind: TableGameKind | null): void {
     const wasInTable = this.activeTableId !== null;
+    this.schedulePokerWinnerReturn(false);
     if (tableId && kind) {
       const def = getTable(tableId);
       this.activeTableId = tableId;
@@ -721,6 +726,8 @@ export class Game {
       else if (kind === 'blackjack' && ts.bjRound) this.tableCamera.setMood(ts.bjRound.phase === 'dealer' ? 'dealer' : 'center');
       else if (kind === 'baccarat' && ts.baPhase === 'dealing') this.tableCamera.setMood('dealer');
       else this.tableCamera.setMood('none');
+      // Phase 37 : en vue de dessus, on entre directement sur le tapis entier (les humeurs sont des animations ponctuelles).
+      if (useTableStore.getState().cameraView === 'top') this.tableCamera.setMood('none');
       if (kind === 'poker' && ts.pokerHand?.phase === 'betting') this.hall.tableGames.shuffle();
       if (kind === 'roulette') this.hall.tableGames.syncRouletteChips(ts.rouletteBets);
       if (kind === 'blackjack') this.hall.tableGames.syncBlackjack(ts.bjRound);
@@ -744,6 +751,20 @@ export class Game {
         this.inputManager.requestPointerLock();
       }
     }
+  }
+
+  /** Phase 37 : en vue de dessus, revient à la vue de dessus 3 s après l'annonce du gagnant. */
+  private schedulePokerWinnerReturn(complete: boolean): void {
+    if (this.winnerTimer !== null) {
+      window.clearTimeout(this.winnerTimer);
+      this.winnerTimer = null;
+    }
+    if (!complete) return;
+    this.winnerTimer = window.setTimeout(() => {
+      this.winnerTimer = null;
+      const s = useTableStore.getState();
+      if (s.cameraView === 'top' && s.pokerHand?.phase === 'complete') this.tableCamera.setMood('none');
+    }, 3000);
   }
 
   private beginRouletteSpin(): void {
