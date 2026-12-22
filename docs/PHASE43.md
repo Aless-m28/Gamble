@@ -306,11 +306,16 @@ les comptes durables exigent un disque persistant.
 - Phase 43 complète : commit **`b60ce1970541f8a3f05763da2005aafa5bbd85f4`** sur `main` (« feat: phase 43 - multi
   par code de salle, comptes avec mot de passe, salle noire corrigée »), déployé par le workflow
   *Déployer le frontend sur GitHub Pages* run `51018825023` (build + deploy verts).
-- Live vérifié après ce déploiement : `version.json` `mxyhknn1-d398fu` (`builtAt`
-  `2026-12-22T09:13:14.776Z`), JS `assets/index-Cmey88vo.js` (829 035 o), CSS `assets/index-86EJbo8X.css`
+- Correctifs d’audit : commit **`9aac22e57bea733923df88da1fb09866b3e58e23`** sur `main` (« fix: phase 43 - audit
+  (profil miroir inter-appareils, robustesse serveur, hôte lobby, jetons) »), déployé par le workflow
+  *Déployer le frontend sur GitHub Pages* run `51029248376` (build + deploy verts).
+- Live vérifié après ce déploiement : `version.json` `mxyjgeun-fo100q` (`builtAt`
+  `2026-12-22T10:05:56.079Z`), JS `assets/index-D5D3k8Ru.js` (830 691 o), CSS `assets/index-86EJbo8X.css`
   (324 398 o). Le CSS live contient `.room-veil{...opacity:0...}` et
   `html[data-tab-hidden=true] .room-veil{animation:none!important;display:none!important}` ; le JS live
-  contient `session:replaced` et `wallet:link-solo`.
+  contient `hydrateAccountMirror`, `equipChange`, `auth:logout`, `session:replaced`, `prog:mirror` et
+  `wallet:link-solo`. Le premier déploiement Phase 43 (`51018825023`, commit `b60ce19`) avait
+  `version.json` `mxyhknn1-d398fu` et JS `assets/index-Cmey88vo.js`.
 - Un commit de documentation ultérieur peut relancer le déploiement avec les mêmes assets ; `version.json`
   change à chaque build (identifiant et date), les hashs de bundles peuvent varier selon l’environnement.
 
@@ -337,6 +342,10 @@ les comptes durables exigent un disque persistant.
 - **Salon multijoueur live** : le panneau affiche « Connect the multiplayer server — The site runs solo until
   a server address is set » avec le champ *Server address* ; le site reste en solo et n’annonce pas de multi
   en ligne.
+- **Smoke final après correctifs d’audit** (bundle `index-D5D3k8Ru.js`, qualité Élevée) : PLAY → MAIN HALL,
+  voyage rapide vers Blackjack avec `data-tab-hidden="true"` → BLACKJACK HALL, `.room-veil` et `.room-fade`
+  `display: none` / `opacity: 0` ; panneau *Multiplayer* live toujours « Connect the multiplayer server »
+  (aucun serveur configuré, site en solo). Captures `shots/live-p43-scan/live_final_audit*.jpg`.
 - Captures de travail : `shots/live-p43-scan/*`, `shots/repro-p43-*`, `shots/p43scan/*` (non versionnées).
 
 ### État du multi et reste à faire
