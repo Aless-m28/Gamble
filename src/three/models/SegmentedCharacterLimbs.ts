@@ -142,10 +142,10 @@ export function shinGeometry(pal: SegmentedPalette, look: SegmentedLook): THREE.
 export function simpleArmGeometry(pal: SegmentedPalette, look: SegmentedLook): THREE.BufferGeometry {
   const c = armColours(pal, look);
   return bake([
-    { geo: sph(0.072, 8, 5), color: c.sleeve, pos: [0, 0, 0] },
-    { geo: cap(0.057, 0.33, 6), color: c.arm, pos: [0, -0.26, 0] },
-    { geo: cyl(0.054, 0.05, 0.04, 6), color: c.cuff, pos: [0, -0.445, 0] },
-    { geo: sph(0.055, 8, 5), color: pal.skin, pos: [0, -0.495, 0.01], scale: [1, 1.18, 0.7] },
+    { geo: sph(0.072, 6, 4), color: c.sleeve, pos: [0, 0, 0] },
+    { geo: cap(0.057, 0.33, 5), color: c.arm, pos: [0, -0.26, 0] },
+    { geo: cyl(0.054, 0.05, 0.04, 5), color: c.cuff, pos: [0, -0.445, 0] },
+    { geo: sph(0.055, 6, 4), color: pal.skin, pos: [0, -0.495, 0.01], scale: [1, 1.18, 0.7] },
   ]);
 }
 

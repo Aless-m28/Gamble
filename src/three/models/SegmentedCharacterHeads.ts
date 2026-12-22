@@ -124,24 +124,24 @@ export function lowHeadGeometry(pal: SegmentedPalette, hairStyle: number, facial
   const skin = pal.skin;
   const hair = pal.hair;
   const pieces: Piece[] = [
-    { geo: cyl(0.046, 0.056, 0.12, 8), color: shade(skin, 0.9), pos: [0, 0.035, 0] },
-    { geo: sph(0.125, 12, 8), color: skin, pos: [0, 0.176, 0], scale: [0.94, 1.07, 0.98] },
-    { geo: sph(0.088, 8, 6), color: skin, pos: [0, 0.108, 0.026], scale: [0.9, 0.74, 0.86] },
-    { geo: sph(0.024, 6, 4), color: shade(skin, 0.9), pos: [0, 0.155, 0.124], scale: [0.72, 1.15, 0.95] },
-    { geo: sph(0.022, 6, 4), color: 0xf8f4ec, pos: [-0.048, 0.19, 0.11], scale: [1, 0.7, 0.4] },
-    { geo: sph(0.022, 6, 4), color: 0xf8f4ec, pos: [0.048, 0.19, 0.11], scale: [1, 0.7, 0.4] },
-    { geo: sph(0.011, 6, 4), color: pal.eyes, pos: [-0.048, 0.19, 0.121] },
-    { geo: sph(0.011, 6, 4), color: pal.eyes, pos: [0.048, 0.19, 0.121] },
+    { geo: cyl(0.046, 0.056, 0.12, 6), color: shade(skin, 0.9), pos: [0, 0.035, 0] },
+    { geo: sph(0.125, 10, 6), color: skin, pos: [0, 0.176, 0], scale: [0.94, 1.07, 0.98] },
+    { geo: sph(0.088, 6, 4), color: skin, pos: [0, 0.108, 0.026], scale: [0.9, 0.74, 0.86] },
+    { geo: sph(0.024, 4, 3), color: shade(skin, 0.9), pos: [0, 0.155, 0.124], scale: [0.72, 1.15, 0.95] },
+    { geo: sph(0.022, 4, 3), color: 0xf8f4ec, pos: [-0.048, 0.19, 0.11], scale: [1, 0.7, 0.4] },
+    { geo: sph(0.022, 4, 3), color: 0xf8f4ec, pos: [0.048, 0.19, 0.11], scale: [1, 0.7, 0.4] },
+    { geo: sph(0.011, 4, 3), color: pal.eyes, pos: [-0.048, 0.19, 0.121] },
+    { geo: sph(0.011, 4, 3), color: pal.eyes, pos: [0.048, 0.19, 0.121] },
     { geo: box(0.056, 0.012, 0.014), color: hair, pos: [-0.05, 0.232, 0.111], rot: [0, 0, -0.14] },
     { geo: box(0.056, 0.012, 0.014), color: hair, pos: [0.05, 0.232, 0.111], rot: [0, 0, 0.14] },
     { geo: box(0.056, 0.013, 0.012), color: mix(skin, 0xb04a4a, 0.55), pos: [0, 0.104, 0.113] },
-    { geo: sph(0.132, 12, 6, Math.PI * 0.52), color: hair, pos: [0, 0.19, 0], rot: [-0.17, 0, 0] },
-    { geo: sph(0.112, 8, 5), color: hair, pos: [0, 0.195, -0.036], scale: [1.04, 0.86, 0.78] },
+    { geo: sph(0.132, 8, 4, Math.PI * 0.52), color: hair, pos: [0, 0.19, 0], rot: [-0.17, 0, 0] },
+    { geo: sph(0.112, 6, 4), color: hair, pos: [0, 0.195, -0.036], scale: [1.04, 0.86, 0.78] },
   ];
   if (hairStyle === 1) {
-    pieces.push({ geo: sph(0.055, 6, 4), color: shade(hair, 1.2), pos: [0.036, 0.292, 0.052], scale: [1.38, 0.72, 1.0] });
+    pieces.push({ geo: sph(0.055, 5, 3), color: shade(hair, 1.2), pos: [0.036, 0.292, 0.052], scale: [1.38, 0.72, 1.0] });
   } else if (hairStyle === 2) {
-    pieces.push({ geo: sph(0.062, 6, 4), color: hair, pos: [0, 0.226, -0.132] });
+    pieces.push({ geo: sph(0.062, 5, 3), color: hair, pos: [0, 0.226, -0.132] });
   } else if (hairStyle === 3) {
     pieces.push({ geo: box(0.045, 0.17, 0.1), color: hair, pos: [-0.108, 0.13, -0.012] });
     pieces.push({ geo: box(0.045, 0.17, 0.1), color: hair, pos: [0.108, 0.13, -0.012] });
