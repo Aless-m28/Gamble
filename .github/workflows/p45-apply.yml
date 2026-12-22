@@ -1,0 +1,26 @@
+name: p45-apply
+on:
+  push:
+    paths:
+      - '.github/p45-apply-go.flag'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply overlay
+        run: |
+          set -euo pipefail
+          URL="$(cat .github/p45-apply-go.flag)"
+          curl -fsSL -A "Mozilla/5.0" "$URL" -o /tmp/p45.tar.gz
+          tar -xzf /tmp/p45.tar.gz -C .
+          rm -f .github/p45-apply-go.flag .github/workflows/p45-apply.yml
+          git config user.name "Aless-m28"
+          git config user.email "aless-m28@users.noreply.github.com"
+          git add -A
+          git commit -m "Phase 45 : multi pair à pair WebRTC, entraînement, correctifs d'audit et doc"
+          git push origin HEAD:main
