@@ -8,8 +8,9 @@ import { createCardTexture, createDiceFaceTexture, createPlayingCardTexture } fr
 import { shop39CardBack, shop39ChipColor, shop39Dice } from '../../games/phase39/shop39Store';
 import type { RouletteSpin } from '../scenes/rooms/props';
 import { useGameStore } from '../../game/store';
+import { useTableStore } from '../../games/tableStore';
 import { buildSegmentedCharacter, type SegmentedCharacter, type SegmentedLook } from './SegmentedCharacter';
-import { animateDealer, animatePokerBots, type TableAnimHost } from './tableCharacterAnim';
+import { animateDealer, animatePokerBots, animateRoulettePunter, type TableAnimHost } from './tableCharacterAnim';
 import { syncBlackjack, syncBaccarat, syncPoker, type CardSlot, type TableSyncHost } from './tableSync';
 import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z } from './tableSync';
 export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z };
@@ -180,6 +181,13 @@ private rouletteIdle = 0;
 private roulette: RouletteAnim | null = null;
 private craps: CrapsAnim | null = null;
 private dealerRig: SegmentedCharacter | null = null;
+private greetT = 0;
+private payT = 0;
+private punterRig: SegmentedCharacter | null = null;
+private punterT = 0;
+private punterMood: 'idle' | 'bet' | 'watch' | 'win' | 'lose' = 'idle';
+private rouletteWatching = false;
+private rouletteWon = false;
 private tableClock = 0;
 private dealT = 0;
 private collectT = 0;
@@ -215,7 +223,7 @@ emissiveIntensity: 0.08,
 );
 }
 private keepAnimFields(): void {
-void [this.dealT, this.collectT, this.lastHandKey, this.pushT, this.lastBjSettled, this.botClock, this.shuffleT, this.lastPokerComplete, this.lastSeatBets, this.frontMat];
+void [this.dealT, this.collectT, this.lastHandKey, this.pushT, this.lastBjSettled, this.botClock, this.shuffleT, this.lastPokerComplete, this.lastSeatBets, this.frontMat, this.greetT, this.payT, this.punterRig, this.punterT, this.punterMood, this.rouletteWatching, this.rouletteWon];
 }
 refreshBoutiqueLook(): void {
 this.keepAnimFields();
@@ -309,6 +317,12 @@ this.collectT = 0;
 this.lastHandKey = null;
 this.pushT = 0;
 this.botClock = 0;
+this.greetT = 0;
+this.payT = 0;
+this.punterT = 0;
+this.punterMood = 'idle';
+this.rouletteWatching = false;
+this.rouletteWon = false;
 }
 private setupDealer(kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps'): void {
 if (!this.activeGroup || this.dealerRig) return;
@@ -329,6 +343,15 @@ dealer.position.set(0, 0, -2.08);
 }
 this.activeGroup.add(dealer);
 this.dealerRig = rig;
+// Invitation à miser à l'entrée dans la table (tous les jeux).
+this.greetT = 1.6;
+if (kind === 'roulette' && !low) {
+const punter = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2, low, look: 'shirt' });
+punter.group.position.set(-1.72, 0.02, 0.62);
+punter.group.rotation.y = Math.atan2(1.72, -0.62);
+this.activeGroup.add(punter.group);
+this.punterRig = punter;
+}
 this.setupPokerBots(low);
 }
 private setupPokerBots(low: boolean): void {
@@ -432,6 +455,13 @@ this.roulette = null;
 this.rouletteIdle = 0;
 this.craps = null;
 this.dealerRig = null;
+this.punterRig = null;
+this.greetT = 0;
+this.payT = 0;
+this.punterT = 0;
+this.punterMood = 'idle';
+this.rouletteWatching = false;
+this.rouletteWon = false;
 this.pokerBots = [];
 this.dealT = 0;
 this.collectT = 0;
@@ -458,6 +488,11 @@ const base = roulettePocketAngle(index) - ROULETTE_MARKER_ANGLE;
 const targetRotor = base + ROULETTE_TWO_PI * (Math.floor((startRotor - base) / ROULETTE_TWO_PI) - 8);
 const bp = ref.ball.position;
 const ballStart = Math.abs(bp.x) + Math.abs(bp.z) > 1e-4 ? Math.atan2(bp.z, bp.x) : -Math.PI / 2;
+this.rouletteWatching = true;
+if (this.punterRig) {
+this.punterMood = 'watch';
+this.punterT = 0;
+}
 this.roulette = {
 ref,
 spinning: true,
@@ -499,6 +534,10 @@ chip.castShadow = false;
 this.activeGroup.add(chip);
 this.chips.push(chip);
 }
+}
+if (bets.length > 0 && this.punterRig && this.punterMood !== 'watch' && this.punterMood !== 'win' && this.punterMood !== 'lose') {
+this.punterMood = 'bet';
+this.punterT = 0.8;
 }
 }
 syncBetChips(kind: 'blackjack' | 'baccarat' | 'craps', spots: readonly { amount: number; x: number; z: number }[]): void {
@@ -599,6 +638,7 @@ this.flying.splice(i, 1);
 }
 this.tableClock += dt;
 if (this.dealerRig) animateDealer(this as unknown as TableAnimHost, dt);
+if (this.punterRig) animateRoulettePunter(this as unknown as TableAnimHost, dt);
 if (this.pokerBots.length > 0) animatePokerBots(this as unknown as TableAnimHost, dt);
 if (this.activeKind === 'craps') {
 const c = this.craps;
@@ -663,6 +703,15 @@ const restAngle = pocketLocal - anim.targetRotor;
 ref.ball.position.set(Math.cos(restAngle) * pocketR, ROULETTE_POCKET_Y, Math.sin(restAngle) * pocketR);
 ref.rotor.rotation.y = anim.targetRotor;
 anim.spinning = false;
+this.rouletteWatching = false;
+const rres = useTableStore.getState().rouletteResult;
+this.rouletteWon = !!rres && rres.totalReturned > 0;
+if (this.punterRig) {
+this.punterMood = this.rouletteWon ? 'win' : 'lose';
+this.punterT = this.rouletteWon ? 1.1 : 1.0;
+}
+if (this.rouletteWon) this.payT = Math.max(this.payT, 0.9);
+else this.greetT = Math.max(this.greetT, 1.1);
 const cb = anim.onDone;
 anim.onDone = null;
 cb?.();
@@ -676,7 +725,15 @@ ref.rotor.rotation.y -= dt * 0.35;
 const a = this.rouletteIdle * 1.3;
 ref.ball.position.set(Math.cos(a) * R * 0.9, 0.24, Math.sin(a) * R * 0.9);
 }
+setRouletteOutcome(won: boolean): void {
+this.rouletteWon = won;
+}
 resetRouletteSpin(): void {
+this.rouletteWatching = false;
+if (this.punterRig) {
+this.punterMood = 'idle';
+this.punterT = 0;
+}
 if (this.roulette) {
 this.roulette.spinning = false;
 this.roulette.onDone = null;
