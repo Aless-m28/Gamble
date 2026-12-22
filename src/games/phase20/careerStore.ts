@@ -78,9 +78,6 @@ export interface CareerState extends CareerPersisted {
   recordLiveTournament: (info: { rank: number; prize: number }) => void;
   recordEventBonus: (rc: number) => void;
   recordEventExclusive: () => void;
-  /** Phase 42 — Trente & Quarante et reprise de partie après rechargement. */
-  recordTrenteRound: (round: { net: number; staked: number }) => void;
-  recordResumedSession: () => void;
   /** Phase 24 — fréquentation du casino (salles et couloir). */
   recordVisit: (room: string) => void;
   recordAstral: () => void;
@@ -223,10 +220,6 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     eventBonusesClaimed: int(d.eventBonusesClaimed),
     eventExclusivesClaimed: int(d.eventExclusivesClaimed),
     eventBonusRc: int(d.eventBonusRc),
-    trentePlays: int(d.trentePlays),
-    trenteWins: int(d.trenteWins),
-    trenteNetWon: int(d.trenteNetWon),
-    resumedSessions: int(d.resumedSessions),
   };
 }
 
@@ -365,10 +358,6 @@ function syncSnapshot(s: CareerPersisted): void {
     liveTournamentWinnings: s.metrics.liveTournamentWinnings,
     eventBonusesClaimed: s.metrics.eventBonusesClaimed,
     eventExclusivesClaimed: s.metrics.eventExclusivesClaimed,
-    trentePlays: s.metrics.trentePlays,
-    trenteWins: s.metrics.trenteWins,
-    trenteNetWon: s.metrics.trenteNetWon,
-    resumedSessions: s.metrics.resumedSessions,
   });
 }
 
@@ -788,27 +777,6 @@ export const useCareerStore = create<CareerState>((set, get) => {
     recordEventExclusive: () => {
       commit((s) => {
         s.metrics.eventExclusivesClaimed += 1;
-        return s;
-      });
-      useProfile.getState().refreshAchievements();
-    },
-
-    recordTrenteRound: ({ net, staked }) => {
-      void staked;
-      commit((s) => {
-        s.metrics.gamesPlayed += 1;
-        addGameKey(s.metrics, 'trente');
-        s.metrics.trentePlays += 1;
-        if (net > 0) s.metrics.trenteWins += 1;
-        s.metrics.trenteNetWon += Math.max(0, Math.round(net));
-        return s;
-      });
-      useProfile.getState().refreshAchievements();
-    },
-
-    recordResumedSession: () => {
-      commit((s) => {
-        s.metrics.resumedSessions += 1;
         return s;
       });
       useProfile.getState().refreshAchievements();

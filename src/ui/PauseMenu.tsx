@@ -7,7 +7,6 @@ import ChallengesPanel from './arcade/ChallengesPanel';
 import BoutiquePanel from './phase39/BoutiquePanel';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
-import { useOnboarding42Store } from '../games/phase42/onboarding42Store';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
@@ -155,26 +154,6 @@ export default function PauseMenu() {
             onClick={() => useGameStore.getState().openP41('tracking')}
           >
             {L(lang, '🎯 Suivi des succès & missions Phase 41', '🎯 Phase 41 achievements & missions tracking')}
-          </button>
-        </section>
-
-        <section className="pause-section">
-          <h3>{L(lang, 'Nouveautés Phase 42', 'Phase 42 highlights')}</h3>
-          <button
-            type="button"
-            className="btn btn--gold pause-map-btn"
-            data-testid="pause-p42-trente"
-            onClick={() => useGameStore.getState().openTrente()}
-          >
-            {L(lang, '🃏 Trente & Quarante · table de salon', '🃏 Trente & Quarante · salon table')}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost pause-map-btn"
-            data-testid="pause-p42-tutorial"
-            onClick={() => useOnboarding42Store.getState().restartTutorial()}
-          >
-            {L(lang, '🎓 Revoir le tutoriel du premier lancement', '🎓 Replay the first-launch tutorial')}
           </button>
         </section>
 

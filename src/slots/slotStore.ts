@@ -12,8 +12,6 @@ import { useEvents41Store } from '../games/phase41/events41Store';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import type { SlotMachineConfig } from './types';
-import { clearSlotResume, saveSlotResume, settlePendingSlotSpin } from '../games/phase42/cascadeResume';
-import { useProfile } from '../progression/profileStore';
 
 export type SlotPhase = 'idle' | 'spinning' | 'result';
 export type SlotOverlay = 'paytable' | 'history' | null;
@@ -132,9 +130,6 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     }
     const { outcome } = resolution;
     wallet.applySpinStart(config.id, outcome.bet, outcome.jackpotContribution);
-    // Phase 42 — la mise vient d'être débitée : le tour (résultat déjà tiré) est
-    // sauvegardé pour être réglé exactement une fois même après un rechargement.
-    saveSlotResume(outcome, config.name);
     useCasinoLifeStore.getState().playerBet(outcome.bet);
     set({
       phase: 'spinning',
@@ -160,8 +155,6 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     }
     const outcome = state.outcome;
     bank().applySpinSettle(outcome, config?.name ?? outcome.machineId);
-    // Phase 42 — tour réglé : on efface le snapshot dans le même bloc synchrone.
-    clearSlotResume();
     const hallBonus = outcome.jackpotHit && state.machineId === HALL_JACKPOT_MACHINE ? useCasinoLifeStore.getState().hitHallJackpot() : 0;
     if (hallBonus > 0) {
       bank().creditChips(hallBonus, 'Jackpot progressif du hall', 'bonus');
@@ -213,18 +206,6 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
   closeOverlay: () => set({ overlay: null }),
   clearNotice: () => set({ notice: null }),
 }));
-
-// Phase 42 — un tour laissé en attente par un rechargement (mise débitée, gain
-// non encore crédité) est réglé automatiquement au chargement du module, une
-// seule fois : le snapshot est effacé avant le crédit.
-const autoSettledSlot = settlePendingSlotSpin();
-if (autoSettledSlot) {
-  useProfile.getState().pushToast({
-    kind: 'info',
-    icon: '🎰',
-    text: `Tour de machine terminé après rechargement : ${autoSettledSlot.machineName} — ${autoSettledSlot.win} RC crédités.`,
-  });
-}
 
 /** Configuration active (ou null). */
 export function activeSlotConfig(): SlotMachineConfig | null {

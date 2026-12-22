@@ -288,8 +288,8 @@ describe('Phase 34 — Jackpot personnel', () => {
 
 describe('Phase 34 — Carrière saison 5, succès, quête et décorations', () => {
   it('carrière : 70 chapitres dont la saison 5 (61 à 70) mène au Studio', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(90);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(90);
+    expect(CAREER_CHAPTERS).toHaveLength(80);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(80);
     const s5 = CAREER_CHAPTERS.filter((c) => c.number >= 61 && c.number <= 70);
     expect(s5.map((c) => c.number)).toEqual([61, 62, 63, 64, 65, 66, 67, 68, 69, 70]);
     const metrics = new Set(s5.map((c) => c.objective.metric));

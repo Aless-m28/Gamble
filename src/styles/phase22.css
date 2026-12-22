@@ -159,18 +159,31 @@
 }
 
 /* ---------- Transitions douces salles / menus ---------- */
+/* Phase 43 — le voile est transparent par défaut et SANS fill-mode : si l'animation
+   ne s'exécute pas, est interrompue ou mise en pause, la salle reste visible
+   (l'ancien `both` laissait le voile opaque à 0,92 = écran noir). */
 .room-veil {
   position: absolute;
   inset: 0;
   z-index: 28;
   pointer-events: none;
+  opacity: 0;
   background: #06050a;
-  animation: p22-veil 0.55s ease-out both;
+  animation: p22-veil 0.55s ease-out;
 }
 
 @keyframes p22-veil {
   from { opacity: 0.92; }
   to { opacity: 0; }
+}
+
+/* Filet de sécurité : aucun voile de transition quand les animations sont
+   réduites, l'onglet est caché ou le mode faible est actif. */
+html[data-tab-hidden='true'] .room-veil,
+html[data-motion='reduce'] .room-veil,
+html[data-perf='low'] .room-veil {
+  display: none !important;
+  animation: none !important;
 }
 
 .modal {
@@ -204,7 +217,8 @@
 @media (prefers-reduced-motion: reduce) {
   /* Sans animation, le voile resterait opaque et masquerait tout l'écran. */
   .room-veil {
-    display: none;
+    display: none !important;
+    animation: none !important;
   }
   .modal,
   .modal__card,

@@ -26,7 +26,6 @@ import {
 import { dressP33Room } from './p33Decor';
 import { addPersonalJackpotBoard, buildStudioDecor } from './studioDecor';
 import { buildEncheresDecor } from './p35Decor';
-import { buildTrenteTable } from './trenteTable';
 import { buildHighrollerDecor, buildNeon80Decor, buildVistaDecor } from './p39Decor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
@@ -707,8 +706,6 @@ function buildTournamentsRoom(kit: SceneKit, room: RoomDef): void {
     1.45,
     kz + 0.45,
   );
-  // Phase 42 — table de Trente & Quarante près de l'entrée gauche (jeu de table inédit).
-  buildTrenteTable(kit, cx - 4.1, b.maxZ - 5.1);
   // Phase 32 : tapis d'allée, lustres et cadres dorés dans la salle de tournoi.
   dressP32Lounge(kit, room, {
     chandeliers: [

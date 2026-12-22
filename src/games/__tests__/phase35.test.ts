@@ -337,9 +337,9 @@ describe('Phase 35 — Machine à sous Cascades', () => {
 
 describe('Phase 35 — Carrière saison 6, succès, quête et décorations', () => {
   it('carrière : 80 chapitres, saison 6 (71 à 80) avec Maître Bellac mène aux Enchères', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(90);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(90);
-    expect(CAREER_CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 90 }, (_, i) => i + 1));
+    expect(CAREER_CHAPTERS).toHaveLength(80);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(80);
+    expect(CAREER_CHAPTERS.map((c) => c.number)).toEqual(Array.from({ length: 80 }, (_, i) => i + 1));
     const s6 = CAREER_CHAPTERS.filter((c) => c.number >= 71 && c.number <= 80);
     expect(s6.map((c) => c.number)).toEqual([71, 72, 73, 74, 75, 76, 77, 78, 79, 80]);
     expect(CAREER_STAFF.commissaire.role).toBe('commissaire');

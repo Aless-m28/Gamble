@@ -112,7 +112,7 @@ describe('Phase 29 — Contenu : Lagon, carrière saison 4, succès, décoration
     expect(l!.accent).toBe('#19c7c0');
   });
   it('carrière saison 4 : chapitres 51 à 60 liés aux nouveaux jeux et au Grand Soir', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(90);
+    expect(CAREER_CHAPTERS).toHaveLength(80);
     const s4 = CAREER_CHAPTERS.filter((c) => c.number >= 51 && c.number <= 60);
     expect(s4.map((c) => c.number)).toEqual([51, 52, 53, 54, 55, 56, 57, 58, 59, 60]);
     const metrics = new Set(s4.map((c) => c.objective.metric));

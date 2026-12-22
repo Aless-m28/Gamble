@@ -1,20 +1,28 @@
 /* Phase 25 — Cabaret d'Or, Keno, Sic Bo et fondu de passage de salle. */
+/* Phase 43 — état de repos transparent et sans `forwards` : le fondu ne peut
+   jamais rester bloqué devant la scène. */
 .room-fade {
   position: fixed;
   inset: 0;
   z-index: 95;
   pointer-events: none;
   background: radial-gradient(circle at 50% 45%, #140f10 0%, #050406 70%);
-  opacity: 0.94;
-  animation: room-fade-out 380ms ease-out forwards;
+  opacity: 0;
+  animation: room-fade-out 380ms ease-out;
 }
 @keyframes room-fade-out {
   0% { opacity: 0.94; }
   35% { opacity: 0.78; }
   100% { opacity: 0; }
 }
+html[data-tab-hidden='true'] .room-fade,
+html[data-motion='reduce'] .room-fade,
+html[data-perf='low'] .room-fade {
+  display: none !important;
+  animation: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  .room-fade { animation-duration: 120ms; }
+  .room-fade { display: none !important; animation: none !important; }
 }
 .sb__rtp {
   margin: 0 0 8px;

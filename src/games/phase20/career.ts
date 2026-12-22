@@ -121,12 +121,7 @@ export type CareerMetricKey =
   | 'liveTournamentWinnings'
   | 'eventBonusesClaimed'
   | 'eventExclusivesClaimed'
-  | 'eventBonusRc'
-  // Phase 42 — Trente & Quarante et reprise de partie.
-  | 'trentePlays'
-  | 'trenteWins'
-  | 'trenteNetWon'
-  | 'resumedSessions';
+  | 'eventBonusRc';
 
 export interface CareerMetrics {
   level: number;
@@ -233,11 +228,6 @@ export interface CareerMetrics {
   eventBonusesClaimed: number;
   eventExclusivesClaimed: number;
   eventBonusRc: number;
-  // Phase 42 — Trente & Quarante et reprise de partie après rechargement.
-  trentePlays: number;
-  trenteWins: number;
-  trenteNetWon: number;
-  resumedSessions: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -339,10 +329,6 @@ export function emptyCareerMetrics(): CareerMetrics {
     eventBonusesClaimed: 0,
     eventExclusivesClaimed: 0,
     eventBonusRc: 0,
-    trentePlays: 0,
-    trenteWins: 0,
-    trenteNetWon: 0,
-    resumedSessions: 0,
   };
 }
 
@@ -1139,68 +1125,6 @@ export const CAREER_CHAPTERS: readonly CareerChapterDef[] = [
     sceneFr: "Sonia, légende du Royale. Le marteau, le Baccarat Royal, les cascades et une collection de pièces uniques : la saison 6 vous consacre. Déclenchez les tours gratuits de Cascades pour finir en beauté.",
     sceneEn: "Sonia, Royale legend. The gavel, Royal Baccarat, the cascades and a collection of one-of-a-kind pieces: season 6 crowns you. Trigger Cascades free spins to finish in style.",
     objective: { metric: 'cascadeBonusTriggers', target: 1, unit: 'count', fr: 'Déclencher les tours gratuits de Cascades', en: 'Trigger Cascades free spins' }, reward: { rc: 5000 }, accent: '#f6d77a',
-  },
-
-  // ================================================================ SAISON 7 — « La Saison de la solidité » (chapitres 81 à 90, Phase 42)
-  {
-    id: 'ch81-table-trente-quarante', number: 81, titleFr: 'La table du Trente & Quarante', titleEn: 'The Trente & Quarante table', speaker: 'hotesse',
-    sceneFr: "Nora, hôtesse du hall. La Salle des Tournois accueille une table bien française : le Trente & Quarante. Deux rangées, Noire et Rouge, et la première à 31 qui reste la plus basse l'emporte. Asseyez-vous et jouez votre première main.",
-    sceneEn: "Nora, hall host. The Tournaments Room now hosts a very French table: Trente & Quarante. Two rows, Black and Red, and the first to reach 31 that stays lowest wins. Take a seat and play your first hand.",
-    objective: { metric: 'trentePlays', target: 1, unit: 'count', fr: 'Jouer 1 main de Trente & Quarante', en: 'Play 1 Trente & Quarante hand' }, reward: { rc: 450 }, accent: '#f6d77a',
-  },
-  {
-    id: 'ch82-premier-noir-rouge', number: 82, titleFr: 'Le bon côté de la rangée', titleEn: 'The right side of the row', speaker: 'croupier',
-    sceneFr: "Marcel, croupier. Au Trente & Quarante, on ne parie pas sur une carte mais sur une rangée entière. Choisissez Noire ou Rouge, l'Égalité en bonus, et remportez votre première main.",
-    sceneEn: "Marcel, dealer. At Trente & Quarante you do not bet on a card but on a whole row. Pick Black or Red, with the Tie as a bonus, and win your first hand.",
-    objective: { metric: 'trenteWins', target: 1, unit: 'count', fr: 'Gagner 1 main de Trente & Quarante', en: 'Win 1 Trente & Quarante hand' }, reward: { rc: 500 }, accent: '#2fbf71',
-  },
-  {
-    id: 'ch83-cent-rc-trente', number: 83, titleFr: 'Un gain net au Trente', titleEn: 'A net win at Trente', speaker: 'directeur',
-    sceneFr: "M. Diamant, directeur des opérations. Une table solide se juge à ses gains nets. Cumulez 200 RC de gains nets au Trente & Quarante, sans brûler votre bankroll.",
-    sceneEn: "Mr Diamond, operations director. A solid table is judged by its net wins. Build up 200 RC of net winnings at Trente & Quarante without burning your bankroll.",
-    objective: { metric: 'trenteNetWon', target: 200, unit: 'rc', fr: 'Cumuler 200 RC de gains nets au Trente & Quarante', en: 'Build up 200 RC of net wins at Trente & Quarante' }, reward: { rc: 550 }, accent: '#ffd166',
-  },
-  {
-    id: 'ch84-reprendre-la-main', number: 84, titleFr: 'Reprendre la main', titleEn: 'Take the hand back', speaker: 'legende',
-    sceneFr: "Sonia, légende du Royale. Un rechargement de page ne doit jamais coûter une mise. Grâce à la reprise de partie, retrouvez votre main exactement là où vous l'aviez laissée. Reprenez une partie en cours après un rechargement.",
-    sceneEn: "Sonia, Royale legend. A page reload must never cost a bet. With game resume you find your hand exactly where you left it. Resume one game in progress after a reload.",
-    objective: { metric: 'resumedSessions', target: 1, unit: 'count', fr: 'Reprendre 1 partie en cours après rechargement', en: 'Resume 1 game in progress after a reload' }, reward: { rc: 600 }, accent: '#a45cff',
-  },
-  {
-    id: 'ch85-trois-reprises', number: 85, titleFr: 'Solide comme le roc', titleEn: 'Solid as a rock', speaker: 'croupier',
-    sceneFr: "Marcel. Un joueur solide ne craint ni la coupure ni le refresh. Enchaînez trois reprises de partie : la maison garde la mémoire de chaque jeton mis en jeu.",
-    sceneEn: "Marcel. A solid player fears neither a crash nor a refresh. Chain three game resumes: the house remembers every chip put in play.",
-    objective: { metric: 'resumedSessions', target: 3, unit: 'count', fr: 'Reprendre 3 parties en cours après rechargement', en: 'Resume 3 games in progress after a reload' }, reward: { rc: 650 }, accent: '#a45cff',
-  },
-  {
-    id: 'ch86-tournoi-en-direct', number: 86, titleFr: 'Le tournoi ne s’arrête pas', titleEn: 'The tournament never stops', speaker: 'meneur',
-    sceneFr: "Léo, meneur de jeu. Le Tournoi Royal en direct lance ses tables à heures fixes. Inscrivez-vous et jouez un tournoi complet, même si vous devez recharger la page en pleine manche.",
-    sceneEn: "Léo, host. The Royal Live Tournament starts its tables on schedule. Enter and play one full tournament, even if you must reload the page mid-hand.",
-    objective: { metric: 'liveTournamentsPlayed', target: 1, unit: 'count', fr: 'Jouer 1 tournoi Royal en direct', en: 'Play 1 Royal live tournament' }, reward: { rc: 650 }, accent: '#c08cff',
-  },
-  {
-    id: 'ch87-table-finale', number: 87, titleFr: 'La table finale', titleEn: 'The final table', speaker: 'legende',
-    sceneFr: "Sonia. Douze joueurs, une seule table finale et trois places payées. Atteignez le top 3 du Tournoi Royal en direct pour prouver que votre jeu tient sous la pression.",
-    sceneEn: "Sonia. Twelve players, one final table and three paid places. Reach the top 3 of the Royal Live Tournament to prove your game holds under pressure.",
-    objective: { metric: 'liveTournamentsTop3', target: 1, unit: 'count', fr: 'Terminer dans le top 3 d’un tournoi Royal en direct', en: 'Finish in the top 3 of a Royal live tournament' }, reward: { rc: 750 }, accent: '#f6d77a',
-  },
-  {
-    id: 'ch88-bonus-saisonnier', number: 88, titleFr: 'Un bonus de saison', titleEn: 'A seasonal bonus', speaker: 'hotesse',
-    sceneFr: "Nora. Les événements saisonniers du Royale distribuent des bonus en RC et des titres exclusifs. Ouvrez l'écran Événements et réclamez un bonus quotidien pendant un événement actif.",
-    sceneEn: "Nora. The Royale's seasonal events hand out RC bonuses and exclusive titles. Open the Events screen and claim one daily bonus during an active event.",
-    objective: { metric: 'eventBonusesClaimed', target: 1, unit: 'count', fr: 'Réclamer 1 bonus pendant un événement saisonnier', en: 'Claim 1 bonus during a seasonal event' }, reward: { rc: 700 }, accent: '#ff7ab8',
-  },
-  {
-    id: 'ch89-cascades-gratuites', number: 89, titleFr: 'Cascades sans compter', titleEn: 'Cascades without counting', speaker: 'meneur',
-    sceneFr: "Léo. La machine Cascades continue de tourner même après une coupure : tours gratuits compris. Rejouez des tours gratuits Cascades pour garder le rythme.",
-    sceneEn: "Léo. The Cascades slot keeps turning even after a cut: free spins included. Play Cascades free spins again to keep the rhythm.",
-    objective: { metric: 'cascadeFreeSpins', target: 3, unit: 'count', fr: 'Jouer 3 tours gratuits à Cascades', en: 'Play 3 Cascades free spins' }, reward: { rc: 800 }, accent: '#5ad8ff',
-  },
-  {
-    id: 'ch90-legende-solidite', number: 90, titleFr: 'Légende de la solidité', titleEn: 'Legend of solidity', speaker: 'patron',
-    sceneFr: "Mme Royale. Le Trente & Quarante, la reprise de partie, le tournoi en direct, les événements et les cascades : vous maîtrisez désormais tout le Royale, sans jamais perdre le fil. Jouez encore dix parties pour sceller cette saison 7.",
-    sceneEn: "Mrs Royale. Trente & Quarante, game resume, the live tournament, events and cascades: you now master the whole Royale without ever losing track. Play ten more games to seal season 7.",
-    objective: { metric: 'gamesPlayed', target: 10, unit: 'count', fr: 'Jouer 10 parties (toutes tables et machines)', en: 'Play 10 games (all tables and slots)' }, reward: { rc: 900 }, accent: '#f6d77a',
   },
 ];
 

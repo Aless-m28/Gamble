@@ -69,7 +69,6 @@ class HallAssemblerImpl implements HallAssembler {
   private readonly boutiqueEntries = new Map<string, { sig: string; group: THREE.Group }>();
   private readonly roomCache = new RoomBuildCache<RoomGroup>();
 
-  private onRoomBuilt: ((roomId: RoomId) => void) | null = null;
   private shellGroup: THREE.Group | null = null;
   private corridorLights: THREE.PointLight[] = [];
   private reflectorsByZone: SceneKit['reflectorsByZone'] = [];
@@ -129,7 +128,6 @@ class HallAssemblerImpl implements HallAssembler {
     const room = ROOM_LIST.find((r) => r.id === roomId);
     if (!room) return;
     const t0 = clock();
-    const fresh = !this.roomCache.has(room.id);
     // Cache : une salle déjà construite est réutilisée telle quelle.
     const built = this.roomCache.getOrBuild(room.id, () => {
       const group = new THREE.Group();
@@ -154,8 +152,6 @@ class HallAssemblerImpl implements HallAssembler {
     });
     if (!this.roomGroups.includes(built)) this.roomGroups.push(built);
     this.roomsMs[room.id] = (this.roomsMs[room.id] ?? 0) + (clock() - t0);
-    // Phase 42 : salle construite à la demande après `finalize()` → finalisation tardive.
-    if (fresh && this.onRoomBuilt) this.onRoomBuilt(room.id);
   }
 
   finalize(): HallBuild {
@@ -422,8 +418,7 @@ class HallAssemblerImpl implements HallAssembler {
 
     let nightFactor = 0;
     let lowQuality = false;
-    const roomLightBase: Array<{ light: THREE.PointLight | THREE.SpotLight; base: number }> = [];
-    for (const r of roomGroups) for (const light of r.lights) roomLightBase.push({ light, base: light.intensity });
+    const roomLightBase = roomGroups.flatMap((r) => r.lights.map((light) => ({ light, base: light.intensity })));
     const setDayNight = (darkness: number): void => {
       const d = Math.max(0, Math.min(1, Number.isFinite(darkness) ? darkness : 0));
       if (Math.abs(d - nightFactor) < 0.005) return;
@@ -550,29 +545,6 @@ class HallAssemblerImpl implements HallAssembler {
     const roomBuildCounts: Record<string, number> = {};
     for (const room of ROOM_LIST) roomBuildCounts[room.id] = this.roomCache.buildCount(room.id);
 
-    // Phase 42 — finalisation d'une salle construite tardivement (GLB chargés à l'ouverture) :
-    // lumières (jour/nuit), détails masqués en qualité faible, poussière, statistiques et visibilité.
-    this.onRoomBuilt = (roomId: RoomId) => {
-      const r = roomGroups.find((x) => x.id === roomId);
-      if (!r) return;
-      for (const light of r.lights) {
-        roomLightBase.push({ light, base: light.intensity });
-        if (nightFactor > 0.005) light.intensity = light.intensity * (1 + nightFactor * 0.35);
-      }
-      r.group.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        const mat = mesh.material as THREE.Material | undefined;
-        if (mat && !Array.isArray(mat) && mat.userData && mat.userData.p32LowHide) mesh.visible = !lowQuality;
-      });
-      for (const d of this.dustMotes) if (d.roomId === roomId) d.points.visible = !lowQuality;
-      meshCounts[roomId] = countMeshes(r.group);
-      visualStats[roomId] = collectVisualStats(r.group);
-      roomBuildCounts[roomId] = this.roomCache.buildCount(roomId);
-      if (lowQuality) npcs.setCrowd(0);
-      updateVisibility(lastX, lastZ, true);
-    };
-
     this.finalizeMs = clock() - t0;
     const timings: BuildTimings = {
       shellMs: this.shellMs,
@@ -594,8 +566,6 @@ class HallAssemblerImpl implements HallAssembler {
       timings,
       roomBuildCounts,
       prepareRoom,
-      buildRoom: (roomId: RoomId) => this.buildRoom(roomId),
-      hasRoom: (roomId: RoomId) => this.roomCache.has(roomId),
       setRoomDecoration,
       setBoutiqueDecor,
       refreshTableLook,

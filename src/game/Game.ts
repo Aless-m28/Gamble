@@ -6,7 +6,7 @@ import { useSlotStore } from '../slots/slotStore';
 import { useTableStore, type TableGameKind } from '../games/tableStore';
 import { getTable } from '../data/tables';
 import { dayMomentAt } from '../games/phase28/dayNight';
-import { preloadCoreModels, preloadModelsForRoom } from '../three/assets/ModelLibrary';
+import { preloadModels } from '../three/assets/ModelLibrary';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
 import { createRenderer } from '../three/core/Renderer';
@@ -156,10 +156,6 @@ export class Game {
   private promptFrame = 0;
   private lastCompass = '';
   private lastFogKey = '';
-  /** Phase 42 — chargement paresseux des salles (GLB à la demande, cache une seule fois). */
-  private roomLoadSeq = 0;
-  private syncDecorFn: (() => void) | null = null;
-  private syncBoutiqueFn: (() => void) | null = null;
 
   private rafId = 0;
   private lastTime = 0;
@@ -167,6 +163,10 @@ export class Game {
   private active = false;
   private disposed = false;
   private resizeQueued = false;
+  /** Phase 43 — repli automatique si le contexte WebGL est perdu ou si le rendu échoue. */
+  private contextLost = false;
+  private compatMode = false;
+  private runtimeErrorStreak = 0;
 
   private slotMachineId: string | null = null;
   private activeTableId: string | null = null;
@@ -201,6 +201,10 @@ export class Game {
     this.preset = preset;
 
     this.renderer = createRenderer(canvas, preset);
+    // Phase 43 — si le GPU perd le contexte WebGL (pilote Windows, mémoire, veille),
+    // on empêche la perte définitive, on passe en qualité faible et on restaure.
+    canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x050508);
     this.scene.fog = new THREE.FogExp2(0x07060a, 0.011);
@@ -358,18 +362,23 @@ export class Game {
   static async create(canvas: HTMLCanvasElement, onProgress: (progress: number, label: string) => void): Promise<Game> {
     onProgress(0.08, 'Initialisation du moteur graphique…');
     await nextFrame();
-    // Phase 42 — seuls les GLB du hall, de la coque et des PNJ sont chargés au démarrage.
-    // Les modèles propres à chaque autre salle ne sont téléchargés qu'à sa première ouverture.
-    await preloadCoreModels((loaded, total) => onProgress(0.08 + (loaded / Math.max(1, total)) * 0.28, 'Chargement du hall…'));
+    // Modèles 3D fabriqués avec Blender (GLB compressés Draco) : chargés une seule fois.
+    await preloadModels((loaded, total) => onProgress(0.08 + (loaded / total) * 0.28, 'Chargement des modèles Blender…'));
     await nextFrame();
     const game = new Game(canvas, BUILD_PRESET);
-    // Chaque salle est construite UNE fois (cache) : le hall au démarrage, les autres
-    // à la demande via `teleportToRoom` après chargement de leurs GLB.
+    // Chaque salle est construite UNE fois, une salle par image (sans bloquer une
+    // image), et gardée en cache : entrer dans une salle ne reconstruit rien.
     const assembler = createHallAssembler(game.materials, game.renderer, BUILD_PRESET, game.qualityRuntime);
     onProgress(0.38, 'Murs, marbre et couloir…');
+    // Phase 29 — construction enchaînée sans attendre de frame : le temps de chargement ne dépend plus du rAF.
     assembler.buildShell();
-    onProgress(0.5, 'Hall principal…');
-    assembler.buildRoom('hall');
+    const rooms = ROOM_LIST;
+    for (let i = 0; i < rooms.length; i++) {
+      const room = rooms[i]!;
+      onProgress(0.42 + ((i + 1) / (rooms.length + 1)) * 0.32, `Préparation : ${room.name}…`);
+      // Phase 29 — toutes les salles sont construites dans la même image : moins d'attentes de frame au chargement.
+      assembler.buildRoom(room.id);
+    }
     onProgress(0.78, 'Lumières et décor…');
     game.attachHall(assembler.finalize());
     const t = game.hall.timings;
@@ -407,7 +416,6 @@ export class Game {
       }
     };
     syncDecor();
-    this.syncDecorFn = syncDecor;
     this.unsubscribeDecor = useDecorStore.subscribe(syncDecor);
     // Phase 39 — boutique : décors, avatar et luxe persistants + rafraîchissement des cartes/dés/jetons.
     let lastTableLook = '';
@@ -422,7 +430,6 @@ export class Game {
       }
     };
     syncBoutique();
-    this.syncBoutiqueFn = syncBoutique;
     this.unsubscribeBoutique = useShop39Store.subscribe(syncBoutique);
   }
 
@@ -441,6 +448,9 @@ export class Game {
     this.lastTime = time;
     // Phase 27 : onglet en arrière-plan → aucune mise à jour ni rendu 3D inutile.
     if (typeof document !== 'undefined' && document.hidden) return;
+    // Phase 43 : contexte WebGL perdu → Three.js se charge de la restauration ;
+    // on suspend la boucle pour éviter les erreurs et un écran noir durable.
+    if (this.contextLost || this.renderer.getContext().isContextLost()) return;
     this.elapsed += dt;
 
     const store = useGameStore.getState();
@@ -515,7 +525,23 @@ export class Game {
     else this.updateCameraBlend(dt);
     const updateEnd = performance.now();
     this.renderer.info.reset();
-    this.postfx.render();
+    try {
+      this.postfx.render();
+      this.runtimeErrorStreak = 0;
+    } catch (err) {
+      this.runtimeErrorStreak += 1;
+      if (this.runtimeErrorStreak === 1) {
+        console.error('3D render failed — compatibility mode', err);
+        this.enableCompatMode();
+        return;
+      }
+      console.error('3D render failed in compatibility mode', err);
+      this.disposed = true;
+      useGameStore.getState().setError(L(usePolish.getState().lang,
+        'L’affichage 3D a échoué. Rechargez la page ou passez en qualité faible dans les réglages.',
+        'The 3D display failed. Reload the page or switch to low quality in the settings.'));
+      return;
+    }
     const renderEnd = performance.now();
     perf.updateMs = perf.updateMs * 0.9 + (updateEnd - frameStart) * 0.1;
     perf.postMs = perf.postMs * 0.9 + (renderEnd - updateEnd) * 0.1;
@@ -524,7 +550,8 @@ export class Game {
     perf.recordFrame(wallFrameMs, this.renderer);
 
     // Qualité Auto : baisse après ~2,5 s de frames lentes, remonte après ~8 s confortables.
-    if (store.qualityMode === 'auto' && time - this.lastAutoCheck > 500) {
+    // En mode compatibilité (après perte de contexte), on reste en qualité faible.
+    if (store.qualityMode === 'auto' && !this.compatMode && time - this.lastAutoCheck > 500) {
       this.lastAutoCheck = time;
       const decision = autoQualityDecision(this.autoState, time, perf.avgFrameMs(), store.quality, 'high');
       this.autoState = decision.state;
@@ -543,12 +570,6 @@ export class Game {
     if (target.poolEntry) {
       this.inputManager.exitPointerLock();
       useGameStore.getState().enterPool();
-      return;
-    }
-    // Phase 42 — table de Trente & Quarante (salle des Tournois).
-    if (target.p42Game === 'trente') {
-      useGameStore.getState().openTrente();
-      this.inputManager.exitPointerLock();
       return;
     }
     // Phase 41 — borne du Tournoi Royal en direct (salle des Tournois).
@@ -1195,12 +1216,8 @@ export class Game {
     return { x: this.player.position.x, z: this.player.position.y, yaw: this.player.yaw, pitch: this.player.pitch };
   }
 
-  /**
-   * Téléporte le joueur dans une salle (plan du casino), à son point d'arrivée.
-   * `opts.keepTable` : reprise d'une partie de table après rechargement — la
-   * salle peut se charger en différé sans quitter/effacer la table restaurée.
-   */
-  teleportToRoom(roomId: RoomId, opts?: { keepTable?: boolean }): void {
+  /** Téléporte le joueur dans une salle (plan du casino), à son point d'arrivée. */
+  teleportToRoom(roomId: RoomId): void {
     if (roomId === 'prestige' && !prestigeUnlockedNow()) {
       // Phase 39 : une entrée VIP achetée à la boutique autorise le voyage vers la Salle Prestige (jamais consommée en démo).
       if (!isDemoActive() && useShop39Store.getState().consumeVip()) {
@@ -1227,51 +1244,6 @@ export class Game {
     }
     // Phase 38 : voyage rapide depuis un siège → on se relève d'abord.
     if (useGameStore.getState().seat) useGameStore.getState().leaveSeat();
-    const keepTable = opts?.keepTable === true;
-    // Phase 42 : salle pas encore construite → charger ses GLB puis la construire une fois.
-    if (!this.hall.hasRoom(roomId)) {
-      void this.openRoomLazily(roomId, keepTable);
-      return;
-    }
-    // Téléportation synchrone : annule un éventuel chargement de salle en attente.
-    this.roomLoadSeq += 1;
-    if (useGameStore.getState().roomLoading !== null) useGameStore.getState().setRoomLoading(null);
-    this.performTeleport(roomId, keepTable);
-  }
-
-  /** Phase 42 — charge les GLB de la salle, la construit (cache) puis y téléporte le joueur. */
-  private async openRoomLazily(roomId: RoomId, keepTable = false): Promise<void> {
-    const seq = ++this.roomLoadSeq;
-    const room = getRoom(roomId);
-    const prefix = `Ouverture : ${room.name}`;
-    useGameStore.getState().setRoomLoading(`${prefix}…`);
-    try {
-      await preloadModelsForRoom(roomId, (loaded, total) => {
-        if (seq !== this.roomLoadSeq || this.disposed) return;
-        useGameStore.getState().setRoomLoading(`${prefix}… ${Math.round((loaded / Math.max(1, total)) * 100)} %`);
-      });
-      if (this.disposed || seq !== this.roomLoadSeq) return;
-      this.hall.buildRoom(roomId);
-      // Décors achetés, boutique et collisions de la nouvelle salle.
-      this.syncDecorFn?.();
-      this.syncBoutiqueFn?.();
-      this.collision = new CollisionSystem(this.hall.obstacles);
-      this.hall.update(0, 0, this.player.position.x, this.player.position.y);
-      if (this.disposed || seq !== this.roomLoadSeq) return;
-      useGameStore.getState().setRoomLoading(null);
-      this.performTeleport(roomId, keepTable);
-    } catch (err) {
-      console.error('[rooms] chargement de la salle impossible', err);
-      if (this.disposed || seq !== this.roomLoadSeq) return;
-      useGameStore.getState().setRoomLoading(null);
-      // Repli : construire la salle avec les modèles déjà disponibles (procédural).
-      if (!this.hall.hasRoom(roomId)) this.hall.buildRoom(roomId);
-      this.performTeleport(roomId, keepTable);
-    }
-  }
-
-  /** Saut effectif dans une salle déjà construite en cache. */
-  private performTeleport(roomId: RoomId, keepTable = false): void {
     // Phase 25 — fin des gels : la salle cible et sa voisine sont préparées
     // (matrices + lumières) avant le saut, puis un fondu couvre le passage.
     // Un seul moteur 3D reste monté : aucune scène n'est recréée.
@@ -1280,12 +1252,8 @@ export class Game {
     const prepMs = performance.now() - t0;
     const slot = useSlotStore.getState();
     if (slot.machineId) slot.leaveMachine();
-    // Reprise de table : ne pas quitter la table restaurée (le chargement différé de
-    // la salle ne doit ni effacer le snapshot ni régler la manche).
-    if (!keepTable) {
-      useTableStore.getState().leaveTable();
-      this.tableCamera.reset();
-    }
+    useTableStore.getState().leaveTable();
+    this.tableCamera.reset();
     const spawn = getRoom(roomId).spawn;
     this.player.setPose(spawn.x, spawn.z, spawn.yaw, 0);
     this.lastZone = null;
@@ -1314,7 +1282,6 @@ export class Game {
     if (g.auction) g.closeAuction();
     if (g.cascades) g.closeCascades();
     if (g.baccaratRoyal) g.closeBaccaratRoyal();
-    if (g.trente) g.closeTrente();
     if (g.seat) g.leaveSeat();
     this.teleportToRoom('hall');
     this.syncFocusRelease();
@@ -1535,9 +1502,40 @@ export class Game {
     this.lastTime = performance.now();
   };
 
+  /** Phase 43 — repli automatique : qualité faible (sans bloom, ombres ni reflets). */
+  private enableCompatMode(): void {
+    this.compatMode = true;
+    const g = useGameStore.getState();
+    if (g.quality !== 'low') g.setAutoQuality('low');
+    this.applyQuality('low');
+    useProfile.getState().pushToast({
+      kind: 'info',
+      icon: '🛟',
+      text: L(usePolish.getState().lang,
+        'Affichage simplifié activé automatiquement pour garder la salle visible.',
+        'Simplified display enabled automatically to keep the room visible.'),
+    });
+  }
+
+  private handleContextLost = (event: Event): void => {
+    event.preventDefault();
+    this.contextLost = true;
+    this.enableCompatMode();
+  };
+
+  private handleContextRestored = (): void => {
+    this.contextLost = false;
+    this.runtimeErrorStreak = 0;
+    this.lastFogKey = '';
+    this.applyQuality('low');
+    this.renderer.shadowMap.needsUpdate = true;
+  };
+
   dispose(): void {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
     window.removeEventListener('resize', this.handleResize);
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.unsubscribe();

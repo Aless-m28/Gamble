@@ -86,12 +86,6 @@ export interface GameUiState {
   baccaratRoyal: boolean;
   /** Phase 41 — hub Tournoi Royal en direct / Événements saisonniers / Suivi (ouvert par-dessus la scène). */
   p41: Phase41Tab | null;
-  /** Phase 42 — table de Trente & Quarante ouverte. */
-  trente: boolean;
-  /** Phase 42 — hub Phase 19 (Hold'em 6-max, tournois) ouvert depuis la reprise. */
-  phase19: boolean;
-  /** Phase 42 — libellé de chargement d'une salle (GLB à la demande), sinon null. */
-  roomLoading: string | null;
   /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
   roomFadeToken: number;
   lastRoomPrepMs: number;
@@ -150,11 +144,6 @@ export interface GameUiState {
   closeBaccaratRoyal: () => void;
   openP41: (tab: Phase41Tab) => void;
   closeP41: () => void;
-  openTrente: () => void;
-  closeTrente: () => void;
-  openPhase19: () => void;
-  closePhase19: () => void;
-  setRoomLoading: (label: string | null) => void;
   notifyRoomSwitch: (prepMs: number) => void;
   /** Phase 38 — s'asseoir au bar sur un tabouret (0..2). */
   sitAtBar: (spot: number) => void;
@@ -201,9 +190,6 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   cascades: false,
   baccaratRoyal: false,
   p41: null as Phase41Tab | null,
-  trente: false,
-  phase19: false,
-  roomLoading: null,
   roomFadeToken: 0,
   lastRoomPrepMs: 0,
   seat: null,
@@ -215,7 +201,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false, p41: null, trente: false, phase19: false, seat: null, poolRelax: false, seatMessage: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false, p41: null, seat: null, poolRelax: false, seatMessage: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -270,11 +256,6 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   closeBaccaratRoyal: () => set({ baccaratRoyal: false, paused: false }),
   openP41: (p41) => set({ p41, paused: true, panel: null }),
   closeP41: () => set({ p41: null, paused: false }),
-  openTrente: () => set({ trente: true, paused: true, panel: null }),
-  closeTrente: () => set({ trente: false, paused: false }),
-  openPhase19: () => set({ phase19: true, paused: true, panel: null }),
-  closePhase19: () => set({ phase19: false, paused: false }),
-  setRoomLoading: (roomLoading) => set({ roomLoading }),
   closePhase4: () => set({ phase4: null, paused: false }),
   openP12: (game, tableId) => set({ p12: { game, tableId }, astral: null, paused: true }),
   closeP12: () => set({ p12: null, paused: false }),

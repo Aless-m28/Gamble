@@ -9,7 +9,6 @@ import AudioPanel from './AudioPanel';
 import RankBadge from './phase26/RankBadge';
 import RoyalCrest from './RoyalCrest';
 import { useMeta } from '../games/meta/metaStore';
-import { useOnboarding42Store } from '../games/phase42/onboarding42Store';
 
 // Phase 27 — hubs secondaires chargés à la demande (bundle initial plus léger).
 const BonusHub = lazy(() => import('./bonus/BonusHub'));
@@ -54,9 +53,6 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
   const tutorialOpened = useRef(false);
-  // Phase 42 : le nouvel accueil + tutoriel court remplacent l'auto-ouverture de l'ancien tutoriel
-  // pour un nouveau joueur. Un joueur déjà installé (onboarding déjà fait au montage) garde l'ancien comportement.
-  const onboardingDoneAtMount = useRef(useOnboarding42Store.getState().done);
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
 
   useEffect(() => {
@@ -71,7 +67,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   }, [syncMeta]);
   // Tutoriel guidé au premier lancement (relançable depuis le menu).
   useEffect(() => {
-    if (ready && onboardingDoneAtMount.current && !tutorialDone && !tutorialOpened.current) {
+    if (ready && !tutorialDone && !tutorialOpened.current) {
       tutorialOpened.current = true;
       const id = window.setTimeout(() => setPolishTab('tutorial'), 400);
       return () => window.clearTimeout(id);
