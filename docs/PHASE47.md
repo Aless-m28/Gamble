@@ -98,6 +98,7 @@ ci-dessus montrent les personnages en 3D réels dans la salle de poker.
 - Fluidité mobile et rendu réel non mesurés sur appareil physique ; le budget est
   vérifié par le nombre de segments, le cache de géométries et les triangles comptés.
 
+
 ## 7. Lot 2 — animations dans tout le casino et ouverture directe par URL
 
 ### Ce qui a été ajouté
@@ -429,3 +430,88 @@ Vérifiés à l'écran sans capture (budget de 8 captures atteint) :
   le Natural 7 au come-out et sur la perte `seven-out`.
 - 4 captures ont été prises (les 3 conservées ci-dessus, la première version de
   la vue de dessus ayant été remplacée après bascule effective de caméra).
+
+## 11. Lot 11 — passe de rendu des salles (lumières, matériaux, reflets)
+
+Objectif : rendre les salles plus crédibles sans changer les règles, les montants
+ni les soldes, et sans régression de fluidité. Aucun fichier de jeu n'est touché ;
+aucun nouveau post-traitement, aucune nouvelle lumière, aucun maillage ajouté.
+
+### Changements
+
+- **Lumière** : `kit.spotLight` devient la lumière clé à ombres douces
+  (`RoomKeySpot_*`, `castShadow = true`, `mapSize` du preset, near 0.5, far =
+  distance, bias -0.0009, normalBias 0.03, radius 3.5). La shadow map reste
+  statique (`autoUpdate = false`) et `HallScene.updateVisibility` la recalcule
+  (`renderer.shadowMap.needsUpdate = true`) uniquement à l'entrée dans une salle,
+  quand `preset.shadows` est vrai. Le renderer coupe les ombres en faible et
+  moyenne. L'appoint chaud par salle est conservé (budget inchangé : 2 lumières
+  par salle, 3 dans le hall).
+- **Matériaux** (`MaterialLibrary.ts`) : marbre noir/blanc plus poli
+  (roughness 0.56/0.58, clearcoat 0.72/0.68, env 0.95/0.85), laiton/or
+  (roughness 0.22, metalness 1, env 1.35), or brillant (0.15, env 1.3), métal
+  sombre (0.32, env 1.25), chrome (0.09, env 1.8), laque (0.1, env 1.55), bois
+  satiné (roughness 0.52, metalness 0.04, env 0.85), velours très mat
+  (roughness 0.96, sheen 1.15, env 0.35), moquette (0.95, env 0.3), verre
+  (roughness 0.02, transmission 0.94, ior 1.52, env 1.85), cuir (0.4, env 0.95).
+  `emeraldFelt` devient un `MeshPhysicalMaterial` avec clearcoat 0.28.
+- **Lambris** (`walls.ts`) : roughness +0.08 (plafonnée à 0.92), `envMapIntensity`
+  0.55.
+- **Reflets** : `Environment.ts` ajoute 4 séries de tubes or/bleu nuit autour des
+  murs pour des reflets lisibles sur le laiton, le verre et le marbre. Presets :
+  `envIntensity` faible 0.72, moyenne 0.88, élevée 0.98, ultra 1.06.
+- **Reflet du tapis de table** : les feutres de table (baccara/poker, roulette ×2,
+  craps ×2) passent en `MeshPhysicalMaterial` avec clearcoat 0.3,
+  clearcoatRoughness 0.36, `envMapIntensity` 0.55. C'est un reflet par clearcoat +
+  env map, sans Reflector par table.
+- `roomBuilders.ts` est inchangé (les réglages d'`artLights` n'ont pas été
+  modifiés au final).
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npm run test` : 73 fichiers, 817 tests verts.
+- `npm run build` : vert (avertissement préexistant `INEFFECTIVE_DYNAMIC_IMPORT`).
+- Aucune règle, aucun montant, aucun solde modifié (aucun fichier de jeu touché).
+
+### Captures avant/après
+
+Qualité Élevée, 1280×720, mêmes vues de jeu. Les images sont locales seulement
+(`shots/` est dans `.gitignore`) :
+
+- `shots/phase47-lot11-hall-before.png` / `-after.png`
+- `shots/phase47-lot11-poker-before.png` / `-after.png`
+- `shots/phase47-lot11-roulette-before.png` / `-after.png`
+
+Gain visible : clé plus nette avec ombres portées des tables et des PNJ, appoint
+chaud en rebond, laiton et verre qui accrochent l'env map, velours qui reste mat,
+marbre plus poli.
+
+### Budgets mesurés (qualité Élevée, vue de jeu)
+
+| Salle | Avant (snapshot) | Après (snapshot) | Après (pic `roomStats`) |
+| --- | --- | --- | --- |
+| Hall | 137 appels / 218 601 tri. | 127–137 / 199 001–217 033 | 244 / 546 749 |
+| Poker | 183 / 298 793 | 183 / 298 793 | 209 / 468 147 |
+| Roulette | 182 / 238 145 | 182 / 238 145 | 239 / 444 381 |
+
+En qualité Faible (inchangé : aucun maillage ni lumière ajouté, ombres coupées) :
+hall 65 appels / 65 250 triangles ; poker 143 / 210 496 ; roulette 140 / 133 916.
+
+Les budgets demandés (150 appels / 150 000 triangles en élevée ; 60 / 70 000 en
+faible) étaient déjà dépassés avant le lot par la géométrie existante (PNJ, GLB
+de tables, coque, lustres). La passe de rendu n'ajoute aucun appel de dessin ni
+triangle : aucun réglage n'a donc été baissé, et l'écart est noté comme
+préexistant.
+
+### Limites
+
+- Ombres statiques : recalculées seulement à l'entrée dans une salle, pas d'ombre
+  dynamique des PNJ marcheurs ; coût ponctuel d'une passe d'ombre par changement
+  de salle.
+- Reflet des tapis de table par clearcoat + env map, pas un vrai miroir plan :
+  pas de reflet exact des cartes ni des jetons.
+- Env map procédurale : reflets stylisés, pas de HDRI externe.
+- Dépassement des budgets déjà présent avant le lot ; réduction possible plus
+  tard (PNJ marcheurs en `low: true`, masquage de détails en faible).
+- Captures non commitées (`shots/` ignoré).
