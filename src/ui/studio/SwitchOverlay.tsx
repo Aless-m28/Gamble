@@ -21,20 +21,33 @@ import { useChallengesStore } from '../../games/challengeStore';
 import { useProfile } from '../../progression/profileStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
+import SpecialHud, { useSpecialView, useTablePoint } from '../table/SpecialHud';
 
 const RED_SUITS = new Set(['♥', '♦']);
+const SWITCH_CHIPS = [10, 20, 25, 50, 100, 200] as const;
 
-function PlayingCardMini({ card, hidden = false }: { card: Card; hidden?: boolean }) {
+function PlayingCardMini({ card, hidden = false, dealIn = false, delay = 0 }: { card: Card; hidden?: boolean; dealIn?: boolean; delay?: number }) {
   const lang = usePolish((s) => s.lang);
-  if (hidden) return <span className="p34-playing-card p34-playing-card--back" aria-label={L(lang, 'carte cachée', 'hidden card')}>🂠</span>;
+  const cls = dealIn ? ' t40-deal-in' : '';
+  const style = dealIn ? { animationDelay: `${delay}ms` } : undefined;
+  if (hidden) return <span className={`p34-playing-card p34-playing-card--back${cls}`} style={style} aria-label={L(lang, 'carte cachée', 'hidden card')}>🂠</span>;
   return (
-    <span className={`p34-playing-card${RED_SUITS.has(card.suit) ? ' is-red' : ''}`}>
+    <span className={`p34-playing-card${RED_SUITS.has(card.suit) ? ' is-red' : ''}${cls}`} style={style}>
       {card.rank}{card.suit}
     </span>
   );
 }
 
-function HandView({ hand, active, label }: { hand: SwitchRound['hands'][number]; active: boolean; label: string }) {
+function resultLabel(result: SwitchRound['hands'][number]['result']): string {
+  if (result === 'win') return '✅ Gagnée';
+  if (result === 'blackjack') return '✨ Blackjack 1:1';
+  if (result === 'push') return '🤝 Égalité';
+  if (result === 'push22') return '2️⃣2️⃣ Poussée (croupier 22)';
+  if (result === 'lose') return '❌ Perdue';
+  return '';
+}
+
+function HandView({ hand, active, label, dealIn = false }: { hand: SwitchRound['hands'][number]; active: boolean; label: string; dealIn?: boolean }) {
   const v = handValue(hand.cards);
   return (
     <div className={`p34-hand${active ? ' is-active' : ''}${hand.done ? ' is-done' : ''}`} data-testid={`switch-${label}`}>
@@ -43,37 +56,25 @@ function HandView({ hand, active, label }: { hand: SwitchRound['hands'][number];
         <span>{v.total}{v.soft ? ' souple' : ''} · {formatChips(hand.bet)} RC</span>
       </div>
       <div className="p34-cards-row">
-        {hand.cards.map((c, i) => <PlayingCardMini key={i} card={c} />)}
+        {hand.cards.map((c, i) => <PlayingCardMini key={i} card={c} dealIn={dealIn} delay={i * 90} />)}
       </div>
-      <div className="p34-hand-result">
-        {hand.result === 'win' && '✅ Gagnée'}
-        {hand.result === 'blackjack' && '✨ Blackjack 1:1'}
-        {hand.result === 'push' && '🤝 Égalité'}
-        {hand.result === 'push22' && '2️⃣2️⃣ Poussée (croupier 22)'}
-        {hand.result === 'lose' && '❌ Perdue'}
-      </div>
+      <div className="p34-hand-result">{resultLabel(hand.result)}</div>
     </div>
   );
 }
 
-/** Phase 34 — Blackjack Switch (overlay, deux mains, échange de la seconde carte, règle du 22). */
+/** Phase 34 — Blackjack Switch (3D par défaut depuis la Phase 40, fenêtre 2D en option). */
 export default function SwitchOverlay({ onClose }: { onClose: () => void }) {
   const lang = usePolish((s) => s.lang);
   const balance = useBankBalance();
+  const [viewMode, toggleView] = useSpecialView();
+  const { pt, cameraView } = useTablePoint('switch');
   const [wager, setWager] = useState(25);
   const [round, setRound] = useState<SwitchRound | null>(null);
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState<{ wins: number; losses: number; hands: number; rtp: number }>({ wins: 0, losses: 0, hands: 0, rtp: 0 });
   const stakedRef = useRef(0);
   const returnedRef = useRef(0);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const settleIfNeeded = (next: SwitchRound, w: number) => {
     if (next.phase !== 'settled') {
@@ -114,6 +115,7 @@ export default function SwitchOverlay({ onClose }: { onClose: () => void }) {
     const r = startSwitchRound(createRng(randomSeed()), w);
     setRound(r);
     audio.chip();
+    audio.cardDeal();
   };
 
   const apply = (fn: (r: SwitchRound) => SwitchRound) => {
@@ -123,8 +125,182 @@ export default function SwitchOverlay({ onClose }: { onClose: () => void }) {
 
   const active = round?.phase === 'player' ? round.active : null;
   const canAct = round?.phase === 'player';
-  const canSwap = canAct && !round!.swapped && round!.hands[0].cards.length === 2 && round!.hands[1].cards.length === 2;
+  const canSwap = canAct && !round!.swapped && round!.hands[0].cards.length === 2 && round!.hands[1].cards.length === 2 && canSwitchHit(round!, round!.active);
 
+  // Raccourcis clavier cohérents : Espace = distribuer, H = tirer, S = rester, D = doubler, X = échanger.
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Phase 40 : l'aide rapide ouverte garde la main (Échap la referme sans quitter la table).
+    if (typeof document !== 'undefined' && document.querySelector('.t40-qhelp')) return;
+    const el = e.target as HTMLElement | null;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'escape') {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (k === ' ' || k === 'enter') {
+      if (el && typeof el.closest === 'function' && el.closest('button')) return;
+      if (!canAct) {
+        e.preventDefault();
+        start();
+      }
+      return;
+    }
+    if (!round || round.phase !== 'player') return;
+    if (k === 'h' && canSwitchHit(round, round.active)) { e.preventDefault(); apply((r) => switchHit(r, createRng(randomSeed()))); }
+    else if (k === 's' && canSwitchHit(round, round.active)) { e.preventDefault(); apply(switchStand); }
+    else if (k === 'd' && canSwitchDouble(round, round.active)) { e.preventDefault(); apply((r) => switchDouble(r, createRng(randomSeed()))); }
+    else if (k === 'x' && canSwap) { e.preventDefault(); audio.cardFlip(); apply(swapSecondCards); }
+  };
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, []);
+
+  // ---------------------------------------------------------------- VUE 3D (défaut)
+  if (viewMode === '3d') {
+    const dealerAt = pt(0, cameraView === 'top' ? -0.95 : -1.05, 1.0);
+    const hand1At = pt(cameraView === 'top' ? -0.5 : -0.42, cameraView === 'top' ? 0.42 : 0.86, 0.96);
+    const hand2At = pt(cameraView === 'top' ? 0.5 : 0.42, cameraView === 'top' ? 0.42 : 0.86, 0.96);
+    const betAt = pt(0, cameraView === 'top' ? 0.86 : 1.12, 0.95);
+    const canHitActive = !!round && round.phase === 'player' && canSwitchHit(round, round.active);
+    return (
+      <SpecialHud
+        id="switch"
+        camKind="switch"
+        testId="switch-overlay"
+        title="Blackjack Switch"
+        titleEn="Blackjack Switch"
+        icon="🃏"
+        eyebrow={L(lang, 'SALLE DE BLACKJACK · TABLE SWITCH · VUE 3D', 'BLACKJACK ROOM · SWITCH TABLE · 3D VIEW')}
+        meta={(
+          <>
+            <span className="p34-pill">📊 RTP 98,09 %</span>
+            <span className="p34-pill">✋ {L(lang, '2 mains · échange 2e carte · règle du 22', '2 hands · swap 2nd card · 22 rule')}</span>
+            {history.hands > 0 && <span className="p34-pill">🧾 {history.hands} {L(lang, 'manches', 'rounds')} · {history.wins} V / {history.losses} D · RTP {((history.rtp || 0) * 100).toFixed(1)} %</span>}
+          </>
+        )}
+        onClose={onClose}
+        onToggle2D={toggleView}
+        dock={(
+          <>
+            {notice && <p className="t3d__notice" role="status">{notice}</p>}
+            {canAct && round ? (
+              <>
+                <p className="t3d__total t3d__total--center">
+                  {L(lang, 'Main active', 'Active hand')} : <strong>{round.active + 1}/2</strong>
+                  {' · '}{round.swapped ? L(lang, 'Seconde carte échangée ✓', 'Second cards swapped ✓') : L(lang, 'Échange de la 2e carte encore possible', 'Second-card swap still available')}
+                </p>
+                <div className="t3d__actions t3d__actions--center">
+                  <button type="button" className="table-btn table-btn--primary" disabled={!canHitActive} onClick={() => apply((r) => switchHit(r, createRng(randomSeed())))} data-testid="switch-hit">
+                    {L(lang, `Tirer (main ${round.active + 1})`, `Hit (hand ${round.active + 1})`)} <kbd className="t3d__kbd">H</kbd>
+                  </button>
+                  <button type="button" className="table-btn" disabled={!canHitActive} onClick={() => apply(switchStand)} data-testid="switch-stand">
+                    {L(lang, `Rester (main ${round.active + 1})`, `Stand (hand ${round.active + 1})`)} <kbd className="t3d__kbd">S</kbd>
+                  </button>
+                  <button type="button" className="table-btn" disabled={!canSwitchDouble(round, round.active)} onClick={() => apply((r) => switchDouble(r, createRng(randomSeed())))} data-testid="switch-double">
+                    {L(lang, 'Doubler', 'Double')} <kbd className="t3d__kbd">D</kbd>
+                  </button>
+                  <button type="button" className="p34-btn p34-btn--pink" disabled={!canSwap} onClick={() => { audio.cardFlip(); apply(swapSecondCards); }} data-testid="switch-swap">
+                    🔄 {L(lang, 'Échanger la 2e carte', 'Swap 2nd card')} <kbd className="t3d__kbd">X</kbd>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="t3d__row">
+                  <div className="t3d__chips" role="group" aria-label={L(lang, 'Mise par main', 'Bet per hand')}>
+                    {SWITCH_CHIPS.map((v, i) => (
+                      <button
+                        key={v}
+                        type="button"
+                        className={`p34-btn t40-chip${wager === v ? ' is-active' : ''}`}
+                        aria-pressed={wager === v}
+                        title={`${i + 1}`}
+                        onClick={() => { setWager(v); audio.unlock(); audio.click(); }}
+                        data-testid={`switch-chip-${v}`}
+                      >
+                        {v} <kbd className="t3d__kbd">{i + 1}</kbd>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="t3d__total">
+                    {L(lang, 'Mise par main :', 'Bet per hand:')} <strong>{formatChips(wager)} RC</strong>
+                    {' · '}{L(lang, 'Total', 'Total')} {formatChips(wager * 2)} RC
+                  </p>
+                </div>
+                <div className="t3d__actions t3d__actions--center">
+                  <button type="button" className="p34-btn p34-btn--gold p34-btn--big" onClick={start} data-testid="switch-deal">
+                    {round ? L(lang, 'Nouvelle manche (2 × mise)', 'New round (2 × bet)') : L(lang, 'Distribuer les deux mains', 'Deal both hands')} <kbd className="t3d__kbd">Espace</kbd>
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      >
+        <div className="t40-stage" data-p40-view={cameraView}>
+          <div className="t40-tag t40-tag--wide" style={{ left: `${dealerAt.x * 100}%`, top: `${dealerAt.y * 100}%` }} data-testid="switch-dealer">
+            <span className="t3d__tag-title">
+              {L(lang, 'Croupier', 'Dealer')}{round?.phase === 'settled' ? ` · ${handValue(round.dealer).total}` : ''}
+              {round?.phase === 'settled' && handValue(round.dealer).total === 22 ? ` · ${L(lang, 'règle du 22', '22 rule')}` : ''}
+            </span>
+            <span className="p34-cards-row">
+              {round
+                ? round.dealer.map((c, i) => <PlayingCardMini key={i} card={c} hidden={i === 1 && round.holeHidden} dealIn={round.holeHidden === false || i === 0} delay={i * 90} />)
+                : <span className="t3d__tag-sub">—</span>}
+            </span>
+          </div>
+
+          {[0, 1].map((idx) => {
+            const at = idx === 0 ? hand1At : hand2At;
+            const hand = round?.hands[idx];
+            const isActive = canAct && active === idx;
+            return (
+              <div
+                key={idx}
+                role="button"
+                tabIndex={isActive ? 0 : -1}
+                aria-disabled={!isActive || !canHitActive}
+                className={`t3d__hot t40-hand-hot${isActive ? ' is-live' : ''}${isActive ? '' : ' is-idle'}`}
+                style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%` }}
+                title={isActive ? L(lang, 'Tirer une carte (H)', 'Hit (H)') : undefined}
+                aria-label={L(lang, `Main ${idx + 1}`, `Hand ${idx + 1}`)}
+                onClick={() => isActive && canHitActive && apply((r) => switchHit(r, createRng(randomSeed())))}
+                onKeyDown={(e) => {
+                  if (isActive && canHitActive && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    apply((r) => switchHit(r, createRng(randomSeed())));
+                  }
+                }}
+                data-testid={`switch-hand-zone-${idx + 1}`}
+              >
+                {hand ? (
+                  <HandView hand={hand} active={isActive} label={idx === 0 ? 'hand1' : 'hand2'} dealIn />
+                ) : (
+                  <span className="t3d__zone-label">{L(lang, `Main ${idx + 1}`, `Hand ${idx + 1}`)}</span>
+                )}
+                {isActive && <span className="t3d__hint">{L(lang, 'Touchez la main = Tirer', 'Tap the hand = Hit')}</span>}
+              </div>
+            );
+          })}
+
+          <div className="t40-tag" style={{ left: `${betAt.x * 100}%`, top: `${betAt.y * 100}%` }}>
+            <span className="t3d__tag-title">{L(lang, 'Mise', 'Bet')}</span>
+            <span className="t3d__tag-sub">
+              {round ? `${formatChips(round.totalStaked)} RC` : `${formatChips(wager * 2)} RC`}
+            </span>
+          </div>
+        </div>
+      </SpecialHud>
+    );
+  }
+
+  // ---------------------------------------------------------------- VUE 2D (option)
   return (
     <div className="p34-overlay" role="dialog" aria-modal="true" aria-label="Blackjack Switch" data-testid="switch-overlay">
       <div className="p34-card p34-switch-card">

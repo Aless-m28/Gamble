@@ -240,10 +240,9 @@ export class Game {
         this.handleTableChange(state.tableId, state.kind);
         return;
       }
+      // Phase 40 : le cadrage haut/siège s'applique aussi aux tables spéciales (sans activeTableId).
+      if (state.cameraView !== prev.cameraView) this.tableCamera.setView(state.cameraView);
       if (!this.activeTableId) return;
-      if (state.cameraView !== prev.cameraView) {
-        this.tableCamera.setView(state.cameraView);
-      }
       if (state.rouletteBets !== prev.rouletteBets && state.kind === 'roulette') {
         this.hall.tableGames.syncRouletteChips(state.rouletteBets);
       }
@@ -697,7 +696,8 @@ export class Game {
         return;
       }
     }
-    const tableId = target.gameId ?? target.p29TableId ?? (target.p12Game && target.id.startsWith('table-') ? target.id.slice('table-'.length) : undefined);
+    // Phase 40 : l'identifiant `table-<id>` couvre aussi les tables spéciales (Studio, Enchères, Baccarat Royal, Cascades).
+    const tableId = target.gameId ?? target.p29TableId ?? (target.id.startsWith('table-') ? target.id.slice('table-'.length) : undefined);
     const def = tableId ? getTable(tableId) : undefined;
     if (def) {
       const kind = tableCameraKindFor(def.kind === 'paigow' ? 'poker' : def.kind === 'cheminfer' ? 'baccarat' : def.kind);
@@ -1200,6 +1200,35 @@ export class Game {
     const fadeMs = 380;
     perf.recordRoomSwitch(prepMs, fadeMs);
     useGameStore.getState().notifyRoomSwitch(prepMs);
+  }
+
+  /** Phase 40 — retour clair vers le hall depuis n'importe quelle table, machine ou overlay. */
+  returnToHall(): void {
+    const g = useGameStore.getState();
+    if (g.panel) g.closePanel();
+    const table = useTableStore.getState();
+    if (table.overlay) table.closeOverlay();
+    if (table.tableId) table.leaveTable();
+    useSlotStore.getState().leaveMachine();
+    if (g.phase4) g.closePhase4();
+    if (g.p12) g.closeP12();
+    if (g.astral) g.closeAstral();
+    if (g.fortuneWheel) g.closeFortuneWheel();
+    if (g.p29) g.closeP29();
+    if (g.bank) g.closeBank();
+    if (g.quiz) g.closeQuiz();
+    if (g.bjSwitch) g.closeSwitch();
+    if (g.auction) g.closeAuction();
+    if (g.cascades) g.closeCascades();
+    if (g.baccaratRoyal) g.closeBaccaratRoyal();
+    if (g.seat) g.leaveSeat();
+    this.teleportToRoom('hall');
+    this.syncFocusRelease();
+    this.syncInputEnabled();
+    const after = useGameStore.getState();
+    if (after.screen === 'playing' && !after.error && this.active && !isCoarsePointer()) {
+      this.inputManager.requestPointerLock();
+    }
   }
 
   /** Phase 28 — cadre la caméra au-dessus d'une table (Hold'em 4-max, etc.). */

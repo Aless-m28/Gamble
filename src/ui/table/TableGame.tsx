@@ -24,6 +24,9 @@ import Table3DView from './Table3DView';
 import { readTableViewPreference, saveTableViewPreference } from './tableViewPref';
 import HelpButton from '../help/HelpButton';
 import { tableHelpId } from '../help/helpContent';
+import TableQuickHelp, { QuickHelpButton } from './TableQuickHelp';
+import ShortcutBar from './ShortcutBar';
+import { backToHall } from './backToHall';
 
 /** Règles complètes affichées dans la modale « Règles » (FR). */
 function rulesText(kind: TableGameKind): string {
@@ -75,13 +78,15 @@ interface TableHeaderProps {
   onToggleView: () => void;
   onOverlay: (overlay: 'rules' | 'history') => void;
   onQuit: () => void;
+  onHelp: () => void;
+  onHall: () => void;
 }
 
 /**
  * Phase 27 — en-tête isolé et mémoïsé : seule cette barre se re-rend quand le solde
  * change à chaque mise, au lieu de tout l'écran de table et de ses effets.
  */
-const TableHeader = memo(function TableHeader({ kind, roomName, tableName, tableId, limitsNow, view, onToggleView, onOverlay, onQuit }: TableHeaderProps) {
+const TableHeader = memo(function TableHeader({ kind, roomName, tableName, tableId, limitsNow, view, onToggleView, onOverlay, onQuit, onHelp, onHall }: TableHeaderProps) {
   const lang = usePolish((s) => s.lang);
   const balance = useBankBalance();
   const muted = useWallet((s) => s.muted);
@@ -151,6 +156,20 @@ const TableHeader = memo(function TableHeader({ kind, roomName, tableName, table
             {cameraView === 'top' ? L(lang, 'Vue au siège', 'Seat view') : L(lang, 'Vue de dessus', 'Top view')}
           </button>
         )}
+        <QuickHelpButton onClick={onHelp} />
+        <button
+          type="button"
+          className="slot-icon-btn table__hall-btn"
+          data-testid="table-hall-btn"
+          onClick={() => {
+            audio.unlock();
+            audio.click();
+            onHall();
+          }}
+          title={L(lang, 'Retourner dans le hall du casino', 'Return to the casino hall')}
+        >
+          ← {L(lang, 'Hall', 'Hall')}
+        </button>
         <HelpButton id={tableHelpId(kind)} />
         <button
           type="button"
@@ -278,6 +297,7 @@ export default function TableGame() {
   }, []);
 
   const [limitsNow] = useState(() => Date.now());
+  const [helpOpen, setHelpOpen] = useState(false);
   // Phase 36 : vue de table 3D par défaut sur écran large, fenêtre 2D en secours ou par choix.
   const [view, setView] = useState<'3d' | '2d'>(() => readTableViewPreference());
   const toggleView = () => {
@@ -317,7 +337,11 @@ export default function TableGame() {
         onToggleView={toggleView}
         onOverlay={openOverlay}
         onQuit={quit}
+        onHelp={() => setHelpOpen(true)}
+        onHall={backToHall}
       />
+
+      {!table3d && <ShortcutBar id={kind} max={5} />}
 
       {banner && (
         <div
@@ -389,6 +413,8 @@ export default function TableGame() {
           }}
         />
       )}
+
+      {helpOpen && <TableQuickHelp id={kind} onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }

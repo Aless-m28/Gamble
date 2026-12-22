@@ -28,9 +28,100 @@
       />
     </noscript>
     <title>Royale Casino</title>
+    <style>
+      .boot-noscript {
+        position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center;
+        padding: 24px; background: radial-gradient(circle at 50% 25%, #2a1320, #07060b 70%); color: #f7efe2;
+        font-family: Georgia, 'Times New Roman', serif; text-align: center;
+      }
+      .boot-noscript > div {
+        max-width: 520px; padding: 28px 24px; border-radius: 18px; border: 1px solid rgba(246, 196, 83, 0.55);
+        background: rgba(14, 10, 18, 0.94);
+      }
+      .boot-noscript h1 { margin: 0 0 12px; font-size: 26px; color: #ffe3a6; }
+      .boot-noscript p { margin: 0; font-size: 15px; line-height: 1.5; font-family: system-ui, 'Segoe UI', Arial, sans-serif; color: #efe3cf; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div class="boot-noscript" role="alert">
+        <div>
+          <h1>Royale Casino a besoin de JavaScript</h1>
+          <p>Activez JavaScript dans votre navigateur, puis rechargez cette page pour entrer dans le casino.</p>
+        </div>
+      </div>
+    </noscript>
+    <script>
+      /* Phase 40 — filet de sécurité lisible : si le JavaScript ou la feuille de style
+         manque (fichier absent, réseau coupé), on affiche un message clair et un bouton
+         de rechargement au lieu d'un écran noir. Styles en ligne : lisibles sans CSS. */
+      (function () {
+        var shownKind = '';
+        function show(kind, detail) {
+          if (shownKind === 'asset' || (shownKind === 'timeout' && kind === 'timeout')) return;
+          var existing = document.getElementById('boot-error');
+          if (existing) existing.parentNode.removeChild(existing);
+          shownKind = kind;
+          try {
+            var box = document.createElement('div');
+            box.id = 'boot-error';
+            box.setAttribute('role', 'alert');
+            box.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(circle at 50% 25%,#2a1320,#07060b 70%);color:#f7efe2;font-family:Georgia,Times New Roman,serif;text-align:center;';
+            var card = document.createElement('div');
+            card.style.cssText = 'max-width:540px;width:100%;padding:28px 24px;border-radius:18px;border:1px solid rgba(246,196,83,.55);background:rgba(14,10,18,.94);box-shadow:0 22px 60px rgba(0,0,0,.65);';
+            var h = document.createElement('h1');
+            h.textContent = 'Royale Casino n’a pas pu se charger';
+            h.style.cssText = 'margin:0 0 12px;font-size:26px;color:#ffe3a6;';
+            var p = document.createElement('p');
+            p.id = 'boot-error-message';
+            p.textContent = detail || 'Un fichier essentiel du casino (JavaScript ou feuille de style) n’a pas pu être chargé.';
+            p.style.cssText = 'margin:0 0 10px;font-size:16px;line-height:1.5;color:#efe3cf;font-family:system-ui,Segoe UI,Arial,sans-serif;';
+            var small = document.createElement('p');
+            small.textContent = 'Vérifiez votre connexion internet, puis rechargez la page. Si le problème persiste, videz le cache du site.';
+            small.style.cssText = 'margin:0 0 18px;font-size:13px;line-height:1.5;color:#cfc4b6;font-family:system-ui,Segoe UI,Arial,sans-serif;';
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = 'Recharger la page';
+            btn.style.cssText = 'cursor:pointer;padding:12px 24px;border-radius:999px;border:1px solid #ffe39a;background:linear-gradient(135deg,#f6c453,#d49a2a);color:#211406;font-weight:800;font-size:15px;';
+            btn.onclick = function () { window.location.reload(); };
+            card.appendChild(h);
+            card.appendChild(p);
+            card.appendChild(small);
+            card.appendChild(btn);
+            box.appendChild(card);
+            document.body.appendChild(box);
+          } catch (e) {
+            /* dernier recours : le navigateur garde le contenu existant */
+          }
+        }
+        window.__royaleBootFail = show;
+        window.__royaleBootReady = function () {
+          window.__royaleBooted = true;
+          if (shownKind === 'timeout') {
+            var el = document.getElementById('boot-error');
+            if (el && el.parentNode) el.parentNode.removeChild(el);
+            shownKind = '';
+          }
+        };
+        window.addEventListener('error', function (ev) {
+          var t = ev && ev.target;
+          if (!t || t === window) return;
+          var tag = (t.tagName || '').toUpperCase();
+          if (tag === 'SCRIPT') {
+            show('asset', 'Le fichier JavaScript du casino n’a pas pu être chargé' + (t.src ? ' (' + String(t.src).split('/').pop() + ')' : '') + '.');
+          } else if (tag === 'LINK' && /stylesheet/i.test(t.rel || '')) {
+            show('asset', 'La feuille de style du casino n’a pas pu être chargée' + (t.href ? ' (' + String(t.href).split('/').pop() + ')' : '') + '.');
+          }
+        }, true);
+        window.setTimeout(function () {
+          if (window.__royaleBooted) return;
+          var root = document.getElementById('root');
+          if (root && root.childNodes.length > 0) return;
+          show('timeout', 'Le casino met trop de temps à démarrer : le fichier JavaScript principal est peut-être manquant ou bloqué.');
+        }, 12000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

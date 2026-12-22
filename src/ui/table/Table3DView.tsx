@@ -19,6 +19,7 @@ import {
 import { tableScreenPoint, type TableCameraKind, type TableCameraMood } from '../../game/camera/tableCamera';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
+import ShortcutBar from './ShortcutBar';
 
 const CHIP_STYLES: Record<number, string> = {
   5: 'chip--red',
@@ -85,14 +86,15 @@ interface HotProps {
   className?: string;
   title?: string;
   label?: string;
+  testId?: string;
 }
 
 /** Zone cliquable posée sur un point du tapis 3D projeté à l'écran. */
-function Hot({ at, children, onClick, disabled, className, title, label }: HotProps) {
+function Hot({ at, children, onClick, disabled, className, title, label, testId }: HotProps) {
   const style: CSSProperties = { left: `${(at.x * 100).toFixed(2)}%`, top: `${(at.y * 100).toFixed(2)}%` };
   if (!onClick) {
     return (
-      <div className={`t3d__tag${className ? ` ${className}` : ''}`} style={style} aria-label={label}>
+      <div className={`t3d__tag${className ? ` ${className}` : ''}`} style={style} aria-label={label} data-testid={testId}>
         {children}
       </div>
     );
@@ -103,6 +105,7 @@ function Hot({ at, children, onClick, disabled, className, title, label }: HotPr
       className={`t3d__hot${className ? ` ${className}` : ''}`}
       style={style}
       disabled={disabled}
+      data-testid={testId}
       title={title}
       aria-label={label ?? title}
       onClick={() => {
@@ -265,6 +268,11 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   // Tapis utile seulement s'il peut suivre (tapis < mise à suivre) ou relancer ; sinon le bouton est désactivé.
   const pkCanAllIn = !!pkLegal && canGoAllIn(pkLegal);
   const pkHuman = pokerHand?.players[0];
+  // Phase 40 : clic sur ses propres cartes au poker (comme au blackjack) = action principale, sinon agrandit la main.
+  const [pkPeek, setPkPeek] = useState(false);
+  useEffect(() => {
+    setPkPeek(false);
+  }, [pokerHand?.handNumber, pokerHand?.street, pokerHand?.toAct]);
   const pkPot = pokerHand ? pokerHand.players.reduce((sum, p) => sum + p.totalBet, 0) : 0;
   const [raiseTo, setRaiseTo] = useState(0);
   useEffect(() => {
@@ -323,6 +331,8 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target)) return;
     // Phase 37 : les raccourcis de table restent inactifs quand un panneau (voyage rapide, pause) est ouvert.
     if (useGameStore.getState().panel !== null) return;
+    // Phase 40 : l'aide rapide ouverte garde la main (Échap la referme sans quitter la table).
+    if (typeof document !== 'undefined' && document.querySelector('.t40-qhelp')) return;
     const key = e.key.toLowerCase();
     const store = useTableStore.getState();
     const primary = (fn: () => void) => {
@@ -523,6 +533,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         </div>
 
         <footer className="t3d__dock">
+          <ShortcutBar id={kind} />
           {notice && <p className="t3d__notice">{msg(lang, notice)}</p>}
           <div className="t3d__row">
             <Chips
@@ -633,6 +644,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         </Hot>
 
         <footer className="t3d__dock">
+          <ShortcutBar id={kind} />
           {notice && <p className="t3d__notice">{msg(lang, notice)}</p>}
           {bjPhase === 'insurance' && bjRound && bjGateOpen ? (
             <div className="t3d__actions t3d__actions--center">
@@ -792,6 +804,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         })}
 
         <footer className="t3d__dock">
+          <ShortcutBar id={kind} />
           {notice && <p className="t3d__notice">{msg(lang, notice)}</p>}
           <div className="t3d__row">
             <Chips
@@ -897,6 +910,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         })}
 
         <footer className="t3d__dock">
+          <ShortcutBar id={kind} />
           {notice && <p className="t3d__notice">{msg(lang, notice)}</p>}
           <div className="t3d__row">
             <Chips
@@ -974,12 +988,31 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         </Hot>
 
         {pkHuman && !pkHuman.out && (
-          <Hot at={pt(cameraView === 'top' ? 0.8 : 0, cameraView === 'top' ? 0.72 : 1.42)} className="t3d__cards-hot t3d__cards-hot--self" label={L(lang, 'Votre main', 'Your hand')}>
+          <Hot
+            at={pt(cameraView === 'top' ? 0.8 : 0, cameraView === 'top' ? 0.72 : 1.42)}
+            className={`t3d__cards-hot t3d__cards-hot--self${pkLegal ? ' is-live' : ''}${pkPeek ? ' is-peek' : ''}`}
+            label={pkLegal ? L(lang, 'Vos cartes — touchez pour parler ou suivre', 'Your cards — tap to check or call') : L(lang, 'Votre main — touchez pour agrandir', 'Your hand — tap to enlarge')}
+            title={pkLegal ? L(lang, 'Touchez vos cartes = Parler / Suivre (C)', 'Tap your cards = Check / Call (C)') : L(lang, 'Agrandir vos cartes', 'Enlarge your cards')}
+            testId="poker-cards-self"
+            onClick={() => {
+              if (pkLegal) {
+                useTableStore.getState().pokerAction(pkLegal.canCheck ? { type: 'check' } : { type: 'call' });
+              } else {
+                setPkPeek((v) => !v);
+              }
+            }}
+          >
             <span className="t3d__cards-label">
               {myValue ? <strong>{msg(lang, myValue.name)}</strong> : null}
+              <span className="t3d__hole-row" data-testid="poker-cards-self-faces">
+                {pkHuman.cards.map((c, i) => (
+                  <span key={i} className={`t3d__hole${c.suit === '♥' || c.suit === '♦' ? ' is-red' : ''}`}>{c.rank}{c.suit}</span>
+                ))}
+              </span>
               <span>
                 {L(lang, 'Vous', 'You')} · {formatChips(pokerHand.players[0]?.stack ?? 0)} {L(lang, 'jetons', 'chips')}
               </span>
+              {pkLegal && <span className="t3d__hint">{L(lang, 'Touchez vos cartes = Parler / Suivre', 'Tap your cards = Check / Call')}</span>}
             </span>
           </Hot>
         )}
@@ -1019,6 +1052,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         )}
 
         <footer className="t3d__dock pk3d">
+          <ShortcutBar id={kind} />
           {notice && <p className="t3d__notice">{msg(lang, notice)}</p>}
           <div className="t3d__row">
             <p className="t3d__total">
@@ -1034,13 +1068,14 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           {pkLegal && pokerHand.phase === 'betting' && (
             <>
               <div className="t3d__actions t3d__actions--center">
-                <button type="button" className="table-btn" title="F" onClick={() => useTableStore.getState().pokerAction({ type: 'fold' })}>
+                <button type="button" className="table-btn" title="F" data-testid="poker-fold" onClick={() => useTableStore.getState().pokerAction({ type: 'fold' })}>
                   {L(lang, 'Se coucher', 'Fold')} <Kbd>F</Kbd>
                 </button>
                 <button
                   type="button"
                   className="table-btn table-btn--primary"
                   title="C"
+                  data-testid="poker-call"
                   onClick={() => useTableStore.getState().pokerAction(pkLegal.canCheck ? { type: 'check' } : { type: 'call' })}
                 >
                   {pkLegal.canCheck
@@ -1053,6 +1088,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                   className="table-btn"
                   disabled={!pkLegal.canRaise}
                   title="R"
+                  data-testid="poker-raise"
                   onClick={() => useTableStore.getState().pokerAction({ type: 'raise', to: pkRaiseValue || pkLegal.minRaiseTo })}
                 >
                   {pkLegal.canRaise
@@ -1064,6 +1100,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                   type="button"
                   className="table-btn"
                   disabled={!pkCanAllIn}
+                  data-testid="poker-allin"
                   title={L(lang, 'Tout le tapis', 'All-in')}
                   onClick={() => useTableStore.getState().pokerAction({ type: 'allin' })}
                 >
@@ -1102,6 +1139,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                 type="button"
                 className="table-btn table-btn--primary"
                 title={L(lang, 'Espace', 'Space')}
+                data-testid="poker-next-hand"
                 onClick={() => {
                   audio.unlock();
                   if (useTableStore.getState().startPokerHand()) setRaiseTo(0);

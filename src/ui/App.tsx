@@ -31,7 +31,9 @@ import '../styles/phase36.css';
 import '../styles/phase37.css';
 import '../styles/phase38.css';
 import '../styles/phase39.css';
+import '../styles/phase40.css';
 import SeatOverlay from './seat/SeatOverlay';
+import UpdateBanner from './UpdateBanner';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
@@ -108,6 +110,11 @@ export default function App() {
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
   const lang = usePolish((s) => s.lang);
+
+  // Phase 40 : signale au filet de sécurité de index.html que l'application a bien démarré.
+  useEffect(() => {
+    (window as unknown as { __royaleBootReady?: () => void }).__royaleBootReady?.();
+  }, []);
 
   // Connexion automatique au serveur multijoueur et abonnements aux stores de jeu,
   // chargés à la demande (après le premier écran) pour alléger le JS initial.
@@ -303,6 +310,7 @@ export default function App() {
   return (
     <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}${inTable ? ' app--table' : ''}`}>
       <SvgSprite />
+      <UpdateBanner />
       <canvas ref={canvasRef} className="viewport" aria-label={L(lang, 'Vue 3D du casino', '3D casino view')} />
 
       {demoActive && (

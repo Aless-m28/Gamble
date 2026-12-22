@@ -15,6 +15,10 @@ import HistoryModal from './HistoryModal';
 import PaytableModal from './PaytableModal';
 import SlotControls from './SlotControls';
 import HelpButton from '../help/HelpButton';
+import TableQuickHelp, { QuickHelpButton } from '../table/TableQuickHelp';
+import ShortcutBar from '../table/ShortcutBar';
+import { useSpecialView } from '../table/SpecialHud';
+import { backToHall } from '../table/backToHall';
 
 type ExportState = 'idle' | 'working' | 'done' | 'error';
 
@@ -46,6 +50,9 @@ export default function SlotGame() {
   const jackpots = useWallet((s) => s.jackpots);
 
   const [exportInfo, setExportInfo] = useState<{ machineId: string; state: ExportState } | null>(null);
+  // Phase 40 : vue 3D par défaut sur écran large (HUD transparent devant la machine), panneau 2D en option.
+  const [viewMode, toggleView] = useSpecialView();
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const config = getSlotConfig(machineId);
   const settledOutcome = phase === 'result' && outcome ? outcome : null;
@@ -57,6 +64,7 @@ export default function SlotGame() {
       if (e.repeat) return;
       const target = e.target as HTMLElement | null;
       if (target && typeof target.closest === 'function' && target.closest('button')) return;
+      if (typeof document !== 'undefined' && document.querySelector('.t40-qhelp')) return;
       const slot = useSlotStore.getState();
       if (!slot.machineId || slot.overlay || slot.phase === 'spinning') return;
       e.preventDefault();
@@ -109,7 +117,7 @@ export default function SlotGame() {
   };
 
   return (
-    <div className="slot" style={themeVars}>
+    <div className={`slot slot--${viewMode}`} style={themeVars} data-p40-view={viewMode}>
       <header className="slot__top">
         <div className="slot__title">
           <p className="slot__eyebrow">
@@ -151,6 +159,29 @@ export default function SlotGame() {
             <span className="wallet-pill__value">{formatChips(balance)}</span>
             <span className="wallet-pill__unit">Royal Chips</span>
           </div>
+          <button
+            type="button"
+            className="slot-icon-btn slot__view-btn"
+            data-testid="slot-view-btn"
+            onClick={toggleView}
+            title={L(lang, 'Basculer entre le HUD 3D transparent et le panneau 2D', 'Switch between the transparent 3D HUD and the 2D panel')}
+          >
+            {viewMode === '3d' ? L(lang, 'Vue 2D', '2D view') : L(lang, 'Vue 3D', '3D view')}
+          </button>
+          <QuickHelpButton onClick={() => setHelpOpen(true)} />
+          <button
+            type="button"
+            className="slot-icon-btn slot__hall-btn"
+            data-testid="slot-hall-btn"
+            onClick={() => {
+              audio.unlock();
+              audio.click();
+              backToHall();
+            }}
+            title={L(lang, 'Retourner dans le hall du casino', 'Return to the casino hall')}
+          >
+            ← {L(lang, 'Hall', 'Hall')}
+          </button>
           <HelpButton id="machines" />
           <button
             type="button"
@@ -201,6 +232,7 @@ export default function SlotGame() {
       )}
 
       <footer className="slot__dock">
+        <ShortcutBar id="machine" max={2} />
         {notice && (
           <p className="slot__notice" role="alert">
             {msg(lang, notice)}
@@ -220,6 +252,7 @@ export default function SlotGame() {
 
       {overlay === 'paytable' && <PaytableModal config={config} activeLines={activeLines} onClose={closeOverlay} />}
       {overlay === 'history' && <HistoryModal config={config} onClose={closeOverlay} />}
+      {helpOpen && <TableQuickHelp id="machine" onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }

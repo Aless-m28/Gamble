@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './ui/App';
+import BootBoundary from './ui/BootBoundary';
 import './styles/base.css';
 import './styles/menu.css';
 import './styles/hud.css';
@@ -31,10 +32,27 @@ import { registerSW } from './pwa/registerSW';
 registerSW();
 
 const container = document.getElementById('root');
-if (!container) throw new Error('Élément #root introuvable');
+if (!container) {
+  (window as unknown as { __royaleBootFail?: (kind: string, detail: string) => void }).__royaleBootFail?.(
+    'runtime',
+    'La page est incomplète : l’élément d’affichage du casino est introuvable.',
+  );
+  throw new Error('Élément #root introuvable');
+}
 
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+try {
+  createRoot(container).render(
+    <StrictMode>
+      <BootBoundary>
+        <App />
+      </BootBoundary>
+    </StrictMode>,
+  );
+} catch (err) {
+  console.error('Royale boot failed', err);
+  (window as unknown as { __royaleBootFail?: (kind: string, detail: string) => void }).__royaleBootFail?.(
+    'runtime',
+    'Le casino n’a pas pu démarrer (erreur JavaScript au chargement).',
+  );
+  throw err;
+}

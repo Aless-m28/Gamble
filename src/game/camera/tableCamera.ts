@@ -13,6 +13,11 @@ export type TableCameraKind =
   | 'p12'
   | 'machine'
   | 'kiosk'
+  | 'quiz'
+  | 'switch'
+  | 'auction'
+  | 'cascades'
+  | 'baccarat-royal'
   | 'anchor';
 
 /**
@@ -68,6 +73,12 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
   p12: { eyeY: 1.72, dist: 2.8, lookY: 0.95, lookZ: -0.38, fov: 58 },
   machine: { eyeY: 1.6, dist: 2.35, lookY: 1.3, fov: 60 },
   kiosk: { eyeY: 1.7, dist: 2.6, lookY: 1.05, fov: 58 },
+  // Phase 40 — tables et scènes spéciales jouables en vue 3D.
+  switch: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  'baccarat-royal': { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  quiz: { eyeY: 2.3, dist: 4.8, lookY: 1.25, lookZ: -1.4, fov: 56 },
+  auction: { eyeY: 2.1, dist: 5.8, lookY: 1.3, lookZ: -3.4, fov: 56 },
+  cascades: { eyeY: 1.78, dist: 3.1, lookY: 1.18, fov: 56 },
 };
 
 /**
@@ -76,16 +87,32 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
  * (tout le feutre, les sièges, les cartes et les jetons) et reste droit
  * (croupier en haut, joueur en bas, aucun lacet).
  */
-const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: number; lookY: number; fov: number }>> = {
+const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: number; lookY: number; fov: number; lookZ?: number }>> = {
   blackjack: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   poker: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   baccarat: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   roulette: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   craps: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  // Phase 40 — vue de dessus des tables spéciales (Switch, Baccarat Royal) et
+  // plongée haute sur la scène du Studio et l'estrade des Enchères.
+  switch: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  'baccarat-royal': { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  quiz: { eyeY: 9.4, lookY: 1.2, fov: 58, lookZ: -2.0 },
+  auction: { eyeY: 10.0, lookY: 1.2, fov: 58, lookZ: -2.4 },
 };
 
 /** Tables jouables qui disposent de la vue de dessus. */
-export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = ['blackjack', 'poker', 'baccarat', 'roulette', 'craps'];
+export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = [
+  'blackjack',
+  'poker',
+  'baccarat',
+  'roulette',
+  'craps',
+  'switch',
+  'baccarat-royal',
+  'quiz',
+  'auction',
+];
 
 /** Vrai si la table accepte la vue de dessus (poker, blackjack, baccara, roulette, craps). */
 export function isTopCameraKind(kind: TableCameraKind): boolean {
@@ -100,6 +127,8 @@ export const SEAT_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>
   'roulette',
   'craps',
   'p12',
+  'switch',
+  'baccarat-royal',
 ];
 
 /** Traduit le type d'une table (`data/tables`) en type de caméra, ou null si l'objet n'est pas une table. */
@@ -111,6 +140,11 @@ export function tableCameraKindFor(kind: string): TableCameraKind | null {
     case 'roulette':
     case 'craps':
     case 'p12':
+    case 'quiz':
+    case 'switch':
+    case 'auction':
+    case 'cascades':
+    case 'baccarat-royal':
       return kind;
     default:
       return null;
@@ -145,9 +179,10 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
   // vers le bas, « haut » de l'image aligné sur le côté croupier (-Z local).
   const top = spec.view === 'top' ? TOP_PROFILES[spec.kind] : undefined;
   if (top) {
+    const tz = top.lookZ ?? 0;
     return {
-      eye: toWorld(0, top.eyeY, 0),
-      look: toWorld(0, top.lookY, 0),
+      eye: toWorld(0, top.eyeY, tz),
+      look: toWorld(0, top.lookY, tz),
       up: new THREE.Vector3(-sin, 0, -cos),
       fov: top.fov,
     };

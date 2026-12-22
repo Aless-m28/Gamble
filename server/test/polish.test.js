@@ -50,8 +50,12 @@ test('PWA : manifest installable et service worker avec les GLB (dont les 8 mod�
   assert.ok(sizes.includes('192x192'));
   assert.ok(sizes.includes('512x512'));
   const sw = readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes('royale-casino-v14'));
+  assert.ok(sw.includes('royale-casino-v15'));
   assert.ok((sw.match(/\.\/models\/[a-z0-9_-]+\.glb/g) ?? []).length >= 48);
   assert.ok(sw.includes("req.mode === 'navigate'"));
   assert.ok(sw.includes('./draco/draco_decoder.wasm'));
+  // Phase 40 : navigation réseau d'abord sans cache HTTP, version.json jamais intercepté.
+  assert.ok(sw.includes("cache: 'no-store'"));
+  assert.ok(sw.includes("endsWith('/version.json')"));
+  assert.ok(sw.includes('SKIP_WAITING'));
 });

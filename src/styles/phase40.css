@@ -1,0 +1,963 @@
+/* ============================================================
+   Phase 40 — Tables spéciales jouées en 3D (HUD transparent),
+   aide rapide contextuelle, rappel des raccourcis, retour hall,
+   clic sur ses cartes au poker et bannière de mise à jour.
+   ============================================================ */
+
+/* ---------- Enveloppe HUD transparente des tables spéciales ---------- */
+.t40-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: calc(0.55rem + var(--safe-top)) calc(0.8rem + var(--safe-right)) calc(0.5rem + var(--safe-bottom))
+    calc(0.8rem + var(--safe-left));
+  pointer-events: none;
+  color: #f7efe2;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 4, 8, 0.78) 0%,
+    rgba(4, 4, 8, 0) 18%,
+    rgba(4, 4, 8, 0) 64%,
+    rgba(4, 4, 8, 0.86) 100%
+  );
+  animation: t40-in 0.3s ease both;
+}
+
+@keyframes t40-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.t40-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+
+.t40-title {
+  min-width: 0;
+  max-width: min(34rem, 60vw);
+}
+
+.t40-eyebrow {
+  margin: 0 0 0.1rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  font-weight: 700;
+  color: #ffc46b;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+.t40-name {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.1rem, 2vw, 1.65rem);
+  line-height: 1.1;
+  color: #ffe9a8;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.t40-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.t40-meta .p34-pill {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.68rem;
+  background: rgba(8, 10, 16, 0.55);
+  backdrop-filter: blur(4px);
+  white-space: nowrap;
+}
+
+.t40-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  pointer-events: auto;
+}
+
+.t40-actions .slot-icon-btn {
+  pointer-events: auto;
+  white-space: nowrap;
+  border-color: rgba(212, 165, 58, 0.32);
+  background: rgba(8, 10, 16, 0.58);
+  backdrop-filter: blur(6px);
+}
+
+.t40-actions .t40-view-btn,
+.t40-actions .t40-cam-btn {
+  border-color: rgba(212, 165, 58, 0.7);
+  color: #ffe9a8;
+}
+
+.t40-actions .t40-hall-btn,
+.t40-actions .t40-qhelp-btn,
+.slot .slot__hall-btn {
+  border-color: rgba(247, 220, 138, 0.5);
+  color: #ffe9a8;
+}
+
+.t40-actions .t3d__kbd {
+  margin-left: 0.3rem;
+}
+
+.t40-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.t40-stage,
+.t40-auction,
+.t40-cascade,
+.t40-quiz {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* ---------- Panneaux verre (lisibles sur la scène 3D) ---------- */
+.t40-panel {
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.95rem;
+  background: rgba(8, 10, 16, 0.72);
+  border: 1px solid rgba(212, 165, 58, 0.32);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  overflow-y: auto;
+}
+
+.t40-panel .p34-sub,
+.t40-panel .p34-hint {
+  color: #d9cbb7;
+}
+
+/* ---------- Tags posés sur la scène 3D ---------- */
+.t40-tag {
+  position: absolute;
+  z-index: 16;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.26rem 0.6rem;
+  border-radius: 0.6rem;
+  background: rgba(6, 8, 14, 0.66);
+  border: 1px solid rgba(212, 165, 58, 0.4);
+  color: #f6edd8;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+
+.t40-tag--wide {
+  max-width: min(22rem, 60vw);
+  padding: 0.35rem 0.7rem;
+  white-space: normal;
+}
+
+.t40-tag--wide .p34-cards-row {
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+
+.t40-tag--wide .p34-playing-card {
+  min-width: 1.9rem;
+  height: 2.55rem;
+  padding: 0 0.25rem;
+  font-size: 0.82rem;
+  border-radius: 0.32rem;
+}
+
+.t40-tag--stage {
+  border-color: rgba(246, 196, 83, 0.65);
+  background: rgba(12, 8, 5, 0.7);
+}
+
+/* ---------- Zones et boutons de mise ---------- */
+.t40-zone {
+  min-width: 6.4rem;
+  padding: 0.34rem 0.6rem;
+  gap: 0.04rem;
+}
+
+.t40-zone.is-pair {
+  border-color: rgba(246, 196, 83, 0.85);
+}
+
+.p34-btn.t40-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.7rem;
+  font-size: 0.78rem;
+  background: rgba(8, 10, 16, 0.7);
+}
+
+.p34-btn.t40-chip.is-active {
+  background: linear-gradient(135deg, #f6c453, #d49a2a);
+  color: #211406;
+  border-color: #ffe39a;
+}
+
+.p34-btn.t40-chip .t3d__kbd {
+  margin-left: 0;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.p34-btn.t40-chip.is-active .t3d__kbd {
+  color: #211406;
+  border-color: rgba(33, 20, 6, 0.4);
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* ---------- Cartes distribuées (animation) ---------- */
+.t40-deal-in {
+  animation: t40-deal 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes t40-deal {
+  from { transform: translateY(-16px) scale(0.88) rotate(-4deg); opacity: 0; }
+  to { transform: translateY(0) scale(1) rotate(0); opacity: 1; }
+}
+
+/* ---------- Baccarat Royal : résultat au centre du tapis ---------- */
+.t40-result {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  z-index: 19;
+  transform: translate(-50%, -50%);
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.95rem;
+  background: rgba(6, 10, 8, 0.8);
+  border: 1px solid rgba(246, 196, 83, 0.55);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  animation: t40-pop 0.3s ease both;
+}
+
+@keyframes t40-pop {
+  from { transform: translate(-50%, -50%) scale(0.96); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+.t40-result--cards .p34-hand {
+  padding: 0.45rem 0.55rem;
+  min-height: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.t40-result--cards .p35-royal-hands {
+  gap: 0.5rem;
+}
+
+.t40-result--cards .p34-playing-card {
+  min-width: 2.1rem;
+  height: 2.9rem;
+  font-size: 0.95rem;
+  border-radius: 0.35rem;
+}
+
+.t40-result--cards .p35-royal-outcome {
+  margin: 0.45rem 0 0.3rem;
+  font-size: 0.82rem;
+}
+
+.t40-details {
+  position: absolute;
+  left: 0.8rem;
+  bottom: calc(8.6rem + var(--safe-bottom));
+  z-index: 18;
+  width: min(30rem, 46vw);
+  pointer-events: auto;
+  font-size: 0.78rem;
+}
+
+.t40-details > summary {
+  cursor: pointer;
+  display: inline-block;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.6rem;
+  background: rgba(8, 10, 16, 0.72);
+  border: 1px solid rgba(212, 165, 58, 0.35);
+  color: #ffe9a8;
+  backdrop-filter: blur(6px);
+}
+
+.t40-details[open] {
+  max-height: 44vh;
+  overflow-y: auto;
+  border-radius: 0.8rem;
+  background: rgba(8, 10, 16, 0.86);
+  padding: 0.4rem;
+}
+
+.t40-details .p35-odds-table {
+  margin: 0.35rem 0 0;
+}
+
+/* ---------- Blackjack Switch : mains cliquables ---------- */
+.t40-hand-hot {
+  min-width: 11.5rem;
+  max-width: min(17rem, 44vw);
+  padding: 0.4rem 0.5rem;
+  align-items: stretch;
+  cursor: pointer;
+}
+
+.t40-hand-hot.is-idle {
+  cursor: default;
+}
+
+.t40-hand-hot.is-live {
+  border-color: #ffd666;
+  box-shadow: 0 0 18px rgba(255, 214, 102, 0.5);
+}
+
+.t40-hand-hot .p34-hand {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  box-shadow: none;
+}
+
+.t40-hand-hot .p34-hand-head {
+  margin-bottom: 0.25rem;
+  font-size: 0.74rem;
+}
+
+.t40-hand-hot .p34-playing-card {
+  min-width: 2rem;
+  height: 2.75rem;
+  padding: 0 0.25rem;
+  font-size: 0.88rem;
+  border-radius: 0.34rem;
+}
+
+.t40-hand-hot .p34-hand-result {
+  min-height: 0;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+}
+
+.t40-hand-hot .t3d__hint {
+  margin-top: 0.2rem;
+}
+
+/* ---------- Studio Quiz ---------- */
+.t40-quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 5.6rem 0.8rem 8.2rem;
+}
+
+.t40-panel--stage {
+  width: min(46rem, 94vw);
+  padding: 0.45rem 0.6rem;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.t40-panel--stage .p34-stage {
+  margin: 0;
+  gap: 0.5rem;
+}
+
+.t40-panel--stage .p34-host,
+.t40-panel--stage .p34-audience {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.78rem;
+  border-radius: 0.7rem;
+}
+
+.t40-panel--stage .p34-avatar {
+  font-size: 1.2rem;
+}
+
+.t40-panel--stage .p34-notice {
+  margin: 0.35rem 0 0;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.t40-panel--quiz {
+  width: min(52rem, 94vw);
+  flex: 0 1 auto;
+  max-height: 56vh;
+  padding: 0.8rem 0.95rem;
+}
+
+.t40-panel--quiz .p34-qtext {
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  margin-bottom: 0.6rem;
+}
+
+.t40-panel--quiz .p34-choice {
+  padding: 0.65rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.t40-panel--quiz .p34-start,
+.t40-panel--quiz .p34-result {
+  padding: 0.6rem 0.4rem;
+}
+
+.t40-quiz-rules {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+}
+
+/* ---------- Enchères ---------- */
+.t40-auction__start {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  width: min(36rem, calc(100vw - 2rem));
+  text-align: center;
+  max-height: 52vh;
+}
+
+.t40-auction__start .p34-sub {
+  margin-top: 0;
+}
+
+.t40-auction__grid {
+  position: absolute;
+  left: 50%;
+  bottom: calc(8.4rem + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(64rem, calc(100vw - 1.6rem));
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 0.55rem;
+  max-height: 55vh;
+  pointer-events: none;
+}
+
+.t40-auction__grid > * {
+  pointer-events: auto;
+  min-height: 0;
+}
+
+.t40-panel--lot .p35-lot-name {
+  font-size: 1.15rem;
+}
+
+.t40-panel--lot .p35-lot-desc {
+  font-size: 0.8rem;
+}
+
+.t40-panel--lot .p35-lot-emoji {
+  font-size: 2rem;
+}
+
+.t40-panel--lot .p35-timer {
+  margin: 0.5rem 0 0.2rem;
+}
+
+.t40-panel--lot .p35-sold {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.t40-panel--side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+}
+
+.t40-panel--side .p35-bidders,
+.t40-panel--side .p35-log {
+  padding: 0.45rem 0.55rem;
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.t40-panel--side .p35-bidders h4,
+.t40-panel--side .p35-log h4 {
+  margin-bottom: 0.3rem;
+  font-size: 0.64rem;
+}
+
+.t40-panel--side .p35-bidder {
+  padding: 0.22rem 0.3rem;
+}
+
+.t40-panel--side .p35-bidder-emoji {
+  font-size: 1.1rem;
+}
+
+.t40-panel--side .p35-bidder strong {
+  font-size: 0.76rem;
+}
+
+.t40-panel--side .p35-bidder small {
+  font-size: 0.64rem;
+}
+
+.t40-log-in {
+  animation: t40-log 0.3s ease both;
+}
+
+@keyframes t40-log {
+  from { transform: translateX(8px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.t40-hammer {
+  position: absolute;
+  z-index: 20;
+  transform: translate(-50%, -50%);
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  background: rgba(24, 12, 6, 0.88);
+  border: 2px solid #f6c453;
+  color: #ffe9a8;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1rem, 2vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 0 26px rgba(246, 196, 83, 0.55);
+  animation: t40-hammer 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes t40-hammer {
+  0% { transform: translate(-50%, -50%) scale(0.6) rotate(-8deg); opacity: 0; }
+  55% { transform: translate(-50%, -50%) scale(1.12) rotate(3deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0); opacity: 1; }
+}
+
+/* ---------- Cascades ---------- */
+.t40-panel--cascade {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  width: min(46rem, calc(100vw - 1.8rem));
+  max-height: 60vh;
+  padding: 0.7rem 0.8rem;
+}
+
+.t40-panel--cascade .p35-reels {
+  padding: 0.5rem;
+  gap: 0.35rem;
+  background: rgba(5, 8, 16, 0.72);
+  margin-top: 0.35rem;
+}
+
+.t40-panel--cascade .p35-sym {
+  height: clamp(2.2rem, 5vh, 3.1rem);
+  font-size: clamp(1.25rem, 3vh, 1.75rem);
+}
+
+.t40-panel--cascade .p35-slot-status {
+  margin-top: 0.45rem;
+}
+
+.t40-panel--cascade .p34-hint {
+  margin-top: 0.4rem;
+  font-size: 0.7rem;
+}
+
+.t40-cascade .t40-tag--cabinet {
+  z-index: 17;
+}
+
+/* ---------- Dock et rappel des raccourcis ---------- */
+.t40-dock {
+  position: relative;
+  z-index: 20;
+  width: min(66rem, calc(100vw - 1.4rem));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.9rem;
+  background: rgba(6, 8, 14, 0.76);
+  border: 1px solid rgba(212, 165, 58, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.t40-dock > * {
+  pointer-events: auto;
+}
+
+.t40-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.85rem;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  color: #e9dcc2;
+}
+
+.t40-shortcuts__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.t40-shortcuts .t3d__kbd {
+  margin-left: 0;
+}
+
+/* ---------- Aide rapide contextuelle ---------- */
+.t40-qhelp {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(4, 3, 8, 0.74);
+  backdrop-filter: blur(5px);
+  pointer-events: auto;
+}
+
+.t40-qhelp__card {
+  width: min(35rem, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 1rem 1.15rem 1.1rem;
+  border-radius: 1rem;
+  background: linear-gradient(160deg, #1b1522 0%, #0d0a12 60%, #141019 100%);
+  border: 1px solid rgba(246, 196, 83, 0.45);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.7), 0 0 36px rgba(246, 196, 83, 0.12);
+  color: #f7efe2;
+  animation: t40-qhelp-in 0.22s ease both;
+}
+
+@keyframes t40-qhelp-in {
+  from { transform: translateY(10px) scale(0.985); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.t40-qhelp__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 0.5rem;
+}
+
+.t40-qhelp__title {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+  color: #ffe3a6;
+}
+
+.t40-qhelp__section {
+  margin-top: 0.75rem;
+}
+
+.t40-qhelp__section h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffc46b;
+}
+
+.t40-qhelp__rules {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #efe3cf;
+}
+
+.t40-qhelp__keys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+}
+
+.t40-qhelp__keys li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.t40-qhelp__keys kbd {
+  margin-left: 0;
+  min-width: 3.2rem;
+  text-align: center;
+  font-size: 0.7rem;
+  line-height: 1.25rem;
+  padding: 0.05rem 0.35rem;
+  border-color: rgba(246, 196, 83, 0.55);
+  color: #ffe6a8;
+  background: rgba(246, 196, 83, 0.1);
+}
+
+.t40-qhelp__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.95rem;
+}
+
+.t40-qhelp__foot .table-btn--primary {
+  border-color: #ffe39a;
+  color: #211406;
+}
+
+/* ---------- Poker : cartes du joueur cliquables ---------- */
+.t3d__hole-row {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 0.05rem 0;
+}
+
+.t3d__hole {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.95rem;
+  height: 1.45rem;
+  padding: 0 0.3rem;
+  border-radius: 0.32rem;
+  background: #fdf8ee;
+  color: #17141c;
+  font-weight: 800;
+  font-size: 0.78rem;
+  line-height: 1;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+
+.t3d__hole.is-red {
+  color: #c81e2c;
+}
+
+.t3d__cards-hot--self.is-live {
+  border-color: #ffd666;
+  box-shadow: 0 0 16px rgba(255, 214, 102, 0.5);
+}
+
+.t3d__cards-hot--self.is-peek {
+  transform: translate(-50%, -50%) scale(1.16);
+  z-index: 19;
+  border-color: #ffd666;
+  background: rgba(8, 10, 16, 0.9);
+}
+
+.t3d__cards-hot--self.is-peek .t3d__hole {
+  min-width: 2.6rem;
+  height: 2rem;
+  font-size: 1.05rem;
+}
+
+.t3d__cards-hot--self.is-peek:hover:not(:disabled) {
+  transform: translate(-50%, -50%) scale(1.2);
+}
+
+/* ---------- Machines à sous : HUD 3D transparent / panneau 2D ---------- */
+.slot.slot--3d {
+  background: linear-gradient(
+    180deg,
+    rgba(4, 4, 8, 0.62) 0%,
+    rgba(4, 4, 8, 0) 19%,
+    rgba(4, 4, 8, 0) 63%,
+    rgba(4, 4, 8, 0.7) 100%
+  );
+}
+
+.slot--3d .slot__jackpot,
+.slot--3d .slot__last {
+  background: rgba(8, 7, 12, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+.slot--3d .slot__dock {
+  background: linear-gradient(170deg, rgba(22, 19, 30, 0.76), rgba(8, 7, 12, 0.82));
+}
+
+.slot.slot--2d {
+  background: radial-gradient(circle at 50% 28%, rgba(22, 16, 34, 0.95), rgba(4, 3, 8, 0.985) 66%);
+}
+
+.slot--2d .slot__dock {
+  background: linear-gradient(170deg, rgba(22, 19, 30, 0.96), rgba(8, 7, 12, 0.97));
+}
+
+.slot__dock .t40-shortcuts {
+  margin-bottom: 0.35rem;
+}
+
+body:has(.t40-hud) .session-bar,
+body:has(.slot--3d) .session-bar {
+  display: none;
+}
+
+/* En-tête de table classique : bouton retour hall et aide rapide */
+.table__hall-btn,
+.t40-qhelp-btn {
+  border-color: rgba(247, 220, 138, 0.45) !important;
+  color: #ffe9a8 !important;
+}
+
+.table > .t40-shortcuts {
+  position: relative;
+  z-index: 17;
+  margin: 0.1rem auto 0;
+  padding: 0.2rem 0.6rem;
+  width: fit-content;
+  max-width: calc(100vw - 1.2rem);
+  border-radius: 999px;
+  background: rgba(6, 8, 14, 0.55);
+  border: 1px solid rgba(212, 165, 58, 0.2);
+}
+
+/* ---------- Bannière « nouvelle version disponible » ---------- */
+.update-banner {
+  position: fixed;
+  top: calc(0.7rem + var(--safe-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 1.6rem);
+  padding: 0.55rem 0.8rem 0.55rem 1rem;
+  border-radius: 999px;
+  background: rgba(12, 10, 18, 0.94);
+  border: 1px solid rgba(246, 196, 83, 0.7);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), 0 0 26px rgba(246, 196, 83, 0.25);
+  color: #ffe9a8;
+  font-size: 0.86rem;
+  font-weight: 600;
+  animation: update-in 0.3s ease both;
+}
+
+@keyframes update-in {
+  from { transform: translate(-50%, -12px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+.update-banner__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #7ee2a8;
+  box-shadow: 0 0 10px #7ee2a8;
+  flex: 0 0 auto;
+}
+
+.update-banner__reload {
+  cursor: pointer;
+  padding: 0.38rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid #ffe39a;
+  background: linear-gradient(135deg, #f6c453, #d49a2a);
+  color: #211406;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+
+.update-banner__reload:hover,
+.update-banner__reload:focus-visible {
+  background: linear-gradient(135deg, #ffd77a, #e3aa38);
+  outline: none;
+}
+
+/* ---------- Ajustements petits écrans ---------- */
+@media (max-width: 900px) {
+  .t40-title {
+    max-width: 100%;
+  }
+  .t40-actions {
+    justify-content: flex-start;
+  }
+  .t40-details {
+    display: none;
+  }
+  .t40-auction__grid {
+    grid-template-columns: 1fr;
+    max-height: 58vh;
+  }
+  .t40-auction__grid .t40-panel--side {
+    display: none;
+  }
+  .t40-quiz {
+    padding-top: 7rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .t40-hud {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  .t40-actions .slot-icon-btn {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  .t40-shortcuts {
+    gap: 0.2rem 0.55rem;
+    font-size: 0.62rem;
+  }
+  .t40-result {
+    top: 42%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t40-hud,
+  .t40-result,
+  .t40-deal-in,
+  .t40-hammer,
+  .t40-log-in,
+  .t40-qhelp__card,
+  .update-banner {
+    animation: none;
+  }
+}
