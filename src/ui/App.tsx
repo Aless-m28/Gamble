@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { getTable, isArcadeTableKind } from '../data/tables';
-import { parseFocusTable } from '../config/focusUrl';
+import { parseFocusSlot, parseFocusTable } from '../config/focusUrl';
 import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
@@ -266,22 +266,29 @@ export default function App() {
   }, []);
 
   // Phase 47 (lot 2) : mise au point par URL (?table=poker, ?demo=table) — ouvre directement
-  // la table solo demandée. Sans paramètre, le comportement reste inchangé.
+  // la table solo demandée. Lot 8 : ?slot=<id|1-12> ouvre directement une machine à sous.
+  // Sans paramètre, le comportement reste inchangé.
   useEffect(() => {
     if (!gameReady) return;
     const focus = parseFocusTable(window.location.search);
-    if (!focus) return;
-    const def = getTable(focus.tableId);
-    if (!def) return;
+    const slotFocus = focus ? null : parseFocusSlot(window.location.search);
+    if (!focus && !slotFocus) return;
+    const def = focus ? getTable(focus.tableId) : null;
+    if (focus && !def) return;
     if (useGameStore.getState().screen !== 'menu') return;
     const store = useGameStore.getState();
     store.enterGame();
-    getCurrentGame()?.teleportToRoom(def.room);
-    void import('../games/tableStore').then(({ useTableStore }) => {
-      const ts = useTableStore.getState();
-      if (ts.cameraView !== focus.view) ts.toggleCameraView();
-      useTableStore.getState().enterTable(focus.tableId);
-    });
+    if (focus && def) {
+      getCurrentGame()?.teleportToRoom(def.room);
+      void import('../games/tableStore').then(({ useTableStore }) => {
+        const ts = useTableStore.getState();
+        if (ts.cameraView !== focus.view) ts.toggleCameraView();
+        useTableStore.getState().enterTable(focus.tableId);
+      });
+    } else if (slotFocus) {
+      getCurrentGame()?.teleportToRoom('slots');
+      void import('../slots/slotStore').then(({ useSlotStore }) => useSlotStore.getState().enterMachine(slotFocus));
+    }
   }, [gameReady]);
 
   // Phase 37 : la touche T ouvre (ou referme) le voyage rapide depuis n'importe où en jeu.
