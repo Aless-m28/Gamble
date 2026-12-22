@@ -1,0 +1,308 @@
+/* Phase 46 — lot 4 : carrière, ligue, tournois, hubs restants.
+   Jetons --g-* de tokens.css. Règles ajoutées, aucune classe retirée. */
+
+/* ---------- Socle des hubs ---------- */
+.p20-modal,.p21-modal,.p26-modal,.p19-modal,.prog-modal,.bonus-modal,.meta-modal,.social-modal,.p41-modal,.modal--p12{
+  padding:calc(0.75rem + var(--safe-top)) calc(0.75rem + var(--safe-right)) calc(0.75rem + var(--safe-bottom)) calc(0.75rem + var(--safe-left));
+  place-items:center;
+}
+.p20-modal .p20-card,.p21-modal .p21-card,.p19-modal .p19-card,.p41-modal .p41-card,.bonus-modal .bonus-card,.meta-modal .meta-card,.social-modal .social-card,.modal--p12 .p12-card,.prog-modal .prog-card,.p26-modal .p26-card{
+  width:min(100%,1080px);max-width:100%;max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 1.5rem);
+  border-radius:var(--g-radius-lg);border:1px solid var(--g-gold-line);
+  background:radial-gradient(ellipse at top right,rgba(212,175,55,.12),transparent 46%),linear-gradient(165deg,rgba(20,38,74,.96) 0%,rgba(5,9,20,.985) 100%);
+  box-shadow:var(--g-shadow-lg),var(--g-glass-highlight);color:var(--g-text);font-family:var(--g-font-ui);
+}
+.p20-modal .p20-card{width:min(100%,1120px)}
+.p26-modal .p26-card,.modal--p12 .p12-card{width:min(100%,980px)}
+.prog-modal .prog-card{width:min(100%,1080px)}
+.bonus-modal .bonus-card{width:min(100%,1040px)!important;max-width:1040px!important}
+.p20-modal .modal__eyebrow,.p21-modal .modal__eyebrow,.p26-modal .modal__eyebrow,.p19-modal .modal__eyebrow,.prog-modal .modal__eyebrow,.bonus-modal .modal__eyebrow,.meta-modal .modal__eyebrow,.social-modal .modal__eyebrow,.p41-modal .modal__eyebrow,.modal--p12 .modal__eyebrow{color:var(--g-gold);opacity:1;letter-spacing:.12em}
+.p20-modal .modal__title,.p21-modal .modal__title,.p26-modal .modal__title,.p19-modal .modal__title,.prog-modal .modal__title,.bonus-modal .modal__title,.meta-modal .modal__title,.social-modal .modal__title,.p41-modal .modal__title,.modal--p12 .modal__title,.p26-h3,.p41-title{
+  color:var(--g-gold-light);font-family:var(--g-font-display);text-shadow:0 0 22px rgba(247,220,138,.22);
+}
+.p19-sub,.p19-text,.p26-modal .p19-text,.p41-hint,.p41-text,.meta-sub,.bonus-note,.modal__note,.prog-hint,.prog-foot,.p41-eyebrow,.p41-countdown__label,.p41-countdown__sub,.social-player__head,.online-muted,.online-text,.p2p-table-note{
+  color:var(--g-text-muted);opacity:1;
+}
+.p20-modal .prog-close,.p21-modal .prog-close,.p26-modal .prog-close,.p19-modal .prog-close,.prog-modal .prog-close,.bonus-modal .prog-close,.meta-modal .prog-close,.social-modal .prog-close,.p41-modal .prog-close,.modal--p12 .prog-close{
+  width:var(--g-control-h);height:var(--g-control-h);min-width:var(--g-control-h);min-height:var(--g-control-h);
+  border-radius:50%;border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);
+  box-shadow:var(--g-glass-highlight);touch-action:manipulation;
+}
+.p20-modal .prog-close:hover,.p21-modal .prog-close:hover,.p26-modal .prog-close:hover,.p19-modal .prog-close:hover,.prog-modal .prog-close:hover,.bonus-modal .prog-close:hover,.meta-modal .prog-close:hover,.social-modal .prog-close:hover,.p41-modal .prog-close:hover,.modal--p12 .prog-close:hover{
+  border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light);
+}
+/* Boutons : une seule action principale or, les autres en verre. */
+.p20-modal .btn,.p21-modal .btn,.p26-modal .btn,.p19-modal .btn,.prog-modal .btn,.bonus-modal .btn,.meta-modal .btn,.social-modal .btn,.p41-modal .btn,.modal--p12 .btn,.arcade .btn,.online-table .btn,.p2p-overlay .btn{
+  min-height:var(--g-control-h);padding:.5rem .95rem;border-radius:var(--g-radius-sm);
+  font-family:var(--g-font-ui);font-weight:700;letter-spacing:.01em;text-transform:none;touch-action:manipulation;
+}
+.p20-modal .btn--gold,.p21-modal .btn--gold,.p26-modal .btn--gold,.p19-modal .btn--gold,.prog-modal .btn--gold,.bonus-modal .btn--gold,.meta-modal .btn--gold,.social-modal .btn--gold,.p41-modal .btn--gold,.modal--p12 .btn--gold,.arcade .btn--gold,.online-table .btn--gold,.p2p-overlay .btn--gold{
+  border:1px solid rgba(255,240,196,.78);background:linear-gradient(165deg,var(--g-gold-light) 0%,var(--g-gold) 55%,var(--g-gold-deep) 100%);
+  color:var(--g-gold-ink);box-shadow:var(--g-shadow-gold),inset 0 1px 0 rgba(255,255,255,.55);
+}
+/* Actions secondaires qui gardent leur classe btn--gold : rendu verre. */
+.p46d-secondary.btn--gold,.p20-modal .p20-actions .btn--gold,.p21-modal .p20-actions .btn--gold,
+.p41-modal .p41-actions .btn--gold:not([data-testid="p41-call"]):not([data-testid="p41-next-hand"]),
+.p41-modal [data-testid="p41-claim-exclusive"].btn--gold{
+  border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);box-shadow:var(--g-glass-highlight);
+}
+.p46d-secondary.btn--gold:hover:not(:disabled),.p20-modal .p20-actions .btn--gold:hover:not(:disabled),.p21-modal .p20-actions .btn--gold:hover:not(:disabled),
+.p41-modal .p41-actions .btn--gold:not([data-testid="p41-call"]):not([data-testid="p41-next-hand"]):hover:not(:disabled),
+.p41-modal [data-testid="p41-claim-exclusive"].btn--gold:hover:not(:disabled){
+  border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light);
+}
+.p20-modal .btn--ghost,.p21-modal .btn--ghost,.p26-modal .btn--ghost,.p19-modal .btn--ghost,.prog-modal .btn--ghost,.bonus-modal .btn--ghost,.meta-modal .btn--ghost,.social-modal .btn--ghost,.p41-modal .btn--ghost,.modal--p12 .btn--ghost,.arcade .btn--ghost,.online-table .btn--ghost,.p2p-overlay .btn--ghost{
+  border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);box-shadow:var(--g-glass-highlight);
+}
+.p20-modal .btn--ghost:hover:not(:disabled),.p21-modal .btn--ghost:hover:not(:disabled),.p26-modal .btn--ghost:hover:not(:disabled),.p19-modal .btn--ghost:hover:not(:disabled),.prog-modal .btn--ghost:hover:not(:disabled),.bonus-modal .btn--ghost:hover:not(:disabled),.meta-modal .btn--ghost:hover:not(:disabled),.social-modal .btn--ghost:hover:not(:disabled),.p41-modal .btn--ghost:hover:not(:disabled),.modal--p12 .btn--ghost:hover:not(:disabled),.arcade .btn--ghost:hover:not(:disabled),.online-table .btn--ghost:hover:not(:disabled){
+  border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light);
+}
+.p41-modal .btn--danger,.p19-modal .btn--danger{border:1px solid rgba(255,138,154,.55);background:var(--g-danger-bg);color:var(--g-danger);box-shadow:none}
+.p20-modal .btn:disabled,.p21-modal .btn:disabled,.p26-modal .btn:disabled,.p19-modal .btn:disabled,.prog-modal .btn:disabled,.bonus-modal .btn:disabled,.meta-modal .btn:disabled,.social-modal .btn:disabled,.p41-modal .btn:disabled,.modal--p12 .btn:disabled,.arcade .btn:disabled,.online-table .btn:disabled{opacity:.42;box-shadow:none}
+.p20-modal .btn:focus-visible,.p21-modal .btn:focus-visible,.p26-modal .btn:focus-visible,.p19-modal .btn:focus-visible,.prog-modal .btn:focus-visible,.bonus-modal .btn:focus-visible,.meta-modal .btn:focus-visible,.social-modal .btn:focus-visible,.p41-modal .btn:focus-visible,.modal--p12 .btn:focus-visible,.arcade .btn:focus-visible,.online-table .btn:focus-visible,.p19-tab:focus-visible,.p41-tab:focus-visible,.bonus-tab:focus-visible,.prog-tab:focus-visible,.prog-chipbtn:focus-visible{
+  outline:2px solid var(--g-gold-light);outline-offset:2px;
+}
+/* Onglets en pastilles verre 44 px. */
+.p19-tabs .p19-tab,.p41-modal .p41-tab,.p19-modal .p19-tab,.bonus-modal .bonus-tab,.meta-modal .bonus-tab,.social-modal .bonus-tab,.modal--p12 .bonus-tab,.prog-modal .prog-tab,.prog-modal .prog-chipbtn,.prog-modal .p19-tab{
+  display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:var(--g-control-h);padding:.4rem .85rem;
+  border-radius:var(--g-radius-pill);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);
+  font-family:var(--g-font-ui);font-size:var(--g-text-xs);font-weight:700;text-transform:none;box-shadow:var(--g-glass-highlight);touch-action:manipulation;
+}
+.p19-tabs .p19-tab.is-active,.p41-modal .p41-tab.is-active,.p19-modal .p19-tab.is-active,.bonus-modal .bonus-tab.is-active,.meta-modal .bonus-tab.is-active,.social-modal .bonus-tab.is-active,.modal--p12 .bonus-tab.is-active,.prog-modal .prog-tab.is-active,.prog-modal .prog-chipbtn.is-active,.prog-modal .p19-tab.is-active{
+  border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light);box-shadow:0 0 16px rgba(247,220,138,.22);
+}
+/* Pastilles, compteurs, titres. */
+.p19-badge,.bonus-wallet,.meta-tag,.p41-badge,.p41-balance,.p26-countdown,.p12-meta,.p20-lock{
+  border-radius:var(--g-radius-pill);border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-gold-light);font-variant-numeric:tabular-nums;
+}
+.p26-countdown strong,.p41-countdown__time,.p41-countdown__timer strong,.p41-event-hero__timer strong,.p41-next-event__timer strong,.p41-stat strong{
+  color:var(--g-gold-light);font-variant-numeric:tabular-nums;text-shadow:0 0 16px rgba(247,220,138,.3);
+}
+.p41-live-dot{background:var(--g-ok);box-shadow:0 0 10px rgba(89,214,154,.7)}
+.p20-head,.p26-head,.p41-head,.bonus-head,.prog-head{gap:.75rem;padding:.95rem 1.2rem .7rem;border-bottom:1px solid var(--g-gold-line);flex-wrap:wrap}
+.p20-modal .p20-body,.p21-modal .p20-body,.bonus-body,.social-body,.prog-body{padding:.85rem 1.15rem 1.1rem}
+
+/* ---------- Carrière (.p20-*) ---------- */
+.p20-stat,.prog-stat,.bonus-modal .bonus-game,.bonus-modal .bonus-item,.bonus-modal .bonus-notice,.bonus-modal .bonus-rules,.bonus-modal .bonus-actions,
+.meta-preview,.meta-item,.meta-pass,.meta-season,.meta-quest,.meta-reward,.meta-tier,.meta-event,.meta-completion,.meta-live,.meta-vitrine,.meta-stats,.meta-carditem,
+.social-item,.social-board,.social-chat__log,.social-table,.social-stage,.social-float,.social-spec,.social-replay,.social-player,
+.p12-panel,.p12-room,.p12-rewards,.p12-log,.p12-result,
+.prog-hero,.prog-wallet,.prog-section,.prog-daily,.prog-mission,.prog-ach,.prog-lb,.prog-history,.prog-safety,.prog-frame-preview,.prog-felt,.prog-avatar-pick,.prog-swatch,
+.p19-section,.p19-tcard,.p19-tournaments,.p19-event,.p19-life__active,.p19-jackpot,.p19-tier,.p19-achievement,.p19-shop__item,.p19-stat,.p19-loyalty__hero,.p19-tourgame,
+.arcade .ch,.arcade .ch-wrap,.arcade .kn__wrap,.arcade .kn__pay,.arcade .kn__draw,.arcade .kn__grid,.arcade .lt__wrap,.arcade .lt__tickets,.arcade .pr__card,.arcade .pr__arena,.arcade .wh__layout,.arcade .wh__board,.arcade .wh__pick,.arcade .sb__board,.arcade .sb__info,.arcade .hc__table,.arcade .history-table-wrap,.arcade .table-dock,.arcade .table-stage,
+.online-table .online-hand,.online-table .online-board,.online-table .online-poker-seat,.online-table .online-poker-result,.online-table .online-game,.online-table .online-table__side,
+.p26-modal .p26-panel,.p26-modal .p26-summary,.p26-modal .p26-log li,.p26-modal .p26-done,.p26-modal .p26-result,.p26-modal .p26-decor-item,.p26-modal .p26-decor-list,.p26-modal .p26-selected-room,
+.p41-hero,.p41-event-hero,.p41-next-event,.p41-standings,.p41-prizes,.p41-rules,.p41-history,.p41-board,.p41-recap,.p41-podium,.p41-seat,.p41-bonus,.p41-goal,.p41-calendar,.p41-badges,.p41-track-section,.p41-ach,.p41-mission{
+  border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);
+  background:linear-gradient(170deg,rgba(20,38,74,.62) 0%,rgba(8,17,36,.9) 100%);box-shadow:var(--g-glass-highlight);color:var(--g-text);
+}
+.p20-stat,.p21-modal .p20-stat,.meta-item,.meta-quest,.meta-tier,.meta-event,.p19-tcard,.p19-event,.p19-tier,.p19-achievement,.p19-shop__item,.p12-room,.p41-ach,.p41-mission,.p41-calendar__item,.social-item,.p26-panel,.p26-decor-item{padding:.6rem .8rem}
+.p20-stat__value,.p20-chapter__goal strong,.p21-tier__reward,.p26-modal .p26-prizes li strong,.meta-item__price,.meta-coin-inline,.meta-chips,.prog-wallet-hero__value,.prog-hero__name,.prog-stat__value,.prog-section__head,.p19-jackpot strong,.p19-loyalty__balance,.p19-life__count strong,.p19-tcard__meta strong,.kn__num,.lt__num,.lt__num-chip,.sb__spot-amount,.table-dock__total,.ch__reward,.ch__clock,.lt__clock,.cr__balance,.cr__lines,.p12-meta,.p26-price{
+  color:var(--g-gold-light);font-variant-numeric:tabular-nums;
+}
+.p20-prestige{border-radius:var(--g-radius-md);border:1px solid var(--g-gold-line);background:linear-gradient(135deg,var(--g-gold-soft),rgba(8,17,36,.6));box-shadow:var(--g-glass-highlight)}
+.p20-prestige h4,.p21-section-title,.p19-section h3,.p19-section h4,.p19-tcard__head h4,.p19-event strong,.p41-card-mini h4,.p41-prizes h4,.p41-rules h4,.p41-history h4,.p41-standings h4,.p41-calendar h4,.p41-badges h4,.p41-track-section h4,.bonus-game__head,.online-title,.online-eyebrow,.arcade .modal__title,.arcade .slot__title,.arcade .slot__name,.arcade .kn__draw-title,.arcade .lt__h3,.arcade .pr__title,.arcade .wh__result{
+  color:var(--g-gold-light);font-family:var(--g-font-display);
+}
+.p20-lock.is-open,.p21-modal .p20-lock.is-open{border-color:rgba(89,214,154,.5);background:var(--g-ok-bg);color:var(--g-ok)}
+.p20-lock:not(.is-open){border-color:rgba(255,138,154,.5);background:var(--g-danger-bg);color:var(--g-danger)}
+.p20-modal .p19-notice,.p20-replay-banner{border-radius:var(--g-radius-md);border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-text);padding:.65rem .9rem}
+.p20-replay-banner strong{color:var(--g-gold-light)}
+.p20-continue-row{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.75rem}
+.p20-continue{min-height:48px;width:100%;justify-content:center;font-size:var(--g-text-md,1.05rem)}
+.p20-chapters{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:.75rem}
+.p20-chapter{border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);border-left:3px solid var(--chapter-accent,var(--g-gold));background:linear-gradient(170deg,rgba(20,38,74,.62) 0%,rgba(8,17,36,.9) 100%);box-shadow:var(--g-shadow-sm),var(--g-glass-highlight);color:var(--g-text)}
+.p20-chapter.is-done{border-left-color:var(--g-ok)}
+.p20-chapter.is-locked{opacity:.58;background:rgba(8,17,36,.7)}
+.p20-chapter.is-active{border-color:var(--g-gold);border-left-color:var(--g-gold-light);background:radial-gradient(ellipse at top left,rgba(247,220,138,.16),transparent 60%),linear-gradient(170deg,rgba(24,46,88,.85) 0%,rgba(8,17,36,.94) 100%);box-shadow:0 0 0 1px var(--g-gold) inset,0 0 26px rgba(247,220,138,.24)}
+.p20-chapter.is-replay{box-shadow:0 0 0 2px rgba(159,178,208,.65),0 0 22px rgba(159,178,208,.2)}
+.p20-chapter__num{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-gold-light);font-weight:800;font-variant-numeric:tabular-nums}
+.p20-chapter.is-done .p20-chapter__num{border-color:rgba(89,214,154,.55);background:var(--g-ok-bg);color:var(--g-ok)}
+.p20-chapter__titles h3{color:var(--g-text);font-family:var(--g-font-ui);font-size:var(--g-text-sm,.92rem);line-height:1.3}
+.p20-chapter.is-active .p20-chapter__titles h3{color:var(--g-gold-light)}
+.p20-chapter__staff,.p20-chapter__scene,.p20-chapter__goal span{color:var(--g-text-muted)}
+.p20-chapter__state{border-radius:var(--g-radius-pill);border:1px solid var(--g-glass-border);background:rgba(255,255,255,.05);color:var(--g-text-muted);font-size:.66rem}
+.p20-chapter.is-active .p20-chapter__state:not(.is-done){border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light)}
+.p20-chapter__state.is-done{border-color:rgba(89,214,154,.5);background:var(--g-ok-bg);color:var(--g-ok)}
+.p20-bar{border-radius:var(--g-radius-pill);background:rgba(255,255,255,.08);overflow:hidden}
+.p20-bar span{border-radius:var(--g-radius-pill)}
+.p20-chapter__foot .p19-badge{border-color:var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-gold-light)}
+.p20-actions{position:sticky;bottom:-.25rem;z-index:2;margin-top:.9rem;padding:.65rem .15rem .4rem;gap:.5rem;background:linear-gradient(180deg,rgba(5,9,20,0) 0%,rgba(5,9,20,.94) 42%)}
+.p20-actions .btn{min-height:46px}
+
+/* ---------- Ligue (.p21-*) ---------- */
+.p21-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.65rem}
+.p20-stat__value.is-up{color:var(--g-ok)}
+.p20-stat__value.is-down{color:var(--g-danger)}
+.p21-weekbar{border-radius:var(--g-radius-md);border:1px solid var(--g-gold-line);background:linear-gradient(135deg,var(--g-gold-soft),rgba(8,17,36,.6));box-shadow:var(--g-glass-highlight);padding:.75rem .95rem}
+.p21-weekbar strong{color:var(--g-gold-light);font-family:var(--g-font-display);letter-spacing:.02em}
+.p21-feedback{border-radius:var(--g-radius-sm);border:1px solid rgba(89,214,154,.45);background:var(--g-ok-bg);color:var(--g-text);padding:.55rem .8rem}
+.p21-tier{border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);background:linear-gradient(170deg,rgba(20,38,74,.62) 0%,rgba(8,17,36,.9) 100%);box-shadow:var(--g-shadow-sm),var(--g-glass-highlight);padding:.7rem .85rem}
+.p21-tier.is-unlocked{border-color:var(--g-gold);box-shadow:0 0 0 1px var(--g-gold) inset,0 0 20px rgba(247,220,138,.2)}
+.p21-tier.is-claimed{border-color:rgba(89,214,154,.45)}
+.p21-tier__head strong{color:var(--g-text)}
+.p21-tier__desc,.p21-tier__foot,.p21-tier__state,.p21-bygame__meta{color:var(--g-text-muted)}
+.p21-tier__reward{padding:.15rem .55rem;font-weight:800}
+.p21-tier__foot{gap:.5rem;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.p21-tier__state.is-claimed{color:var(--g-ok)}
+.p21-table-wrap{border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);background:rgba(8,17,36,.6);box-shadow:var(--g-glass-highlight);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.p21-table{color:var(--g-text);font-size:var(--g-text-xs);font-variant-numeric:tabular-nums}
+.p21-table th{color:var(--g-gold);background:rgba(212,175,55,.08);border-bottom-color:var(--g-gold-line);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase}
+.p21-table td{color:var(--g-text);border-bottom-color:var(--g-glass-border);white-space:nowrap}
+.p21-table tr.is-win td:last-child,.p21-bygame li.is-win strong,.p21-weeks li.is-win strong{color:var(--g-ok)}
+.p21-table tr.is-lose td:last-child,.p21-bygame li.is-lose strong,.p21-weeks li.is-lose strong{color:var(--g-danger)}
+.p21-bygame li,.p21-weeks li{border-radius:var(--g-radius-sm);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);padding:.5rem .7rem}
+
+/* ---------- Tournois (.p26-*) ---------- */
+.p26-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.65rem;margin:.9rem 1.1rem 0;padding:.75rem .9rem;border-color:var(--g-gold-line);background:linear-gradient(135deg,var(--g-gold-soft),rgba(8,17,36,.6))}
+.p26-summary__game{display:flex;align-items:center;gap:.6rem;color:var(--g-text)}
+.p26-summary__game strong{color:var(--g-gold-light);display:block}
+.p26-summary__game small{color:var(--g-text-muted)}
+.p26-countdown{margin:0;padding:.45rem .85rem;font-size:var(--g-text-sm,.92rem)}
+.p26-panel{margin:.9rem 1.1rem}
+.p26-prizes li,.p26-bots li{border-radius:var(--g-radius-sm);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);padding:.45rem .65rem}
+.p26-actions{gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:.75rem}
+.p26-actions .btn--large{min-height:48px;flex:1 1 240px;justify-content:center}
+.p26-roundbar{border-radius:var(--g-radius-md);border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-text);padding:.55rem .8rem;gap:.5rem .9rem;flex-wrap:wrap}
+.p26-roundbar strong,.p26-label{color:var(--g-gold-light);font-weight:700}
+.p26-chip,.p26-choice-btn,.p26-cat-btn,.p26-room-btn{min-height:var(--g-control-h);padding:.4rem .85rem;border-radius:var(--g-radius-pill);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);font-family:var(--g-font-ui);font-weight:700;font-size:var(--g-text-xs);touch-action:manipulation}
+.p26-chip.is-active,.p26-choice-btn.is-active,.p26-cat-btn.is-active,.p26-room-btn.is-active{border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light)}
+.p26-choice-btn--red.is-active{border-color:var(--g-danger);background:var(--g-danger-bg);color:var(--g-danger)}
+.p26-bet input[type=range]{height:var(--g-control-h);accent-color:var(--g-gold)}
+.p26-result{border-color:var(--g-gold-line);background:linear-gradient(135deg,var(--g-gold-soft),rgba(8,17,36,.6))}
+.p26-result h3 strong{color:var(--g-gold-light)}
+.p26-done{color:var(--g-text-muted);font-size:var(--g-text-xs)}
+.p26-standings-wrap{border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);background:rgba(8,17,36,.6);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.p26-standings{min-width:560px;color:var(--g-text);font-variant-numeric:tabular-nums}
+.p26-standings th{color:var(--g-gold);background:rgba(212,175,55,.08);border-bottom-color:var(--g-gold-line)}
+.p26-standings td{border-bottom-color:var(--g-glass-border);color:var(--g-text)}
+.p26-standings tr.is-me td{background:var(--g-gold-soft);color:var(--g-gold-light);font-weight:700}
+.p26-standings tr.is-out td{opacity:.6}
+.p19-banner.is-win{border-radius:var(--g-radius-sm);border:1px solid rgba(89,214,154,.45);background:var(--g-ok-bg);color:var(--g-text)}
+.p19-notice--warn{border-radius:var(--g-radius-sm);border:1px solid rgba(255,138,154,.5);background:var(--g-danger-bg);color:var(--g-text)}
+.p26-decor-item.is-equipped,.p26-decor-item.is-owned{border-color:var(--g-gold)}
+
+/* ---------- Phase 41 ---------- */
+.p41-hero--registered{border-color:var(--g-gold);background:radial-gradient(ellipse at top left,rgba(247,220,138,.14),transparent 60%),linear-gradient(170deg,rgba(24,46,88,.82) 0%,rgba(8,17,36,.94) 100%);box-shadow:0 0 0 1px var(--g-gold) inset,0 0 26px rgba(247,220,138,.24)}
+.p41-event-hero,.p41-next-event{border-color:var(--g-gold-line);background:radial-gradient(ellipse at top left,rgba(247,220,138,.14),transparent 60%),linear-gradient(170deg,rgba(24,46,88,.82) 0%,rgba(8,17,36,.94) 100%)}
+.p41-cta-row,.p41-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.p41-cta-row .btn,.p41-actions .btn{min-height:46px;flex:1 1 auto;justify-content:center}
+.p41-cta-row .btn--gold,.p41-cta{flex:1 1 240px;min-height:48px}
+.p41-progress,.p21-modal .p20-bar{background:rgba(255,255,255,.08);border-radius:var(--g-radius-pill);overflow:hidden}
+.p41-progress span{background:linear-gradient(90deg,var(--g-gold-deep),var(--g-gold),var(--g-gold-light))}
+.p41-calendar__item.is-active,.p41-ach.is-unlocked,.p41-mission.is-unlocked,.p41-seat.is-me,.p41-seat.is-turn,.p41-standing__row.is-me{border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light)}
+.p41-ach.is-claimed,.p41-mission.is-claimed,.p41-mission.is-done,.p41-mission__done{color:var(--g-ok)}
+.p41-notice{border-radius:var(--g-radius-sm);border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-text);padding:.55rem .8rem}
+.p41-table-wrap,.p41-standings,.p41-history{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.p41-table th,.p41-standings th,.arcade .history-table th,.p19-table th,.p12-table th{color:var(--g-gold);border-bottom-color:var(--g-gold-line);background:rgba(212,175,55,.08)}
+.p41-table td,.p41-standings td,.arcade .history-table td,.p19-table td,.p12-table td{color:var(--g-text);border-bottom-color:var(--g-glass-border);font-variant-numeric:tabular-nums}
+
+/* ---------- Bonus / Meta / Social / P12 ---------- */
+.bonus-tabs{gap:.4rem;padding:.6rem 1.1rem;border-bottom:1px solid var(--g-glass-border)}
+.bonus-notice{border-color:var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-text)}
+.bonus-actions{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.65rem .8rem}
+.bonus-actions .btn{flex:1 1 auto;justify-content:center}
+.bonus-modal .bc__card,.bonus-modal .bc__inv,.bonus-modal .bc__collection,.bonus-modal .bs__card,.bonus-modal .bp__card,.bonus-modal .bp__paytable,.bonus-modal .bw__hub,.bonus-modal .bg__history,.bonus-modal .bg__machine,.bonus-modal .event-banner,.bonus-modal .event-banner__item{border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);background:rgba(8,17,36,.62);color:var(--g-text);box-shadow:var(--g-glass-highlight)}
+.bonus-modal .event-banner{border-color:var(--g-gold-line);background:linear-gradient(135deg,var(--g-gold-soft),rgba(8,17,36,.7))}
+.bonus-modal .event-banner__btn{min-height:var(--g-control-h);border-radius:var(--g-radius-sm);border:1px solid rgba(255,240,196,.78);background:linear-gradient(165deg,var(--g-gold-light),var(--g-gold) 55%,var(--g-gold-deep));color:var(--g-gold-ink);font-family:var(--g-font-ui);font-weight:800}
+.bonus-modal .bc__icon,.bonus-modal .bs__jackpot,.bonus-modal .bw__label,.meta-title-demo,.meta-badge,.meta-frame-demo,.meta-avatar,.meta-tier__num{color:var(--g-gold-light)}
+.meta-item.is-selected,.meta-item.is-active,.meta-item.is-premium,.meta-quest.is-ready,.meta-tier.is-reached,.meta-event.is-live,.meta-carditem.is-selected{border-color:var(--g-gold);background:var(--g-gold-soft);box-shadow:0 0 0 1px var(--g-gold) inset,0 0 18px rgba(247,220,138,.18)}
+.meta-item.is-owned,.meta-quest.is-done,.meta-completion.is-done{border-color:rgba(89,214,154,.45)}
+.meta-item.is-missing,.meta-carditem.is-missing{opacity:.55}
+.meta-premium{border-radius:var(--g-radius-md);border:1px solid var(--g-gold);background:linear-gradient(135deg,var(--g-gold-soft),rgba(8,17,36,.7));box-shadow:var(--g-shadow-gold)}
+.meta-bar,.meta-tier__track,.meta-quest__step,.prog-xp__bar,.prog-mission__bar,.prog-ach__bar,.ch__progress,.p12-season__bar,.p19-progress,.social-player__bar{border-radius:var(--g-radius-pill);background:rgba(255,255,255,.08);overflow:hidden}
+.meta-bar>*,.meta-tier__track>*,.prog-xp__bar>*,.prog-mission__bar>*,.prog-ach__bar>*,.ch__progress-fill,.p12-season__bar>*,.p19-progress>*,.social-player__bar>*{background:linear-gradient(90deg,var(--g-gold-deep),var(--g-gold),var(--g-gold-light))}
+.meta-sort select,.meta-profile input,.meta-vitrine input,.meta-vitrine textarea,.meta-item select,.social-row input,.social-row select,.social-item select,.social-chat input,.prog-input,.prog-name-edit input,.prog-lb-controls select{
+  min-height:var(--g-control-h);border-radius:var(--g-radius-sm);border:1px solid var(--g-glass-border);background:rgba(5,9,20,.65);color:var(--g-text);font-family:var(--g-font-ui);padding:.4rem .7rem;
+}
+.social-item.is-active,.p12-room.is-active,.p12-room.is-ready,.p12-result.is-win,.arcade .pr__card.is-win,.arcade .wh__result.is-win{border-color:var(--g-gold);background:var(--g-gold-soft)}
+.social-row label,.social-dot{color:var(--g-text-muted)}
+.social-code{color:var(--g-gold-light);font-family:var(--g-font-ui);font-weight:800;letter-spacing:.14em}
+.social-actions,.social-emotes{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.social-emote{min-height:var(--g-control-h);border-radius:var(--g-radius-sm);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);font-size:1.05rem;touch-action:manipulation}
+.social-badge,.social-tag{border-radius:var(--g-radius-pill);border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-gold-light)}
+.p12-room__games .btn,.p12-games .btn,.modal--p12 .modal__actions .btn{min-height:var(--g-control-h)}
+
+/* ---------- Arcade ---------- */
+.arcade .modal__card,.arcade .slot-modal,.arcade .p2p-overlay__card{border-radius:var(--g-radius-lg);border:1px solid var(--g-gold-line);background:radial-gradient(ellipse at top right,rgba(212,175,55,.12),transparent 46%),linear-gradient(165deg,rgba(20,38,74,.95) 0%,rgba(5,9,20,.98) 100%);box-shadow:var(--g-shadow-lg),var(--g-glass-highlight);color:var(--g-text);font-family:var(--g-font-ui)}
+.arcade .table-dock{background:linear-gradient(170deg,rgba(20,38,74,.86) 0%,rgba(5,9,20,.94) 100%);border-color:var(--g-gold-line)}
+.arcade .kn__num,.arcade .lt__num,.arcade .sb__spot,.arcade .pr__zone,.arcade .wh__spot,.arcade .wh__pick,.arcade .lt__ticket,.arcade .ch__claim-btn,.arcade .slot-icon-btn,.arcade .kn__pay-tab,.arcade .sb__tab{
+  display:inline-flex;align-items:center;justify-content:center;min-height:var(--g-control-h);min-width:var(--g-control-h);
+  border-radius:var(--g-radius-sm);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);font-family:var(--g-font-ui);font-weight:700;touch-action:manipulation;
+}
+.arcade .kn__pay-tab,.arcade .sb__tab{border-radius:var(--g-radius-pill);padding:.35rem .8rem;font-size:var(--g-text-xs);min-width:0}
+.arcade .kn__num.is-picked,.arcade .kn__num.is-hit,.arcade .lt__num.is-picked,.arcade .sb__spot.has-bet,.arcade .pr__zone--good,.arcade .wh__spot.is-picked,.arcade .kn__pay-tab.is-active,.arcade .sb__tab.is-active{border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light);box-shadow:0 0 0 1px var(--g-gold) inset,0 0 16px rgba(247,220,138,.25)}
+.arcade .history-table tr.is-win td,.arcade .history-stats__value--win,.arcade .ch__done{color:var(--g-ok)}
+.arcade .history-table tr.is-lose td,.arcade .history-stats__value--lose{color:var(--g-danger)}
+.arcade .table-dock__warn,.arcade .ch__notice{border-radius:var(--g-radius-sm);border:1px solid rgba(255,138,154,.5);background:var(--g-danger-bg);color:var(--g-text);padding:.45rem .7rem}
+
+/* ---------- Table en ligne ---------- */
+.online-table__card,.p2p-overlay__card{border-radius:var(--g-radius-lg);border:1px solid var(--g-gold-line);background:radial-gradient(ellipse at top right,rgba(212,175,55,.12),transparent 46%),linear-gradient(165deg,rgba(20,38,74,.95) 0%,rgba(5,9,20,.98) 100%);box-shadow:var(--g-shadow-lg),var(--g-glass-highlight);color:var(--g-text);font-family:var(--g-font-ui)}
+.online-table__balance,.online-chip,.p2p-training-pill,.online-table__timer{border-radius:var(--g-radius-pill);border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-gold-light);font-variant-numeric:tabular-nums}
+.online-chip{min-height:var(--g-control-h);padding:.35rem .8rem;font-family:var(--g-font-ui);font-weight:700;touch-action:manipulation}
+.online-chip--on{border-color:var(--g-gold);background:linear-gradient(165deg,var(--g-gold-light),var(--g-gold));color:var(--g-gold-ink)}
+.online-table__timer{border-color:var(--g-gold);font-weight:800;padding:.2rem .65rem}
+.online-seat{display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:.3rem .7rem;border-radius:var(--g-radius-pill);border:1px solid var(--g-gold-line);background:var(--g-glass);color:var(--g-text);font-size:.8rem}
+.online-seat--empty{border-style:dashed;border-color:var(--g-glass-border);color:var(--g-text-muted)}
+.online-seat--off{opacity:.5}
+.online-input{min-height:var(--g-control-h);border-radius:var(--g-radius-sm);border:1px solid var(--g-glass-border);background:rgba(5,9,20,.65);color:var(--g-text);font-family:var(--g-font-ui);padding:.45rem .75rem}
+.online-input:focus{border-color:var(--g-gold);outline:2px solid var(--g-gold-light);outline-offset:2px}
+.online-actions,.online-poker-actions{gap:.5rem}
+.online-table .online-hand--active,.online-table .online-poker-seat--turn,.online-seat--turn{border-color:var(--g-gold);background:var(--g-gold-soft)}
+.online-table .online-game__status,.online-poker-result.is-win{color:var(--g-gold-light)}
+
+/* ---------- Progression / inventaire ---------- */
+.prog-modal .prog-hero,.prog-modal .prog-wallet{border-color:var(--g-gold-line);background:radial-gradient(ellipse at top left,rgba(247,220,138,.14),transparent 60%),linear-gradient(170deg,rgba(24,46,88,.82) 0%,rgba(8,17,36,.94) 100%)}
+.prog-chip3d,.prog-chip-tabs .prog-chipbtn{min-height:var(--g-control-h);border-radius:var(--g-radius-pill);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text);font-family:var(--g-font-ui);font-weight:700;font-size:var(--g-text-xs);padding:.35rem .8rem;touch-action:manipulation}
+.prog-chip3d.is-active,.prog-chip-tabs .prog-chipbtn.is-active{border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light)}
+.prog-item,.prog-day,.prog-lb__row,.prog-history__row{border-radius:var(--g-radius-sm);border:1px solid var(--g-glass-border);background:var(--g-glass);color:var(--g-text)}
+.prog-item.is-equipped,.prog-mission.is-available,.prog-ach.is-unlocked,.prog-lb__row.is-me,.prog-day.is-next{border-color:var(--g-gold);background:var(--g-gold-soft);color:var(--g-gold-light)}
+.prog-item.is-unlocked{border-color:var(--g-gold-line)}
+.prog-locked{opacity:.55}
+.prog-mission__done,.prog-ach.is-done,.prog-day.is-done,.prog-history__net.is-win{color:var(--g-ok)}
+.prog-history__net.is-loss{color:var(--g-danger)}
+.prog-btn-sm{min-height:var(--g-control-h)}
+.prog-avatar{border-radius:50%;border:1px solid var(--g-gold-line);background:var(--g-gold-soft)}
+.prog-table-wrap{border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);background:rgba(8,17,36,.6);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.prog-table th{color:var(--g-gold);border-bottom-color:var(--g-gold-line)}
+.prog-table td{color:var(--g-text);border-bottom-color:var(--g-glass-border);font-variant-numeric:tabular-nums}
+.prog-error{border-radius:var(--g-radius-sm);border:1px solid rgba(255,138,154,.5);background:var(--g-danger-bg);color:var(--g-danger)}
+
+/* ---------- Casino vivant (.p19-*) ---------- */
+.p19-tcard.is-registered,.p19-event.is-active,.p19-tier.is-current,.p19-tier.is-unlocked,.p19-tourgame.is-registered{border-color:var(--g-gold);background:var(--g-gold-soft);box-shadow:0 0 0 1px var(--g-gold) inset,0 0 18px rgba(247,220,138,.2)}
+.p19-table-wrap{border-radius:var(--g-radius-md);border:1px solid var(--g-glass-border);background:rgba(8,17,36,.6);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.p19-table tr.is-me td{background:var(--g-gold-soft);color:var(--g-gold-light)}
+.p19-actions .btn{min-height:46px}
+.p19-modal .p19-notice{border-radius:var(--g-radius-sm);border:1px solid var(--g-gold-line);background:var(--g-gold-soft);color:var(--g-text)}
+
+/* ---------- Responsive ---------- */
+@media (max-width:640px){
+  .p20-modal,.p21-modal,.p26-modal,.p19-modal,.prog-modal,.bonus-modal,.meta-modal,.social-modal,.p41-modal,.modal--p12{padding:calc(.5rem + var(--safe-top)) calc(.5rem + var(--safe-right)) calc(.5rem + var(--safe-bottom)) calc(.5rem + var(--safe-left))}
+  .p20-modal .p20-card,.p21-modal .p21-card,.p19-modal .p19-card,.p41-modal .p41-card,.bonus-modal .bonus-card,.meta-modal .meta-card,.social-modal .social-card,.modal--p12 .p12-card,.prog-modal .prog-card,.p26-modal .p26-card{width:100%!important;max-width:100%!important;max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 1rem);border-radius:var(--g-radius-md)}
+  .p20-head,.p26-head,.p41-head,.bonus-head,.prog-head{padding:.75rem .8rem .6rem}
+  .p20-modal .p20-body,.p21-modal .p20-body,.bonus-body,.social-body,.prog-body{padding:.7rem .8rem .9rem}
+  .p26-summary,.p26-panel{margin-left:.7rem;margin-right:.7rem}
+  .p20-chapters{grid-template-columns:1fr}
+  .p20-head__right{width:100%;justify-content:flex-start}
+  .p20-actions .btn,.p26-actions .btn,.p41-cta-row .btn,.p41-actions .btn,.p19-actions .btn,.modal__actions .btn,.p20-continue{flex:1 1 100%;width:100%;justify-content:center}
+  .p20-actions{flex-direction:column;align-items:stretch}
+  .p26-grid2,.p21-columns,.p41-grid--two,.p41-grid--stats,.social-boards,.meta-event-grid,.p26-decor-layout{grid-template-columns:1fr}
+  .bonus-tabs,.p12-tabs,.p19-tabs,.p41-tabs,.prog-tabs{flex-wrap:wrap;overflow-x:visible}
+  .bonus-tab,.p19-tab,.prog-tab{flex:1 1 44%;justify-content:center;text-align:center}
+  .p21-tiers{grid-template-columns:1fr}
+  .p19-badge{white-space:normal}
+  .p26-bet input[type=range]{width:100%}
+  .social-actions .btn{flex:1 1 auto}
+}
+@media (max-width:420px){
+  .p20-summary__stats,.p21-stats,.prog-stat-grid,.arcade .lt__grid{grid-template-columns:1fr}
+  .social-actions .btn{flex:1 1 100%;width:100%}
+}
+@media (max-height:500px) and (orientation:landscape){
+  .p20-modal,.p21-modal,.p26-modal,.p19-modal,.prog-modal,.bonus-modal,.meta-modal,.social-modal,.p41-modal,.modal--p12{padding:calc(.4rem + var(--safe-top)) calc(.5rem + var(--safe-right)) calc(.4rem + var(--safe-bottom)) calc(.5rem + var(--safe-left))}
+  .p20-card,.p21-card,.p19-card,.p41-card,.bonus-card,.meta-card,.social-card,.p12-card,.prog-card,.p26-card{max-height:calc(100dvh - .8rem)}
+  .p20-head,.p26-head,.p41-head,.bonus-head,.prog-head{padding-top:.5rem;padding-bottom:.4rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .p20-modal .btn,.p20-chapter,.p21-modal .btn,.p26-modal .btn,.p41-modal .btn,.bonus-modal .btn,.meta-modal .btn,.social-modal .btn,.prog-modal .btn,.arcade .btn,.online-table .btn{transition:none}
+}
