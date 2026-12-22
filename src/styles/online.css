@@ -332,3 +332,8 @@
   font-weight: 600;
   color: #9be59b;
 }
+
+/* Sur une table multi (entraînement), la barre de session solo (RC) est masquée pour ne pas laisser croire à un enjeu réel. */
+body:has(.online-table) .session-bar {
+  display: none !important;
+}

@@ -941,6 +941,7 @@ describe('Phase 45 — interface publique sans serveur ni compte, solo isolé', 
     expect(pause).toMatch(/Multi entre amis/i);
     expect(pause).not.toContain('joueurs en ligne');
     expect(src('src/styles/online.css')).toContain('.app--playing .online-bar');
+    expect(src('src/styles/online.css')).toContain('body:has(.online-table) .session-bar');
     // Accès au multi depuis l'accueil (y compris mobile) et repli long réutilisable / état connecté.
     expect(src('src/ui/MainMenu.tsx')).toContain('menu-p45-online');
     expect(src('src/ui/MainMenu.tsx')).toContain("openPanel('online')");

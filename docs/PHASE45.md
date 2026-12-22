@@ -189,9 +189,42 @@ supprimé** : il reste dans le dépôt pour l’historique et ses tests propres 
 - **Vérifications du build final** (voir `version.json` en ligne et captures `shots/p45/final_*.png`) : détail des
   contrôles effectués après le dernier déploiement dans la section 6.1 ci-dessous.
 
-### 6.1 Contrôles du build final
+### 6.1 Contrôles du build final (observés sur le site publié)
 
-_(à compléter avec les résultats observés sur le site publié après le déploiement final)_
+- **Déploiement** : workflow `deploy.yml` vert (run `523`, commit `71cc1cc`), `version.json` live
+  `mxys8jfy-epph0i` (`builtAt 2026-12-22T14:11:45.246Z`) puis dernier déploiement CSS (masquage de la barre de
+  session solo sur une table multi, voir `version.json` en ligne) ; `index.html` et CSS/JS initiaux identiques au
+  build local, aucun `socket.io`, aucun « Connect the multiplayer server ».
+- **Accueil et salon** : bouton « 👥 Entre amis · entraînement » présent dans l’accueil (donc accessible sur mobile
+  sans passer par le menu Pause) ; clic → salon « Play with friends, no server » avec badge « Practice chips only —
+  no real RC at stake », 0 champ mot de passe, aucune mention de compte / serveur, aide « long invite code » et
+  Discord, boutons créer Poker / Blackjack et rejoindre. En jeu, la barre d’accès `.online-bar` est placée en bas à
+  droite (x 1019–1264) sans chevauchement avec la barre de session centrée (x 461–818) ; un clic souris réel à son
+  centre ouvre bien le salon. Le menu Pause affiche « Play with friends · poker & blackjack (practice) » et le
+  texte « No server, no account… Practice chips only: your solo balance never changes. ».
+- **Poker (deux onglets, build final)** : salle courte `FZXH28` rejointe par le service PeerJS public réel ; l’hôte
+  voit 2 joueurs puis lance (+4 bots). Chaque onglet ne porte les étiquettes `host` et `you` que sur ses propres
+  sièges (vérifié : 1 « you » par onglet), et ne voit que ses propres cartes fermées (hôte : 2 cartes + 4 dos de
+  bots ; invité : 2 cartes + 4 dos). Main n°2 jouée jusqu’à l’abattage : résultat identique sur les deux onglets
+  (« Showdown · Pot 3 330 JT », « Marco « Lux » +990 JT », « Dorian Bluff +2 340 JT », « PoteTest : 2♦ 3♣ — Pair 3 »,
+  « Marco « Lux » : K♦ Q♦ — Straight (ace high) », « Dorian Bluff : A♥ 5♥ — Flush (ace high) »), caves 1 000 JT
+  (hôte) et 0 JT (invité, tapis joué), captures `shots/p45/final_poker_result_host_1280.png` et
+  `final_poker_result_guest_1280.png`.
+- **Blackjack (deux onglets, build final)** : salle courte `QQ7LGG` rejointe, manche jouée avec mises de 50 JT des
+  deux humains : résultat identique sur les deux onglets (« Dealer : 17 · Joueur : 14 — Lost · PoteTest : 19 — Won
+  (+100 JT) »), caves 950 JT (hôte) et 1 050 JT (invité), mêmes étiquettes `host` / `you` correctes, captures
+  `shots/p45/final_bj_result_host_1280.png` et `final_bj_result_guest_1280.png`.
+- **Repli long sur le build final** : offre `ROYALE45-OFFER:…` (1 051 caractères) → réponse `ROYALE45-ANSWER:…` →
+  validation hôte : l’hôte voit « Invité connecté ✓. Pour un autre pote, génère un nouveau code long. », l’ancien
+  code d’offre, le champ de réponse et le bouton « Valider la réponse » disparaissent ; l’invité voit la salle
+  (« Connected to the host », 2 joueurs). L’état connecté reste intact au-delà du délai PeerJS de 7 s (plus
+  d’écrasement par un échec tardif du code court). Le clic sur « Générer un nouveau code long (autre invité) »
+  produit une nouvelle offre (champ de réponse vidé, joueurs toujours 2) ; sur le cloud, la génération de la
+  deuxième offre a pris plus de 30 s (réseau lent), d’où un délai d’attente généreux côté test.
+- **Solde solo** : après les sessions poker + blackjack + essais de repli long, retour à l’accueil : « 10 610 ROYAL
+  CHIPS » (`shots/p45/final_solo_after_1280.png`), portefeuille `balance: 10610`, profil inchangé (XP 347, 3 parties
+  jouées, gagné 0, perdu 30, 1 entrée d’historique) ; aucune écriture du multi dans `localStorage` (clés solo
+  identiques avant/après). La barre de session solo « Session : -30 RC » est masquée sur une table multi.
 
 ## 7. Ce qui n’a pas pu être testé
 
