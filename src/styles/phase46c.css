@@ -465,7 +465,7 @@
 
 /* ============================ Banque Royale ============================ */
 .bank-modal .bank-card {
-  width: min(96vw, 720px);
+  width: min(100%, 720px);
   max-width: 720px;
   max-height: 92dvh;
   overflow-y: auto;
@@ -745,6 +745,7 @@
   box-shadow: var(--g-shadow-lg), var(--g-glass-highlight);
   color: var(--g-text);
   font-family: var(--g-font-ui);
+  width: min(100%, 980px);
   max-height: 92dvh;
   overflow-y: auto;
 }
@@ -1424,8 +1425,8 @@
   }
 
   .bank-modal .bank-card {
-    max-width: min(96vw, 820px);
-    width: min(96vw, 820px);
+    max-width: min(100%, 820px);
+    width: min(100%, 820px);
   }
 
   .help-layer .help-tip {
