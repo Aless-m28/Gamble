@@ -55,8 +55,8 @@ export function addFeltsTable(
     kit.cylinder(0.5, 0.3, 0.12, kit.mats.gold, 0, 0.78, 0, { seg: 22, parent: g });
     // Plateau de feutre + bordure rembourrée.
     kit.cylinder(radius, radius, 0.1, feltMat, 0, 0.87, 0, { seg: 36, parent: g });
-    kit.torus(radius - 0.02, 0.085, kit.mats.wood, 0, 0.9, 0, { parent: g, rotX: Math.PI / 2, seg: 40 });
-    kit.torus(radius + 0.035, 0.022, kit.mats.gold, 0, 0.855, 0, { parent: g, rotX: Math.PI / 2, seg: 40 });
+    kit.torus(radius - 0.02, 0.085, kit.mats.wood, 0, 0.9, 0, { parent: g, rotX: Math.PI / 2, seg: 24 });
+    kit.torus(radius + 0.035, 0.022, kit.mats.gold, 0, 0.855, 0, { parent: g, rotX: Math.PI / 2, seg: 24 });
   } else if (!prestige) {
     // Tapis de feutre texturé posé sur le modèle Blender (le modèle Prestige a déjà son feutre).
     const top = new THREE.Mesh(kit.geo(new THREE.CircleGeometry(radius - 0.1, 40)), feltMat);
@@ -262,7 +262,7 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
   if (tableId) g.userData.tableId = tableId;
   const w = 4.4;
   const d = 2.0;
-  const glbCraps = instantiateVariant('craps_table', tableId ?? `${x},${z}`);
+  const glbCraps = instantiateModel('craps_table');
   if (glbCraps) {
     g.add(glbCraps);
     const matTexC = kit.track(createCrapsMatTexture());
