@@ -1,4 +1,5 @@
 import { getTable } from '../data/tables';
+import { SLOT_ROOM_PLACEMENTS } from '../data/machines/placements';
 
 /**
  * Phase 47 (lot 2) — mise au point par URL pour ouvrir directement une table solo.
@@ -29,4 +30,19 @@ export function parseFocusTable(search: string): FocusTable | null {
   if (!getTable(tableId)) return null;
   const view = q.get('view') === 'seat' ? 'seat' : 'top';
   return { tableId, view };
+}
+
+/**
+ * Phase 47 (lot 8) — mise au point d'une machine à sous : `?slot=classic-slots`
+ * (identifiant) ou `?slot=1` à `?slot=12` (position dans la salle des machines).
+ */
+export function parseFocusSlot(search: string): string | null {
+  const raw = new URLSearchParams(search).get('slot');
+  if (!raw) return null;
+  const key = raw.trim().toLowerCase();
+  if (/^\d+$/.test(key)) {
+    const n = Number(key);
+    return SLOT_ROOM_PLACEMENTS[n - 1]?.id ?? null;
+  }
+  return SLOT_ROOM_PLACEMENTS.some((p) => p.id === key) ? key : null;
 }
