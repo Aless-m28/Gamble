@@ -194,3 +194,87 @@ par les mêmes classes et jetons que la roulette et le HUD 3D.
 - **Réglages et aide** : PolishHub (installation, langue, tutoriel, aide, démo, perf), son, crédits, mode démo.
 - **Écrans d’erreur** : erreur fatale WebGL, erreur de chargement `index.html`, modales d’erreur des hubs et tables.
 - **Autres hubs** : bonus, pass, social, P12, arcade, casino vivant (panneaux internes), table en ligne.
+
+## 8. Lot 3 — boutique, banque, réglages, aide
+
+Même direction artistique que les lots 1 et 2 : nuit bleu profond, or discret, verre dépoli, néon léger.
+Aucune règle, aucun prix, aucun solde, aucune fonction retiré ; les classes existantes sont gardées.
+
+### Styles (`src/styles/phase46c.css`, importé après `phase46b.css`)
+
+- **Boutique du Royale (`.p39-*`)** : panneau verre nuit + liseré or, onglets et filtres en pastilles
+  44 px, grille `auto-fill` (2 colonnes ≤ 640 px, 1 colonne ≤ 420 px), fiches à bandeau or, nom, état
+  « acheté » / « équipé », description courte, prix en or lisible, **une seule action principale par
+  fiche** (Acheter ou Équiper en or, le reste en bouton secondaire), message vide `.p39-empty`.
+- **Boutique classique (`.prog-shop-*`)** : même verre, jetons de catégorie 44 px, fiche équipée à liseré or.
+- **Banque Royale (`.bank-*`)** : solde en grand (or, chiffres tabulaires), montant du prêt en or,
+  montant de dette en rouge, raccourcis +100 / +1 000 / +10 000 / +100 000 RC à 48 px, champ libre
+  44 px, **aperçu du montant saisi** (`.bank-preview`), **avertissement avant emprunt** (`.bank-warn`),
+  bouton d’emprunt principal or 52 px, remboursement secondaire, historique court en lignes verre.
+- **Réglages et aide (`.modal--polish`, `.polish-*`)** : onglets 44 px, sections courtes, choix et
+  boutons 44 px, bloc **« Commandes clavier »** (`.polish-keys`, touches en `<kbd>` or), bouton
+  « Fermer » collant en bas de la carte (48 px, toujours visible).
+- **Audio (`.audio-panel`, `.audio-*`)** : lignes verre, curseurs 44 px à piste or et pouce or 24 px,
+  valeurs en or, boutons Muet / Réinitialiser 48 px.
+- **Aide (`.help-*`)** : boutons d’aide 44 px, halo or, bulle verre nuit à liseré or, bouton de fermeture
+  44 px, navigation 44 px, bouton suivant or.
+- **Erreurs (`.fatal-error`, `.boot-noscript`, `index.html`)** : carte verre nuit à liseré or, titre
+  or, bouton or 44 px ; styles inline de `index.html` passés en nuit/or, textes conservés.
+
+### Modifications de code (ajouts uniquement)
+
+- `src/ui/phase39/BoutiquePanel.tsx` : filtre `Tous / À acheter / Possédés` (`.p39-filter`, `.p39-filter__btn`,
+  `.p39-filter__count`) + message vide `.p39-empty` ; aucun prix ni article modifié.
+- `src/ui/bank/BankPanel.tsx` : aperçu du montant saisi (`.bank-preview`, `data-testid="bank-preview"`)
+  et avertissement `.bank-warn` avant les actions ; calculs inchangés.
+- `src/ui/polish/PolishHub.tsx` : bloc « Commandes clavier » (`.polish-row--col`, `.polish-keys`), textes
+  via `L(lang, ...)` pour rester conforme au test i18n.
+- `src/main.tsx` : `import './styles/phase46c.css';` après `phase46b.css`.
+- `index.html` : couleurs des styles de secours `boot-noscript` et `boot-error` en nuit bleu/or.
+
+### Vérifications
+
+- Contrôles locaux sur la version poussée : `npm run typecheck` OK (code 0), `npm run test`
+  **71 fichiers, 807 tests** réussis, `npm run build` OK (code 0).
+- Workflow « Déployer le frontend sur GitHub Pages » : run sur `f10605c` → **success**.
+- `version.json` en ligne : `mxyx6frx-9jlbd3` (construit le 2026-12-22T16:30:05.267Z).
+- Build en ligne : `assets/index-BvdZ9wRN.css` contient `.p39-filter__btn`, `.bank-warn`,
+  `.polish-keys`, `.help-tip__close`, `.fatal-error__card`, `.audio-mute`, `.prog-shop-item`.
+- Commit de finition `cd343cc` : cartes Banque et Réglages en `width: min(100%, …)` pour garder une marge
+  à droite en 390 px (même contenu CSS, deux largeurs ajustées).
+
+### Captures (site déployé, navigateur cloud en anglais)
+
+- `shots/phase46c-boutique-1440.png` — Boutique du Royale, 1440 × 900 : panneau `[380 → 1060]`, onglet
+  « All » et filtres Tous / To buy / Owned, 17 fiches visibles dans la catégorie (81 articles en
+  sous-titre), une action or par fiche, boutons ≥ 44 px, aucun débordement horizontal.
+- `shots/phase46c-boutique-390.png` — même écran en 390 × 844 : panneau `[16 → 359]`, une colonne,
+  boutons ≥ 44 px, aucun bouton hors cadre ni coupé (`scrollWidth == clientWidth`).
+- `shots/phase46c-banque-1440.png` — Banque Royale, 1440 × 900, montant 2 500 RC saisi : solde à 35 px,
+  aperçu « Loan amount: 2 500 RC », avertissement avant emprunt visible, raccourcis 48 px, emprunt
+  principal or, remboursement secondaire.
+- `shots/phase46c-banque-390.png` — même écran en 390 × 844 : carte dans l’écran, boutons ≥ 44 px,
+  aucun bouton coupé, défilement interne.
+- `shots/phase46c-reglages-1440.png` — Réglages, onglet « Language & access », 1440 × 900 : onglets
+  44 px, liste des commandes clavier (Tab / Entrée / Échap / Espace / T / V / F / C / R / A), bouton
+  « Close » or 48 px collé en bas, visible sans défiler.
+- `shots/phase46c-audio-1440.png` — panneau Son, 1440 × 900 : 4 curseurs (volume général, musique,
+  effets, ambiance) à 44 px, valeurs en pourcentage, boutons Muet / Réinitialiser ≥ 47 px.
+
+Mesures navigateur : 390 × 844 — boutique et banque sans débordement horizontal, boutons ≥ 44 px,
+aucun coupé ; réglages — bouton de sortie visible (bas à 794 px sur 844), boutons ≥ 44 px.
+Les captures datent du build `mxyx6frx-9jlbd3` ; le commit `cd343cc` ne change que la largeur des
+cartes Banque et Réglages sur mobile (marges symétriques de 16 px).
+
+Non vérifié visuellement : écran d’erreur `fatal-error` (non déclenché sur le site déployé), boutique
+classique `.prog-shop-*` (accessible via le hub Progression, non ouverte pendant les captures), bulle
+d’aide `.help-tip` (nécessite un clic sur le bouton « ? »). Ces écrans partagent les mêmes jetons et
+règles de la feuille `phase46c.css`.
+
+## 9. Reste après le lot 3
+
+- **Carrière** : progression, paliers, récompenses.
+- **Ligue** : ligue hebdo, classements, divisions.
+- **Tournois** : Grand Tournoi, tournoi en direct, événements et suivi.
+- **Autres hubs** : bonus, pass, social, P12, arcade, casino vivant (panneaux internes), table en ligne,
+  inventaire et décorations.
