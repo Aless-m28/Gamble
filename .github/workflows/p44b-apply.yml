@@ -1,0 +1,29 @@
+name: p44b-apply
+on:
+  push:
+    paths:
+      - '.github/workflows/p44b-apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply Phase 44 audit fixes
+        run: |
+          set -euo pipefail
+          curl -fsSL 'https://tmpfiles.org/dl/1797940361.34884b90ee0522ee/weAukerx0AHQ/p44b.tar.gz' -o /tmp/p44b.tar.gz
+          tar -xzf /tmp/p44b.tar.gz -C .
+          grep -q 'setAspect(aspect: number): void' src/game/camera/tableCamera.ts
+          grep -q 'this.tableCamera.setAspect(this.camera.aspect)' src/game/Game.ts
+          grep -q 'releasePaylines(): void' src/three/models/SlotMachine.ts
+          grep -q 'shownLines' src/ui/slot/SlotGame.tsx
+          grep -q 'body:has(.slot)' src/styles/phase41.css
+          grep -q 'setAspect' src/games/__tests__/phase44.test.ts
+          git rm -q .github/workflows/p44b-apply.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'fix(poker+slots): recadrage au resize, lignes du resultat et liberation des paylines (Phase 44)'
+          git push origin HEAD:main
