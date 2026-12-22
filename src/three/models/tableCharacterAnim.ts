@@ -353,8 +353,36 @@ fLx = -0.92;
 aRx = -0.72;
 aRz = 0.3;
 fRx = -0.92;
+} else if (h.punterMood === 'win' && h.punterT > 1.1) {
+// Lot 9 — gain clairement distinct de la perte : le joueur se redresse (épaules droites, tête relevée),
+// tend les deux mains vers les jetons, marque une courte pause, puis ramène les jetons vers lui.
+const k = Math.min(1, 1 - (h.punterT - 1.1) / 1.8);
+const straight = Math.sin(Math.min(1, k / 0.3) * (Math.PI / 2));
+const reach = easeInOut(Math.min(1, k / 0.3));
+const hold = easeInOut(Math.min(1, (k - 0.3) / 0.25));
+const pull = easeInOut(Math.min(1, (k - 0.55) / 0.45));
+rise = 0.055 * straight - 0.015 * pull;
+lean = 0.16 - 0.2 * straight - 0.05 * pull;
+aRx = -0.9 - 0.18 * straight - 0.14 * reach + 0.34 * pull;
+aRy = -0.16 + 0.36 * reach - 0.2 * pull;
+aRz = 0.24 - 0.16 * reach;
+fRx = -1.05 + 0.95 * reach - 0.4 * pull;
+handRx = -0.1 - 0.3 * reach - 0.15 * pull;
+handRz = 0.15 * reach;
+aLx = -0.9 - 0.16 * straight - 0.1 * reach + 0.28 * pull;
+aLy = 0.16 + 0.3 * reach - 0.16 * pull;
+aLz = -0.24 + 0.2 * reach;
+fLx = -1.05 + 0.95 * reach - 0.4 * pull;
+headPitch = 0.2 - 0.26 * straight + 0.14 * reach - 0.1 * pull;
+headYaw = -0.18 * straight + 0.24 * reach + Math.sin(t * 2.2) * 0.04 * straight;
+if (hold < 1) {
+// courte pause : les mains restent tendues au-dessus des jetons avant de ramasser.
+rise = 0.055 * straight;
+}
 } else if (h.punterMood === 'win' && h.punterT > 0) {
-const env = Math.sin(Math.min(1, 1 - h.punterT / 1.1) * Math.PI);
+// Fin du geste : retour progressif à la position assise.
+const k = Math.min(1, 1 - h.punterT / 1.1);
+const env = 1 - easeInOut(k);
 rise = 0.03 * env;
 lean = 0.16 - env * 0.18;
 aRx = -0.9 - env * 0.75;
