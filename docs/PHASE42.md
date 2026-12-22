@@ -52,6 +52,15 @@ Environnement de mesure : Chromium du navigateur de test cloud, **WebGL logiciel
 - Vérifications navigateur local (preview sur le build de production, même origine que le déployé) : accueil + tutoriel, chargement paresseux (21 GLB au boot, 7 de plus à l’ouverture de la salle de poker), reprise réelle d’une main de poker (main #1, mise et cartes restaurées, snapshot conservé après chargement différé de la salle), abandon (snapshot effacé), Trente & Quarante (main égalité 32–32 : −5 RC pour une mise de 25, remboursement 80 %), tournoi en direct 2 tables lancé, qualité auto « Faible » + option de qualité dans Pause.
 - Captures : `shots/p42-onboarding.png`, `shots/p42-tutorial.png`, `shots/p42-poker-hand.png`, `shots/p42-resume.png`, `shots/p42-trente.png`, `shots/p42-trente-result.png`, `shots/p42-mobile-hall.png`, `shots/p42-tournoi-2tables.png`.
 
+### Vérification sur le site déployé (22 décembre 2026)
+
+- **Commit déployé** : `4ca7572aae80bf978c60ffa19236b75a2bb002cf` (workflow de déploiement `51001048984` : **succès**). Site contrôlé : `index-qTAml7_T.js`, `index-CUXXHKAu.css`, `version.json` `mxye0rfw-go7k8n`, service worker `royale-casino-v15-0`.
+- **Parcours vérifié avec Playwright sur https://aless-m28.github.io/Gamble/** (cache contourné par paramètre d’URL, stockage local effacé) : l’écran d’accueil `FIRST VISIT` s’affiche avec le nouveau build ; « Skip and play right away » puis « Play » ouvrent le hall : **21 GLB** chargés (noyau), qualité **Faible (auto)**, 55 draw calls, 3,3 FPS (WebGL logiciel), chargement DOM 325 ms / construction 611 ms (coque 219 ms, hall 165 ms, final 227 ms).
+- **Menu Pause en ligne** : section « Nouveautés Phase 42 » avec Trente & Quarante et « Revoir le tutoriel », options de qualité `Auto (Low)`, `Low`, `Medium`, `High`, `Ultra`.
+- **Trente & Quarante en ligne** : ouvert depuis le menu Pause, main jouée (solde 10 000 → 9 975 RC après une mise perdue de 25 RC), statistiques de session mises à jour.
+- **Reprise en ligne** : snapshot de main de poker injecté dans le stockage local puis rechargement du site ; la modale « A game is in progress » propose bien Reprendre / Abandonner ; « Reprendre » déclenche le chargement paresseux de la Salle de Poker **sur le déployé**, restaure la main #1 et conserve le snapshot (téléportation `keepTable`).
+- **Non-régression en ligne** : service worker v15 toujours servi, bannière de nouvelle version / `version.json` présents, CSS et hash JS mis à jour au déploiement.
+
 ## Limites
 
 - Le navigateur de test cloud n’a **pas de GPU matériel** (WebGL logiciel) : les FPS relevés (≈ 1,7 à 9 selon la scène, 4,4 pour le tournoi) mesurent un plancher logiciel et déclenchent immédiatement la qualité automatique « Faible » ; ils ne représentent pas les FPS d’un téléphone ou d’un PC avec GPU. Les draw calls, triangles, temps de construction et volumes de GLB sont, eux, indépendants du GPU. Les FPS matériels réels restent à confirmer sur appareil.
