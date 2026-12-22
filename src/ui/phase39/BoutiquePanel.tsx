@@ -69,9 +69,15 @@ export default function BoutiquePanel({ onClose }: BoutiquePanelProps) {
   const useConsumable = useShop39Store((s) => s.useConsumable);
   const clearNotice = useShop39Store((s) => s.clearNotice);
   const [cat, setCat] = useState<Shop39Category>('decor');
+  const [filter, setFilter] = useState<'all' | 'owned' | 'missing'>('all');
 
   const counts = useMemo(() => ownedCountByCategory({ owned, equipped, consumables, spent, luckyArmed, vipArmed, xpBoostArmed }), [owned, equipped, consumables, spent, luckyArmed, vipArmed, xpBoostArmed]);
-  const items = useMemo(() => SHOP39_ITEMS.filter((it) => it.category === cat), [cat]);
+  const items = useMemo(() => {
+    const list = SHOP39_ITEMS.filter((it) => it.category === cat);
+    if (filter === 'owned') return list.filter((it) => !!owned[it.id]);
+    if (filter === 'missing') return list.filter((it) => !owned[it.id]);
+    return list;
+  }, [cat, filter, owned]);
   const tier = luxeTierFor(spent);
   const nextTier = tier.next;
   const tierProgress = nextTier ? Math.min(1, Math.max(0, (spent - tier.threshold) / (nextTier.threshold - tier.threshold))) : 1;
@@ -154,6 +160,28 @@ export default function BoutiquePanel({ onClose }: BoutiquePanelProps) {
           ))}
         </nav>
         <p className="p39-blurb">{msg(lang, SHOP39_CATEGORIES.find((c) => c.id === cat)?.blurb ?? '')}</p>
+
+        <div className="p39-filter" role="group" aria-label={L(lang, 'Filtrer les articles', 'Filter items')}>
+          {([
+            ['all', L(lang, 'Tous', 'All')],
+            ['missing', L(lang, 'À acheter', 'To buy')],
+            ['owned', L(lang, 'Possédés', 'Owned')],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`p39-filter__btn${filter === id ? ' is-active' : ''}`}
+              aria-pressed={filter === id}
+              data-filter={id}
+              onClick={() => setFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="p39-filter__count">
+            {L(lang, `${items.length} article${items.length > 1 ? 's' : ''}`, `${items.length} item${items.length > 1 ? 's' : ''}`)}
+          </span>
+        </div>
 
         {notice && (
           <p className={`p39-notice${notice.kind === 'err' ? ' p39-notice--err' : ''}`} role="status">
@@ -267,6 +295,8 @@ export default function BoutiquePanel({ onClose }: BoutiquePanelProps) {
             );
           })}
         </div>
+
+        {items.length === 0 && <p className="p39-empty">{L(lang, 'Aucun article dans ce filtre.', 'No items in this filter.')}</p>}
 
         <p className="p39-foot">
           {L(lang,

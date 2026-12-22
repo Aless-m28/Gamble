@@ -141,6 +141,15 @@ export default function PolishHub({ onClose, initialTab = 'install' }: PolishHub
                   <button type="button" className={`btn btn--small ${motion === 'reduce' ? 'btn--gold' : 'btn--ghost'}`} aria-pressed={motion === 'reduce'} onClick={() => usePolish.getState().setMotion('reduce')}>{L(lang, 'Réduire (prefers-reduced-motion)', 'Reduce (prefers-reduced-motion)')}</button>
                 </div>
               </div>
+              <div className="polish-row polish-row--col">
+                <span>{L(lang, 'Commandes clavier', 'Keyboard controls')}</span>
+                <ul className="polish-keys">
+                  <li><kbd>Tab</kbd> · <kbd>{L(lang, 'Entrée', 'Enter')}</kbd> · <kbd>{L(lang, 'Échap', 'Esc')}</kbd> : {L(lang, 'naviguer, valider, fermer', 'move, confirm, close')}</li>
+                  <li><kbd>Espace</kbd> : {L(lang, 'lancer la bille, tourner, jouer', 'spin the ball, spin, play')}</li>
+                  <li><kbd>T</kbd> · <kbd>V</kbd> : {L(lang, 'voyage rapide · vue au siège / dessus', 'fast travel · seat / top view')}</li>
+                  <li><kbd>F</kbd> · <kbd>C</kbd> · <kbd>R</kbd> · <kbd>A</kbd> : {L(lang, 'poker — se coucher, suivre, relancer, tapis', 'poker — fold, call, raise, all-in')}</li>
+                </ul>
+              </div>
               <p className="polish-hint">{L(lang, 'Accessibilité : navigation clavier complète (Tab, Entrée, Échap), focus visible, rôles ARIA sur les onglets et dialogues, contrastes renforcés, textes alternatifs sur les icônes.', 'Accessibility: full keyboard navigation (Tab, Enter, Esc), visible focus, ARIA roles on tabs and dialogs, stronger contrast, alternative text on icons.')}</p>
             </section>
           )}
