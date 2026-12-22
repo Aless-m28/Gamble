@@ -97,6 +97,16 @@ describe('Phase 40 — tables spéciales jouables en vue 3D', () => {
     }
   });
 
+  it('les raccourcis chiffres et P restent actifs dans les fenêtres 2D des tables spéciales', () => {
+    for (const file of ['src/ui/studio/StudioQuizOverlay.tsx', 'src/ui/auction/AuctionOverlay.tsx', 'src/ui/cascade/CascadeSlotOverlay.tsx', 'src/ui/studio/BaccaratRoyalOverlay.tsx']) {
+      const text = src(file);
+      expect(text, `${file} : réponses chiffres en 2D`).not.toContain("if (viewMode === '3d' && r && cur");
+      expect(text, `${file} : P en 2D`).not.toContain("viewMode === '3d' && (k === 'p')");
+      expect(text, `${file} : mises Cascades en 2D`).not.toContain("viewMode === '3d' && !busyRef.current");
+      expect(text, `${file} : jetons Royal en 2D`).not.toMatch(/viewMode === '3d'\) \{\n\s*const n = Number\(k\);/);
+    }
+  });
+
   it('le clic sur ses propres cartes au poker déclenche l’action principale (parler/suivre), comme au blackjack', () => {
     const view = src('src/ui/table/Table3DView.tsx');
     expect(view).toContain('poker-cards-self');

@@ -167,7 +167,7 @@ export default function CascadeSlotOverlay({ onClose }: { onClose: () => void })
       if (!busyRef.current) void spin();
       return;
     }
-    if (viewMode === '3d' && !busyRef.current) {
+    if (!busyRef.current) {
       const n = Number(k);
       if (Number.isInteger(n) && n >= 1 && n <= CASCADE_BET_STEPS.length) {
         const value = CASCADE_BET_STEPS[n - 1];

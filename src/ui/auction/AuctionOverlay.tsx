@@ -208,7 +208,7 @@ export default function AuctionOverlay({ onClose }: { onClose: () => void }) {
       else if (!auction && !summary) startSale();
       return;
     }
-    if (viewMode === '3d' && (k === 'p') && auction?.phase === 'bidding' && !auction.playerPassed) {
+    if ((k === 'p') && auction?.phase === 'bidding' && !auction.playerPassed) {
       e.preventDefault();
       pass();
     }

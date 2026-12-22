@@ -376,7 +376,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 5.6rem 0.8rem 8.2rem;
+  /* Le HUD et le bandeau de raccourcis encadrent déjà la zone : pas de grande marge interne. */
+  padding: 0.4rem 0.8rem;
 }
 
 .t40-panel--stage {

@@ -56,7 +56,7 @@ export default function StudioQuizOverlay({ onClose }: { onClose: () => void }) 
       else if (!r && store.summary) store.start();
       return;
     }
-    if (viewMode === '3d' && r && cur && r.selected === null) {
+    if (r && cur && r.selected === null) {
       const n = Number(k);
       if (Number.isInteger(n) && n >= 1 && n <= cur.choices.length && !r.eliminated.includes(n - 1)) {
         e.preventDefault();

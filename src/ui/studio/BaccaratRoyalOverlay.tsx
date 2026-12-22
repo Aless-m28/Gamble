@@ -176,16 +176,14 @@ export default function BaccaratRoyalOverlay({ onClose }: { onClose: () => void 
       deal();
       return;
     }
-    if (viewMode === '3d') {
-      const n = Number(k);
-      if (Number.isInteger(n) && n >= 1 && n <= ROYAL_CHIPS.length) {
-        const value = ROYAL_CHIPS[n - 1];
-        if (value) {
-          e.preventDefault();
-          setChip(value);
-          audio.unlock();
-          audio.click();
-        }
+    const n = Number(k);
+    if (Number.isInteger(n) && n >= 1 && n <= ROYAL_CHIPS.length) {
+      const value = ROYAL_CHIPS[n - 1];
+      if (value) {
+        e.preventDefault();
+        setChip(value);
+        audio.unlock();
+        audio.click();
       }
     }
   };
