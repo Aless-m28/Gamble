@@ -267,3 +267,67 @@ Vérifiés à l'écran sans capture (budget de 8 captures atteint) :
   couverts par les captures.
 - Les temps par image viennent d'un rendu logiciel : ils sont donnés pour
   comparaison relative, pas comme mesure de fluidité réelle. Mobile réel non mesuré.
+
+## 9. Lot 9 — animations de gain visibles (mise au point `force`)
+
+### Ce qui a été ajouté
+
+- **Paramètres de mise au point réservés aux tests** (`src/config/forceOutcome.ts`,
+  `src/ui/App.tsx`) :
+  - `?table=roulette&force=win` : le prochain tour choisit un numéro gagnant pour
+    les mises posées (le premier numéro de 0 à 36 dont au moins une mise gagne) ;
+  - `?table=blackjack&force=payout` : la donne utilise un sabot fixe qui donne un
+    blackjack naturel au joueur (A♠ + K♣) contre 17 au croupier (9♥ + 8♦).
+  - Ces paramètres n'agissent que si `?table=` ouvre la table correspondante et
+    que `force=` vaut `win` ou `payout`. **Sans ces paramètres, le jeu reste
+    strictement aléatoire et rien ne change pour les joueurs.** Aucune règle,
+    aucun montant, aucun solde, aucune probabilité ne sont modifiés : le numéro ou
+    le sabot ne sont imposés qu'au moment du tirage, et le paiement suit les règles
+    existantes. 3 tests ajoutés (`forceOutcome.test.ts`).
+- **Réaction de gain à la roulette** (`tableCharacterAnim.ts`, `TableGames3D.ts`) :
+  le geste dure maintenant 2,9 s et se distingue nettement de la perte :
+  1. le joueur se redresse (épaules droites, buste relevé, tête levée) ;
+  2. il tend les deux mains vers les jetons sur le tapis ;
+  3. courte pause (≈ 0,45 s) mains tendues ;
+  4. il ramène les jetons vers lui puis revient à sa position.
+  En plus, quatre jetons sont poussés de la table vers le joueur pendant le geste,
+  et le croupier fait son geste de paiement (0,9 s). La perte reste inchangée :
+  tête baissée, bras près du tapis.
+- **Baccara et craps** : leur synchronisation (`syncBaccarat`, attendue par les
+  tables) n'utilise pas le même code de paiement que le blackjack, le poker et la
+  roulette : `payT` (geste de paiement du croupier) n'y est pas déclenché. Ils ne
+  reçoivent donc pas `force=win|payout` et restent sans geste de paiement dédié.
+
+### Vérifications
+
+- `npm run typecheck` : 0 erreur ; `npm run test` : 73 fichiers, 814 tests verts
+  (dont 3 tests `forceOutcome.test.ts`) ; `npm run build` : vert (avertissement
+  `INEFFECTIVE_DYNAMIC_IMPORT` préexistant).
+- État poussé sur `main` : arbre identique au commit local (`8a85394`), commits
+  `85314e9`, `a530b6a`, `764d7e6`, `e1c75bd`, `0a28dc5`, `8a85394`.
+- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès
+  (run 51164473595 pour `8a85394`), `version.json` = `mxz67iui-mq2s95`.
+
+### Captures (site en ligne, 1280×720, build `mxz67iui`)
+
+- ![Roulette — réaction de gain](../shots/phase47-lot9-roulette-win-reaction.png)
+  `?table=roulette&force=win` : mise de 10 RC sur RED, le numéro 1 (rouge) sort.
+  Bandeau « Win +10 RC », solde 9 890. Le joueur assis se redresse et tend les
+  deux mains vers la table.
+- ![Roulette — gain, bras tendus](../shots/phase47-lot9-roulette-win-chips.png)
+  Même gain un peu plus tard : buste droit, mains tendues vers les jetons,
+  bandeau « Win +10 RC », solde 9 900.
+- ![Blackjack — paiement du croupier](../shots/phase47-lot9-blackjack-payout-seat.png)
+  `?table=blackjack&force=payout` en vue siège : « Blackjack! +75 RC — Player:
+  Blackjack · Dealer: 17 (9♥ 8♦) », « Hand over · Bet 50 RC · Returned 125 RC »,
+  solde 10 300. Le croupier 3D pousse ses deux mains vers l'avant au-dessus des
+  jetons : c'est le geste de paiement (`payT`).
+
+### Limites du lot 9
+
+- Les paramètres `force` sont des outils de test : ils ne sont pas exposés dans
+  l'interface et ne doivent pas servir en jeu normal.
+- Captures prises en 1280×720 (et non 1440×900) pour réduire le temps de rendu ;
+  6 captures ont été prises au total, dont 3 ratées ou redondantes supprimées.
+- Baccara et craps n'ont pas reçu de geste de paiement du croupier (code différent,
+  hors du périmètre de ce lot) ; `force` ne s'y applique pas.
