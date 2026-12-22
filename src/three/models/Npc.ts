@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { RoomZone } from '../../data/rooms';
 import { instantiateModel, tintCharacter, type ModelName } from '../assets/ModelLibrary';
 import type { SceneKit } from '../scenes/rooms/kit';
+import { animCounters } from '../../game/perf/animCounters';
 import {
   buildSegmentedCharacter, SEGMENTED_HIP_Y, SEGMENTED_LOOKS,
   type SegmentedCharacter, type SegmentedParts,
@@ -474,9 +475,12 @@ export class NpcSystem {
 
   update(dt: number, elapsed: number): void {
     this.elapsed = elapsed;
+    let activeWalkers = 0;
+    let activeSwayers = 0;
     for (const w of this.walkers) {
       // Phase 47 (lot 2) : aucun calcul d'animation pour les personnages hors de la salle affichée.
       if (w.room !== this.visibleZone || !w.group.visible) continue;
+      activeWalkers += 1;
       const rigParts = w.rig?.parts ?? null;
       const target = w.waypoints[w.index]!;
       const pos = w.group.position;
@@ -519,6 +523,7 @@ export class NpcSystem {
     for (const s of this.swayers) {
       // Phase 47 (lot 2) : les personnages des salles masquées sont mis en pause (zéro calcul).
       if (s.room !== this.visibleZone) continue;
+      activeSwayers += 1;
       const parts = s.parts;
       const ph = s.phase;
       if (s.dealer && s.nodKind && parts?.head) {
@@ -605,5 +610,8 @@ export class NpcSystem {
         if (parts.head) parts.head.rotation.x = 0.05 + Math.max(0, sip) * 0.08;
       }
     }
+    // Phase 47 (lot 8) : compteurs exposés pour vérifier la mise en pause hors salle.
+    animCounters.npcWalkers = activeWalkers;
+    animCounters.npcSwayers = activeSwayers;
   }
 }
