@@ -45,6 +45,17 @@ export interface LiveHistoryEntry {
   multiplier: number;
 }
 
+/** Phase 42 — snapshot d'un tournoi en cours (siège, jetons, main) pour reprise après rechargement. */
+export interface LiveTournamentPlayingSnapshot {
+  version: 1;
+  at: number;
+  tournament: LiveTournament;
+  hand: PokerHand;
+  prizeMultiplier: number;
+  paid: number;
+  lastResult: LiveHumanResult | null;
+}
+
 export interface LiveTournamentState {
   phase: 'idle' | 'registered' | 'playing' | 'finished';
   registeredSlot: number | null;
@@ -65,6 +76,10 @@ export interface LiveTournamentState {
   dismissFinished: () => void;
   /** À appeler chaque seconde : démarre automatiquement le tournoi au créneau réel. */
   tick: (now?: number) => void;
+  /** Phase 42 — reprend le tournoi en cours trouvé au rechargement. */
+  restorePendingResume: () => boolean;
+  /** Phase 42 — abandonne (forfait) le tournoi en cours trouvé au rechargement. */
+  abandonPendingResume: () => boolean;
   resetForTests: () => void;
 }
 
@@ -82,12 +97,35 @@ export interface LoadedTournament41 {
   /** Buy-in à recréditer quand l'inscription chargée a expiré avant le retour du joueur. */
   refundDue: number;
   history: LiveHistoryEntry[];
+  /** Phase 42 — tournoi en cours non terminé (reprise proposée au rechargement). */
+  playing: LiveTournamentPlayingSnapshot | null;
+}
+
+function sanitizePlaying(raw: unknown): LiveTournamentPlayingSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Record<string, unknown>;
+  const t = p.tournament as Partial<LiveTournament> | null | undefined;
+  const h = p.hand as Partial<PokerHand> | null | undefined;
+  if (!t || !Array.isArray(t.entrants) || !Array.isArray(t.tables) || t.entrants.length < 2) return null;
+  if (t.status !== 'running') return null;
+  if (!h || !Array.isArray(h.players) || h.players.length < 2) return null;
+  if (h.phase !== 'betting' && h.phase !== 'complete') return null;
+  const mult = typeof p.prizeMultiplier === 'number' && Number.isFinite(p.prizeMultiplier) ? Math.min(2, Math.max(1, p.prizeMultiplier)) : 1;
+  return {
+    version: 1,
+    at: typeof p.at === 'number' && Number.isFinite(p.at) ? p.at : 0,
+    tournament: t as LiveTournament,
+    hand: h as PokerHand,
+    prizeMultiplier: mult,
+    paid: typeof p.paid === 'number' && Number.isFinite(p.paid) ? Math.max(0, p.paid) : 0,
+    lastResult: (p.lastResult as LiveHumanResult | null) ?? null,
+  };
 }
 
 export function loadTournament41(storage: StorageLike | null = defaultStorage(), now: number = Date.now()): LoadedTournament41 {
   try {
     const raw = storage?.getItem(TOURNAMENT41_STORAGE_KEY);
-    if (!raw) return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history: [] };
+    if (!raw) return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history: [], playing: null };
     const d = JSON.parse(raw) as Record<string, unknown>;
     const history: LiveHistoryEntry[] = Array.isArray(d.history)
       ? (d.history as unknown[])
@@ -103,28 +141,35 @@ export function loadTournament41(storage: StorageLike | null = defaultStorage(),
           .filter((h) => h.at > 0)
           .slice(0, 12)
       : [];
+    const playing = sanitizePlaying(d.playing);
+    if (playing) return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history, playing };
     const slot = typeof d.registeredSlot === 'number' && Number.isFinite(d.registeredSlot) ? d.registeredSlot : null;
-    if (slot === null) return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history };
+    if (slot === null) return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history, playing: null };
     // Créneau encore jouable (dans le délai de grâce) : on conserve l'inscription.
     if (now < slot + LIVE_REGISTRATION_GRACE_MS) {
       const storedMult = typeof d.prizeMultiplier === 'number' && Number.isFinite(d.prizeMultiplier)
         ? Math.min(2, Math.max(1, d.prizeMultiplier))
         : eventPrizeMultiplier(slot);
-      return { registeredSlot: slot, prizeMultiplier: storedMult, refundDue: 0, history };
+      return { registeredSlot: slot, prizeMultiplier: storedMult, refundDue: 0, history, playing: null };
     }
     // Créneau manqué (application fermée) : le buy-in est remboursé, pas perdu.
-    return { registeredSlot: null, prizeMultiplier: 1, refundDue: LIVE_ENTRY_FEE, history };
+    return { registeredSlot: null, prizeMultiplier: 1, refundDue: LIVE_ENTRY_FEE, history, playing: null };
   } catch {
-    return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history: [] };
+    return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history: [], playing: null };
   }
 }
 
-function persist(slot: number | null, history: LiveHistoryEntry[], prizeMultiplier = 1): void {
+function persist(slot: number | null, history: LiveHistoryEntry[], prizeMultiplier = 1, playing: LiveTournamentPlayingSnapshot | null = null): void {
   try {
-    defaultStorage()?.setItem(TOURNAMENT41_STORAGE_KEY, JSON.stringify({ version: 1, registeredSlot: slot, prizeMultiplier, history }));
+    defaultStorage()?.setItem(TOURNAMENT41_STORAGE_KEY, JSON.stringify({ version: 1, registeredSlot: slot, prizeMultiplier, history, playing }));
   } catch {
     /* stockage indisponible */
   }
+}
+
+/** Relit le snapshot de tournoi en cours (sans effet de bord). */
+export function peekLiveTournamentResume(storage: StorageLike | null = defaultStorage()): LiveTournamentPlayingSnapshot | null {
+  return loadTournament41(storage).playing;
 }
 
 /** Enregistre les mains jouées (carrière + missions + objectifs d'événement). */
@@ -137,9 +182,28 @@ function recordHands(oldHands: number, newHands: number, now: number): void {
 }
 
 const initial = loadTournament41();
+let pendingResume: LiveTournamentPlayingSnapshot | null = initial.playing;
 if (initial.refundDue > 0) {
   bank().creditChips(initial.refundDue, 'Remboursement inscription tournoi expirée', 'bonus');
   persist(null, initial.history, 1);
+}
+
+/** Écrit le snapshot du tournoi en cours (ou l'efface si le tournoi n'est plus en cours). */
+function persistPlaying(s: Pick<LiveTournamentState, 'phase' | 'tournament' | 'hand' | 'prizeMultiplier' | 'paid' | 'lastResult' | 'history'>, now: number): void {
+  if (s.phase === 'playing' && s.tournament && s.hand && s.tournament.status === 'running') {
+    const snap: LiveTournamentPlayingSnapshot = {
+      version: 1,
+      at: now,
+      tournament: s.tournament,
+      hand: s.hand,
+      prizeMultiplier: s.prizeMultiplier,
+      paid: s.paid,
+      lastResult: s.lastResult,
+    };
+    persist(null, s.history, 1, snap);
+  } else if (s.phase !== 'registered') {
+    persist(null, s.history, 1);
+  }
 }
 
 export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => {
@@ -248,6 +312,7 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
         lastResult: null,
         notice: opened.notice,
       });
+      persistPlaying(get(), now);
       audio.click();
       return true;
     },
@@ -270,6 +335,7 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
       const winnings = res.hand.phase === 'complete' ? res.hand.outcome?.winnings[0] ?? 0 : 0;
       if (res.hand.phase === 'complete' && winnings > 0) audio.winSmall();
       set({ tournament: res.t, hand: res.hand, notice: res.notice });
+      persistPlaying(get(), now);
     },
 
     nextHand: () => {
@@ -286,6 +352,7 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
         return;
       }
       set({ tournament: opened.t, hand: opened.hand, notice: opened.notice });
+      persistPlaying(get(), now);
     },
 
     forfeit: () => {
@@ -329,7 +396,45 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
       if (now >= s.registeredSlot) get().startNow(now);
     },
 
+    restorePendingResume: () => {
+      const snap = pendingResume ?? peekLiveTournamentResume();
+      if (!snap) return false;
+      pendingResume = null;
+      set({
+        phase: 'playing',
+        registeredSlot: null,
+        notice: null,
+        tournament: snap.tournament,
+        hand: snap.hand,
+        prizeMultiplier: snap.prizeMultiplier,
+        paid: snap.paid,
+        lastResult: snap.lastResult,
+      });
+      persistPlaying(get(), Date.now());
+      return true;
+    },
+
+    abandonPendingResume: () => {
+      const snap = pendingResume ?? peekLiveTournamentResume();
+      if (!snap) return false;
+      pendingResume = null;
+      const s = get();
+      set({
+        phase: 'idle',
+        registeredSlot: null,
+        tournament: null,
+        hand: null,
+        prizeMultiplier: 1,
+        paid: 0,
+        lastResult: null,
+        notice: 'forfait',
+      });
+      persist(null, s.history, 1);
+      return true;
+    },
+
     resetForTests: () => {
+      pendingResume = null;
       set({
         phase: 'idle',
         registeredSlot: null,

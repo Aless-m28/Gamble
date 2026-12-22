@@ -5,6 +5,7 @@ import { useSessionStore } from '../../economy/session';
 import { useProfile } from '../../progression/profileStore';
 import { useCareerStore } from '../phase20/careerStore';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
+import { clearHoldemResume, holdemSnapshotFromState, saveHoldemResume } from '../phase42/resumeHoldem';
 import { applyAction, startHand, type PokerAction, type PokerHand } from '../poker';
 import { decideBotAction } from '../pokerBots';
 import { isGrandSoir } from '../phase29/grandSoir';
@@ -235,3 +236,10 @@ export const useHoldemStore = create<HoldemState>((set, get) => ({
 
   resetForTests: () => set({ ...freshState() }),
 }));
+
+// Phase 42 — snapshot de session Hold'em (main en cours ou session active entre deux mains).
+useHoldemStore.subscribe((s) => {
+  const snap = holdemSnapshotFromState(s);
+  if (snap) saveHoldemResume(snap);
+  else clearHoldemResume();
+});

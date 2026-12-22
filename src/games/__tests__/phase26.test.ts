@@ -383,10 +383,10 @@ describe('Phase 26 — Boutique de décorations : achat, application, aperçu et
 
 describe('Phase 26 — Carrière saison 4 (41 à 50), succès et défis du tournoi', () => {
   it('50 chapitres, chapitres 41 à 50 liés au tournoi, au rang et au Belvédère', () => {
-    expect(CAREER_CHAPTERS).toHaveLength(80);
+    expect(CAREER_CHAPTERS).toHaveLength(90);
     const season = CAREER_CHAPTERS.filter((c) => c.number >= 41 && c.number <= 50);
     expect(season.map((c) => c.number)).toEqual([41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(80);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(90);
     const metrics = new Set(season.map((c) => c.objective.metric));
     for (const key of ['grandTournoisPlayed', 'grandTournoiTop5', 'grandTournoiWins', 'rankUps', 'belvedereVisits', 'belvedereRounds', 'decorationsOwned', 'decorationsApplied']) {
       expect(metrics.has(key as never), key).toBe(true);

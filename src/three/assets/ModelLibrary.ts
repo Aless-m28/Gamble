@@ -175,64 +175,156 @@ const P35_PALETTE: Record<string, string> = {
   P35Red: 'P35Neon',
 };
 let loadPromise: Promise<void> | null = null;
+/** Promesses de chargement par modèle : un GLB n'est jamais téléchargé deux fois. */
+const namePromises = new Map<string, Promise<void>>();
+/** Collecteur de noms de modèles demandés (génération du manifeste par salle + tests). */
+let requestCollector: Set<string> | null = null;
 
 function assetUrl(path: string): string {
   const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
   return `${base.endsWith('/') ? base : `${base}/`}${path}`;
 }
 
-/** Charge tous les GLB (une fois). Les fichiers absents sont simplement ignorés. */
+function createLoader(): { loader: GLTFLoader; dispose: () => void } {
+  const draco = new DRACOLoader();
+  draco.setDecoderPath(assetUrl('draco/'));
+  const loader = new GLTFLoader();
+  loader.setDRACOLoader(draco);
+  return { loader, dispose: () => draco.dispose() };
+}
+
+function prepareRoot(name: string, root: THREE.Group): void {
+  root.name = name;
+  const isP35 = name.startsWith('p35_');
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    let mat = mesh.material as THREE.Material;
+    if (isP35 && mat && mat.name && P35_PALETTE[mat.name]) {
+      const alias = P35_PALETTE[mat.name]!;
+      const existingAlias = sharedMaterials.get(alias);
+      if (existingAlias) mat = existingAlias;
+      else {
+        mat.name = alias;
+        sharedMaterials.set(alias, mat);
+      }
+      mesh.material = mat;
+    }
+    if (mat && mat.name && !mat.userData?.noDedupe) {
+      const key = mat.name;
+      const existing = sharedMaterials.get(key);
+      if (existing) mesh.material = existing;
+      else sharedMaterials.set(key, mat);
+    }
+  });
+}
+
+/** Charge un GLB une seule fois puis le range dans `templates` (échec = repli procédural). */
+function loadOne(loader: GLTFLoader, name: string): Promise<void> {
+  const existing = namePromises.get(name);
+  if (existing) return existing;
+  const promise = (async () => {
+    try {
+      const gltf = await loader.loadAsync(assetUrl(`models/${name}.glb`));
+      prepareRoot(name, gltf.scene);
+      templates.set(name, gltf.scene);
+    } catch (err) {
+      console.warn(`[models] ${name}.glb indisponible, repli procédural`, err);
+    }
+  })();
+  namePromises.set(name, promise);
+  return promise;
+}
+
+/** Charge une liste de modèles (dédupliquée, sans jamais recharger ceux déjà en cache). */
+async function loadNames(names: readonly string[], onProgress?: (loaded: number, total: number) => void): Promise<void> {
+  const valid = new Set<string>(MODEL_NAMES as readonly string[]);
+  const todo = Array.from(new Set(names.filter((n) => valid.has(n) && !namePromises.has(n))));
+  if (todo.length === 0) return;
+  const { loader, dispose } = createLoader();
+  let loaded = 0;
+  onProgress?.(0, todo.length);
+  try {
+    await Promise.all(
+      todo.map((name) => loadOne(loader, name).finally(() => {
+        loaded += 1;
+        onProgress?.(loaded, todo.length);
+      })),
+    );
+  } finally {
+    dispose();
+  }
+}
+
+/** Charge tous les GLB (une fois). Conservé pour les outils/tests ; le jeu charge salle par salle. */
 export function preloadModels(onProgress?: (loaded: number, total: number) => void): Promise<void> {
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
-    const draco = new DRACOLoader();
-    draco.setDecoderPath(assetUrl('draco/'));
-    const loader = new GLTFLoader();
-    loader.setDRACOLoader(draco);
     let loaded = 0;
     const total = MODEL_NAMES.length;
-    await Promise.all(
-      MODEL_NAMES.map(async (name) => {
-        try {
-          const gltf = await loader.loadAsync(assetUrl(`models/${name}.glb`));
-          const root = gltf.scene;
-          root.name = name;
-          const isP35 = name.startsWith('p35_');
-          root.traverse((obj) => {
-            const mesh = obj as THREE.Mesh;
-            if (!mesh.isMesh) return;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            let mat = mesh.material as THREE.Material;
-            if (isP35 && mat && mat.name && P35_PALETTE[mat.name]) {
-              const alias = P35_PALETTE[mat.name]!;
-              const existingAlias = sharedMaterials.get(alias);
-              if (existingAlias) mat = existingAlias;
-              else {
-                mat.name = alias;
-                sharedMaterials.set(alias, mat);
-              }
-              mesh.material = mat;
-            }
-            if (mat && mat.name && !mat.userData?.noDedupe) {
-              const key = mat.name;
-              const existing = sharedMaterials.get(key);
-              if (existing) mesh.material = existing;
-              else sharedMaterials.set(key, mat);
-            }
-          });
-          templates.set(name, root);
-        } catch (err) {
-          console.warn(`[models] ${name}.glb indisponible, repli procédural`, err);
-        } finally {
-          loaded += 1;
-          onProgress?.(loaded, total);
-        }
-      }),
-    );
-    draco.dispose();
+    onProgress?.(0, total);
+    await loadNames(MODEL_NAMES, (n) => {
+      loaded = n;
+      onProgress?.(loaded, total);
+    });
+    onProgress?.(total, total);
   })();
   return loadPromise;
+}
+
+/**
+ * Phase 42 — charge uniquement les GLB nécessaires à une salle (manifeste
+ * `ROOM_MODEL_MANIFEST`). Les modèles déjà chargés (hall, PNJ, salle déjà
+ * visitée) ne sont jamais rechargés ; un GLB n'est récupéré qu'à l'ouverture
+ * de la première salle qui l'utilise.
+ */
+export async function preloadModelsForRoom(roomId: string, onProgress?: (loaded: number, total: number) => void): Promise<void> {
+  const { ROOM_MODEL_MANIFEST } = await import('./roomModels');
+  const names = ROOM_MODEL_MANIFEST[roomId] ?? [];
+  await loadNames(names, onProgress);
+}
+
+/** Phase 42 — charge le noyau : coque, hall et modèles des PNJ (le reste attend l'ouverture de sa salle). */
+export async function preloadCoreModels(onProgress?: (loaded: number, total: number) => void): Promise<void> {
+  const { CORE_MODEL_NAMES } = await import('./roomModels');
+  await loadNames(CORE_MODEL_NAMES, onProgress);
+}
+
+/** Vrai si tous les modèles de la salle sont déjà en cache (chargés ou tentés). */
+export async function areRoomModelsReady(roomId: string): Promise<boolean> {
+  const { ROOM_MODEL_MANIFEST } = await import('./roomModels');
+  const names = ROOM_MODEL_MANIFEST[roomId] ?? [];
+  return names.every((n) => namePromises.has(n));
+}
+
+/** Démarre la collecte des noms de modèles demandés par un constructeur (dev/tests). */
+export function beginModelRequestCollection(): void {
+  requestCollector = new Set();
+}
+
+/** Termine la collecte et renvoie les noms valides demandés. */
+export function endModelRequestCollection(): ModelName[] {
+  const valid = new Set<string>(MODEL_NAMES as readonly string[]);
+  const out = Array.from(requestCollector ?? []).filter((n) => valid.has(n)) as ModelName[];
+  requestCollector = null;
+  return out.sort();
+}
+
+/** Exécute `fn` en collectant les modèles qu'elle demande (génération du manifeste). */
+export function collectModelRequests(fn: () => void): ModelName[] {
+  beginModelRequestCollection();
+  try {
+    fn();
+  } finally {
+    return endModelRequestCollection();
+  }
+}
+
+/** Diagnostic : nombre de modèles ayant une promesse de chargement (succès ou repli). */
+export function attemptedModelCount(): number {
+  return namePromises.size;
 }
 
 /** Vrai si le modèle Blender est chargé. */
@@ -245,6 +337,7 @@ export function hasModel(name: ModelName): boolean {
  * `shadows` applique ou non la projection d'ombre (les PNJ n'en projettent pas).
  */
 export function instantiateModel(name: ModelName, shadows = true): THREE.Group | null {
+  if (requestCollector) requestCollector.add(name);
   const template = templates.get(name);
   if (!template) return null;
   const clone = template.clone(true);
@@ -263,6 +356,10 @@ export function instantiateModel(name: ModelName, shadows = true): THREE.Group |
  * variante de façon déterministe pour éviter de répéter le même modèle.
  */
 export function instantiateVariant(base: ModelName, seed: number | string = 0, shadows = true): THREE.Group | null {
+  if (requestCollector) {
+    const valid = new Set<string>(MODEL_NAMES as readonly string[]);
+    for (const n of [base, `${base}_b`, `${base}_c`]) if (valid.has(n)) requestCollector.add(n);
+  }
   const candidates = [base, `${base}_b`, `${base}_c`].filter((n) => templates.has(n));
   if (candidates.length === 0) return null;
   const s = String(seed);

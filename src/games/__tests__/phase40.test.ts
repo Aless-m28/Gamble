@@ -176,7 +176,7 @@ describe('Phase 40 — aide rapide, raccourcis et retour au hall', () => {
     }
     // En vue 3D spéciale, le HUD de la salle et les bannières s'effacent derrière le HUD transparent.
     const app = src('src/ui/App.tsx');
-    expect(app).toContain('const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || p41Open;');
+    expect(app).toContain('const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || p41Open || trenteOpen;');
     expect(app).toContain('{!specialOpen && <Hud />}');
     const css = src('src/styles/phase40.css');
     for (const needle of ['.slot--3d .slot__actions .help-btn', 'body:has(.slot--3d) .fast-travel-fab', '.t40-2d-actions', 'body:has(.t40-hud) .p28-daynight-badge', '.table__top .slot__actions .help-btn', '.table__top .slot__actions .table__travel-label', '.slot--3d .slot__jackpot {\n  display: none;', '.t3d__cards-label .t3d__hole.is-red', '.p34-playing-card.p34-playing-card.is-red', 'body:has(.table) .p29-soir', '.slot--2d .slot__top']) {

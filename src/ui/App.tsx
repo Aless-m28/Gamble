@@ -35,6 +35,7 @@ import '../styles/phase38.css';
 import '../styles/phase39.css';
 import '../styles/phase40.css';
 import '../styles/phase41.css';
+import '../styles/phase42.css';
 import SeatOverlay from './seat/SeatOverlay';
 import UpdateBanner from './UpdateBanner';
 
@@ -72,6 +73,11 @@ const TableGame = lazy(() => import('./table/TableGame'));
 const HelpOverlay = lazy(() => import('./help/HelpOverlay'));
 // Phase 41 — hub Tournoi Royal en direct / Événements saisonniers / Suivi, chargé au clic.
 const Phase41Hub = lazy(() => import('./phase41/Phase41Hub'));
+// Phase 42 — Trente & Quarante, chargé au clic.
+const TrenteOverlay = lazy(() => import('./phase42/TrenteOverlay'));
+const ResumePrompt = lazy(() => import('./phase42/ResumePrompt'));
+const Phase19Hub = lazy(() => import('./phase19/Phase19Hub'));
+import OnboardingOverlay from './phase42/OnboardingOverlay';
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -103,9 +109,12 @@ export default function App() {
   const cascadesOpen = useGameStore((s) => s.cascades);
   const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
   const p41Open = useGameStore((s) => s.p41 !== null);
+  const trenteOpen = useGameStore((s) => s.trente);
+  const phase19Open = useGameStore((s) => s.phase19);
+  const roomLoading = useGameStore((s) => s.roomLoading);
   // Phase 40 : en vue 3D d'une table spéciale, le HUD de la salle s'efface pour laisser
   // toute la place au tapis et au HUD transparent de la table.
-  const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || p41Open;
+  const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || p41Open || trenteOpen;
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const seat = useGameStore((s) => s.seat);
@@ -461,15 +470,29 @@ export default function App() {
             {auctionOpen && <AuctionOverlay onClose={() => useGameStore.getState().closeAuction()} />}
             {cascadesOpen && <CascadeSlotOverlay onClose={() => useGameStore.getState().closeCascades()} />}
             {baccaratRoyalOpen && <BaccaratRoyalOverlay onClose={() => useGameStore.getState().closeBaccaratRoyal()} />}
+            {trenteOpen && <TrenteOverlay onClose={() => useGameStore.getState().closeTrente()} />}
           </Suspense>
           {perfVisible && <PerfOverlay />}
           <Suspense fallback={null}><NoticeToast /></Suspense>
         </>
       )}
+      {roomLoading && !error && (
+        <div className="p42-room-loading" role="status" aria-live="polite" data-testid="room-loading">
+          <span className="p42-room-loading__spinner" aria-hidden="true" />
+          {roomLoading}
+        </div>
+      )}
       {roomFadeToken > 0 && <div key={`room-fade-${roomFadeToken}`} className="room-fade" aria-hidden="true" />}
+      {!error && <OnboardingOverlay ready={gameReady} />}
+      {!error && (
+        <Suspense fallback={null}>
+          <ResumePrompt />
+        </Suspense>
+      )}
       <Suspense fallback={null}>
         <HelpOverlay />
         {p41Open && <Phase41Hub />}
+        {phase19Open && !error && <Phase19Hub onClose={() => useGameStore.getState().closePhase19()} />}
       </Suspense>
     </div>
   );

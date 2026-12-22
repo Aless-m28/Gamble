@@ -38,6 +38,8 @@ export interface Interactable {
   p39Action?: 'juke' | 'telescope' | 'concierge';
   /** Phase 41 — borne du Tournoi Royal en direct (salle des Tournois). */
   p41Action?: 'tournament' | 'events';
+  /** Phase 42 — table de Trente & Quarante (salle des Tournois). */
+  p42Game?: 'trente';
   /** Phase 30 — table 3D utilisée (pour le compteur de succès). */
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;
@@ -83,6 +85,10 @@ export interface HallBuild {
   roomBuildCounts: Record<string, number>;
   /** Phase 25 : prépare la salle cible et ses voisines (matrices + lumières) et renvoie la durée bloquante en ms. */
   prepareRoom: (roomId: RoomId) => number;
+  /** Phase 42 : construit une salle à la demande (une seule fois, cache) après chargement de ses GLB. */
+  buildRoom: (roomId: RoomId) => void;
+  /** Phase 42 : vrai si la salle est déjà construite en cache. */
+  hasRoom: (roomId: RoomId) => boolean;
   /** Phase 26 : applique (ou retire) une décoration achetée dans une salle. */
   setRoomDecoration: (roomId: RoomId, itemId: string | null) => void;
   /** Phase 39 : applique les décors, l'avatar et les pièces de luxe achetés dans la boutique. */

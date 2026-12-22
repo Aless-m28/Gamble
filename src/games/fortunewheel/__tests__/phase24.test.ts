@@ -206,10 +206,10 @@ describe('Phase 24 — Roue de la Fortune : mode démo, mise, historique et gain
 describe('Phase 24 — Carrière saison 3 (chapitres 21 à 30) et quête du jour', () => {
   it('40 chapitres, saison 3 = 21 à 30, nouveaux rôles, objectifs machines/jackpot/roue/fréquentation', () => {
     // Phase 25 : 40 chapitres (saisons 1 à 4) ; la saison 3 reste 21 à 30.
-    expect(CAREER_CHAPTERS).toHaveLength(80);
+    expect(CAREER_CHAPTERS).toHaveLength(90);
     const season3 = CAREER_CHAPTERS.filter((c) => c.number >= 21 && c.number <= 30);
     expect(season3.map((c) => c.number)).toEqual([21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
-    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(80);
+    expect(new Set(CAREER_CHAPTERS.map((c) => c.id)).size).toBe(90);
     for (const role of ['meneur', 'hotesse'] as const) {
       expect(CAREER_STAFF[role].fr.length).toBeGreaterThan(8);
       expect(CAREER_STAFF[role].en.length).toBeGreaterThan(8);

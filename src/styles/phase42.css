@@ -1,0 +1,166 @@
+/* Phase 42 — reprise de partie après rechargement. */
+.p42-resume {
+  position: fixed;
+  inset: 0;
+  z-index: 1480;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 18%, rgba(42, 28, 76, 0.78), rgba(4, 3, 9, 0.9));
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+.p42-resume__card {
+  width: min(620px, 100%);
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  padding: clamp(18px, 4vw, 30px);
+  border-radius: 18px;
+  border: 1px solid rgba(246, 196, 83, 0.55);
+  background: linear-gradient(165deg, #1a142b, #0e0b19 60%, #120d1f);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #f7f1e3;
+}
+.p42-resume__eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f6c453;
+}
+.p42-resume__title {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.35rem, 4.6vw, 1.85rem);
+  color: #ffe9ad;
+}
+.p42-resume__rule {
+  height: 1px;
+  margin: 12px 0 14px;
+  background: linear-gradient(90deg, transparent, rgba(246, 196, 83, 0.7), transparent);
+}
+.p42-resume__intro {
+  margin: 0 0 16px;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #d9d2ea;
+}
+.p42-resume__offer {
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(192, 140, 255, 0.35);
+  background: rgba(255, 255, 255, 0.035);
+  margin-bottom: 12px;
+}
+.p42-resume__offer-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.p42-resume__icon {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  font-size: 1.45rem;
+  border-radius: 12px;
+  background: rgba(246, 196, 83, 0.12);
+  border: 1px solid rgba(246, 196, 83, 0.35);
+}
+.p42-resume__offer h3 {
+  margin: 0 0 3px;
+  font-size: 1.02rem;
+  color: #fff3d0;
+}
+.p42-resume__offer p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #bfb6d6;
+}
+.p42-resume__hints {
+  margin: 11px 0 13px;
+  padding-left: 18px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #ddd6ef;
+}
+.p42-resume__hints strong { color: #ffe9ad; }
+.p42-resume__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.p42-resume__btn {
+  min-height: 48px;
+  width: 100%;
+  font-size: 0.92rem;
+  touch-action: manipulation;
+}
+.p42-resume-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1470;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(540px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(246, 196, 83, 0.5);
+  background: #17112a;
+  color: #f7f1e3;
+  font-size: 0.88rem;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+.p42-resume-toast__close {
+  border: 0;
+  background: transparent;
+  color: #f6c453;
+  font-size: 1.25rem;
+  min-width: 36px;
+  min-height: 36px;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .p42-resume__actions { grid-template-columns: 1fr; }
+  .p42-resume__card { padding: 16px 14px; border-radius: 14px; }
+  .p42-resume__btn { min-height: 50px; }
+}
+
+/* Phase 42 — voile de chargement d'une salle (GLB à la demande). */
+.p42-room-loading {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1460;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 196, 83, 0.5);
+  background: rgba(19, 14, 36, 0.94);
+  color: #f7f1e3;
+  font-size: 0.88rem;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.p42-room-loading__spinner {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(246, 196, 83, 0.3);
+  border-top-color: #f6c453;
+  animation: p42-room-spin 0.8s linear infinite;
+}
+@keyframes p42-room-spin {
+  to { transform: rotate(360deg); }
+}

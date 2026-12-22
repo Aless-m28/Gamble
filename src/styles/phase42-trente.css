@@ -1,0 +1,417 @@
+/* Phase 42 — Trente & Quarante Royal : overlay sombre, or et vert bordeaux. */
+.p42-trente-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 20%, rgba(38, 16, 22, 0.78), rgba(5, 4, 8, 0.92));
+  overflow-y: auto;
+}
+
+.p42-trente {
+  width: min(900px, 100%);
+  max-height: 94dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid rgba(214, 171, 84, 0.65);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(126, 32, 46, 0.32), transparent 58%),
+    linear-gradient(165deg, #16101a 0%, #0d0a10 55%, #130d12 100%);
+  color: #f7eedb;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 226, 160, 0.14);
+  padding: 16px clamp(12px, 3vw, 24px) 20px;
+}
+
+.p42-trente__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.p42-trente__eyebrow {
+  margin: 0 0 2px;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #d9b46a;
+}
+
+.p42-trente__title {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.2rem, 3.4vw, 1.65rem);
+  color: #ffe3a3;
+}
+
+.p42-trente__head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.p42-trente__balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 171, 84, 0.4);
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.p42-trente__felt {
+  margin-top: 12px;
+  padding: clamp(10px, 2vw, 18px);
+  border-radius: 14px;
+  border: 2px solid #7c2735;
+  background:
+    radial-gradient(ellipse at 50% 40%, #14754d 0%, #0c5236 55%, #083a27 100%);
+  box-shadow: inset 0 0 0 2px rgba(226, 187, 96, 0.55), inset 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.p42-trente__rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(8px, 1.6vw, 16px);
+}
+
+.p42-trente-row {
+  border-radius: 10px;
+  padding: 8px 10px 10px;
+  background: rgba(5, 12, 9, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.p42-trente-row--noir {
+  border-left: 3px solid #cfd3dc;
+}
+
+.p42-trente-row--rouge {
+  border-left: 3px solid #e04555;
+}
+
+.p42-trente-row.is-winner {
+  border-color: #ffd67a;
+  box-shadow: 0 0 0 1px rgba(255, 214, 122, 0.55), 0 0 18px rgba(255, 200, 90, 0.22);
+}
+
+.p42-trente-row > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.p42-trente-row__name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f5e9ce;
+}
+
+.p42-trente-row__total {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #0b0a0f;
+  border: 1px solid rgba(214, 171, 84, 0.55);
+  color: #ffe3a3;
+  font-family: Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.p42-trente-row__cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 62px;
+  align-items: center;
+}
+
+.p42-trente-row__empty {
+  font-size: 0.78rem;
+  color: rgba(247, 238, 219, 0.65);
+}
+
+.p42-trente-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: clamp(32px, 8vw, 42px);
+  height: clamp(46px, 11vw, 58px);
+  border-radius: 6px;
+  background: #fdfaf1;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  line-height: 1;
+  flex: 0 0 auto;
+  animation: p42-trente-card-in 0.22s ease-out;
+}
+
+.p42-trente-card.is-black { color: #17181e; }
+.p42-trente-card.is-red { color: #c01f30; }
+
+.p42-trente-card__rank {
+  font-family: Georgia, serif;
+  font-size: clamp(0.82rem, 2.2vw, 1rem);
+  font-weight: 700;
+}
+
+.p42-trente-card__suit {
+  font-size: clamp(0.8rem, 2.2vw, 1rem);
+  margin-top: 1px;
+}
+
+@keyframes p42-trente-card-in {
+  from { transform: translateY(-6px) scale(0.92); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.p42-trente__result {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(5, 8, 6, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: clamp(0.8rem, 2.3vw, 0.92rem);
+  text-align: center;
+}
+
+.p42-trente__result.is-win { color: #9bf0b8; border-color: rgba(111, 226, 152, 0.45); }
+.p42-trente__result.is-push { color: #ffe3a3; }
+.p42-trente__result.is-lose { color: #ffb3b3; }
+
+.p42-trente__controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.p42-trente__group {
+  display: grid;
+  gap: 6px;
+}
+
+.p42-trente__label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ecd49c;
+}
+
+.p42-trente__limits {
+  font-weight: 400;
+  color: rgba(247, 238, 219, 0.68);
+}
+
+.p42-trente__bets,
+.p42-trente__stakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.p42-trente-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(214, 171, 84, 0.45);
+  background: rgba(28, 20, 30, 0.9);
+  color: #f7eedb;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.p42-trente-btn:hover { border-color: #ffd67a; }
+.p42-trente-btn:active { transform: scale(0.97); }
+.p42-trente-btn:focus-visible { outline: 2px solid #ffd67a; outline-offset: 2px; }
+
+.p42-trente-btn--ghost { background: rgba(0, 0, 0, 0.3); }
+
+.p42-trente-btn--bet { flex: 1 1 100px; min-width: 96px; }
+
+.p42-trente-btn--noir.is-active {
+  background: linear-gradient(180deg, #3a3e4a, #1c1f27);
+  border-color: #f1f1f1;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.p42-trente-btn--rouge.is-active {
+  background: linear-gradient(180deg, #9d2637, #611522);
+  border-color: #ff9aa5;
+}
+
+.p42-trente-btn--egalite.is-active,
+.p42-trente-btn--chip.is-active {
+  background: linear-gradient(180deg, #8a6a24, #523d12);
+  border-color: #ffe3a3;
+  color: #fff7e0;
+}
+
+.p42-trente-btn--gold {
+  background: linear-gradient(180deg, #f4cf7d, #c9983c);
+  color: #261804;
+  border-color: #ffe9b0;
+  font-weight: 800;
+}
+
+.p42-trente-btn--deal {
+  flex: 1 1 220px;
+  min-height: 50px;
+  font-size: 0.96rem;
+}
+
+.p42-trente__range {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  flex: 1 1 130px;
+}
+
+.p42-trente__range input {
+  width: 100%;
+  min-height: 32px;
+  accent-color: #e3b75a;
+}
+
+.p42-trente__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.p42-trente__deal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.p42-trente__hint {
+  font-size: 0.76rem;
+  color: rgba(247, 238, 219, 0.72);
+  flex: 1 1 180px;
+}
+
+.p42-trente__notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(160, 34, 48, 0.28);
+  border: 1px solid rgba(255, 128, 140, 0.45);
+  color: #ffd1d6;
+  font-size: 0.84rem;
+}
+
+.p42-trente__bottom {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.p42-trente__history h3,
+.p42-trente__stats h3 {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #d9b46a;
+}
+
+.p42-trente__history ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.p42-trente__history li {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.76rem;
+}
+
+.p42-trente__history li.is-win strong { color: #9bf0b8; }
+.p42-trente__history li.is-lose strong { color: #ffb3b3; }
+
+.p42-trente__stats p {
+  margin: 0 0 5px;
+  font-size: 0.82rem;
+  color: rgba(247, 238, 219, 0.88);
+}
+
+.p42-trente__stats .is-win { color: #9bf0b8; }
+.p42-trente__stats .is-lose { color: #ffb3b3; }
+
+.p42-trente__muted { color: rgba(247, 238, 219, 0.6); font-size: 0.8rem; margin: 0; }
+
+.p42-trente__rules {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: rgba(247, 238, 219, 0.82);
+}
+
+.p42-trente__rules summary {
+  cursor: pointer;
+  color: #ecd49c;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.p42-trente__rules p { margin: 4px 0 0; line-height: 1.45; }
+
+@media (max-width: 640px) {
+  .p42-trente__bottom { grid-template-columns: 1fr; }
+  .p42-trente__history li { grid-template-columns: auto 1fr auto; }
+  .p42-trente__history li span:nth-child(3) { display: none; }
+}
+
+@media (max-width: 420px) {
+  .p42-trente { padding: 12px 10px 16px; border-radius: 14px; }
+  .p42-trente__rows { gap: 6px; }
+  .p42-trente-row { padding: 6px 7px 8px; }
+  .p42-trente-btn { padding: 0 10px; font-size: 0.8rem; }
+  .p42-trente-btn--bet { min-width: 0; flex: 1 1 90px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p42-trente-card { animation: none; }
+  .p42-trente-btn { transition: none; }
+}

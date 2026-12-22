@@ -41,14 +41,14 @@ export default function CareerPanel() {
       <div className="modal__card p19-card p20-card">
         <header className="p19-head p20-head">
           <div>
-            <p className="modal__eyebrow">{L(lang, 'Carrière solo · Saisons 1, 2 & 3', 'Solo career · Seasons 1, 2 & 3')}</p>
+            <p className="modal__eyebrow">{L(lang, 'Carrière solo · Saisons 1 à 7', 'Solo career · Seasons 1 to 7')}</p>
             <h2 id="career-title" className="modal__title p20-title">
               {L(lang, 'Devenir une légende', 'Become a legend')}
             </h2>
             <p className="p19-sub">
               {L(lang,
-                'Trente chapitres en trois saisons : « Devenir un habitué » (1 à 10), « Devenir une légende » (11 à 20), puis « Les gens du casino et la Roue de la Fortune » (21 à 30) avec la fréquentation des salles, les machines à sous, le jackpot commun et la grande roue de 54 secteurs. Objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques.',
-                'Thirty chapters across three seasons: “Become a regular” (1 to 10), “Become a legend” (11 to 20), then “The casino people and the Wheel of Fortune” (21 to 30) with room visits, slot machines, the shared jackpot and the great 54-sector wheel. Concrete goals, virtual Royal Chips rewards and cosmetics.')}
+                'Quatre-vingt-dix chapitres en sept saisons : de « Devenir un habitué » (1 à 10) au Grand Soir, au Studio et aux Enchères (71 à 80), jusqu’à « La Saison de la solidité » (81 à 90) : Trente & Quarante, reprise de partie après rechargement, tournoi Royal en direct, événements saisonniers et Cascades. Objectifs concrets et récompenses en Royal Chips virtuels.',
+                'Ninety chapters across seven seasons: from “Become a regular” (1 to 10) to the Grand Soir, the Studio and Les Enchères (71 to 80), up to “The Season of Solidity” (81 to 90): Trente & Quarante, game resume after reload, Royal live tournament, seasonal events and Cascades. Concrete goals and virtual Royal Chips rewards.')}
             </p>
           </div>
           <div className="p20-head__right">

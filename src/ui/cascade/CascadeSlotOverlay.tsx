@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
 import { bankCredit, bankStake, useBankBalance } from '../../economy/bank';
 import { formatChips } from '../../economy/walletStore';
-import { createRng, randomSeed } from '../../slots/rng';
+import { createRng, randomSeed, type Rng } from '../../slots/rng';
 import {
   CASCADE_BET_STEPS,
   CASCADE_DEFAULT_BET,
@@ -14,6 +14,16 @@ import {
   type CascadeGrid,
   type CascadeSpinResult,
 } from '../../games/cascade/cascadeSlot';
+import {
+  beginBaseSpin,
+  beginFreeSpin,
+  commitCascade,
+  completeFreeSpinAnimation,
+  enterFreePhase,
+  peekCascadeResume,
+  type CascadeResumeSnapshot,
+  type CascadeSessionStats,
+} from '../../games/phase42/cascadeResume';
 import { useCareerStore } from '../../games/phase20/careerStore';
 import { useChallengesStore } from '../../games/challengeStore';
 import { useProfile } from '../../progression/profileStore';
@@ -24,6 +34,7 @@ import { Table2DQuickActions } from '../table/TableQuickHelp';
 
 const EMPTY_GRID: CascadeGrid = Array.from({ length: CASCADE_REELS }, () => Array.from({ length: CASCADE_ROWS }, () => 'rose' as const));
 const RTP_DISPLAY = '95,0';
+const EMPTY_STATS: CascadeSessionStats = { spins: 0, freeSpins: 0, won: 0, staked: 0, bonus: 0 };
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -33,6 +44,10 @@ function sleep(ms: number): Promise<void> {
  * Phase 35 — Machine à sous « Cascades » (overlay, salle des machines).
  * Phase 40 — vue 3D jouable par défaut devant la machine (HUD transparent,
  * rouleaux animés, mise et tour direct), fenêtre 2D conservée en option.
+ * Phase 42 — reprise après rechargement : le tour de base et les tours gratuits
+ * sont sauvegardés dès que la mise est débitée / le résultat résolu ; l'overlay
+ * reprend automatiquement les animations et tours restants, puis crédite le
+ * gain exactement une fois. Fermer l'overlay ou recharger ne perd rien.
  */
 export default function CascadeSlotOverlay({ onClose }: { onClose: () => void }) {
   const lang = usePolish((s) => s.lang);
@@ -48,7 +63,7 @@ export default function CascadeSlotOverlay({ onClose }: { onClose: () => void })
   const [notice, setNotice] = useState('');
   const [freeLeft, setFreeLeft] = useState(0);
   const [freeTotal, setFreeTotal] = useState(0);
-  const [session, setSession] = useState({ spins: 0, freeSpins: 0, won: 0, staked: 0, bonus: 0 });
+  const [session, setSession] = useState<CascadeSessionStats>(EMPTY_STATS);
   const busyRef = useRef(false);
   const tokenRef = useRef(0);
 
@@ -74,6 +89,116 @@ export default function CascadeSlotOverlay({ onClose }: { onClose: () => void })
     return true;
   };
 
+  /** Règlement de secours si le stockage est indisponible (snapshot non écrit). */
+  const fallbackSettle = (snap: CascadeResumeSnapshot): CascadeSessionStats => {
+    const amount = Math.round(Math.max(0, snap.pendingWin));
+    if (amount > 0) bankCredit(amount, 'Cascades · gain', 'bonus');
+    useCareerStore.getState().recordCascade({
+      bet: snap.bet,
+      win: amount,
+      freeSpins: snap.freeCount,
+      bonusTriggered: snap.bonusTriggered,
+    });
+    useChallengesStore.getState().record('cascade-play', 1);
+    useProfile.getState().refreshAchievements();
+    return { ...snap.sessionStats, won: snap.sessionStats.won + amount };
+  };
+
+  /**
+   * Joue (ou rejoue après rechargement) un snapshot : tour de base, puis tours
+   * gratuits restants. Le snapshot est réécrit avant chaque animation ; le
+   * crédit final efface le snapshot et crédite une seule fois.
+   */
+  const playFromSnapshot = async (initial: CascadeResumeSnapshot, token: number, rng: Rng): Promise<boolean> => {
+    let snap = initial;
+    setBet(snap.bet);
+    setFreeLeft(snap.freeLeft);
+    setFreeTotal(snap.freeTotal);
+    setSession({ ...snap.sessionStats });
+    setChain(0);
+    if (snap.phase === 'base') {
+      const done = await animate(snap.baseResult, token);
+      if (!done) return false;
+      if (snap.baseResult.freeSpinsAwarded > 0) {
+        snap = enterFreePhase(snap);
+        setFreeLeft(snap.freeLeft);
+        setFreeTotal(snap.freeTotal);
+        setSession({ ...snap.sessionStats });
+        setNotice(
+          L(lang,
+            `🎁 ${snap.baseResult.freeSpinsAwarded} tours gratuits déclenchés (×2 sur les gains) !`,
+            `🎁 ${snap.baseResult.freeSpinsAwarded} free spins triggered (×2 on wins)!`),
+        );
+        audio.winBig?.();
+        await sleep(700);
+        if (tokenRef.current !== token) return false;
+      }
+    }
+
+    let guard = 0;
+    while ((snap.currentFreeResult || snap.freeLeft > 0) && guard++ < 400) {
+      let result: CascadeSpinResult;
+      if (snap.currentFreeResult) {
+        // Tour gratuit déjà résolu et déjà compté dans pendingWin : on ne fait que l'animer.
+        result = snap.currentFreeResult;
+      } else {
+        result = resolveCascadeSpin(rng, snap.bet, true);
+        snap = beginFreeSpin(snap, result);
+        setFreeLeft(snap.freeLeft);
+        setFreeTotal(snap.freeTotal);
+        setSession({ ...snap.sessionStats });
+        if (result.freeSpinsAwarded > 0) {
+          setNotice(
+            L(lang,
+              `🎁 Re-déclenchement : +${result.freeSpinsAwarded} tours gratuits !`,
+              `🎁 Retrigger: +${result.freeSpinsAwarded} free spins!`),
+          );
+        }
+      }
+      const freeDone = await animate(result, token);
+      if (!freeDone) return false;
+      if (snap.currentFreeResult) {
+        snap = completeFreeSpinAnimation(snap);
+        setFreeLeft(snap.freeLeft);
+        setSession({ ...snap.sessionStats });
+        await sleep(320);
+        if (tokenRef.current !== token) return false;
+      }
+    }
+    if (tokenRef.current !== token) return false;
+
+    const settlement = commitCascade();
+    const finalStats = settlement ? settlement.stats : fallbackSettle(snap);
+    const totalWin = settlement ? settlement.credited : Math.round(Math.max(0, snap.pendingWin));
+    const freeCount = settlement ? settlement.freeCount : snap.freeCount;
+    if (totalWin <= 0) audio.lose();
+    setLastWin(totalWin);
+    setStepText(
+      totalWin > 0
+        ? L(lang, `Gain total : +${formatChips(totalWin)} RC${freeCount > 0 ? ` (dont ${freeCount} tours gratuits)` : ''}`, `Total win: +${formatChips(totalWin)} RC${freeCount > 0 ? ` (incl. ${freeCount} free spins)` : ''}`)
+        : L(lang, 'Aucun alignement gagnant sur ce tour.', 'No winning line on this spin.'),
+    );
+    setSession(finalStats);
+    setFreeLeft(0);
+    return true;
+  };
+
+  // Reprise automatique au montage si un tour ou des tours gratuits sont en attente.
+  useEffect(() => {
+    const offer = peekCascadeResume();
+    if (!offer) return;
+    busyRef.current = true;
+    setBusy(true);
+    const token = ++tokenRef.current;
+    const rng = createRng(randomSeed());
+    void playFromSnapshot(offer.snapshot, token, rng).then((done) => {
+      if (tokenRef.current !== token || !done) return;
+      busyRef.current = false;
+      setBusy(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const spin = async () => {
     if (busyRef.current) return;
     audio.unlock();
@@ -95,55 +220,14 @@ export default function CascadeSlotOverlay({ onClose }: { onClose: () => void })
     const token = ++tokenRef.current;
     const rng = createRng(randomSeed());
     const res = resolveCascadeSpin(rng, safeBet, false);
-    setSession((s) => ({ ...s, spins: s.spins + 1, staked: s.staked + safeBet }));
-    const done = await animate(res, token);
-    if (!done) { busyRef.current = false; setBusy(false); return; }
-
-    let totalWin = res.totalWin;
-    let freeCount = 0;
-    const bonusTriggered = res.freeSpinsAwarded > 0;
-    if (bonusTriggered) {
-      let pending = res.freeSpinsAwarded;
-      setFreeTotal(res.freeSpinsAwarded);
-      setFreeLeft(pending);
-      setNotice(
-        L(lang,
-          `🎁 ${res.freeSpinsAwarded} tours gratuits déclenchés (×2 sur les gains) !`,
-          `🎁 ${res.freeSpinsAwarded} free spins triggered (×2 on wins)!`),
-      );
-      audio.winBig?.();
-      await sleep(700);
-      let guard = 0;
-      while (pending > 0 && guard++ < 100 && tokenRef.current === token) {
-        pending -= 1;
-        setFreeLeft(pending);
-        const freeRes = resolveCascadeSpin(rng, safeBet, true);
-        freeCount += 1;
-        const freeDone = await animate(freeRes, token);
-        if (!freeDone) { busyRef.current = false; setBusy(false); return; }
-        totalWin += freeRes.totalWin;
-        if (freeRes.freeSpinsAwarded > 0) {
-          pending += freeRes.freeSpinsAwarded;
-          setFreeTotal((t) => t + freeRes.freeSpinsAwarded);
-          setNotice(L(lang, `🎁 Re-déclenchement : +${freeRes.freeSpinsAwarded} tours gratuits !`, `🎁 Retrigger: +${freeRes.freeSpinsAwarded} free spins!`));
-        }
-        await sleep(320);
-      }
+    // Phase 42 — snapshot écrit immédiatement après le débit, avant toute animation.
+    const snap = beginBaseSpin(safeBet, res, session);
+    const done = await playFromSnapshot(snap, token, rng);
+    if (tokenRef.current !== token || !done) {
+      busyRef.current = false;
+      setBusy(false);
+      return;
     }
-    if (tokenRef.current !== token) { busyRef.current = false; setBusy(false); return; }
-
-    if (totalWin > 0) bankCredit(totalWin, 'Cascades · gain', 'bonus');
-    else audio.lose();
-    setLastWin(totalWin);
-    setStepText(
-      totalWin > 0
-        ? L(lang, `Gain total : +${formatChips(totalWin)} RC${freeCount > 0 ? ` (dont ${freeCount} tours gratuits)` : ''}`, `Total win: +${formatChips(totalWin)} RC${freeCount > 0 ? ` (incl. ${freeCount} free spins)` : ''}`)
-        : L(lang, 'Aucun alignement gagnant sur ce tour.', 'No winning line on this spin.'),
-    );
-    setSession((s) => ({ ...s, freeSpins: s.freeSpins + freeCount, won: s.won + totalWin, bonus: s.bonus + (bonusTriggered ? 1 : 0) }));
-    useCareerStore.getState().recordCascade({ bet: safeBet, win: totalWin, freeSpins: freeCount, bonusTriggered });
-    useChallengesStore.getState().record('cascade-play', 1);
-    useProfile.getState().refreshAchievements();
     busyRef.current = false;
     setBusy(false);
   };

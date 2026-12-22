@@ -58,6 +58,7 @@ import {
 } from './poker';
 import { decideBotAction } from './pokerBots';
 import { announcedBets, type AnnouncedKind } from './phase19/announcedBets';
+import { clearTableResume, saveTableResume, tableSnapshotFromState } from './phase42/resumeTable';
 import { eventTableLimits } from './phase19/casinoLife';
 import {
   addRouletteBet,
@@ -182,7 +183,7 @@ export interface CrapsRollRecord {
   net: number;
 }
 
-interface TableSessionState {
+export interface TableSessionState {
   tableId: string | null;
   kind: TableGameKind | null;
   tableName: string;
@@ -1479,6 +1480,16 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     });
   },
 }));
+
+
+// Phase 42 — persistance synchronisée de la partie de table en cours : dès qu'une
+// main/des jetons sont engagés, le snapshot est écrit ; dès que tout est réglé
+// (ou la table quittée), il est effacé. Aucun argent n'est touché ici.
+useTableStore.subscribe((s) => {
+  const snap = tableSnapshotFromState(s);
+  if (snap) saveTableResume(snap);
+  else clearTableResume();
+});
 
 function pokerDetail(hand: PokerHand, humanIndex: number): string {
   const human = hand.players[humanIndex];

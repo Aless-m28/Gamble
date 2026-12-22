@@ -87,6 +87,11 @@ export interface CareerSnapshot {
   liveTournamentWinnings: number;
   eventBonusesClaimed: number;
   eventExclusivesClaimed: number;
+  // Phase 42 — Trente & Quarante et reprises de partie.
+  trentePlays: number;
+  trenteWins: number;
+  trenteNetWon: number;
+  resumedSessions: number;
 }
 
 const initial: CareerSnapshot = {
@@ -167,6 +172,10 @@ const initial: CareerSnapshot = {
   liveTournamentWinnings: 0,
   eventBonusesClaimed: 0,
   eventExclusivesClaimed: 0,
+  trentePlays: 0,
+  trenteWins: 0,
+  trenteNetWon: 0,
+  resumedSessions: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };
