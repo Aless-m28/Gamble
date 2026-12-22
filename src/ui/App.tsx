@@ -3,6 +3,7 @@ import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { getTable, isArcadeTableKind } from '../data/tables';
 import { parseFocusSlot, parseFocusTable } from '../config/focusUrl';
+import { applyBlackjackPayoutForce, applyRouletteWinForce, parseForce } from '../config/forceOutcome';
 import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
@@ -271,6 +272,8 @@ export default function App() {
   useEffect(() => {
     if (!gameReady) return;
     const focus = parseFocusTable(window.location.search);
+    // Lot 9 : ?force=win|payout, uniquement avec ?table= et pour les vérifications.
+    const force = focus ? parseForce(window.location.search) : null;
     const slotFocus = focus ? null : parseFocusSlot(window.location.search);
     if (!focus && !slotFocus) return;
     const def = focus ? getTable(focus.tableId) : null;
@@ -284,6 +287,9 @@ export default function App() {
         const ts = useTableStore.getState();
         if (ts.cameraView !== focus.view) ts.toggleCameraView();
         useTableStore.getState().enterTable(focus.tableId);
+        // Lot 9 : force=win (roulette) ou force=payout (blackjack). Sans paramètre : rien ne change.
+        if (force === 'win' && def.kind === 'roulette') applyRouletteWinForce(useTableStore);
+        if (force === 'payout' && def.kind === 'blackjack') applyBlackjackPayoutForce(useTableStore);
       });
     } else if (slotFocus) {
       getCurrentGame()?.teleportToRoom('slots');
