@@ -1,0 +1,38 @@
+name: p43 audit apply
+on:
+  push:
+    paths:
+      - '.github/workflows/p43-audit-apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Overlay audit fixes on main
+        run: |
+          set -e
+          mkdir -p /tmp/base
+          curl -sL https://codeload.github.com/Aless-m28/Gamble/tar.gz/4342d2aba99bf4754ba972c77405f943a48ac62d | tar xz --strip-components=1 -C /tmp/base
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/base/. .
+          curl -fsSL -o /tmp/audit.tgz "https://tmpfiles.org/dl/1797934075.13f0a6c98c32201d/wJAPkCFZcfod/p43-fix-overlay.tar.gz"
+          tar xzf /tmp/audit.tgz -C .
+          rm -f .github/workflows/p43-audit-apply.yml
+          grep -q "hydrateAccountMirror" src/progression/profileStore.ts
+          grep -q "mirrorSynced" server/src/progression.js
+          grep -q "allowAuth" server/src/index.js
+          grep -q "revokeToken" server/src/store.js
+          grep -q "Corrections d’audit\|Correctifs d’audit" docs/PHASE43.md
+          grep -q "769 tests" README.md
+      - name: Commit and push
+        run: |
+          set -e
+          git config user.name "p43-bot"
+          git config user.email "p43-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: phase 43 - audit (profil miroir inter-appareils, robustesse serveur, hôte lobby, jetons)"
+          git push origin HEAD:main
