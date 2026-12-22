@@ -515,3 +515,34 @@ préexistant.
 - Dépassement des budgets déjà présent avant le lot ; réduction possible plus
   tard (PNJ marcheurs en `low: true`, masquage de détails en faible).
 - Captures non commitées (`shots/` ignoré).
+
+## 12. Lot 12 — Budgets de performance des salles
+
+Cible : qualité élevée ≤ 150 appels et ≤ 150 000 triangles par salle ; qualité faible ≤ 60 appels et ≤ 70 000 triangles.
+Mesures en ligne (`window.__royalePerf.snapshot()`, qualité Élevée puis Faible, version `mxza9qx4-1274ql`).
+
+### Changements
+
+- **PNJ décoratifs** (`src/three/models/Npc.ts`) : tous les PNJ (assis, debout, boisson, marcheurs) passent en personnage segmenté allégé `low: true` (4 à 6 segments, un seul matériau partagé `matLow`, géométries en cache). Les PNJ fixes sont fusionnésDans `NpcStatic_<salle>` (un appel par matériau pour toute la salle) ; seuls le torse (debout) ou le bras droit (boisson) restent dynamiques. Les marcheurs ne sont plus dessinés ni animés au-delà de 22 m du joueur (`WALKER_VIEW_DISTANCE`).
+- **Segments réduits** (`SegmentedCharacterHeads.ts`, `SegmentedCharacterLimbs.ts`) : tête, yeux, cheveux et bras des personnages allégés utilisent des sphères/cylindres à 4 à 10 segments.
+- **PNJ assis de table** (`propsParts.ts`) : `addSeatedNpc` construit un personnage segmenté allégé (au lieu du patron GLB à 11 258 triangles par PNJ) et ses matériaux de cartes sont mutualisés par type (`cardMatCache`, 3 matériaux par salle).
+- **Jetons** (`propsParts.ts`) : piles de jetons en cylindres partagés par couleur (≈ 100 triangles par pile au lieu de 1 500 pour le GLB `chips_*`).
+- **Bords de tables** (`propsTables.ts`) : anneaux de bordure des tables de feutre à 24 segments au lieu de 40.
+- Aucun changement de règle, de montant, de solde ni dans `roomBuilders.ts`. Les feutres clearcoat, cartes, reflets et ombres du lot 11 sont conservés.
+
+### Mesures avant / après (appels de dessin / triangles)
+
+| Salle | Élevée lot 11 | Élevée lot 12 | Faible lot 11 | Faible lot 12 |
+| --- | --- | --- | --- | --- |
+| Poker | 183 / 298 793 | **97 / 151 803** | 143 / 210 496 | **57 / 63 506** |
+| Roulette | 182 / 238 145 | **128 / 187 165** | 140 / 133 916 | **86 / 82 936** |
+| Blackjack | — | 120 / 162 885 | — | 79 / 72 408 |
+| Craps | — | 126 / 220 713 | — | 70 / 43 198 |
+| Machines | — | 148 / 123 053 | — | 116 / 37 334 |
+| Hall | 137 / 218 601 | **99 / 192 853** | 65 / 65 250 | **45 / 61 342** |
+
+### Ce qui rentre et ce qui reste
+
+- **Appels de dessin (élevée)** : les six salles prioritaires sont sous 150 (97 à 148). **Triangles (élevée)** : poker dépasse de 1 803 triangles ; l'essentiel du restant vient des modèles GLB des tables (poker 10 838, roulette 17 056, craps 12 472 triangles chacun) et des lustres (12 704).
+- **Qualité faible** : poker (57 / 63 506) et hall (45 / 61 342) rentrent dans les deux budgets. Roulette (86 appels, 82 936 triangles), blackjack (79 / 72 408), craps (70 appels, 43 198 triangles) et machines (116 appels, 37 334 triangles) dépassent encore le budget d'appels : la fusion par matériau réduit les triangles, mais les matériaux distincts des tables et du décor restent visibles en faible (le masquage `p32LowHide` ne couvre pas tous les matériaux).
+- **À faire au lot suivant** : LOD effectif sur les tables GLB (version procédurale légère au-delà d'une distance ou pour les tables secondaires), suppression des lustres/second lustre en faible, et marquage `p32LowHide` des matériaux secondaires des salles de table.
