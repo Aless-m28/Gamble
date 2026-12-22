@@ -144,7 +144,7 @@ export function lowHeadGeometry(pal: SegmentedPalette, hairStyle: number, facial
     pieces.push({ geo: sph(0.062, 6, 4), color: hair, pos: [0, 0.226, -0.132] });
   } else if (hairStyle === 3) {
     pieces.push({ geo: box(0.045, 0.17, 0.1), color: hair, pos: [-0.108, 0.13, -0.012] });
-    pieces.push({ geo: box(0.045, 0.17, 0.1), color: hair, pos: [0.108, 13, -0.012] });
+    pieces.push({ geo: box(0.045, 0.17, 0.1), color: hair, pos: [0.108, 0.13, -0.012] });
   }
   if (facialHair) pieces.push({ geo: box(0.074, 0.015, 0.014), color: hair, pos: [0, 0.124, 0.114] });
   return bake(pieces);
