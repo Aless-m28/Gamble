@@ -29,6 +29,7 @@ import './styles/phase23.css';
 import './styles/phase24.css';
 import './styles/phase32.css';
 import './styles/phase46.css';
+import './styles/phase46b.css';
 import { registerSW } from './pwa/registerSW';
 
 registerSW();
