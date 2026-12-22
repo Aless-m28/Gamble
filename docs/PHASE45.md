@@ -93,9 +93,10 @@ bascule automatiquement sur le repli manuel, également accessible à la main de
 2. **Invité** : colle ce code d’invitation long dans « Code d’invitation long de l’hôte », obtient un code de
    réponse `ROYALE45-ANSWER:…` et le renvoie à l’hôte (Discord, SMS, etc.).
 3. **Hôte** : colle le code de réponse et valide. L’hôte attend l’ouverture **réelle** du canal de données WebRTC
-   (12 s maximum, message d’erreur clair sinon ; 15 s côté invité), puis l’invité voit la salle et la partie se
-   joue exactement comme avec le code court. Pendant l’attente, l’ancien code d’offre et le champ de réponse sont
-   masqués.
+   (20 s maximum, message d’erreur clair sinon ; côté invité, 3 minutes pour que l’hôte valide la réponse),
+   puis l’invité voit la salle et la partie se joue exactement comme avec le code court. Pendant l’attente,
+   l’ancien code d’offre et le champ de réponse sont masqués, et un échec tardif du code court PeerJS
+   n’écrase plus une connexion manuelle en cours ou réussie.
 4. **Invités suivants** : une fois l’invité connecté, l’hôte voit « Invité connecté ✓ » et peut cliquer sur
    « Générer un nouveau code long (autre invité) » pour ouvrir une nouvelle offre ; les liens déjà ouverts restent
    actifs. Chaque invité en repli long a donc sa propre offre/réponse, jusqu’à 6 joueurs.
@@ -160,8 +161,9 @@ supprimé** : il reste dans le dépôt pour l’historique et ses tests propres 
   server ». Le build de référence vérifié en ligne est `mxyq26ha-b8vkwd` (`builtAt 2026-12-22T13:10:49.371Z`,
   `assets/index-BXswhpyx.js`, `assets/index-32SpDCIs.css`). Le correctif final (barre d’accès au multi en bas à
   droite en jeu pour ne plus être recouverte par la barre de session, libellés du menu Pause, accès « Entre amis »
-  depuis l’accueil, traduction des raisons de fin de session, repli long multi-invités et identité de siège
-  protégée) est inclus dans le déploiement final ; ses vérifications en ligne sont décrites ci-dessous.
+  depuis l’accueil, traduction des raisons de fin de session, repli long multi-invités avec confirmation d’ouverture
+  du canal et sans écrasement par un échec tardif du code court, identité de siège protégée) est inclus dans le
+  déploiement final ; ses vérifications en ligne sont décrites ci-dessous.
 - **Vérification en ligne dans le navigateur cloud (deux onglets du même navigateur, build déployé)** :
   - salon public sans champ d’URL serveur, sans champ mot de passe ni inscription (0 champ `password`, 0 mention
     « server url »), avec le badge « Practice chips only — no real RC at stake », le repli « long invite code » et

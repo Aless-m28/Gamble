@@ -115,6 +115,11 @@ function ManualPanel({ role }: { role: 'host' | 'guest' }) {
     if (!res.ok) setLocalError(res.error ?? 'Code d’invitation invalide.');
   };
 
+  // Une nouvelle offre (ou l'état « connecté ») repart avec un champ de réponse vide.
+  useEffect(() => {
+    setAnswerInput('');
+  }, [manual.localCode]);
+
   const error = localError ?? manual.error;
   const showHostOffer = role === 'host' && !!manual.localCode && manual.phase !== 'done' && manual.phase !== 'idle';
   const hostConnecting = role === 'host' && manual.phase === 'connecting' && !manual.localCode;

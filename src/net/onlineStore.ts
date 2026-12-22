@@ -376,7 +376,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     hostSession.attach(link);
   }
 
-  const LINK_OPEN_TIMEOUT_MS = 12000;
+  const LINK_OPEN_TIMEOUT_MS = 20000;
+  const MANUAL_GUEST_TIMEOUT_MS = 180000;
 
   /** Attend l'ouverture réelle du canal WebRTC (ou échoue avec un message clair). */
   function waitLinkOpen(link: DataLink, timeoutMs = LINK_OPEN_TIMEOUT_MS): Promise<void> {
@@ -433,7 +434,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       return { ok: true };
     } catch (err) {
       const error = errorText(err, 'Impossible de créer le code d’invitation long.');
-      set({ manual: { active: true, role: 'host', phase: 'idle', localCode: '', remoteCode: '', error }, p2pError: error });
+      set({ transportMode: 'manual', manual: { active: true, role: 'host', phase: 'idle', localCode: '', remoteCode: '', error }, p2pError: error });
       return { ok: false, error };
     }
   }
@@ -619,6 +620,15 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         onFatal: (error) => {
           if (hostEngine !== engineAtStart) return;
           hostTransport = null;
+          const cur = get();
+          // Le repli long (ou un invité déjà connecté manuellement) ne doit jamais être
+          // écrasé par un échec tardif du code court PeerJS.
+          if (cur.transportMode === 'manual' || cur.manual.active || cur.manual.phase === 'done' || cur.manual.localCode) {
+            if (cur.manual.phase !== 'done') {
+              set({ p2pError: `${error} Passe par le code d’invitation long ci-dessous.`, signaling: 'failed', p2pStatus: 'waiting' });
+            }
+            return;
+          }
           set({ p2pError: `${error} Passe par le code d’invitation long ci-dessous.`, signaling: 'failed', p2pStatus: 'waiting' });
           void startManualHostFallback();
         },
@@ -652,13 +662,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     useManualHost: async () => {
       if (get().mode !== 'host' || !hostEngine) return { ok: false, error: 'Crée d’abord une salle en tant qu’hôte.' };
+      set({ transportMode: 'manual', signaling: 'failed', p2pError: null });
       try {
         hostTransport?.close();
       } catch {
         // rien
       }
       hostTransport = null;
-      set({ signaling: 'failed', p2pError: null });
       return startManualHostFallback();
     },
 
@@ -738,8 +748,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         set((s) => ({ manual: { ...s.manual, phase: 'answer-ready', localCode: handle.answerCode, error: null } }));
         const linkPromise = new Promise<DataLink>((resolve, reject) => {
           const timer = window.setTimeout(() => {
-            reject(new Error('L’hôte n’a pas validé la réponse à temps (ou le canal WebRTC ne s’est pas ouvert). Réessaie ou utilise le code court.'));
-          }, 15000);
+            reject(new Error('L’hôte n’a pas validé la réponse dans le délai imparti (3 minutes). Vérifie avec lui, puis réessaie ou utilise le code court.'));
+          }, MANUAL_GUEST_TIMEOUT_MS);
           handle.link.then(
             (link) => {
               window.clearTimeout(timer);

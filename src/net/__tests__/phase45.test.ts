@@ -947,6 +947,8 @@ describe('Phase 45 — interface publique sans serveur ni compte, solo isolé', 
     expect(src('src/ui/online/OnlineLobby.tsx')).toContain('p2p-manual-connected');
     expect(src('src/ui/online/OnlineLobby.tsx')).toContain('Générer un nouveau code long');
     expect(src('src/net/onlineStore.ts')).toContain('waitLinkOpen');
+    expect(src('src/net/onlineStore.ts')).toContain('MANUAL_GUEST_TIMEOUT_MS');
+    expect(src('src/net/onlineStore.ts')).toContain('échec tardif du code court');
     expect(table).toContain('table.you');
     // Les clés React exigées par la phase 44 restent présentes.
     expect(table).toContain('key={`${handNo}-h-${i}`}');
