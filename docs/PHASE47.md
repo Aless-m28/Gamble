@@ -23,6 +23,10 @@ modifié ; API publique de `SegmentedCharacter` conservée (`look` est optionnel
   (`roughness` 0,56 / 0,7). Ombres existantes conservées, aucune passe de rendu ajoutée.
 - Triangles mesurés : croupier détaillé ≈ 14 200–14 800, bot assis ≈ 12 400–13 000,
   version faible ≈ 1 550–2 050 (soit ~15 % du détaillé).
+- Découpage en modules : `SegmentedCharacterParts.ts` (types, palettes, looks,
+  helpers, torse), `SegmentedCharacterHeads.ts` (têtes, versions faible détail),
+  `SegmentedCharacterLimbs.ts` (bras, mains, jambes), `tableCharacterAnim.ts`
+  (animations croupier/bots), `tableSync.ts` (synchronisation cartes/jetons).
 
 ## 2. Looks (6 tenues)
 
@@ -62,11 +66,29 @@ laisse les personnages debout des salles compatibles (avec `paletteOverride`).
 - `npm run test` : 71 fichiers, 807 tests verts (dont les 7 tests
   `SegmentedCharacter.test.ts` et les 4 tests `TableGames3D.roulette.test.ts`).
 - `npm run build` : vert (avertissement `INEFFECTIVE_DYNAMIC_IMPORT` préexistant).
-- Déploiement : voir version.json et le commit sur `main`.
+- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès pour le
+  commit `873f46e`, `version.json` = `mxz2sd82-e4r1hr`, `collectT` présent dans le
+  chunk en ligne `assets/Game-Cnr6WBpl.js`.
 
 ## 5. Captures
 
-(captures de la table de poker vue de dessus ajoutées après vérification en ligne)
+Captures prises sur le site en ligne (viewport 1440×900, build `mxz2sd82`) :
+
+- ![Salle de poker — personnages assis](../shots/phase47-poker-room-1440.png)
+  Salle de poker, vue à hauteur de joueur : croupier et joueurs assis aux tables
+  avec les nouveaux volumes (veste cintrée, chapeaux, épaules et coudes, mains).
+- ![Salle de poker — autre angle](../shots/phase47-poker-walk3-1440.png)
+  Même salle après déplacement : on voit de près un bot assis (`burgundy`) et la
+  table, ainsi que les autres looks (`black`, `navy`, `dress`).
+- ![Salle de poker — gros plan](../shots/phase47-poker-room-final-1440.png)
+  Gros plan sur deux bots assis (violet/bordeaux) : cou, col de chemise, bras et
+  mains séparés visibles.
+
+Limite : la capture de la table en vue de dessus (`Table3DView`) n'a pas pu être
+obtenue dans le budget de 6 captures ; l'overlay « Jouer entre amis » est en 2D
+(`shots/phase47-poker-1440.png`) et l'entrée dans une table solo demande d'être
+assez près avec la visée sur la table pour afficher l'invite `E`. Les captures
+ci-dessus montrent les personnages en 3D réels dans la salle de poker.
 
 ## 6. Limites et suite
 
