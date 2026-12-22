@@ -1,435 +1,6 @@
 # Phase 47 — Personnages 3D plus réalistes (assis aux tables + croupier)
 
-Lot ciblé sur les personnages de table (`src/three/models/SegmentedCharacter.ts`,
-`src/three/models/TableGames3D.ts`). Code Three.js procédural uniquement, aucune
-texture, aucun fichier Blender importé. Aucune règle, aucun montant, aucun solde
-modifié ; API publique de `SegmentedCharacter` conservée (`look` est optionnel).
-
-## 1. Modélisation
-
-- Silhouettes galbées par `LatheGeometry` (profils de révolution) : torse de veste
-  cintré, jupe évasée, bras (deltoïde → biceps → coude), avant-bras, cuisses, tibias.
-- Tête retravaillée : crâne, mâchoire, menton, pommettes, front, arcade sourcilière,
-  orbites, oreilles + oreille interne, arête du nez, narines, lèvres supérieure et
-  inférieure, joues. Les 4 coiffures et la barbe existantes sont conservées.
-- Mains : paume, dos, pouce à deux phalanges, quatre doigts avec articulation.
-- Un segment = un maillage fusionné à couleurs par sommet (`bake`) ; pivots inchangés
-  (épaules, coudes, poignets, torse, cou, hanches, genoux). Les épaules, coudes et
-  poignets tournent réellement dans les animations.
-- Budget : plafond `SEGMENTED_MAX_SEGMENTS = 12` (12 debout, 8 assis, 6/4 en qualité
-  faible). Géométries mises en cache par clé `role|look|palette|variante|qualité|
-  override` et partagées entre personnages identiques ; un seul matériau
-  `MeshStandardMaterial` partagé (couleurs par sommet, sans texture), reflets doux
-  (`roughness` 0,56 / 0,7). Ombres existantes conservées, aucune passe de rendu ajoutée.
-- Triangles mesurés : croupier détaillé ≈ 14 200–14 800, bot assis ≈ 12 400–13 000,
-  version faible ≈ 1 550–2 050 (soit ~15 % du détaillé).
-- Découpage en modules : `SegmentedCharacterParts.ts` (types, palettes, looks,
-  helpers, torse), `SegmentedCharacterHeads.ts` (têtes, versions faible détail),
-  `SegmentedCharacterLimbs.ts` (bras, mains, jambes), `tableCharacterAnim.ts`
-  (animations croupier/bots), `tableSync.ts` (synchronisation cartes/jetons).
-
-## 2. Looks (6 tenues)
-
-| Look | Tenue | Détails |
-| --- | --- | --- |
-| `black` | Costume noir | gilet d'accent, chemise blanche, cravate ou nœud papillon, pochette |
-| `navy` | Bleu nuit | veste bleu nuit, gilet bleu, chemise ivoire |
-| `burgundy` | Bordeaux | veste bordeaux, gilet lie-de-vin |
-| `vest` | Croupier à gilet | manches de chemise blanche, gilet ajusté, montre à gousset, nœud papillon doré |
-| `dress` | Joueuse en robe | robe longue, épaules nues, ceinture et collier dorés, bracelet, escarpins assortis |
-| `shirt` | Joueur en chemise | sans veste, col ouvert, pan de boutons, poche poitrine, bretelles |
-
-Attribution aux tables (`TableGames3D.ts`) : croupier `vest` (costume noir `black`
-au poker) ; les 4 bots de poker reçoivent `navy`, `dress`, `burgundy`, `shirt`.
-Par défaut (`resolveLook`) : `vest` pour un croupier, cycle des 6 looks sinon, ce qui
-laisse les personnages debout des salles compatibles (avec `paletteOverride`).
-
-## 3. Animations
-
-- **Respiration assise** : léger soulèvement du buste et des épaules (`torso.position.y`,
-  `±0,006 m`), sans translation du bloc entier.
-- **Inclinaison vers la table** : `torso.rotation.x` et inclinaison de la tête.
-- **Distribution du croupier** (`DEAL_TIME = 0,72 s`) en deux temps : la main droite
-  puise vers le sabot, puis balaye vers le joueur avec rotation du poignet ; la tête
-  suit la main.
-- **Ramassage des cartes** (`COLLECT_TIME = 0,85 s`) : main droite vers le tapis,
-  retour vers le bord puis relèvement. Déclenché au changement de main de poker, à la
-  fin d'une manche de blackjack et entre deux donnes de baccarat.
-- **Pousser des jetons** : les deux avant-bras glissent vers l'avant, poignets ouverts.
-- **Victoire discrète** : le bot se redresse, hoche la tête et lève un poing à hauteur
-  d'épaule (remplace les deux bras levés).
-- **À son tour** : regard alterné cartes/tapis, main qui hésite au-dessus du tapis.
-
-## 4. Vérifications
-
-- `npm run typecheck` : 0 erreur.
-- `npm run test` : 71 fichiers, 807 tests verts (dont les 7 tests
-  `SegmentedCharacter.test.ts` et les 4 tests `TableGames3D.roulette.test.ts`).
-- `npm run build` : vert (avertissement `INEFFECTIVE_DYNAMIC_IMPORT` préexistant).
-- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès pour le
-  commit `873f46e`, `version.json` = `mxz2sd82-e4r1hr`, `collectT` présent dans le
-  chunk en ligne `assets/Game-Cnr6WBpl.js`.
-
-## 5. Captures
-
-Captures prises sur le site en ligne (viewport 1440×900, build `mxz2sd82`) :
-
-- ![Salle de poker — personnages assis](../shots/phase47-poker-room-1440.png)
-  Salle de poker, vue à hauteur de joueur : croupier et joueurs assis aux tables
-  avec les nouveaux volumes (veste cintrée, chapeaux, épaules et coudes, mains).
-- ![Salle de poker — autre angle](../shots/phase47-poker-walk3-1440.png)
-  Même salle après déplacement : on voit de près un bot assis (`burgundy`) et la
-  table, ainsi que les autres looks (`black`, `navy`, `dress`).
-- ![Salle de poker — gros plan](../shots/phase47-poker-room-final-1440.png)
-  Gros plan sur deux bots assis (violet/bordeaux) : cou, col de chemise, bras et
-  mains séparés visibles.
-
-Limite : la capture de la table en vue de dessus (`Table3DView`) n'a pas pu être
-obtenue dans le budget de 6 captures ; l'overlay « Jouer entre amis » est en 2D
-(`shots/phase47-poker-1440.png`) et l'entrée dans une table solo demande d'être
-assez près avec la visée sur la table pour afficher l'invite `E`. Les captures
-ci-dessus montrent les personnages en 3D réels dans la salle de poker.
-
-## 6. Limites et suite
-
-- Non couverts par ce lot : personnages debout dans les salles, joueurs à la roulette
-  et aux machines. Ils profitent déjà des nouveaux volumes/looks par défaut, mais
-  leurs animations propres restent à faire.
-- Fluidité mobile et rendu réel non mesurés sur appareil physique ; le budget est
-  vérifié par le nombre de segments, le cache de géométries et les triangles comptés.
-
-
-## 7. Lot 2 — animations dans tout le casino et ouverture directe par URL
-
-### Ce qui a été ajouté
-
-- **Personnages debout (`src/three/models/Npc.ts`)** : marche en cycle avec jambes
-  segmentées et genoux qui se plient, arrêt aux points de passage, attente debout,
-  discussion en petit groupe (regroupement par proximité, 2,4 m), appui au bar
-  (`room === 'bar'` et pose `stand`), entrée vers une table. Les personnages hors
-  de la salle affichée sont mis en pause (aucun calcul d'animation).
-- **Machines à sous (`src/three/models/slotPunter.ts`, `SlotMachine.ts`)** : un
-  joueur est attaché à la machine active ; il tire le bras au lancement, regarde les
-  rouleaux, puis réagit brièvement (gain ou perte) à la fin du tour. Le joueur est
-  retiré et libéré quand la machine est détruite.
-- **Croupiers et tables (`tableCharacterAnim.ts`, `tableSync.ts`,
-  `TableGames3D.ts`)** : geste d'invitation à miser à l'arrivée à la table (1,6 s,
-  tous les jeux), distribution et ramassage existants, paiement des jetons sur gain
-  (0,9 s au blackjack, au poker et à la roulette). À la roulette, un joueur assis
-  mise (geste vers les cases quand des jetons sont posés), regarde le cylindre
-  pendant la rotation, puis réagit au résultat lu dans le store (`rouletteResult`).
-- **Finesse** : animations seulement pour les personnages de la salle affichée ;
-  salles masquées = zéro calcul ; les bots de poker ne sont construits et animés
-  qu'en vue de dessus. Budget de segments inchangé (plafond 12 debout, 8 assis).
-  Aucune règle, aucun montant, aucun solde modifié : seuls des états de résultat
-  déjà calculés sont lus.
-- **Ouverture directe (`src/config/focusUrl.ts`, `src/ui/App.tsx`)** :
-  `?table=poker|blackjack|baccarat|roulette|craps` (mapping `pk-1`, `bj-1`,
-  `vip-baccarat`, `rl-1`, `cr-1`), `?demo=table` = alias de `poker`, option
-  `&view=seat`. Sans paramètre, la visite est inchangée. Activation quand la partie
-  est prête et que l'écran est le menu.
-
-### Vérifications
-
-- `npm run typecheck` : 0 erreur.
-- `npm run test` : 72 fichiers, 810 tests verts (dont 3 tests `focusUrl.test.ts`).
-- `npm run build` : vert (avertissement `INEFFECTIVE_DYNAMIC_IMPORT` préexistant).
-- État poussé sur `main` : arbre identique au commit local (commit `3f5d59b`),
-  typecheck/test/build relancés sur cet état.
-- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès pour
-  `3f5d59b` (run 51152733064), `version.json` = `mxz487ao-s3eg8p`,
-  marqueurs `greetT`, `punterRig`, `rouletteWatching`, `SlotPunter` présents dans
-  le chunk en ligne `assets/Game-CklsBQYw.js`.
-
-### Captures (site en ligne, viewport 1440×900, build `mxz487ao`)
-
-- ![Table de poker — vue de dessus par URL](../shots/phase47-table-poker-top-1440.png)
-  `?table=poker` ouvre directement Poker Table 1 ; après « Sit down and deal » et
-  « 3D view », table vue de dessus : 4 bots (looks `navy`, `dress`, `burgundy`,
-  `shirt`), croupier à droite, cartes et jetons en place.
-- ![Hall — personnages debout](../shots/phase47-hall-stand-1440.png)
-  Hall principal : deux personnages debout près de la grande roue.
-- ![Roulette — vue 3D](../shots/phase47-roulette-1440.png)
-  `?table=roulette` ouvre directement Roulette Table 1 en vue 3D : cylindre, joueur
-  assis à gauche, croupier derrière la table.
-- ![Roulette — tour terminé](../shots/phase47-roulette-spin2-1440.png)
-  Après un pari de 10 RC sur RED et « Spin » : cylindre arrêté sur 0, « Lost −10 RC ».
-- ![Roulette — résultat](../shots/phase47-roulette-result-1440.png)
-  Même tour un peu plus tard : cylindre immobile, joueur et croupier toujours en place.
-
-### Limites du lot 2
-
-- Non vérifié visuellement dans le budget de captures : joueur de machine à sous
-  (bras tiré, réaction), gestes des croupiers de blackjack/baccarat/craps (seuls
-  l'invitation et le paiement sont nouveaux), réaction de gain à la roulette (seule
-  la perte a été capturée), personnages debout des autres salles que le hall.
-- Le joueur de roulette n'est pas créé en qualité faible.
-- Fluidité mobile non mesurée sur appareil physique.
-
-## 8. Lot 8 — trous restants, qualité faible et performance
-
-### Ce qui a été ajouté ou corrigé
-
-- **Paramètre `?slot=`** (`src/config/focusUrl.ts`, `src/ui/App.tsx`) :
-  `?slot=classic-slots` (identifiant) ou `?slot=1` à `12` ouvre directement la
-  machine à sous demandée. Sans paramètre, rien ne change. 1 test ajouté.
-- **Joueur de roulette en qualité faible** (`TableGames3D.setupDealer`) : le joueur
-  assis est maintenant créé aussi en qualité faible, avec la version allégée du
-  personnage (avant : pas de joueur en faible).
-- **Compteurs d'animations** (`src/game/perf/animCounters.ts`, `Npc.ts`,
-  `TableGames3D.ts`) : `window.__royaleAnims` donne `{ npcWalkers, npcSwayers,
-  tableChars }` à chaque image. Sert à vérifier la mise en pause hors salle et
-  après la sortie d'une table. Aucune règle, aucun montant, aucun solde touché.
-- **Budget triangles de la table de poker** : en vue de dessus, les 4 bots de
-  poker étaient construits en détail élevé (92 appels / 176 098 triangles en 1440,
-  88 / 167 928 en 390, au-dessus du budget de 150 000 triangles). Ils utilisent
-  maintenant la version allégée (`low: true`, ils sont petits à l'écran en vue de
-  dessus) : 76 / 132 194 en 1440 et 75 / 136 528 en 390.
-
-### Performance mesurée (site en ligne, build `mxz5jlko`)
-
-Méthode : navigateur de test, qualité « Faible (auto) », WebGL logiciel. Le temps
-par image est la moyenne de 5 à 8 intervalles entre images consécutives
-(`requestAnimationFrame`) après stabilisation. Appels et triangles viennent de
-`renderer.info` (`window.__royalePerf`).
-
-| Scène | Taille | Appels de rendu | Triangles | Temps par image |
-| --- | --- | ---: | ---: | ---: |
-| Hall (en jeu) | 1440×900 | 39 | 75 266 | ≈ 417 ms |
-| Hall (en jeu) | 390×844 | 25 | 55 622 | ≈ 97 ms |
-| Poker, vue de dessus (croupier + 4 bots) | 1440×900 | 76 | 132 194 | ≈ 692 ms |
-| Poker, vue de dessus (croupier + 4 bots) | 390×844 | 75 | 136 528 | ≈ 246 ms |
-| Roulette (croupier + joueur, 6 PNJ debout) | 1440×900 | 66 | 93 210 | ≈ 467 ms |
-| Roulette | 390×844 | 55 | 80 538 | ≈ 283 ms |
-
-Budgets retenus (README) : ≤ 150 appels de rendu et ≤ 150 000 triangles. Les six
-scènes mesurées sont sous les deux budgets après l'allègement des bots de poker.
-Les temps en ms sont ceux d'un rendu logiciel sur la VM de test : ils ne
-représentent pas un vrai GPU. **Le mobile réel n'est pas mesuré.**
-
-### Nettoyage : animations actives (compteurs `window.__royaleAnims`)
-
-| Salle / état | Marcheurs | Debout/assis | Personnages de table |
-| --- | ---: | ---: | ---: |
-| Hall en jeu | 5 | 3 | 0 |
-| Salle des machines (machine ouverte) | 2 | 0 | 0 |
-| Roulette (table ouverte) | 0 | 6 | 2 |
-| Roulette après « Leave the table » | 0 | 6 | 0 |
-| Poker vue de dessus | 0 | 4 | 5 |
-| Blackjack | 0 | 7 | 1 |
-| Craps | 0 | 4 | 1 |
-| VIP / baccara | 0 | 5 | 1 |
-
-- Chaque salle ne compte que ses propres PNJ (ceux de la zone affichée) : les
-  personnages des salles masquées ne sont pas animés.
-- Après la sortie d'une table, `tableChars` retombe de 2 à 0 : plus aucun
-  personnage de table n'est animé.
-
-### Vérifications
-
-- `npm run typecheck` : 0 erreur ; `npm run test` : 72 fichiers, 811 tests verts ;
-  `npm run build` : vert (avertissement `INEFFECTIVE_DYNAMIC_IMPORT` préexistant).
-- État poussé sur `main` : arbre identique au commit local, commits `b17c294` et
-  `2560106` ; typecheck/test/build relancés sur cet état.
-- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès
-  (run 51157578039 pour `b17c294`, puis `2560106`), `version.json` =
-  `mxz5jlko-wy3nvu`, marqueurs `SlotPunter` et `__royaleAnims` présents dans le
-  chunk en ligne `assets/Game-DWlJ7ChQ.js`.
-
-### Captures (site en ligne, 1440×900, build `mxz5jlko`)
-
-- ![Machine à sous — joueur](../shots/phase47-lot8-slot-1440.png)
-  `?slot=classic-slots` ouvre directement Classic Slots ; le joueur en chemise est
-  devant la machine (qualité faible).
-- ![Machine à sous — tour en cours](../shots/phase47-lot8-slot-pull-1440.png)
-  Après « Spin » : « SPINNING... », le joueur a levé le bras vers la machine.
-- ![Machine à sous — résultat](../shots/phase47-lot8-slot-result-1440.png)
-  Fin du tour : « No win », solde 9 680, le joueur reste devant la machine.
-- ![Roulette — joueur en qualité faible](../shots/phase47-lot8-roulette-low-1440.png)
-  `?table=roulette` en qualité faible : le joueur assis est présent à gauche de la
-  table (capture prise avant l'allègement des bots de poker, sans effet ici).
-- ![Poker — vue de dessus après allègement](../shots/phase47-lot8-poker-1440.png)
-  `?table=poker` en vue de dessus : croupier et 4 bots allégés, 76 appels /
-  132 194 triangles.
-- ![Blackjack](../shots/phase47-lot8-blackjack-1440.png)
-  `?table=blackjack` ouvre directement Blackjack Table 1 (croupier et table 3D).
-
-Vérifiés à l'écran sans capture (budget de 8 captures atteint) :
-`?table=craps` ouvre DICE HALL / Craps Table 1 (4 PNJ debout, croupier actif) ;
-`?table=baccarat` ouvre VIP LOUNGE / Baccarat Table (5 PNJ debout, croupier actif).
-
-### Limites du lot 8
-
-- La réaction de **gain** à la roulette n'a pas été revue à l'écran (aucun gain
-  obtenu pendant les essais) ; le chemin de code lit `rouletteResult.totalReturned`
-  et déclenche `punterMood = 'win'` et le geste de paiement du croupier.
-- Le geste de paiement des croupiers (blackjack, baccara, craps) n'a pas été
-  capturé en pleine main ; seuls l'invitation à miser et l'état de table sont
-  couverts par les captures.
-- Les temps par image viennent d'un rendu logiciel : ils sont donnés pour
-  comparaison relative, pas comme mesure de fluidité réelle. Mobile réel non mesuré.
-
-## 9. Lot 9 — animations de gain visibles (mise au point `force`)
-
-### Ce qui a été ajouté
-
-- **Paramètres de mise au point réservés aux tests** (`src/config/forceOutcome.ts`,
-  `src/ui/App.tsx`) :
-  - `?table=roulette&force=win` : le prochain tour choisit un numéro gagnant pour
-    les mises posées (le premier numéro de 0 à 36 dont au moins une mise gagne) ;
-  - `?table=blackjack&force=payout` : la donne utilise un sabot fixe qui donne un
-    blackjack naturel au joueur (A♠ + K♣) contre 17 au croupier (9♥ + 8♦).
-  - Ces paramètres n'agissent que si `?table=` ouvre la table correspondante et
-    que `force=` vaut `win` ou `payout`. **Sans ces paramètres, le jeu reste
-    strictement aléatoire et rien ne change pour les joueurs.** Aucune règle,
-    aucun montant, aucun solde, aucune probabilité ne sont modifiés : le numéro ou
-    le sabot ne sont imposés qu'au moment du tirage, et le paiement suit les règles
-    existantes. 3 tests ajoutés (`forceOutcome.test.ts`).
-- **Réaction de gain à la roulette** (`tableCharacterAnim.ts`, `TableGames3D.ts`) :
-  le geste dure maintenant 2,9 s et se distingue nettement de la perte :
-  1. le joueur se redresse (épaules droites, buste relevé, tête levée) ;
-  2. il tend les deux mains vers les jetons sur le tapis ;
-  3. courte pause (≈ 0,45 s) mains tendues ;
-  4. il ramène les jetons vers lui puis revient à sa position.
-  En plus, quatre jetons sont poussés de la table vers le joueur pendant le geste,
-  et le croupier fait son geste de paiement (0,9 s). La perte reste inchangée :
-  tête baissée, bras près du tapis.
-- **Baccara et craps** : leur synchronisation (`syncBaccarat`, attendue par les
-  tables) n'utilise pas le même code de paiement que le blackjack, le poker et la
-  roulette : `payT` (geste de paiement du croupier) n'y est pas déclenché. Ils ne
-  reçoivent donc pas `force=win|payout` et restent sans geste de paiement dédié.
-
-### Vérifications
-
-- `npm run typecheck` : 0 erreur ; `npm run test` : 73 fichiers, 814 tests verts
-  (dont 3 tests `forceOutcome.test.ts`) ; `npm run build` : vert (avertissement
-  `INEFFECTIVE_DYNAMIC_IMPORT` préexistant).
-- État poussé sur `main` : arbre identique au commit local (`8a85394`), commits
-  `85314e9`, `a530b6a`, `764d7e6`, `e1c75bd`, `0a28dc5`, `8a85394`.
-- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès
-  (run 51164473595 pour `8a85394`), `version.json` = `mxz67iui-mq2s95`.
-
-### Captures (site en ligne, 1280×720, build `mxz67iui`)
-
-- ![Roulette — réaction de gain](../shots/phase47-lot9-roulette-win-reaction.png)
-  `?table=roulette&force=win` : mise de 10 RC sur RED, le numéro 1 (rouge) sort.
-  Bandeau « Win +10 RC », solde 9 890. Le joueur assis se redresse et tend les
-  deux mains vers la table.
-- ![Roulette — gain, bras tendus](../shots/phase47-lot9-roulette-win-chips.png)
-  Même gain un peu plus tard : buste droit, mains tendues vers les jetons,
-  bandeau « Win +10 RC », solde 9 900.
-- ![Blackjack — paiement du croupier](../shots/phase47-lot9-blackjack-payout-seat.png)
-  `?table=blackjack&force=payout` en vue siège : « Blackjack! +75 RC — Player:
-  Blackjack · Dealer: 17 (9♥ 8♦) », « Hand over · Bet 50 RC · Returned 125 RC »,
-  solde 10 300. Le croupier 3D pousse ses deux mains vers l'avant au-dessus des
-  jetons : c'est le geste de paiement (`payT`).
-
-### Limites du lot 9
-
-- Les paramètres `force` sont des outils de test : ils ne sont pas exposés dans
-  l'interface et ne doivent pas servir en jeu normal.
-- Captures prises en 1280×720 (et non 1440×900) pour réduire le temps de rendu ;
-  6 captures ont été prises au total, dont 3 ratées ou redondantes supprimées.
-- Baccara et craps n'ont pas reçu de geste de paiement du croupier (code différent,
-  hors du périmètre de ce lot) ; `force` ne s'y applique pas.
-
----
-
-## 10. Lot 10 — gestes de paiement au baccara et aux craps, jetons visibles
-
-### Ce qui a été fait
-
-- **Baccara — `?table=baccarat&force=payout`** (`forceOutcome.ts`, `App.tsx`) :
-  sans sabot imposé par l'appelant, la table distribue un sabot fixe
-  (`BACCARAT_PAYOUT_SHOE`) qui donne **Joueur 9 (9♠ K♥, naturel) contre Banque 6
-  (4♦ 2♣)**. Le joueur gagne donc sa mise Joueur, sans troisième carte.
-  Hors paramètre `force`, le sabot reste le sabot mélangé normal : les
-  probabilités ne changent pas.
-- **Craps — `?table=craps&force=payout`** : les dés sont choisis selon l'état du
-  point (`crapsForceDice`) : **3 + 4 = 7** au lancer d'ouverture (Natural 7,
-  Pass Line gagnant), ou la somme du point établi (4 → 2+2, 5 → 2+3, 6 → 3+3,
-  8 → 4+4, 9 → 4+5, 10 → 5+5) pour un point répété.
-- **Craps — `?table=craps&force=seven-out`** : **7 (3 + 4)** quand un point est
-  établi (seven-out, Pass Line perdant), et **3 (1 + 2)** au come-out (Craps 3,
-  Pass Line perdant) pour voir aussi une perte dès l'ouverture. Sans paramètre,
-  les dés restent aléatoires (`rollDice`).
-- **Paiement du croupier et geste de gain** (`TableGames3D.ts`) : au baccara et
-  aux craps, le joueur assis (`punterRig`) existe désormais aussi (comme à la
-  roulette). Quand la manche se termine en `result` avec `banner.net > 0`,
-  `payoutWin()` déclenche :
-  - le geste de paiement du croupier (`payT = 0.9`, même animation que le
-    blackjack : les deux mains poussent vers l'avant) ;
-  - le geste de gain du joueur (`punterMood = 'win'`, 2,9 s : se redresse, tend
-    les mains, pause, ramasse) ;
-  - quatre jetons poussés vers le joueur (`FlyingChip`).
-  Le déclenchement se fait une seule fois par manche via `roundToken`
-  (`lastPaidToken`). Une perte (`net ≤ 0`, égalité, seven-out) ne déclenche rien.
-- **Jetons poussés vraiment visibles** (`TableGames3D.ts`) :
-  - au baccara et aux craps, les jetons partent du tapis et arrivent côté joueur
-    **dans l'axe de la caméra de table (+z)**, au-dessus du tapis (y ≈ 1,0–1,1),
-    avec une cloche (`lift`) de 0,34 ;
-  - chaque jeton de paiement est **incliné vers la caméra** (`tilt = 1.05 rad`,
-    rotation croisée pendant le vol puis inclinaison conservée à l'arrivée) au
-    lieu de rester à plat ;
-  - correction du lot 9 à la roulette : `clearRouletteChips()` ne supprimait les
-    jetons de paiement en vol juste après leur création (`clearChips()` vidait
-    `flying`). Il ne retire plus que les mises posées sur le tapis ; les jetons
-    de paiement restent visibles pendant leur trajet.
-- **Paramètres réservés aux tests** : `force=win`, `force=payout`,
-  `force=seven-out` ne s'activent que via l'URL (`?table=…&force=…`), ne sont
-  pas exposés dans l'interface et ne modifient rien sans le paramètre. Aucune
-  règle, aucun montant, aucun solde, aucune probabilité ne sont modifiés : seuls
-  la carte tirée ou les dés lancés sont imposés, et les paiements suivent les
-  règles existantes.
-
-### Vérifications
-
-- `npm run typecheck` : 0 erreur ; `npm run test` : 73 fichiers, **817 tests verts**
-  (dont 6 tests `forceOutcome.test.ts` : 3 tests du lot 9, dont le test de parsing
-  étendu à `seven-out`, + 1 test baccara Joueur 9 / Banque 6, + 1 test craps
-  `force=payout` come-out et point répété, + 1 test craps `force=seven-out`).
-- `npm run build` : vert (même avertissement `INEFFECTIVE_DYNAMIC_IMPORT`
-  préexistant).
-- État poussé sur `main` : arbre distant identique à l'arbre local
-  (`f9faf19a408e10512611406abaffde2e8f39fb52`, commit local `9db7132`,
-  commits distants `91102f6`, `46de741`, `b92a11c`, `2daa5af`).
-- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès
-  (run pour `2daa5af`), `version.json` = `mxz73z20-vjmcpl`, marqueur
-  `seven-out` présent dans `assets/index-B9GmxAk7.js`.
-
-### Captures (site en ligne, 1280×720, build `mxz73z20`)
-
-- ![Baccara — paiement en vue siège](../shots/phase47-lot10-baccarat-payout-seat.png)
-  `?table=baccarat&force=payout`, mise 100 RC sur Player : « Win +100 RC —
-  Player 9 · Banker 6 · Player wins », jetons verts inclinés visibles au-dessus
-  du tapis devant le joueur, croupier en geste de paiement.
-- ![Baccara — geste de gain du joueur en vue de dessus](../shots/phase47-lot10-baccarat-payout-top.png)
-  Même gain en vue de dessus : le joueur assis à gauche se redresse et tend les
-  mains vers les jetons, les quatre jetons de paiement sont visibles près de la
-  zone Player.
-- ![Craps — Natural 7 et paiement en vue siège](../shots/phase47-lot10-craps-payout-seat.png)
-  `?table=craps&force=payout`, mise 100 RC sur Pass Line : dés forcés 3 + 4 = 7,
-  « Win! +100 RC — 3 + 4 = 7 · Natural 7 ! · Pass Line +100 ». En vue siège : le
-  joueur assis à gauche se redresse, bras tendus vers les dés/les jetons, le
-  croupier est derrière le tapis, et deux jetons verts inclinés sont visibles
-  au-dessus du tapis côté joueur.
-
-### Vérification de `force=seven-out` (sans capture)
-
-- `?table=craps&force=seven-out`, mise 10 RC sur Pass Line : les dés donnent
-  **1 + 2 = 3** au come-out, bandeau « Lost −10 RC — 1 + 2 = 3 · Craps 3 ! ·
-  Pass Line −10 », aucun jeton poussé, aucun geste de gain. Après un point
-  établi, le même paramètre impose 3 + 4 = 7 (seven-out).
-
-### Limites du lot 10
-
-- Les paramètres `force` sont des outils de test : ils ne sont pas exposés dans
-  l'interface et ne doivent pas servir en jeu normal.
-- Le point répété sous `force=payout` est couvert par les tests unitaires
-  (`crapsForceDice` + `resolveCrapsRoll`) ; la vérification en ligne a porté sur
-  le Natural 7 au come-out et sur la perte `seven-out`.
-- 4 captures ont été prises (les 3 conservées ci-dessus, la première version de
-  la vue de dessus ayant été remplacée après bascule effective de caméra).
+Sections 1 à 10 (lots 1 à 10) : voir [PHASE47_archive.md](PHASE47_archive.md).
 
 ## 11. Lot 11 — passe de rendu des salles (lumières, matériaux, reflets)
 
@@ -546,3 +117,48 @@ Mesures en ligne (`window.__royalePerf.snapshot()`, qualité Élevée puis Faibl
 - **Appels de dessin (élevée)** : les six salles prioritaires sont sous 150 (97 à 148). **Triangles (élevée)** : poker dépasse de 1 803 triangles ; l'essentiel du restant vient des modèles GLB des tables (poker 10 838, roulette 17 056, craps 12 472 triangles chacun) et des lustres (12 704).
 - **Qualité faible** : poker (57 / 63 506) et hall (45 / 61 342) rentrent dans les deux budgets. Roulette (86 appels, 82 936 triangles), blackjack (79 / 72 408), craps (70 appels, 43 198 triangles) et machines (116 appels, 37 334 triangles) dépassent encore le budget d'appels : la fusion par matériau réduit les triangles, mais les matériaux distincts des tables et du décor restent visibles en faible (le masquage `p32LowHide` ne couvre pas tous les matériaux).
 - **À faire au lot suivant** : LOD effectif sur les tables GLB (version procédurale légère au-delà d'une distance ou pour les tables secondaires), suppression des lustres/second lustre en faible, et marquage `p32LowHide` des matériaux secondaires des salles de table.
+
+## 13. Lot 13 — LOD des tables, lustres et suite des budgets
+
+### Changements (version en ligne `mxzb2k6p-i3ieux`)
+
+- **LOD des tables** (`propsTables.ts`) : le GLB détaillé est réservé à la table n°1 (`-1`) de chaque jeu ; les tables secondaires (poker, blackjack, roulette, craps) utilisent le repli procédural allégé (mêmes feutres clearcoat, mêmes cartes et jetons allégés du lot 12).
+- **Lustres** (`p32Decor.ts`) : le lustre d'entrée des salles de table (GLB 10–13k triangles) est retiré ; dans le hall, les deux lustres secondaires passent en repli procédural allégé, le lustre principal reste le GLB.
+- **Colonnes et palmiers** (`p32Decor.ts`) : les 4 colonnes du hall et les 6 palmiers passent en repli procédural ; le repli centré sur les GLB reste disponible via `fallbackOnly`.
+- Aucun changement de règle, de montant, de solde ; `p33Decor.ts` et `roomBuilders.ts` inchangés.
+
+### Mesures en ligne (`window.__royalePerf.snapshot()`)
+
+| Salle | Élevée lot 12 | Élevée lot 13 | Faible lot 12 | Faible lot 13 |
+| --- | --- | --- | --- | --- |
+| Poker | 97 / 151 803 | **98 / 142 575** | 57 / 63 506 | **58 / 54 278** |
+| Roulette | 128 / 187 165 | **112 / 158 693** | 86 / 82 936 | **70 / 54 464** |
+| Blackjack | 120 / 162 885 | **118 / 154 649** | 79 / 72 408 | **77 / 64 172** |
+| Craps | 126 / 220 713 | **128 / 210 413** | 70 / 43 198 | **72 / 32 898** |
+| Machines | 148 / 123 053 | **148 / 123 053** | 116 / 37 334 | **116 / 37 374** |
+| Hall | 99 / 192 853 | **90 / 157 587** | 45 / 61 342 | **45 / 64 312** |
+
+### Ce qui rentre et ce qui reste
+
+- **Élevée** : poker (98 / 142 575) et machines (148 / 123 053) tiennent les deux budgets. Roulette dépasse de 8 693 triangles, blackjack de 4 649, hall de 7 587 ; craps reste à 210 413 (60 413 au-dessus) car le second lustre p33 (17 992 triangles), les colonnes et palmiers p33 n'ont pas pu être poussés faute de taille de transfert.
+- **Faible** : tous les triangles sont sous 70 000 (poker 54 278, roulette 54 464, blackjack 64 172, craps 32 898, machines 37 374, hall 64 312). Les appels restent au-dessus de 60 à cause des matériaux distincts visibles : poker 58 passe, roulette 70, blackjack 77, craps 72, machines 116, hall 45 passe. Le marquage `p32LowHide` des matériaux secondaires des salles de table et des machines reste à faire.
+- **Lustres en élevée** : segments des GLB non modifiés (fichiers binaires) ; seuls les lustres secondaires du hall et le lustre d'entrée des salles de table ont été remplacés ou retirés.
+
+## 14. Lot 14 — retrait des GLB décoratifs lourds sans ré-export
+
+- `HallScene.ts` retire, après construction de la salle et avant fusion : craps = 4 colonnes p33, 2 palmiers p33, second lustre p33, 2 planters ; roulette = 2 des 4 colonnes p33 ; hall = une des deux statues. Aucun autre changement, règles/montants/soldes intacts.
+- Lustres GLB : baisse des segments impossible sans ré-export Blender des GLB (`p33_lustre`, `chandelier`, `chandelier_b`…) ; les options de chargement ne changent pas la géométrie intégrée.
+
+### Mesures en ligne (`mxzbiup4-phfimq`, appels / triangles)
+
+| Salle | Élevée lot 13 → lot 14 | Faible lot 13 → lot 14 |
+| --- | --- | --- |
+| Poker | 98 / 142 575 → 98 / 142 575 | 58 / 54 278 → 58 / 54 278 |
+| Roulette | 112 / 158 693 → **109 / 145 097** | 70 / 54 464 → 70 / 54 464 |
+| Blackjack | 118 / 154 649 → 118 / 154 649 | 77 / 64 172 → 77 / 64 172 |
+| Craps | 128 / 210 413 → **113 / 135 641** | 72 / 32 898 → 72 / 32 898 |
+| Machines | 148 / 123 053 → 148 / 123 053 | 116 / 37 334 → 116 / 37 334 |
+| Hall | 90 / 157 587 → **84 / 148 235** | 45 / 64 312 → 45 / 64 130 |
+
+- Élevée : 5 salles sur 6 tiennent les deux budgets ; blackjack reste à 154 649 (4 649 triangles de trop).
+- Faible : triangles tous sous 70 000 ; appels inchangés (le marquage `p32LowHide` n'est pas encore posé sur les salles de table et les machines).
