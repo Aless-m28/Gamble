@@ -185,20 +185,23 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
   const top = spec.view === 'top' ? TOP_PROFILES[spec.kind] : undefined;
   if (top) {
     const tz = top.lookZ ?? 0;
-    let eyeY = top.eyeY;
-    // Poker sur écran étroit (mobile portrait) : la caméra recule pour que les cartes
-    // des sièges latéraux et du joueur tiennent entièrement dans le cadre.
+    const eyeY = top.eyeY;
+    let fov = top.fov;
+    // Poker sur écran étroit (mobile portrait) : on élargit le champ pour que les cartes
+    // des sièges latéraux et du joueur tiennent dans le cadre, sans monter la caméra.
+    // La hauteur d'œil reste sous les suspensions de salle (~4,5 m au-dessus du tapis) :
+    // au-delà, leur abat-jour masque la moitié basse de la table (cartes latérales et joueur).
     if (spec.kind === 'poker' && spec.aspect && spec.aspect > 0) {
-      const tanHalf = Math.tan(THREE.MathUtils.degToRad(top.fov) / 2);
-      const baseHalfH = (top.eyeY - top.lookY) * tanHalf;
-      const neededHalfH = POKER_TOP_MIN_HALF_WIDTH / spec.aspect;
-      if (neededHalfH > baseHalfH) eyeY = top.lookY + neededHalfH / tanHalf;
+      const dist = top.eyeY - top.lookY;
+      const baseTan = Math.tan(THREE.MathUtils.degToRad(top.fov) / 2);
+      const neededTan = POKER_TOP_MIN_HALF_WIDTH / (dist * spec.aspect);
+      if (neededTan > baseTan) fov = THREE.MathUtils.radToDeg(2 * Math.atan(neededTan));
     }
     return {
       eye: toWorld(0, eyeY, tz),
       look: toWorld(0, top.lookY, tz),
       up: new THREE.Vector3(-sin, 0, -cos),
-      fov: top.fov,
+      fov,
     };
   }
   const p = PROFILES[spec.kind];

@@ -111,24 +111,37 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     const rig = new TableCameraRig(0.01);
     rig.focus({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 500 / 659 });
     rig.update(0.05);
-    const before = rig.update(0.016)!.pose.eye.y;
-    // Passage du panneau 500×659 au mobile 390×844 : la caméra doit reculer comme au premier cadrage.
+    const before = rig.update(0.016)!.pose;
+    expect(before.eye.y).toBeCloseTo(4.2, 5);
+    expect(before.fov).toBeCloseTo(60, 5);
+    // Passage du panneau 500×659 au mobile 390×844 : le champ s'élargit comme au premier cadrage.
     rig.setAspect(390 / 844);
-    const after = rig.update(0.016)!.pose.eye.y;
-    const expected = computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 390 / 844 }).eye.y;
-    expect(after).toBeGreaterThan(before + 1);
-    expect(after).toBeCloseTo(expected, 5);
+    const after = rig.update(0.016)!.pose;
+    const expected = computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 390 / 844 });
+    expect(after.eye.y).toBeCloseTo(4.2, 5);
+    expect(after.fov).toBeGreaterThan(before.fov + 15);
+    expect(after.fov).toBeCloseTo(expected.fov, 5);
     // Un retour en paysage retrouve le cadrage de bureau.
     rig.setAspect(16 / 9);
-    expect(rig.update(0.016)!.pose.eye.y).toBeCloseTo(computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 16 / 9 }).eye.y, 5);
+    expect(rig.update(0.016)!.pose.fov).toBeCloseTo(60, 5);
   });
 
-  it('en 390×844, la caméra recule et toutes les cartes tiennent dans le cadre', () => {
+  it('en 390×844, la caméra reste sous les suspensions et toutes les cartes tiennent dans le cadre', () => {
     const mobile = 390 / 844;
     const pose = computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: mobile });
-    expect(pose.eye.y).toBeGreaterThan(5.4);
+    // La salle de poker a des suspensions à ~4,5 m : l'œil reste à 4,2 m (sinon la moitié basse
+    // du tapis est masquée) et c'est le champ vertical qui s'élargit.
+    expect(pose.eye.y).toBeCloseTo(4.2, 5);
+    expect(pose.eye.y).toBeLessThan(4.4);
+    expect(pose.fov).toBeGreaterThan(78);
+    expect(pose.fov).toBeLessThan(90);
+    // La demi-largeur cadrée au niveau du tapis couvre les cartes latérales.
+    const halfWidth = (pose.eye.y - 0.93) * Math.tan((pose.fov * Math.PI) / 360) * mobile;
+    expect(halfWidth).toBeGreaterThanOrEqual(POKER_TOP_MIN_HALF_WIDTH - 1e-6);
     // Desktop : cadrage inchangé.
-    expect(computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 16 / 9 }).eye.y).toBe(4.2);
+    const desktop = computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 16 / 9 });
+    expect(desktop.eye.y).toBe(4.2);
+    expect(desktop.fov).toBe(60);
     // Tous les coins des cartes (board 5 cartes, joueur, sièges latéraux et du fond) restent dans l'écran.
     const corners: Array<{ x: number; z: number }> = [];
     for (let i = 0; i < 5; i++) {
