@@ -488,7 +488,7 @@ class HallAssemblerImpl implements HallAssembler {
       for (const d of this.dustMotes) {
         if (d.points.visible && visibleRooms.has(d.roomId)) d.material.uniforms.uTime!.value = elapsed;
       }
-      npcs.update(dt, elapsed);
+      npcs.update(dt, elapsed, playerX, playerZ);
     };
 
     const dispose = () => {
