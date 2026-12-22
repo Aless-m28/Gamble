@@ -108,3 +108,89 @@ sur les deux écrans aux deux tailles, salon mobile entièrement dans `[16, 16, 
 - **Écrans d’erreur** : erreur fatale WebGL, erreur de chargement `index.html` (filet de sécurité), modales
   d’erreur des hubs et des tables.
 - **Autres hubs** : bonus, pass, social, P12, casino vivant, arcade, multi (table de jeu en ligne).
+
+## 6. Lot 2 — écrans de jeu (tables, machines à sous, HUD)
+
+Date : 22 décembre 2026. Un seul fichier de style nouveau : `src/styles/phase46b.css`, importé dans
+`src/main.tsx` juste après `phase46.css` (donc évalué en dernier). Aucune règle de jeu, aucun montant,
+aucun solde, aucune probabilité, aucune animation retirés. Aucune classe existante renommée.
+
+### Ce qui est appliqué
+
+- **Surfaces** : tables et machines à sous en nuit bleu profond ; tables 2D (poker, sous) sur dégradé
+  radial `--g-night-700 → --g-night-900 → --g-night-950`.
+- **Barre du haut** (`.table__top`, `.slot__top`) : titre en or/blanc (police display), solde dans une
+  pastille en verre dépoli, boutons d’en-tête (Vue 2D/3D, Vue au siège, Aide, Hall, Son, Règles,
+  Historique, Quitter, Voyage rapide) en pastilles verre, tous à 44 px de haut minimum.
+- **Docks de mise** (`.table-dock`, `.slot__dock`, `.t3d__dock`) : verre dépoli bleu nuit, liseré or,
+  ombre `--g-shadow-lg`. Tous les boutons d’action (`.table-btn`, `.table-btn--small`, `.slot-chip-btn`,
+  `.chip-btn`, `.t3d__chip`, `.t3d__hot`, `.stepper__btn`, `.slot-icon-btn`, `.roulette__mode`,
+  `.roulette__board .rk`) à **44 px minimum**, focus clavier or clair.
+- **Une seule action principale** : `.table-btn--primary` en dégradé or (`--g-gold-light → --g-gold →
+  --g-gold-deep`, texte `--g-gold-ink`), les autres actions en verre. Hold’em 6-max (`HoldemTable.tsx`)
+  et 4-max (`Holdem4Game.tsx`) : « Parole » ou « Suivre X » porte l’or selon l’action légale, « Relancer
+  à X » redevient secondaire ; Hold’em 3D et table en ligne avaient déjà une seule action or.
+- **Poker** : sièges, pot, cotes du pot, bannière de main, journal et tutoriel en cartes de verre ;
+  siège actif et siège gagnant entourés d’or ; curseur de relance à l’accent or.
+- **Blackjack** : main du joueur et main du croupier en verre, total en pastille or, main active à liseré
+  or, états gagné/perdu/poussé aux jetons `--g-ok` / `--g-danger` / `--g-neutral`, encart assurance et
+  écran d’accueil en verre.
+- **Roulette, dés** : panneau et tableau en verre, cases de roulette 44 px, cases de craps (`.cr-spot`)
+  en bleu nuit (zone « don’t » en rouge sombre), mises en or, historique et lignes gagnées/perdues aux
+  jetons d’état ; sélecteur de mode de mise à 44 px.
+- **Machines à sous** : jackpot en or dégradé, grille et dernier gain en verre, bouton principal
+  « Tourner » en or, steppers +/− et boutons rapides à 44 px, notice en `--g-danger`.
+- **HUD 3D** : étiquettes et sièges en verre bleu nuit, siège actif à liseré or, touches clavier (`Kbd`)
+  en or, montants de mise en pastille or, tapis de mise en verre translucide.
+- **Table multijoueur d’entraînement** (`.online-table`) : carte et sièges en verre, minuteur
+  (`.online-table__timer`) en pastille or, actions principales en or, boutons et jetons à 44 px.
+- **Responsive** : `≤ 900 px` en-tête des sous et tables empilé (titre → jackpot → actions) centré ;
+  `≤ 720 px` marges et textes resserrés, docks et actions centrés ; **paysage téléphone**
+  (`max-height: 500px` + `orientation: landscape`) : paddings et titres plus compacts, docks limités à
+  52 dvh avec défilement vertical interne, raccourcis de table masqués, jackpot et sous-grille plus
+  compacts ; `prefers-reduced-motion` : transitions de boutons coupées.
+
+### Vérifications
+
+- Contrôles locaux sur la version poussée : `npm run typecheck` OK (code 0), `npm run test` **71 fichiers,
+  807 tests** réussis, `npm run build` OK (code 0).
+- Workflow « Déployer le frontend sur GitHub Pages » : run sur `02ac7d0` → **success**.
+- `version.json` en ligne : `mxywdc3h-2xm8d0` (construit le 2026-12-22T16:07:27.593Z).
+- Build en ligne : `assets/index-DEvTSv_o.css` contient `.table-btn--primary`, `.slot--3d .slot__top`,
+  `.online-table__timer`, `.cr-spot.has-bet`, `.bj__hand.is-win`, `.slot__jackpot-value`,
+  `.rk { min-height: var(--g-control-h) }`.
+
+### Captures (site déployé, navigateur cloud en anglais)
+
+- `shots/phase46b-poker-1440.png` — Hold’em 4-max en session (modal Casino vivant, 1440 × 900) :
+  sièges en verre, siège « Vous » à liseré or, pot, boutons Fold / Check / **Call 20 (or)** / All-in,
+  relance secondaire, journal. Aucun débordement horizontal dans la modal.
+- `shots/phase46b-poker-390.png` — même écran en 390 × 844 : modal dans `[16 → 390]`, boutons sur deux
+  lignes, tous à 44 px, aucun hors cadre (`scrollWidth == clientWidth`).
+- `shots/phase46b-roulette-1440.png` — table de roulette 3D par défaut (caméra de dessus), 1440 × 900 :
+  barre du haut en pastilles verre (44 px), tapis de mise en verre, dock verre avec jetons 44 px, total
+  en or, « Spin · 0 RC » unique action principale or.
+- `shots/phase46b-roulette-2d-1440.png` — roulette 2D, 1440 × 900 : panneau verre, jetons 44 px, Undo /
+  Clear / Max bet / Repeat secondaires, « Spin the ball · 0 RC » en or.
+- `shots/phase46b-roulette-390.png` — roulette 2D en 390 × 844 : dock dans l’écran (bas à 761 px sur 844),
+  aucun débordement horizontal, en-tête sur plusieurs lignes sans troncature.
+- `shots/phase46b-roulette-paysage.png` — paysage téléphone 844 × 390 : en-tête 106 px, dock 103 px
+  (bas à 355 px sur 390), aucun bouton sous 44 px ni hors écran.
+
+Mesures navigateur : aucun bouton de HUD sous 44 px en 1440, 390 et paysage ; `scrollWidth ==
+clientWidth` sur la table et la modal aux trois tailles ; le dock ne recouvre pas les boutons d’action.
+Les captures datent du build `mxyvxekh-wio2z4` ; le micro-ajustement suivant (`02ac7d0`) ne change que
+la hauteur des cases de roulette (44 px) et un sélecteur du solde d’en-tête.
+
+Non vérifié visuellement : blackjack, baccarat, craps et machines à sous (accès uniquement en cliquant
+les tables/machines dans la scène 3D, hors de portée du script de capture) ; leurs styles sont couverts
+par les mêmes classes et jetons que la roulette et le HUD 3D.
+
+## 7. Reste après le lot 2
+
+- **Boutique** : Boutique du Royale, boutique classique, décorations, inventaire.
+- **Banque** : dépôt, retrait, historique, jetons de session.
+- **Carrière, ligue et tournois** : carrière, ligue hebdo, Grand Tournoi, tournoi en direct, événements, suivi.
+- **Réglages et aide** : PolishHub (installation, langue, tutoriel, aide, démo, perf), son, crédits, mode démo.
+- **Écrans d’erreur** : erreur fatale WebGL, erreur de chargement `index.html`, modales d’erreur des hubs et tables.
+- **Autres hubs** : bonus, pass, social, P12, arcade, casino vivant (panneaux internes), table en ligne.
