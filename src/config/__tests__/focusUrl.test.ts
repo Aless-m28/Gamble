@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseFocusTable } from '../focusUrl';
+import { parseFocusSlot, parseFocusTable } from '../focusUrl';
 
 describe('Phase 47 — ouverture directe d’une table par URL', () => {
   it('sans paramètre : aucun effet sur une visite normale', () => {
@@ -18,5 +18,13 @@ describe('Phase 47 — ouverture directe d’une table par URL', () => {
     expect(parseFocusTable('?table=blackjack&view=seat')).toEqual({ tableId: 'bj-1', view: 'seat' });
     expect(parseFocusTable('?table=pk-2')).toEqual({ tableId: 'pk-2', view: 'top' });
     expect(parseFocusTable('?table=inconnue')).toBeNull();
+  });
+
+  it('?slot=classic-slots ou ?slot=1 ouvre une machine à sous', () => {
+    expect(parseFocusSlot('')).toBeNull();
+    expect(parseFocusSlot('?slot=classic-slots')).toBe('classic-slots');
+    expect(parseFocusSlot('?slot=1')).toBe('classic-slots');
+    expect(parseFocusSlot('?slot=0')).toBeNull();
+    expect(parseFocusSlot('?slot=inconnue')).toBeNull();
   });
 });
