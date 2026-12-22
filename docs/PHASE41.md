@@ -71,8 +71,14 @@ Résumé de la phase 41 (site déployé : https://aless-m28.github.io/Gamble/). 
 
 ### Sur le site déployé
 
-- Build déployé : **`BUILD_JS`** + **`BUILD_CSS`**, `version.json` **`BUILD_ID`**, SW `royale-casino-v15-0`, commit **`COMMIT_41`**.
-- Vérifications live : `LIVE_CHECKS`.
+- Build déployé (run deploy `491`, vert) : **`assets/index-DL-4HXCk.js`** + **`assets/index-DOEW2L4_.css`**, `version.json` **`mxy9l5gs-vs29m8`**, service worker **`royale-casino-v15-0`** actif (`navigator.serviceWorker.controller` présent), commit **`041247d`** (`feat: phase 41 - tournoi en direct, evenements saisonniers, mobile tactile, suivi`), 21 salles dans le plan.
+- **Menu + hub tournoi** : les 3 boutons Phase 41 sont présents ; hub ouvert depuis le menu, carte 980×630, corps 919 px sans débordement (`scrollWidth = clientWidth = 919`), « S’inscrire au tournoi de 00:45 · 300 RC » et compte à rebours 11:23 avant le créneau.
+- **Tournoi en direct joué de bout en bout sur le déployé** : inscription → salle d’attente (« Démarrer maintenant » présent) → table live → 1er tournoi terminé **8e sur 12** en 12 mains (vainqueur Sonia la Légende, « Pas de gain cette fois : le top 3 est payé (50 / 30 / 20 % du prize pool) ») ; 2e tournoi **remporté** : **1er sur 12**, 29 mains jouées, vainqueur Vous, « **Gain encaissé : +1 800 RC crédités sur votre solde** », bouton « S’inscrire au prochain tournoi ».
+- **Événements (date réelle du 22/12/2026)** : aucun événement actif (« Aucun événement en cours »), prochain événement **Nuit High-Roller — 24 déc. 2026, dans 2j 19h 25m** (bonus 300 RC/jour, XP ×1,25, prix tournoi ×2, exclusif Étoile du High-Roller + 800 RC, chaque jeudi 20 h–23 h), calendrier de **3 événements**.
+- **Suivi** : 9 succès, 3 missions quotidiennes + 3 hebdomadaires ; réclamation réelle de « Sur la ligne de départ » → « **Mission « Sur la ligne de départ » réclamée : +250 RC crédités !** », 1 mission réclamée, solde 5 054 597 RC.
+- **Hall et salle des Tournois** : bandeau dans le hall « Tournoi terminé — rang 1 · gain 1800 RC » ; plan ouvert (21 salles) → salle des Tournois ; après « S’inscrire au prochain tournoi », le bandeau affiche « **Prochain tournoi en direct : 00:45 · dans 09:44 · buy-in 300 RC** » dans la salle des Tournois.
+- **Mobile sur le déployé** : `390 × 844` hub Événements (carte 358×828, corps 320 px sans débordement, onglets 3 × 106×46 px tous visibles, texte minimal **12,16 px**, aucun bouton hors écran ou < 40 px, `scrollWidth = 390`) ; `844 × 390` hub Tournoi (carte 812×380 à y=5, corps 774 px sans débordement horizontal, onglets 3 × 40 px, contenu du corps défilant — le bouton d’inscription est dans la zone défilante, pas coupé horizontalement, capture `shots/p41-mobile-hub-landscape.png`). Captures live : `shots/p41-mobile-events.png`, `shots/p41-mobile-hub-landscape.png`.
+- **Événement actif + ambiance** : vérifiés **en local uniquement** avec une horloge simulée au 30/12/2026 21 h (calque `p41-ambiance--newyear`, `data-p41-event="newyear"`, bonus +500 RC, `eventFogFor` dans le code) ; à la date réelle de vérification, aucun événement n’est actif sur le déployé.
 
 ## 8. Limites
 
