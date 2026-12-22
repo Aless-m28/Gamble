@@ -1,0 +1,34 @@
+name: p43 docs
+on:
+  push:
+    paths:
+      - '.github/workflows/p43-docs.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Overlay final docs
+        run: |
+          set -e
+          mkdir -p /tmp/base
+          curl -sL https://codeload.github.com/Aless-m28/Gamble/tar.gz/b60ce1970541f8a3f05763da2005aafa5bbd85f4 | tar xz --strip-components=1 -C /tmp/base
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/base/. .
+          curl -fsSL -o /tmp/docs.tgz "https://tmpfiles.org/dl/1797931787.4ca0ff27d3bbc9ad/w0AMk8RXMzb2/p43-docs.tar.gz"
+          tar xzf /tmp/docs.tgz -C .
+          rm -f .github/workflows/p43-docs.yml
+          grep -q "Vérification live Playwright" docs/PHASE43.md
+          grep -q "Version : Phase 43" README.md
+      - name: Commit and push
+        run: |
+          set -e
+          git config user.name "p43-bot"
+          git config user.email "p43-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "docs: phase 43 - bilan final et vérification live"
+          git push origin HEAD:main
