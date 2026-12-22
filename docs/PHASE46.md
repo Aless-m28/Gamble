@@ -401,3 +401,60 @@ bouton coupé) et Événements, vue mobile de la Ligue et du Grand Tournoi (mesu
   règles `.p12-*`).
 - **Écran d’erreur `fatal-error`** : à déclencher une vraie fois (chunk manquant) pour confirmer le rendu
   réel hors reconstitution.
+
+## 12. Finitions lot 5
+
+Date : 22 décembre 2026. Fichier de style (ajouté après `phase46d.css`) : `src/styles/phase46e.css`, importé
+dans `src/main.tsx`. Style seulement : aucune règle, aucun prix, aucun solde, aucune fonction retirée ;
+les classes existantes sont gardées.
+
+### Corrigé
+
+- **Ligue** : le bouton de réclamation (`.p21-modal .btn.p20-replay-btn`) passe à 44 px, comme les autres.
+- **P12** : bouton d’aide `.help-btn`, onglets `.bonus-tab` et boutons `.btn--small` à 44 px.
+- **Phase 41** : fermeture `.p41-close` en 44 × 44 px et onglets `.p41-tab` à 44 px.
+- **Table en ligne** : le lien « Messages rapides » (`.online-link`) est cliquable sur 44 px de haut.
+- **Arcade** : barre du haut sur deux colonnes (titre puis actions), titre qui ne passe plus sous les boutons,
+  boutons d’en-tête `.slot-icon-btn` et `.help-btn` à 44 px (mesurés à 34 px avant), marge basse sous le dock
+  (≥ 721 px) pour le dégager de la barre de session (dock recouvert en 1440 avant).
+- Remarque : les boutons mesurés à 43 px pendant l’ouverture d’une fenêtre étaient à 44 px une fois
+  l’animation `p22-rise` terminée (la mesure portait sur le transform). Les règles explicites restent en place.
+
+### Vu à l’écran (site déployé, CSS `assets/index-CGS0IKyW.css`)
+
+- **Casino vivant (`.p19-*`)** : ouvert en 1440 et en 390 après fermeture du tutoriel. 4 onglets (Games,
+  Tournaments, Profile & loyalty, Casino life), carte `[8 → 836]` en 390 et `[180 → 1260]` en 1440,
+  0 bouton < 44 px, rien de coupé, aucun débordement horizontal.
+- **P12** (« Rooms & games ») : onglets New rooms / New games / Season 2, carte `[8 → 836]` en 390 et
+  `[230 → 1210]` en 1440, 0 bouton < 44 px, rien de coupé.
+- **Événements et Suivi P41** : onglets, compte à rebours et cartes, `[8 → 836]` en 390 et `[180 → 1260]`
+  en 1440, 0 bouton < 44 px, rien de coupé.
+- **Table en ligne** : salon → Poker → créer la salle → « Start the game (+5 bots) ». Main en cours, minuteur
+  en pastille or, boutons 44 px ; seul le lien « Messages rapides » mesurait 18 px (corrigé).
+- **Arcade** : ouverte depuis la salle Social en marchant jusqu’à la borne « Perfect Stop » (captures 1440 et
+  390 : `shots/phase46e-arcade-1440.png`, `shots/phase46e-arcade-390.png`). Défauts vus : boutons d’en-tête
+  34 px, titre chevauché par les boutons en 390, dock recouvert par la barre de session en 1440. La correction
+  est dans le CSS déployé, mais la borne n’a pas été rouverte après (le trajet dans la scène 3D a échoué).
+- **Erreur fatale réelle** : chargement du chunk `CareerPanel-*.js` bloqué (requête interrompue) puis clic sur
+  « Carrière » → `.fatal-error` affiché par `BootBoundary` : carte centrée de 460 px, titre or, bouton or
+  44 px, fond nuit. Capture : `shots/phase46e-fatal-error-reel-1024.png`. Rechargement normal → application
+  de retour.
+
+### Vérifications
+
+- Contrôles locaux : `npm run typecheck` OK (code 0), `npm run test` **71 fichiers, 807 tests** réussis,
+  `npm run build` OK (code 0).
+- Commit `458f25b` ; workflow « Déployer le frontend sur GitHub Pages » → **success**.
+- `version.json` : `mxz05oh4-p59csa` (construit le 2026-12-22T17:53:28.870Z).
+- CSS en ligne `assets/index-CGS0IKyW.css` contient `.p21-modal .btn.p20-replay-btn`, `.p12-card .help-btn`,
+  `.p41-modal .p41-tab`, `.online-table .online-link`, `.arcade .slot__top`,
+  `.arcade .slot-icon-btn,.arcade .help-btn`.
+
+### Non vérifiable sans un vrai appareil (reste)
+
+- **Téléphone physique** : zones sûres (encoche, barre gestuelle), gestes tactiles réels, clavier virtuel,
+  lisibilité à la lumière du jour.
+- **Performances** : fps et fluidité sur mobile réel non mesurés.
+- **Son** : sortie audio non écoutée (volumes, musique, effets).
+- **Arcade** : revue visuelle de l’en-tête et du dock après correction à refaire sur ordinateur.
+- Lettrage : rendu des polices Cinzel / Manrope hors du navigateur cloud.
