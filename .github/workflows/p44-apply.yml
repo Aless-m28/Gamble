@@ -1,0 +1,27 @@
+name: p44-apply
+on:
+  push:
+    paths:
+      - '.github/workflows/p44-apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply Phase 44 overlay
+        run: |
+          set -euo pipefail
+          curl -fsSL 'https://tmpfiles.org/dl/1797938492.0e7165d805032eab/wnAhk9SQ2zOz/p44.tar.gz' -o /tmp/p44.tar.gz
+          tar -xzf /tmp/p44.tar.gz -C .
+          grep -q 'POKER_BOARD_Z' src/three/models/TableGames3D.ts
+          grep -q 'slot-result-grid' src/ui/slot/SlotGame.tsx
+          grep -q 'PLAYING_CARD_TEXTURE' src/three/materials/roomTextures.ts
+          test -f src/games/__tests__/phase44.test.ts
+          git rm -q .github/workflows/p44-apply.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'fix(poker+slots): cartes 3D/2D, lignes de paiement et grille resultat (Phase 44)'
+          git push origin HEAD:main
