@@ -76,7 +76,9 @@ if (!merged) continue;
 if (list.length > 1) for (const g of list) g.dispose();
 const mesh = new THREE.Mesh(merged, material);
 mesh.name = names[0]!; mesh.userData.dynamic = true; mesh.receiveShadow = true;
-root.add(mesh); geos.push(merged);
+let decor = root.getObjectByName(`StaticTableDecor_${names[0]}`) as THREE.Group | undefined;
+if (!decor) { decor = new THREE.Group(); decor.name = `StaticTableDecor_${names[0]}`; root.add(decor); }
+decor.add(mesh); geos.push(merged);
 }
 for (const m of targets) m.parent?.remove(m);
 }
@@ -189,7 +191,21 @@ this.dustMotes.push({ roomId: room.id, points: dust.points, material: dust.mater
 for (const fn of kit.animations) this.roomAnimations.push({ roomId: room.id, fn });
 mergeStaticMeshes(group, this.geos);
 for (const machine of kit.machines) mergeStaticMeshes(machine.group, this.geos);
-// Lot 16 : fusionne les cartes et dés statiques répétés par matériau (visibles depuis le siège).
+if (room.id === 'roulette') {
+let shared: THREE.Material | null = null;
+const rep: THREE.Mesh[] = [];
+group.traverse((o) => {
+const m = o as THREE.Mesh;
+if (!m.isMesh || Array.isArray(m.material)) return;
+const mat = m.material as THREE.MeshPhysicalMaterial;
+if (mat.isMeshPhysicalMaterial && mat.clearcoat === 0.3 && mat.map && !m.userData.dynamic) rep.push(m);
+});
+for (const m of rep) {
+const mat = m.material as THREE.Material;
+if (!shared) shared = mat;
+else if (mat !== shared) m.material = shared;
+}
+}
 if (room.id === 'blackjack') mergeNamedMeshes(group, ['static-card'], this.geos);
 if (room.id === 'craps') mergeNamedMeshes(group, ['static-die'], this.geos);
 this.machines.push(...kit.machines); this.roulettes.push(...kit.roulettes); this.fountains.push(...kit.fountains);
@@ -202,6 +218,22 @@ finalize(): HallBuild {
 if (this.finalized) return this.finalized;
 const t0 = clock(); if (!this.shellGroup) this.buildShell();
 const tableGames = new TableGames3D(this.roulettes); this.root.add(tableGames.group);
+const baseEnter = tableGames.enter.bind(tableGames);
+const baseLeave = tableGames.leave.bind(tableGames);
+let hiddenTableDecor: THREE.Object3D[] = [];
+tableGames.enter = (tableId, kind, x, z, rotY) => {
+baseEnter(tableId, kind, x, z, rotY);
+const tableRoot = tableGames.findTableRoot(tableId);
+const roomRoot = tableRoot?.parent;
+if (roomRoot) {
+roomRoot.traverse((o) => { if (o.name.startsWith('StaticTableDecor_') && o.visible) { o.visible = false; hiddenTableDecor.push(o); } });
+}
+};
+tableGames.leave = () => {
+baseLeave();
+for (const o of hiddenTableDecor) o.visible = true;
+hiddenTableDecor = [];
+};
 tableGames.findTableRoot = (tableId: string) => { let found: THREE.Object3D | null = null; this.root.traverse((obj) => { if (!found && obj.userData && obj.userData.tableId === tableId) found = obj; }); return found; };
 const npcKit = new SceneKit({ ...this.shared, root: this.root });
 const npcs = new NpcSystem(npcKit, createNpcDefs());
