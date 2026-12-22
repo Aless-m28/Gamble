@@ -81,6 +81,8 @@ t: number;
 delay: number;
 duration: number;
 lift: number;
+/** Lot 10 : inclinaison vers la caméra (les jetons de paiement restent face visible). */
+tilt?: number;
 }
 interface PokerBotRig {
 rig: SegmentedCharacter;
@@ -203,6 +205,7 @@ private shuffleB: THREE.Mesh | null = null;
 private flying: FlyingChip[] = [];
 private lastPokerComplete = false;
 private lastSeatBets: number[] = [];
+private lastPaidToken = -1;
 private readonly diceFaces: THREE.MeshStandardMaterial[];
 private roulettes: RouletteRef[];
 findTableRoot: (tableId: string) => THREE.Object3D | null = () => null;
@@ -324,6 +327,7 @@ this.punterT = 0;
 this.punterMood = 'idle';
 this.rouletteWatching = false;
 this.rouletteWon = false;
+this.lastPaidToken = useTableStore.getState().roundToken;
 }
 private setupDealer(kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps'): void {
 if (!this.activeGroup || this.dealerRig) return;
@@ -346,11 +350,20 @@ this.activeGroup.add(dealer);
 this.dealerRig = rig;
 // Invitation à miser à l'entrée dans la table (tous les jeux).
 this.greetT = 1.6;
-if (kind === 'roulette') {
-// Phase 47 (lot 8) : joueur présent aussi en qualité faible (version allégée).
+if (kind === 'roulette' || kind === 'baccarat' || kind === 'craps') {
+// Phase 47 (lot 8/10) : joueur présent aussi en qualité faible (version allégée),
+// à la roulette, au baccara et aux craps ; il porte le geste de gain (punterRig).
 const punter = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2, low, look: 'shirt' });
+if (kind === 'roulette') {
 punter.group.position.set(-1.72, 0.02, 0.62);
 punter.group.rotation.y = Math.atan2(1.72, -0.62);
+} else if (kind === 'baccarat') {
+punter.group.position.set(-1.55, 0.02, 0.88);
+punter.group.rotation.y = Math.atan2(1.55, -0.88);
+} else {
+punter.group.position.set(-1.8, 0.02, 0.9);
+punter.group.rotation.y = Math.atan2(1.8, -0.9);
+}
 this.activeGroup.add(punter.group);
 this.punterRig = punter;
 }
@@ -562,7 +575,41 @@ this.chips.push(chip);
 }
 }
 clearRouletteChips(): void {
-this.clearChips();
+// Lot 10 : retire les mises du tapis sans supprimer les jetons de paiement encore en vol.
+if (this.activeGroup) {
+for (const chip of this.chips) this.activeGroup.remove(chip);
+}
+this.chips = [];
+}
+/** Lot 10 : geste de paiement du croupier, geste de gain du joueur et jetons poussés vers lui (baccara, craps). */
+private payoutWin(kind: 'roulette' | 'baccarat' | 'craps'): void {
+if (!this.activeGroup) return;
+this.payT = Math.max(this.payT, 0.9);
+if (this.punterRig) {
+this.punterMood = 'win';
+this.punterT = 2.9;
+}
+// Jetons au-dessus du tapis, dans l'axe de la caméra de table (vers +z) et inclinés vers elle.
+for (let k = 0; k < 4; k++) {
+const mesh = new THREE.Mesh(this.chipGeo, this.chipMat(chipColorFor(20)));
+let from: THREE.Vector3;
+let to: THREE.Vector3;
+if (kind === 'roulette') {
+from = new THREE.Vector3((k % 2) * 0.06, 1.08 + k * 0.015, 0.12 - k * 0.04);
+to = new THREE.Vector3(-1.4 + (k % 2) * 0.05, 1.03 + (k % 2) * 0.02, 0.5 + (k % 2) * 0.05);
+} else if (kind === 'baccarat') {
+from = new THREE.Vector3(0.18 + (k % 2) * 0.07, 1.07 + k * 0.015, 0.2 - k * 0.05);
+to = new THREE.Vector3(0.4 + (k % 2) * 0.08, 1.04 + (k % 2) * 0.02, 1.02 + (k % 2) * 0.06);
+} else {
+from = new THREE.Vector3(0.55 + (k % 2) * 0.08, 1.0 + k * 0.015, 0.05 - k * 0.05);
+to = new THREE.Vector3(0.55 + (k % 2) * 0.08, 1.0 + (k % 2) * 0.02, 0.95 + (k % 2) * 0.06);
+}
+mesh.position.copy(from);
+mesh.rotation.set(1.05, 0, 0);
+mesh.castShadow = false;
+this.activeGroup.add(mesh);
+this.flying.push({ mesh, from, to, t: 0, delay: 0.35 + k * 0.12, duration: 0.9, lift: 0.34, tilt: 1.05 });
+}
 }
 update(dt: number): void {
 for (const slot of this.cards) {
@@ -632,10 +679,15 @@ const k = Math.min(1, f.t);
 const e = easeInOut(k);
 f.mesh.position.lerpVectors(f.from, f.to, e);
 f.mesh.position.y += Math.sin(k * Math.PI) * f.lift;
+if (f.tilt !== undefined) {
+// Lot 10 : jeton incliné vers la caméra de table, face visible, léger tour sur lui-même.
+f.mesh.rotation.set(f.tilt, k * Math.PI * 3, 0);
+} else {
 f.mesh.rotation.x = k * Math.PI * 2;
+}
 if (k >= 1) {
 f.mesh.position.copy(f.to);
-f.mesh.rotation.x = 0;
+f.mesh.rotation.set(f.tilt ?? 0, 0, 0);
 if (this.activeGroup) this.activeGroup.remove(f.mesh);
 this.flying.splice(i, 1);
 }
@@ -645,6 +697,17 @@ this.tableClock += dt;
 {
 const botsVisible = useTableStore.getState().cameraView === 'top' ? this.pokerBots.length : 0;
 animCounters.tableChars = (this.dealerRig ? 1 : 0) + (this.punterRig ? 1 : 0) + botsVisible;
+}
+// Phase 47 (lot 10) : au baccara et aux craps, un gain du joueur déclenche le paiement du croupier,
+// le geste de gain du joueur et les jetons poussés vers lui (même rendu que le blackjack).
+if (this.activeGroup) {
+const st = useTableStore.getState();
+const wonBaccarat = this.activeKind === 'baccarat' && st.kind === 'baccarat' && st.baPhase === 'result' && !!st.banner && st.banner.net > 0;
+const wonCraps = this.activeKind === 'craps' && st.kind === 'craps' && st.crapsPhase === 'result' && !!st.banner && st.banner.net > 0;
+if ((wonBaccarat || wonCraps) && st.roundToken !== this.lastPaidToken) {
+this.lastPaidToken = st.roundToken;
+this.payoutWin(wonBaccarat ? 'baccarat' : 'craps');
+}
 }
 if (this.dealerRig) animateDealer(this as unknown as TableAnimHost, dt);
 if (this.punterRig) animateRoulettePunter(this as unknown as TableAnimHost, dt);
@@ -721,17 +784,8 @@ this.punterMood = this.rouletteWon ? 'win' : 'lose';
 this.punterT = this.rouletteWon ? 2.9 : 1.0;
 }
 if (this.rouletteWon) {
-this.payT = Math.max(this.payT, 0.9);
-// Lot 9 : quelques jetons poussés de la table vers le joueur assis (après une courte pause).
-for (let k = 0; k < 4; k++) {
-const mesh = new THREE.Mesh(this.chipGeo, this.chipMat(chipColorFor(20)));
-const from = new THREE.Vector3(0.05 + (k % 2) * 0.05, 0.95 + k * 0.02, 0.18 - k * 0.03);
-const to = new THREE.Vector3(-1.42, 1.02 + (k % 2) * 0.02, 0.5 + (k % 2) * 0.04);
-mesh.position.copy(from);
-mesh.castShadow = false;
-this.activeGroup?.add(mesh);
-this.flying.push({ mesh, from, to, t: 0, delay: 0.35 + k * 0.12, duration: 0.9, lift: 0.2 });
-}
+// Lot 9/10 : geste de paiement, geste de gain et jetons poussés vers le joueur (inclinés vers la caméra).
+this.payoutWin('roulette');
 } else this.greetT = Math.max(this.greetT, 1.1);
 const cb = anim.onDone;
 anim.onDone = null;
