@@ -43,7 +43,8 @@ export function addFeltsTable(
   const feltColor = roomFelt(kind);
   const feltTex = kit.track(createFeltTexture(feltColor));
   feltTex.repeat.set(2, 2);
-  const feltMat = kit.mat({ map: feltTex, roughness: 0.95, metalness: 0 });
+  // Phase 47 (lot 11) : feutre mat + fine couche clearcoat qui reflète l'environnement.
+  const feltMat = kit.mat({ map: feltTex, roughness: 0.9, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.36, envMapIntensity: 0.55 } as THREE.MeshPhysicalMaterialParameters, true);
   feltMat.userData.p39Felt = true;
   boutiqueFelts.add({ mat: feltMat, kind, color: feltColor });
 
@@ -180,7 +181,7 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   if (glbRoulette) {
     g.add(glbRoulette);
     const matTexG = kit.track(createRouletteMatTexture());
-    const feltMatG = kit.mat({ map: matTexG, roughness: 0.92, metalness: 0 });
+    const feltMatG = kit.mat({ map: matTexG, roughness: 0.88, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.36, envMapIntensity: 0.55 } as THREE.MeshPhysicalMaterialParameters, true);
     const feltG = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(w * 0.92, d * 0.86)), feltMatG);
     feltG.rotation.x = -Math.PI / 2;
     feltG.position.set(-0.12, 0.911, 0);
@@ -201,7 +202,7 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   kit.box(w * 0.9, 0.08, d * 0.7, kit.mats.gold, 0, 0.74, 0, { parent: g });
   // Tapis incliné vers le joueur : plateau feutre + texture de mise.
   const matTex = kit.track(createRouletteMatTexture());
-  const feltMat = kit.mat({ map: matTex, roughness: 0.92, metalness: 0 });
+  const feltMat = kit.mat({ map: matTex, roughness: 0.88, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.36, envMapIntensity: 0.55 } as THREE.MeshPhysicalMaterialParameters, true);
   const top = new THREE.Mesh(kit.geo(new THREE.BoxGeometry(w, 0.1, d)), kit.mats.wood);
   top.position.set(0, 0.84, 0);
   top.castShadow = true;
@@ -265,7 +266,7 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
   if (glbCraps) {
     g.add(glbCraps);
     const matTexC = kit.track(createCrapsMatTexture());
-    const feltMatC = kit.mat({ map: matTexC, roughness: 0.93, metalness: 0 });
+    const feltMatC = kit.mat({ map: matTexC, roughness: 0.89, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.36, envMapIntensity: 0.55 } as THREE.MeshPhysicalMaterialParameters, true);
     const feltC = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(w * 0.9, d * 0.78)), feltMatC);
     feltC.rotation.x = -Math.PI / 2;
     feltC.position.set(0, 0.917, 0);
@@ -300,7 +301,7 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
   top.receiveShadow = true;
   g.add(top);
   const matTex = kit.track(createCrapsMatTexture());
-  const feltMat = kit.mat({ map: matTex, roughness: 0.93, metalness: 0 });
+  const feltMat = kit.mat({ map: matTex, roughness: 0.89, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.36, envMapIntensity: 0.55 } as THREE.MeshPhysicalMaterialParameters, true);
   const felt = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(w * 0.9, d * 0.78)), feltMat);
   felt.rotation.x = -Math.PI / 2;
   felt.position.set(0, 0.904, 0);
