@@ -327,7 +327,18 @@ export class SceneKit {
     );
     light.position.set(x, y, z);
     light.target.position.set(targetX, 0, targetZ);
-    light.castShadow = false;
+    // Phase 47 (lot 11) : la lumière clé de chaque salle projette des ombres douces.
+    // La shadow map reste statique (autoUpdate false) et n'est recalculée qu'à l'entrée
+    // dans la salle ou au changement de qualité ; en qualité faible/moyenne, le
+    // renderer désactive complètement les ombres.
+    light.name = `RoomKeySpot_${this.root.name || 'room'}`;
+    light.castShadow = true;
+    light.shadow.mapSize.set(this.preset.shadowMapSize, this.preset.shadowMapSize);
+    light.shadow.camera.near = 0.5;
+    light.shadow.camera.far = Math.max(8, distance);
+    light.shadow.bias = -0.0009;
+    light.shadow.normalBias = 0.03;
+    light.shadow.radius = 3.5;
     this.root.add(light);
     this.root.add(light.target);
     this.lights.push(light);
