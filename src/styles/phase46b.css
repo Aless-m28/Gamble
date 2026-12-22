@@ -69,7 +69,7 @@
 }
 
 .slot__actions .wallet-pill__value,
-.table__top .slot__actions .slot__actions .wallet-pill__value {
+.table__top .slot__actions .wallet-pill__value {
   color: var(--g-gold-light);
 }
 
@@ -514,6 +514,7 @@
 
 .rk {
   border-color: var(--g-glass-border);
+  min-height: var(--g-control-h);
 }
 
 .rk.has-chip {
@@ -793,6 +794,11 @@
 
 .p19-holdem__actions .table-btn {
   min-height: var(--g-control-h);
+}
+
+.p19-holdem__actions .table-btn--primary,
+.p28-holdem__actions .table-btn--primary {
+  order: 0;
 }
 
 .p19-raise input[type='range'],
