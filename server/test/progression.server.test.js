@@ -32,7 +32,7 @@ test('intégration progression : récompense quotidienne, mission, boutique, cla
     await waitFor(sock, 'connect');
     await waitFor(sock2, 'connect');
     const p0 = waitFor(sock, 'prog:update', (p) => p && p.equipped);
-    const auth = await emitAck(sock, 'auth', { pseudo: 'JoueurProg', avatar: 'fox', room: 'hall' });
+    const auth = await emitAck(sock, 'auth', { mode: 'register', pseudo: 'JoueurProg', password: 'secret123', avatar: 'fox', room: 'hall' });
     assert.equal(auth.ok, true);
     assert.equal(auth.profile.balance, 10000);
     assert.equal(auth.profile.title, 'Nouveau venu');
@@ -41,7 +41,7 @@ test('intégration progression : récompense quotidienne, mission, boutique, cla
     assert.equal(prog0.badges, 0);
     assert.ok(prog0.inventory.includes('frame-classic'));
 
-    const auth2 = await emitAck(sock2, 'auth', { pseudo: 'Rivale', avatar: 'owl', room: 'hall' });
+    const auth2 = await emitAck(sock2, 'auth', { mode: 'register', pseudo: 'Rivale', password: 'secret456', avatar: 'owl', room: 'hall' });
     assert.equal(auth2.ok, true);
 
     // ---- Profil : pseudo mis à jour et validé
@@ -122,7 +122,11 @@ test('intégration progression : récompense quotidienne, mission, boutique, cla
     assert.equal(sync2.credited, 0);
     await sleep(160);
     const sync3 = await emitAck(sock, 'wallet:claim-offline', { syncId: 'offline-sync-0002', delta: 999999 });
-    assert.equal(sync3.credited, 20000, 'plafond serveur');
+    assert.equal(sync3.credited, 19600, 'plafond cumulé serveur (20 000 au total)');
+    await sleep(160);
+    const sync4 = await emitAck(sock, 'wallet:claim-offline', { syncId: 'offline-sync-0003', delta: 500 });
+    assert.equal(sync4.ok, true);
+    assert.equal(sync4.credited, 0, 'plafond cumulé déjà atteint : plus aucun crédit');
 
     // ---- Miroir cosmétique : visible par les autres (titre, cadre, couleur, badges)
     sock.emit('prog:mirror', { inventory: ['frame-royal', 'title-hall', 'color-violet', 'avatar-dragon'], equipped: { frame: 'frame-royal', color: 'color-violet', avatar: 'dragon', title: 'title-hall' }, achievements: ['ach-jackpot'], xp: 250 });

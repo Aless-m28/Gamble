@@ -209,23 +209,28 @@ _Phase 38 (archive) : ambiance sonore dans les 18 salles (19 thèmes distincts :
 
 Le frontend est un site statique (React + TypeScript + Vite + Three.js + Zustand) déployé sur GitHub Pages. Le futur serveur multijoueur (Node.js + Socket.IO, autoritaire) vivra dans un dossier séparé `server/` du même dépôt et sera hébergé ailleurs que sur Pages.
 
-## Multijoueur (Phase 5)
+## Multijoueur (Phase 43)
 
-Le mode en ligne est fourni par le serveur autoritaire du dossier `server/` (Node.js + Socket.IO, comptes,
-salons, tables publiques/privées, bots, chat, poker cash et Sit & Go, roulette, blackjack, baccarat, craps,
-machines à sous partagées). Voir [server/README.md](server/README.md) pour le lancement, les tests et le déploiement.
+Le mode en ligne est fourni par le serveur autoritaire du dossier `server/` (Node.js + Socket.IO). Voir
+[server/README.md](server/README.md) et [docs/PHASE43.md](docs/PHASE43.md).
 
-- **Indicateur permanent** dans le HUD : « Hors ligne · solo », « Connexion… », « En ligne · N joueurs » ou
-  « Serveur injoignable · solo ». Sans `VITE_SERVER_URL` au build (ou si le serveur est absent), le jeu reste
-  exactement le casino solo : 15 salles, jeux, défis et portefeuille local, sans aucune régression.
-- **Accès** : bouton de l’indicateur (souris libre / mobile) ou menu pause → « Salon multijoueur ».
-  Pseudo + avatar, jeton de session conservé dans le navigateur (reconnexion automatique).
-- **En jeu** : les autres joueurs de la salle apparaissent en 3D (modèle Blender `patron.glb` teinté par avatar,
-  pseudo au-dessus de la tête, déplacements interpolés, marche animée).
-- **Configuration** : `VITE_SERVER_URL` (voir `.env.example`) ; en local `cd server && npm install && npm start`
-  puis `VITE_SERVER_URL=http://localhost:8787 npm run dev`.
-- **Portée** : le solde en ligne (serveur, 10 000 RC au départ) est distinct du portefeuille solo local.
-  Les mini-jeux d’arcade et les défis restent solo.
+- **Comptes avec mot de passe** : pseudo + mot de passe (haché scrypt + sel côté serveur) + avatar. Connexion
+  depuis n’importe quel appareil : même solde de Royal Chips, même profil, même avatar, mêmes succès et même
+  historique. Jeton de session par appareil, reconnexion automatique.
+- **Première connexion** : le salon propose de **relier le solde solo au compte** (une seule fois) ou de garder
+  le solde du compte. Ensuite, tous les soldes et résultats en ligne sont décidés et enregistrés par le serveur.
+- **Salles par code (poker / blackjack)** : « Créer une salle par code » génère un code court de **6 caractères**
+  sans ambiguïté (ni I, O, 0, 1). Les autres joueurs le saisissent dans « Rejoindre par code ». L’hôte voit qui
+  est là et lance la partie ; les places libres sont complétées par des bots. Hold’em (cash et Sit & Go) et
+  blackjack sont synchronisés : mises, tour de parole, croupier et résultats chez tous les joueurs.
+- **En jeu** : les autres joueurs de la salle apparaissent en 3D, chat de salon et de table, tables publiques
+  et privées, roulette, baccarat, craps, machines à sous partagées.
+- **Configuration sans rebuild** : *Salon multijoueur* → champ « Adresse du serveur » (mémorisé dans le
+  navigateur). `VITE_SERVER_URL` au build reste possible. Sans serveur configuré, le casino solo continue de
+  fonctionner exactement comme avant.
+- **Hébergement** : le serveur n’est pas hébergé par GitHub Pages. Déployer `server/` sur Render avec le
+  Blueprint racine [render.yaml](render.yaml) (bouton *Deploy to Render*, plan Starter + disque persistant
+  pour des comptes durables), puis coller l’URL du serveur dans le salon.
 
 ## État actuel — Phase 4b : poker Texas Hold’em et craps jouables (avec roulette, blackjack et baccarat)
 
@@ -436,29 +441,31 @@ Mesures relevées dans le navigateur (build de développement, `window.__royale.
 
 `npm run build` : `index-*.js` ≈ 1 476 kB (gzip ≈ 409 kB), `index-*.css` ≈ 119 kB (gzip ≈ 24 kB), 40 modèles GLB ≈ 4,9 Mo, total `dist/` ≈ 8,5 Mo.
 
-## Déployer le serveur multijoueur (Render gratuit, pas-à-pas)
+## Déployer le serveur multijoueur (Render, pas-à-pas)
 
-> **État actuel : le serveur n’est pas hébergé.** Le site public fonctionne en solo / progression locale ; le mode en ligne reste « Serveur injoignable · solo » tant que `VITE_SERVER_URL` n’est pas défini.
+> **État actuel : le serveur n’est pas encore hébergé.** Le site public fonctionne en solo / progression locale.
+> Le mode en ligne s’active dès qu’une URL de serveur est saisie dans le salon (ou fournie au build par
+> `VITE_SERVER_URL`). Aucune clé Render n’est stockée dans le dépôt.
 
-1. Pousser le dépôt sur GitHub (déjà fait : `Aless-m28/Gamble`).
-2. Sur [render.com](https://render.com), créer un compte gratuit, puis **New → Web Service**.
-3. Choisir **Build and deploy from a Git repository**, sélectionner le dépôt `Gamble`.
-4. Renseigner :
-   - **Root Directory** : `server`
-   - **Runtime** : `Node`
-   - **Build Command** : `npm ci`
-   - **Start Command** : `npm start`
-   - **Instance Type** : Free
-5. Dans **Environment**, ajouter :
-   - `ALLOWED_ORIGINS` = `https://aless-m28.github.io` (CORS : le serveur n’accepte que les origines listées ici, séparées par des virgules ; ajouter aussi l’URL de prévisualisation si besoin)
-   - `DATA_FILE` = `/var/data/db.json` (ajouter un disque persistant gratuit si disponible, sinon les données restent en mémoire du disque Render et sont perdues au redéploiement)
-   - `PORT` est fourni automatiquement par Render (ne pas le fixer).
-6. Déployer, puis copier l’URL fournie par Render (par ex. `https://gamble-server.onrender.com`). Vérifier `https://<url>/health` → `{"ok":true,...}`.
-7. Dans GitHub : **Settings → Secrets and variables → Actions → Variables → New repository variable** : nom `VITE_SERVER_URL`, valeur l’URL Render (sans slash final).
-8. Relancer le workflow : **Actions → Deploy to GitHub Pages → Run workflow** (ou pousser un commit sur `main`). Le build injecte `VITE_SERVER_URL` ; le site public passe alors « En ligne ».
-9. Le serveur gratuit Render s’endort après ~15 min d’inactivité : le premier réveil peut prendre ~30 s.
+1. Ouvrir le bouton **Deploy to Render** : <https://render.com/deploy?repo=https://github.com/Aless-m28/Gamble>
+   (ou render.com → *New → Blueprint* → dépôt `Aless-m28/Gamble`).
+2. Se connecter avec le compte GitHub d’Alessio et autoriser Render à lire le dépôt.
+3. Render lit le Blueprint racine `render.yaml` : service Docker `server/Dockerfile`, plan **Starter**,
+   disque persistant 1 Go monté sur `/data`, `DATA_FILE=/data/db.json`, `ALLOWED_ORIGINS` (GitHub Pages + localhost).
+   Cliquer **Apply** et confirmer le plan Starter (facturation Render ; le disque persistant n’existe pas en offre
+   gratuite). Pour un simple test gratuit sans durabilité : créer un Web Service gratuit sans disque avec
+   `DATA_FILE=/tmp/royale-data/db.json` (comptes perdus au redémarrage).
+4. Attendre le déploiement, copier l’URL `https://<service>.onrender.com` et vérifier `/health` → `{"ok":true,...}`.
+5. **Sans rebuild** : sur https://aless-m28.github.io/Gamble/, ouvrir *Salon multijoueur* → coller l’URL dans
+   « Adresse du serveur » → *Utiliser ce serveur*. Elle est mémorisée dans le navigateur.
+   **Ou au build** : GitHub → *Settings → Secrets and variables → Actions → Variables* → `VITE_SERVER_URL = https://<service>`,
+   puis relancer *Actions → Déployer le frontend sur GitHub Pages → Run workflow*.
+6. Créer un compte (pseudo + mot de passe + avatar), relier le solde solo au premier login, créer une salle
+   poker ou blackjack par code, partager le code à 6 caractères.
 
-CORS : le serveur autorise les origines de `ALLOWED_ORIGINS` et les requêtes sans origine (santé, tests). Avec `https://aless-m28.github.io`, le site GitHub Pages est autorisé ; Socket.IO passe par WebSocket sur la même origine autorisée.
+CORS : le serveur autorise uniquement les origines de `ALLOWED_ORIGINS` (et les requêtes sans origine : santé,
+tests). `https://aless-m28.github.io` y figure par défaut. En local, le proxy Vite (dev et preview) relaie
+`/socket.io` vers `http://127.0.0.1:8787` pour l’adresse `same-origin`.
 
 ## Phase bonus 8 — Nouveaux jeux et tables
 

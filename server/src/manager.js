@@ -13,6 +13,16 @@ import { START_BALANCE } from './store.js';
 export const ROOMS = ['hall', 'slots', 'blackjack', 'poker', 'roulette', 'craps', 'tournaments', 'vip', 'bar', 'social', 'corridor'];
 export const GAME_ROOM = { roulette: 'roulette', blackjack: 'blackjack', poker: 'poker', baccarat: 'vip', craps: 'craps' };
 const BOT_BANK_START = 200000;
+/** Alphabet des codes de salle : 6 caractères, sans I, O, 0 ni 1 (aucune ambiguïté). */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 6;
+
+/** Code de salle court (6 caractères) tiré cryptographiquement. */
+export function generateRoomCode() {
+  let out = '';
+  for (let i = 0; i < ROOM_CODE_LENGTH; i += 1) out += ROOM_CODE_ALPHABET[crypto.randomInt(ROOM_CODE_ALPHABET.length)];
+  return out;
+}
 
 export class Manager {
   constructor({ store, timings = {}, now = () => Date.now(), rng, codeGen } = {}) {
@@ -20,7 +30,7 @@ export class Manager {
     this.timings = { ...DEFAULT_TIMINGS, ...timings };
     this.clock = now;
     this.rng = rng ?? ((n) => crypto.randomInt(n));
-    this.codeGen = codeGen ?? (() => crypto.randomBytes(3).toString('hex').toUpperCase());
+    this.codeGen = codeGen ?? generateRoomCode;
     this.tables = new Map();
     this.presence = new Map(); // socketId -> { who, room, x, z, yaw, lastMoveAt }
     this.sessions = new Map(); // playerId -> socketId
@@ -140,15 +150,31 @@ export class Manager {
     return this.tables.get(id) ?? null;
   }
 
-  createTable({ game, name, isPrivate = false, minBet = 10, maxBet = 500, mode = 'cash', owner = null, bots = 0, botLevel = null } = {}) {
+  /** Code 6 caractères non ambigu, unique parmi les tables ouvertes. */
+  makeUniqueCode() {
+    const inUse = (c) => [...this.tables.values()].some((t) => t.code === c);
+    for (let i = 0; i < 50; i += 1) {
+      const raw = String(this.codeGen() ?? '').trim().toUpperCase();
+      if (raw.length === ROOM_CODE_LENGTH && !inUse(raw)) return raw;
+    }
+    let code = generateRoomCode();
+    while (inUse(code)) code = generateRoomCode();
+    return code;
+  }
+
+  createTable({ game, name, isPrivate = false, waitForHost = false, minBet = 10, maxBet = 500, mode = 'cash', owner = null, bots = 0, botLevel = null } = {}) {
     if (!TABLE_GAMES.includes(game)) return { ok: false, error: 'Jeu inconnu.' };
+    if (waitForHost && !['poker', 'blackjack'].includes(game)) return { ok: false, error: 'Salle par code disponible pour le poker et le blackjack.' };
+    if (waitForHost && !owner) return { ok: false, error: 'Hôte requis pour créer une salle.' };
     if (!Number.isInteger(minBet) || minBet < 1 || minBet > 100000) return { ok: false, error: 'Mise minimale invalide.' };
     if (!Number.isInteger(maxBet) || maxBet < minBet || maxBet > 100000) return { ok: false, error: 'Mise maximale invalide.' };
     const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 40) : `Table de ${game}`;
     const id = `t_${crypto.randomBytes(4).toString('hex')}`;
     const now = this.clock();
+    const byCode = !!isPrivate || !!waitForHost;
+    const code = byCode ? this.makeUniqueCode() : null;
     const table = new Table({
-      id, game, name: cleanName, isPrivate: !!isPrivate, code: isPrivate ? this.codeGen() : null,
+      id, game, name: cleanName, isPrivate: byCode, code, waitForHost: !!waitForHost, hostId: owner?.id ?? null,
       minBet, maxBet, mode, buyIn: Math.max(minBet * 20, 500),
       timings: this.timings, rng: this.rng, bank: this.bank, now,
     });
@@ -160,11 +186,11 @@ export class Manager {
         return res;
       }
     }
-    if (bots > 0) {
+    if (bots > 0 && !waitForHost) {
       const level = BOT_LEVEL_KEYS.includes(botLevel) ? botLevel : null;
       table.fillBots(pickBots(bots, level));
     }
-    if (table.phase === 'waiting' && table.game !== 'poker') table.tick(now);
+    if (!waitForHost && table.phase === 'waiting' && table.game !== 'poker') table.tick(now);
     this.markDirty(id);
     return { ok: true, table, code: table.code };
   }
@@ -212,7 +238,7 @@ export class Manager {
     if (current) return { ok: true, table: current, alreadySeated: true };
     let best = null;
     for (const t of this.tables.values()) {
-      if (t.game !== game || t.isPrivate || t.finishedAt) continue;
+      if (t.game !== game || t.isPrivate || t.finishedAt || t.phase === 'lobby') continue;
       if (wantedMode && t.mode !== wantedMode) continue;
       if (t.playerCount >= t.maxSeats) continue;
       if (!t.seats.some((s) => s && !s.isBot)) continue; // attend au moins un humain pour rejoindre

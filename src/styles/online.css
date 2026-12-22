@@ -241,3 +241,21 @@
 .online-poker-actions { display: flex; flex-direction: column; gap: 8px; }
 .online-poker-result { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(231, 182, 74, 0.1); border: 1px solid rgba(231, 182, 74, 0.4); font-size: 0.84rem; }
 .online-poker-result__hand { color: #cfc5b0; font-size: 0.8rem; }
+
+/* ---------- Phase 43 : comptes mot de passe, salle par code, liaison du solde solo */
+.online-tabs { display: flex; gap: 6px; margin: 8px 0 12px; }
+.online-tab { flex: 1; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(231, 182, 74, 0.28); background: rgba(0, 0, 0, 0.3); color: #cfc5b0; cursor: pointer; font: inherit; font-size: 0.86rem; }
+.online-tab--on { border-color: #e7b64a; background: rgba(231, 182, 74, 0.18); color: #fff3d6; font-weight: 700; }
+.online-server { margin-top: 12px; font-size: 0.8rem; color: #b9ae99; }
+.online-server summary { cursor: pointer; word-break: break-all; }
+.online-server .online-row { margin-top: 8px; }
+.online-link-solo { margin-top: 4px; }
+.online-link-solo small { flex-basis: 100%; }
+.online-room { display: flex; flex-direction: column; gap: 10px; }
+.online-room__code-box { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px; border-radius: 16px; border: 1px dashed rgba(231, 182, 74, 0.55); background: rgba(231, 182, 74, 0.08); }
+.online-room__code { font-size: clamp(2rem, 6vw, 3rem); letter-spacing: 0.35em; padding-left: 0.35em; color: #ffd772; font-weight: 800; line-height: 1.1; }
+.online-room__info { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; font-size: 0.85rem; color: #efe6d4; }
+.online-room__players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.online-room__players li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(231, 182, 74, 0.14); }
+.online-room__wait { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(231, 182, 74, 0.08); border: 1px solid rgba(231, 182, 74, 0.3); color: #ffe6b0; text-align: center; }
+.online-room .online-actions { margin-top: 4px; }

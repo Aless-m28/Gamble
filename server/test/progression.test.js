@@ -204,7 +204,11 @@ test('synchronisation hors ligne : idempotente et plafonnée', () => {
   assert.equal(dup.credited, 0);
   assert.equal(user.balance, 10750, 'pas de double crédit');
   const huge = claimOffline(user, { syncId: 'sync-abcdefgh-2', delta: 999999 }, T0 + 20);
-  assert.equal(huge.credited, OFFLINE_SYNC_CAP, 'plafond appliqué');
+  assert.equal(huge.credited, OFFLINE_SYNC_CAP - 750, 'plafond cumulé appliqué');
+  const capped = claimOffline(user, { syncId: 'sync-abcdefgh-4', delta: 500 }, T0 + 25);
+  assert.equal(capped.ok, true);
+  assert.equal(capped.credited, 0, 'plafond cumulé atteint');
+  assert.equal(user.balance, 10000 + OFFLINE_SYNC_CAP);
   assert.equal(claimOffline(user, { syncId: 'court', delta: 10 }, T0).ok, false);
   assert.equal(claimOffline(user, { syncId: 'sync-abcdefgh-3', delta: -5 }, T0).ok, false);
   assert.equal(claimOffline(user, null, T0).ok, false);

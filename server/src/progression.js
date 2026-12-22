@@ -8,6 +8,8 @@ import crypto from 'node:crypto';
 
 export const START_BALANCE = 10000;
 export const OFFLINE_SYNC_CAP = 20000;
+/** Plafond du solde solo relié au compte lors de la première liaison. */
+export const SOLO_LINK_MAX = 100000000;
 export const SAFETY_NET_THRESHOLD = 100;
 export const SAFETY_NET_CREDIT = 200;
 export const LOGIN_BONUS = 50;
@@ -242,6 +244,9 @@ export function emptyProg(now = Date.now()) {
     safety: { lastDay: null },
     history: [],
     processedSync: [],
+    soloLinked: false,
+    linkedAt: 0,
+    offlineSyncTotal: 0,
     mirror: { xp: 0, achievements: [], inventory: [], equipped: null, updatedAt: 0 },
   };
 }
@@ -265,6 +270,9 @@ export function ensureProg(user, now = Date.now()) {
   p.safety = { ...src.safety, ...(p.safety && typeof p.safety === 'object' ? p.safety : {}) };
   p.history = Array.isArray(p.history) ? p.history : [];
   p.processedSync = Array.isArray(p.processedSync) ? p.processedSync : [];
+  p.soloLinked = p.soloLinked === true;
+  p.linkedAt = Number.isFinite(p.linkedAt) ? p.linkedAt : 0;
+  p.offlineSyncTotal = Number.isFinite(p.offlineSyncTotal) && p.offlineSyncTotal >= 0 ? p.offlineSyncTotal : 0;
   p.mirror = { ...src.mirror, ...(p.mirror && typeof p.mirror === 'object' ? p.mirror : {}) };
   if (p.equipped.avatar === 'fox' && user.avatar) p.equipped.avatar = user.avatar;
   return p;
@@ -506,17 +514,42 @@ export function equipItem(user, itemId, now = Date.now()) {
 }
 
 /**
- * Synchronisation des gains hors ligne : idempotente par `syncId`, plafonnée.
- * Un même identifiant de synchro n'est crédité qu'une seule fois.
+ * Liaison unique du solde solo au compte, au premier login.
+ * `balance: null` (ou absent) = conserver le solde du compte sans reprendre le solde solo.
+ * Après cette opération, le solde du compte est strictement autoritaire.
+ */
+export function linkSolo(user, payload = {}, now = Date.now()) {
+  const prog = ensureProg(user, now);
+  if (prog.soloLinked) return { ok: false, error: 'Le solde solo est déjà relié à ce compte.' };
+  const raw = payload && typeof payload === 'object' ? payload.balance : undefined;
+  if (raw !== null && raw !== undefined) {
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > SOLO_LINK_MAX) {
+      return { ok: false, error: 'Solde solo invalide.' };
+    }
+    user.balance = Math.round(raw * 100) / 100;
+  }
+  prog.soloLinked = true;
+  prog.linkedAt = now;
+  prog.offlineSyncTotal = OFFLINE_SYNC_CAP;
+  return { ok: true, balance: user.balance, linked: true };
+}
+
+/**
+ * Synchronisation des gains hors ligne (anciens clients uniquement) : idempotente
+ * par `syncId`, plafonnée une seule fois par compte (plafond cumulé). Refusée dès que
+ * le solde solo a été relié au compte.
  */
 export function claimOffline(user, payload, now = Date.now()) {
   const { syncId, delta } = payload && typeof payload === 'object' ? payload : {};
   const prog = ensureProg(user, now);
+  if (prog.soloLinked) return { ok: false, error: 'Votre solde solo est déjà relié au compte : le serveur fait foi.' };
   if (typeof syncId !== 'string' || syncId.length < 8 || syncId.length > 64) return { ok: false, error: 'Identifiant de synchronisation invalide.' };
   if (!Number.isFinite(delta) || delta < 0) return { ok: false, error: 'Montant invalide.' };
-  const amount = Math.min(OFFLINE_SYNC_CAP, Math.round(delta));
   if (prog.processedSync.includes(syncId)) return { ok: true, duplicate: true, credited: 0, balance: user.balance };
+  const remaining = Math.max(0, OFFLINE_SYNC_CAP - prog.offlineSyncTotal);
+  const amount = Math.min(remaining, Math.round(delta));
   prog.processedSync = [...prog.processedSync.slice(-19), syncId];
+  prog.offlineSyncTotal += amount;
   if (amount > 0) user.balance = Math.round((user.balance + amount) * 100) / 100;
   return { ok: true, duplicate: false, credited: amount, balance: user.balance };
 }
@@ -572,6 +605,7 @@ export function publicProg(user) {
     avatar: prog.equipped.avatar || user.avatar,
     victory: prog.equipped.victory ?? '',
     table: prog.equipped.table ?? 'classic',
+    soloLinked: !!prog.soloLinked,
     badges: ach.size,
     achievements: [...ach],
     history: prog.history.slice(0, 20).map((h) => ({ at: h.at, game: h.game, label: h.label, bet: h.bet, win: h.win, net: h.net, detail: h.detail })),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  avatarAccent, cardLabel, isOnlineRoom, lerpAngle, planarDistance, rc, serverUrlFromEnv, smoothFactor, statusLabel, uniquePresence,
+  avatarAccent, cardLabel, isOnlineRoom, lerpAngle, normalizeServerUrl, planarDistance, rc, serverUrlFromEnv, smoothFactor, statusLabel, uniquePresence,
 } from '../onlineLogic';
 import { useOnlineStore } from '../onlineStore';
 
@@ -12,6 +12,17 @@ describe('multijoueur : logique cliente', () => {
     expect(serverUrlFromEnv('https://royale.example.com///')).toBe('https://royale.example.com');
     expect(serverUrlFromEnv('same-origin')).toBe(typeof window === 'undefined' ? '' : window.location.origin);
     expect(serverUrlFromEnv('same-origin/')).toBe(typeof window === 'undefined' ? '' : window.location.origin);
+  });
+
+  it('valide l’adresse de serveur saisie à l’exécution (https ou localhost uniquement)', () => {
+    expect(normalizeServerUrl('https://royale-casino-server.onrender.com/')).toBe('https://royale-casino-server.onrender.com');
+    expect(normalizeServerUrl(' http://localhost:8787/ ')).toBe('http://localhost:8787');
+    expect(normalizeServerUrl('')).toBe('');
+    expect(normalizeServerUrl('pas une url')).toBe('');
+    expect(normalizeServerUrl('javascript:alert(1)')).toBe('');
+    expect(normalizeServerUrl('ftp://exemple.com')).toBe('');
+    expect(normalizeServerUrl('https://user:pass@exemple.com')).toBe('');
+    expect(normalizeServerUrl(42)).toBe('');
   });
 
   it('affiche un indicateur clair hors ligne / solo ou en ligne', () => {
@@ -57,9 +68,16 @@ describe('multijoueur : logique cliente', () => {
     store.init();
     expect(useOnlineStore.getState().initialized).toBe(true);
     expect(useOnlineStore.getState().status).toBe('solo');
-    const res = await useOnlineStore.getState().connect('Alessio', 'wolf');
+    const res = await useOnlineStore.getState().register('Alessio', 'secret123', 'wolf');
     expect(res.ok).toBe(false);
+    const login = await useOnlineStore.getState().login('Alessio', 'secret123');
+    expect(login.ok).toBe(false);
     expect(useOnlineStore.getState().profile).toBeNull();
+    const link = await useOnlineStore.getState().linkSolo(true);
+    expect(link.ok).toBe(false);
+    expect(useOnlineStore.getState().setServerUrl('javascript:alert(1)').ok).toBe(false);
+    expect(useOnlineStore.getState().configured).toBe(false);
+    expect(useOnlineStore.getState().serverUrl).toBe('');
     const spin = await useOnlineStore.getState().spin('classic-slots', 10);
     expect(spin.ok).toBe(false);
     const table = await useOnlineStore.getState().quickMatch('roulette');

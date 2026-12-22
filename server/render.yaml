@@ -1,19 +1,24 @@
-# Blueprint Render (offre gratuite) pour le serveur Royale Casino.
+# Blueprint Render (copie de référence ; le fichier utilisé par le bouton « Deploy to Render »
+# est /render.yaml à la racine du dépôt).
 # Tableau de bord Render → New → Blueprint → choisir ce dépôt → Apply.
-# Le disque persistant nécessite une offre payante ; sans disque, le fichier JSON
-# est recréé au redémarrage (les comptes existants restent utilisables tant que
-# le service tourne, à froid les jetons sont perdus et il suffit de recréer un pseudo).
+# Comptes durables : offre Starter + disque persistant 1 Go (DATA_FILE=/data/db.json).
+# Sans disque (offre gratuite), les comptes sont perdus au redémarrage du service.
 services:
   - type: web
     name: royale-casino-server
     runtime: docker
-    plan: free
+    plan: starter
+    region: frankfurt
     dockerfilePath: ./server/Dockerfile
     dockerContext: ./server
     healthCheckPath: /health
     autoDeploy: true
+    disk:
+      name: royale-data
+      mountPath: /data
+      sizeGB: 1
     envVars:
       - key: ALLOWED_ORIGINS
         value: https://aless-m28.github.io,http://localhost:5173,http://localhost:3000,http://localhost:4173
       - key: DATA_FILE
-        value: /tmp/royale-data/db.json
+        value: /data/db.json

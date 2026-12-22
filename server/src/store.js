@@ -5,6 +5,22 @@ import { ensureProg, publicProg, AVATARS, FREE_AVATARS, PSEUDO_RE, START_BALANCE
 
 export const START_BALANCE = PROG_START;
 export { AVATARS };
+export const PASSWORD_MIN = 6;
+export const PASSWORD_MAX = 128;
+export const PASSWORD_ERROR = 'Mot de passe invalide : 6 à 128 caractères.';
+
+/** Empreinte scrypt salée (jamais stockée en clair). */
+export function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  return { hash: crypto.scryptSync(String(password), salt, 64).toString('hex'), salt };
+}
+
+/** Vérification à temps constant du mot de passe d'un compte. */
+export function verifyPassword(user, password) {
+  if (!user || !user.passHash || !user.passSalt || typeof password !== 'string') return false;
+  const expected = Buffer.from(user.passHash, 'hex');
+  const actual = crypto.scryptSync(password, user.passSalt, expected.length);
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
 
 /**
  * Stockage serveur des comptes dans un fichier JSON (écriture atomique).
@@ -42,11 +58,26 @@ export class Store {
     fs.renameSync(tmp, this.file);
   }
 
-  /** Crée un compte (pseudo + avatar). Refuse un pseudo déjà pris. */
-  createUser(pseudoRaw, avatarRaw, now = Date.now()) {
+  /** Émet un nouveau jeton de session sans invalider les autres appareils. */
+  issueToken(user) {
+    const token = crypto.randomBytes(24).toString('hex');
+    this.data.tokens[token] = user.id;
+    user.token = token;
+    return token;
+  }
+
+  /**
+   * Crée un compte (pseudo + avatar + mot de passe facultatif pour les tests unitaires).
+   * Refuse un pseudo déjà pris. Le mot de passe est stocké haché (scrypt + sel).
+   */
+  createUser(pseudoRaw, avatarRaw, now = Date.now(), passwordRaw = undefined) {
     const pseudo = typeof pseudoRaw === 'string' ? pseudoRaw.trim() : '';
     if (!PSEUDO_RE.test(pseudo)) {
       return { ok: false, error: 'Pseudo invalide : 2 à 16 lettres, chiffres, espaces, . _ -' };
+    }
+    const hasPassword = passwordRaw !== undefined && passwordRaw !== null;
+    if (hasPassword && (typeof passwordRaw !== 'string' || passwordRaw.length < PASSWORD_MIN || passwordRaw.length > PASSWORD_MAX)) {
+      return { ok: false, error: PASSWORD_ERROR };
     }
     const lower = pseudo.toLowerCase();
     for (const u of Object.values(this.data.users)) {
@@ -54,20 +85,44 @@ export class Store {
     }
     const avatar = AVATARS.includes(avatarRaw) ? avatarRaw : AVATARS[Object.keys(this.data.users).length % AVATARS.length];
     const id = `u_${crypto.randomBytes(6).toString('hex')}`;
-    const token = crypto.randomBytes(24).toString('hex');
-    const user = { id, pseudo, avatar, level: 1, balance: START_BALANCE, token, createdAt: now, lastSeen: now };
+    const user = { id, pseudo, avatar, level: 1, balance: START_BALANCE, createdAt: now, lastSeen: now };
+    if (hasPassword) {
+      const { hash, salt } = hashPassword(passwordRaw);
+      user.passHash = hash;
+      user.passSalt = salt;
+    }
+    const token = this.issueToken(user);
     ensureProg(user, now);
     user.prog.equipped.avatar = avatar;
     this.data.users[id] = user;
-    this.data.tokens[token] = id;
     this.save();
     return { ok: true, user };
+  }
+
+  /** Connexion par pseudo + mot de passe : émet un nouveau jeton pour cet appareil. */
+  authenticate(pseudoRaw, passwordRaw) {
+    const generic = { ok: false, error: 'Pseudo ou mot de passe incorrect.' };
+    if (typeof pseudoRaw !== 'string' || typeof passwordRaw !== 'string' || passwordRaw.length > PASSWORD_MAX) {
+      hashPassword(String(passwordRaw ?? ''), 'dummy-salt-royale');
+      return generic;
+    }
+    const lower = pseudoRaw.trim().toLowerCase();
+    const user = Object.values(this.data.users).find((u) => u.pseudo.toLowerCase() === lower) ?? null;
+    if (!user || !user.passHash || !user.passSalt) {
+      hashPassword(passwordRaw, 'dummy-salt-royale');
+      return generic;
+    }
+    if (!verifyPassword(user, passwordRaw)) return generic;
+    user.lastSeen = Date.now();
+    const token = this.issueToken(user);
+    this.save();
+    return { ok: true, user, token };
   }
 
   /** Retrouve un compte par jeton de session. */
   findByToken(token) {
     if (typeof token !== 'string' || token.length < 16) return null;
-    const id = this.data.tokens[token];
+    const id = Object.hasOwn(this.data.tokens, token) ? this.data.tokens[token] : null;
     return id ? this.data.users[id] ?? null : null;
   }
 
@@ -125,6 +180,7 @@ export class Store {
       id: user.id, pseudo: user.pseudo, avatar: user.avatar, level: pp.level, balance: user.balance,
       xp: pp.xp, serverXp: pp.serverXp, title: pp.title, titleId: pp.titleId, frame: pp.frame, color: pp.color,
       badges: pp.badges, achievements: pp.achievements, history: pp.history, victory: pp.victory, table: pp.table,
+      soloLinked: !!ensureProg(user).soloLinked,
     };
   }
 }

@@ -279,6 +279,20 @@ describe('Phase 6 : portefeuille unifié et synchro serveur', () => {
     expect(useWallet.getState().pendingOffline).toBe(0);
   });
 
+  it('compte relié : le solde serveur remplace le solde local sans report hors ligne', () => {
+    useWallet.getState().creditChips(5000, 'Gains solo', 'bonus');
+    expect(useWallet.getState().balance).toBe(15000);
+    useWallet.getState().adoptServerBalance(54321);
+    expect(useWallet.getState().balance).toBe(54321);
+    expect(useWallet.getState().pendingOffline).toBe(0);
+    expect(useWallet.getState().syncedBalance).toBe(54321);
+    // Un autre appareil avec un portefeuille local neuf adopte exactement le solde du compte.
+    useWallet.getState().resetWallet();
+    useWallet.getState().adoptServerBalance(200);
+    expect(useWallet.getState().balance).toBe(200);
+    expect(useWallet.getState().pendingOffline).toBe(0);
+  });
+
   it('spendChips refuse si le solde est insuffisant', () => {
     expect(useWallet.getState().spendChips(999999, 'Trop cher')).toBe(false);
     expect(useWallet.getState().balance).toBe(10000);

@@ -84,6 +84,8 @@ export interface ProfileState {
   grantItem: (itemId: string) => void;
   setEquippedTitle: (titleId: string) => void;
   applyServerProgress: (data: { xp: number; achievements?: string[]; history?: ServerProgress['history']; counters?: ServerCountersLike; stats?: ServerStatsLike }) => void;
+  /** Identité du compte en ligne (pseudo, avatar équipé) reflétée dans le profil réel local. */
+  syncAccountIdentity: (data: { pseudo?: string; avatar?: string }) => void;
   /** Miroir local d'une action validée par le serveur (sans re-créditer le portefeuille). */
   applyRemoteDaily: (streak: number, rc: number, day: number) => void;
   applyRemoteMission: (id: string, rc: number) => void;
@@ -380,6 +382,21 @@ export const useProfile = create<ProfileState>((set, get) => ({
     const before = state.server ? totalLevel(state.profile, state.server) : levelFromXp(state.profile.xp);
     const after = totalLevel(profile, { xp: data.xp, achievements: data.achievements ?? [], receivedAt: now });
     if (after > before && before > 1) get().pushToast({ kind: 'level', icon: '⭐', text: `Niveau ${after} atteint !` });
+  },
+
+  syncAccountIdentity: ({ pseudo, avatar }) => {
+    const state = get();
+    let next = state.profile;
+    if (typeof pseudo === 'string') {
+      const clean = pseudo.trim().slice(0, 16);
+      if (/^[\p{L}\p{N} _.-]{2,16}$/u.test(clean) && clean !== next.name) next = { ...next, name: clean };
+    }
+    if (typeof avatar === 'string' && avatar && avatar !== next.equipped.avatar) {
+      next = { ...next, equipped: { ...next.equipped, avatar } };
+    }
+    if (next === state.profile) return;
+    set({ profile: next });
+    saveProfile(browserStorage(), next);
   },
 
   applyRemoteDaily: (streak, rc, day) => {

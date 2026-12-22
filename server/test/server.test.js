@@ -40,7 +40,7 @@ test('intégration : deux vrais clients contre le serveur (présence, chat, roul
     const sockA = mk();
     clients.push(sockA);
     await waitFor(sockA, 'connect');
-    const authA = await emitAck(sockA, 'auth', { pseudo: 'Alessio', avatar: 'wolf', room: 'hall' });
+    const authA = await emitAck(sockA, 'auth', { mode: 'register', pseudo: 'Alessio', password: 'secret123', avatar: 'wolf', room: 'hall' });
     assert.equal(authA.ok, true);
     assert.equal(authA.profile.balance, 10000);
     assert.equal(authA.profile.pseudo, 'Alessio');
@@ -48,14 +48,14 @@ test('intégration : deux vrais clients contre le serveur (présence, chat, roul
     const sockB = mk();
     clients.push(sockB);
     await waitFor(sockB, 'connect');
-    const authB = await emitAck(sockB, 'auth', { pseudo: 'Camille', avatar: 'owl', room: 'hall' });
+    const authB = await emitAck(sockB, 'auth', { mode: 'register', pseudo: 'Camille', password: 'secret456', avatar: 'owl', room: 'hall' });
     assert.equal(authB.ok, true);
     assert.equal(authB.profile.balance, 10000);
     // Pseudo déjà pris : refusé sans jeton.
     const sockC = mk();
     clients.push(sockC);
     await waitFor(sockC, 'connect');
-    const authC = await emitAck(sockC, 'auth', { pseudo: 'alessio', avatar: 'fox', room: 'hall' });
+    const authC = await emitAck(sockC, 'auth', { mode: 'register', pseudo: 'alessio', password: 'secret789', avatar: 'fox', room: 'hall' });
     assert.equal(authC.ok, false);
     sockC.disconnect();
 
@@ -143,7 +143,7 @@ test('intégration : deux vrais clients contre le serveur (présence, chat, roul
     const stranger = mk();
     clients.push(stranger);
     await waitFor(stranger, 'connect');
-    await emitAck(stranger, 'auth', { pseudo: 'Intrus', avatar: 'fox', room: 'poker' });
+    await emitAck(stranger, 'auth', { mode: 'register', pseudo: 'Intrus', password: 'secret000', avatar: 'fox', room: 'poker' });
     const intrude = await emitAck(stranger, 'table:action', { tableId: created.tableId, action: 'poker:fold' });
     assert.equal(intrude.ok, false, 'un joueur non assis est refusé');
     stranger.disconnect();

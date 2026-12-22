@@ -1,0 +1,28 @@
+# Blueprint Render — serveur autoritaire Royale Casino (Node 22 + Socket.IO).
+# Déploiement en un clic : https://render.com/deploy?repo=https://github.com/Aless-m28/Gamble
+#
+# Comptes durables entre redémarrages : offre Starter + disque persistant 1 Go
+# (Render ne propose pas de disque persistant sur l'offre gratuite). Le fichier
+# JSON des comptes est écrit sur /data/db.json, donc conservé aux redéploiements.
+#
+# Après le déploiement : copier l'URL https://<service>.onrender.com, vérifier /health,
+# puis dans le jeu : Salon multijoueur → coller l'URL dans « Adresse du serveur ».
+services:
+  - type: web
+    name: royale-casino-server
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: royale-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://aless-m28.github.io,http://localhost:5173,http://localhost:3000,http://localhost:4173
+      - key: DATA_FILE
+        value: /data/db.json

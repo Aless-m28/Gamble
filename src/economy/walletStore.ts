@@ -56,6 +56,11 @@ export interface WalletState extends WalletSnapshot {
   confirmClaim: (serverBalance: number) => void;
   /** Le serveur fait foi (achat, récompense, mission en ligne) : le solde suit exactement, hors gains locaux non réclamés. */
   applyServerBalance: (serverBalance: number) => void;
+  /**
+   * Compte relié (première liaison ou connexion depuis un autre appareil) : le solde serveur
+   * remplace intégralement le solde local, sans report hors ligne (anti-triche).
+   */
+  adoptServerBalance: (serverBalance: number) => void;
   /** Réinitialise le portefeuille (outil de développement). */
   resetWallet: () => void;
 }
@@ -235,6 +240,12 @@ export const useWallet = create<WalletState>((set, get) => ({
     const growth = state.syncedBalance === null ? 0 : Math.max(0, server - state.syncedBalance);
     const pendingOffline = Math.max(0, state.pendingOffline - growth);
     set({ balance: server + pendingOffline, syncedBalance: server, pendingOffline });
+    persist(get());
+  },
+
+  adoptServerBalance: (serverBalance) => {
+    const server = Math.max(0, Math.round(serverBalance));
+    set({ balance: server, syncedBalance: server, pendingOffline: 0 });
     persist(get());
   },
 

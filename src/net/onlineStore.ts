@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { io, type Socket } from 'socket.io-client';
-import { isOnlineRoom, serverUrlFromEnv, type OnlineStatus } from './onlineLogic';
+import { isOnlineRoom, normalizeServerUrl, SERVER_URL_STORAGE_KEY, serverUrlFromEnv, type OnlineStatus } from './onlineLogic';
 import { useWallet } from '../economy/walletStore';
 import { useProfile } from '../progression/profileStore';
 import { audio } from '../audio';
@@ -26,6 +26,8 @@ export interface OnlineProfile {
   table?: string;
   counters?: import('../progression/profileStore').ServerCountersLike;
   stats?: import('../progression/profileStore').ServerStatsLike;
+  /** false au premier login tant que le joueur n'a pas relié (ou écarté) son solde solo. */
+  soloLinked?: boolean;
 }
 
 interface ProgUpdate extends OnlineProfile {
@@ -178,6 +180,12 @@ export interface TableState {
   game: 'roulette' | 'blackjack' | 'baccarat' | 'craps' | 'poker';
   name: string;
   isPrivate: boolean;
+  /** Code de salle à 6 caractères (visible des joueurs assis uniquement). */
+  code?: string | null;
+  /** Identifiant du joueur hôte (salles par code). */
+  hostId?: string | null;
+  /** true = la partie attend le lancement par l'hôte. */
+  waitForHost?: boolean;
   mode: string | null;
   minBet: number;
   maxBet: number;
@@ -212,6 +220,8 @@ interface Notice {
 export interface OnlineState {
   initialized: boolean;
   configured: boolean;
+  /** Adresse du serveur multijoueur (build ou saisie à l'exécution). */
+  serverUrl: string;
   status: OnlineStatus;
   token: string | null;
   profile: OnlineProfile | null;
@@ -229,14 +239,23 @@ export interface OnlineState {
   lastSlotWin: { player: { pseudo: string; avatar: string }; machineId: string; win: number; jackpot: boolean; reels: string[] } | null;
 
   init: () => void;
-  connect: (pseudo: string, avatar: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Crée un compte (pseudo + mot de passe + avatar) et se connecte. */
+  register: (pseudo: string, password: string, avatar: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Se connecte depuis n'importe quel appareil avec pseudo + mot de passe. */
+  login: (pseudo: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Configure l'adresse du serveur multijoueur sans reconstruire le site. */
+  setServerUrl: (raw: string) => { ok: boolean; error?: string };
   logout: () => void;
   syncPresence: (zone: string | null, x: number, z: number, yaw: number) => void;
   sendRoomChat: (payload: { text?: string; quick?: string; emote?: string }) => void;
   sendTableChat: (payload: { text?: string; quick?: string; emote?: string }) => void;
-  createTable: (opts: { game: string; name?: string; isPrivate?: boolean; minBet?: number; maxBet?: number; mode?: string; bots?: number }) => Promise<{ ok: boolean; error?: string; tableId?: string; code?: string | null }>;
+  createTable: (opts: { game: string; name?: string; isPrivate?: boolean; waitForHost?: boolean; minBet?: number; maxBet?: number; mode?: string; bots?: number }) => Promise<{ ok: boolean; error?: string; tableId?: string; code?: string | null; phase?: string }>;
   joinTable: (opts: { tableId?: string; code?: string }) => Promise<{ ok: boolean; error?: string; tableId?: string }>;
   quickMatch: (game: string, mode?: string) => Promise<{ ok: boolean; error?: string; tableId?: string }>;
+  /** L'hôte lance la partie (les places libres sont complétées par des bots). */
+  startTable: () => Promise<{ ok: boolean; error?: string; bots?: number }>;
+  /** Première liaison du solde solo au compte (une seule fois) ; false = garder le solde du compte. */
+  linkSolo: (useLocalBalance: boolean) => Promise<{ ok: boolean; error?: string }>;
   leaveTable: () => void;
   action: (action: string, payload?: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
   spin: (machineId: string, bet: number) => Promise<{ ok: boolean; error?: string; win?: number; reels?: string[]; jackpot?: boolean }>;
@@ -250,14 +269,39 @@ export interface OnlineState {
 
 const STORAGE_KEY = 'royale_online_session_v1';
 const MAX_CHAT = 60;
+const ENV_SERVER_URL = serverUrlFromEnv(import.meta.env.VITE_SERVER_URL);
+
+interface PendingAuth {
+  mode: 'register' | 'login';
+  pseudo: string;
+  password: string;
+  avatar?: string;
+}
 
 let socket: Socket | null = null;
 let lastPresenceSent = 0;
-let pendingAuth: { pseudo: string; avatar: string } | null = null;
+let pendingAuth: PendingAuth | null = null;
 let noticeSeq = 0;
-let pendingClaim: { syncId: string; delta: number; serverBalance: number } | null = null;
 
-/** Miroir de la progression serveur dans le profil local (XP en ligne, succès, historique, équipement). */
+function loadServerUrl(): string {
+  try {
+    if (typeof localStorage === 'undefined') return '';
+    return normalizeServerUrl(localStorage.getItem(SERVER_URL_STORAGE_KEY) ?? '');
+  } catch {
+    return '';
+  }
+}
+function saveServerUrl(url: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (url) localStorage.setItem(SERVER_URL_STORAGE_KEY, url);
+    else localStorage.removeItem(SERVER_URL_STORAGE_KEY);
+  } catch {
+    // stockage indisponible : l'adresse reste en mémoire
+  }
+}
+
+/** Miroir de la progression serveur dans le profil local (XP en ligne, succès, historique). */
 function mergeServerProg(profile: Partial<OnlineProfile>): void {
   if (!profile) return;
   const prof = useProfile.getState();
@@ -266,22 +310,21 @@ function mergeServerProg(profile: Partial<OnlineProfile>): void {
   }
 }
 
-/** Aligne le portefeuille local sur le solde serveur et réclame une seule fois les gains hors ligne. */
-function syncServerWallet(serverBalance: number | undefined): void {
-  if (typeof serverBalance !== 'number' || !Number.isFinite(serverBalance)) return;
-  const res = useWallet.getState().syncWithServer(serverBalance);
-  if (res.claim > 0 && socket) {
-    if (!pendingClaim || pendingClaim.delta !== res.claim || pendingClaim.serverBalance !== Math.round(serverBalance)) {
-      const syncId = `sync-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      pendingClaim = { syncId, delta: res.claim, serverBalance: Math.round(serverBalance) };
-      socket.emit('wallet:claim-offline', { syncId, delta: res.claim }, (ack: { ok?: boolean; balance?: number } | undefined) => {
-        if (ack && ack.ok) {
-          pendingClaim = null;
-          if (typeof ack.balance === 'number') useWallet.getState().confirmClaim(ack.balance);
-        }
-      });
-    }
-  }
+/** Reflète le pseudo et l'avatar du compte dans le profil réel local (même profil partout). */
+function syncAccountIdentity(profile: Partial<OnlineProfile>): void {
+  if (!profile) return;
+  useProfile.getState().syncAccountIdentity({ pseudo: profile.pseudo, avatar: profile.avatar });
+}
+
+/**
+ * Aligne le portefeuille local sur le solde serveur. Tant que le solde solo n'a pas été
+ * relié (premier login), le portefeuille local n'est pas modifié. Ensuite le serveur fait foi :
+ * aucun gain local n'est crédité automatiquement (anti-triche).
+ */
+function syncServerWallet(profile: Partial<OnlineProfile> | undefined): void {
+  if (!profile || typeof profile.balance !== 'number' || !Number.isFinite(profile.balance)) return;
+  if (profile.soloLinked === false) return;
+  useWallet.getState().adoptServerBalance(profile.balance);
 }
 
 function applyProgUpdate(data: ProgUpdate): void {
@@ -301,8 +344,9 @@ function applyProgUpdate(data: ProgUpdate): void {
       },
     }));
   }
+  syncAccountIdentity(data);
   mergeServerProg(data);
-  syncServerWallet(data.balance);
+  syncServerWallet(data);
 }
 
 let setProfileFields: (profile: OnlineProfile) => void = () => {};
@@ -342,26 +386,29 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     return { ...payload, id: `${payload.at}-${payload.from.id}-${Math.random().toString(36).slice(2, 8)}` };
   }
 
+  function currentRoom(): string {
+    const { room } = get();
+    return isOnlineRoom(room) ? room : 'hall';
+  }
+
   function emitAuth(): void {
     if (!socket) return;
-    const { token, room } = get();
+    const { token } = get();
     if (token) {
-      socket.emit('auth', { token, room: isOnlineRoom(room) ? room : 'hall' }, onAuth);
+      socket.emit('auth', { token, room: currentRoom() }, onAuth);
+    } else if (pendingAuth) {
+      socket.emit('auth', { ...pendingAuth, room: currentRoom() }, onAuth);
     } else {
-      // Première connexion : on réutilise le profil local (même pseudo, même avatar).
-      const local = useProfile.getState().profile;
-      socket.emit(
-        'auth',
-        { pseudo: pendingAuth?.pseudo ?? local.name, avatar: pendingAuth?.avatar ?? local.equipped.avatar, room: isOnlineRoom(room) ? room : 'hall' },
-        onAuth,
-      );
+      set({ status: 'solo' });
     }
   }
 
   function onAuth(res: { ok: boolean; error?: string; token?: string; profile?: OnlineProfile; room?: string; table?: TableState | null }): void {
     if (!res || !res.ok) {
+      const hadToken = !!get().token;
       pendingAuth = null;
-      set({ authError: res?.error ?? 'Connexion impossible.', status: 'solo' });
+      if (hadToken) clearSession();
+      set({ authError: res?.error ?? 'Connexion impossible.', status: 'solo', token: null });
       return;
     }
     pendingAuth = null;
@@ -376,8 +423,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       tableId: res.table?.id ?? get().tableId,
     });
     if (res.profile) {
+      syncAccountIdentity(res.profile);
       mergeServerProg(res.profile);
-      syncServerWallet(res.profile.balance);
+      syncServerWallet(res.profile);
       // Miroir cosmétique : les autres joueurs voient titre, cadre, couleur, badges et niveau.
       const local = useProfile.getState().profile;
       if (socket) socket.emit('prog:mirror', { inventory: local.inventory, equipped: local.equipped, achievements: Object.keys(local.achievements), xp: local.xp });
@@ -389,7 +437,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
   }
 
   function ensureSocket(): Socket | null {
-    const url = serverUrlFromEnv(import.meta.env.VITE_SERVER_URL);
+    const url = get().serverUrl;
     if (!url) return null;
     if (socket) return socket;
     socket = io(url, { transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 1500, reconnectionDelayMax: 8000, timeout: 6000 });
@@ -407,8 +455,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     socket.on('lobby', (lobby: LobbyState) => set({ lobby }));
     socket.on('profile', (profile: OnlineProfile) => {
       set({ profile });
+      syncAccountIdentity(profile);
       mergeServerProg(profile);
-      syncServerWallet(profile.balance);
+      syncServerWallet(profile);
     });
     socket.on('prog:update', (data: ProgUpdate) => applyProgUpdate(data));
     socket.on('room:presence', (payload: { room: string; players: PresencePlayer[] }) => {
@@ -440,9 +489,57 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         notice: { text: win.jackpot ? `🎉 Jackpot ! ${win.player.pseudo} gagne ${Math.round(win.win)} RC sur ${win.machineId}` : `${win.player.pseudo} gagne ${Math.round(win.win)} RC`, at: ++noticeSeq, tone: 'win' },
       });
     });
+    socket.on('session:replaced', () => {
+      // Le compte vient de se connecter sur un autre appareil : on ne se reconnecte pas en boucle.
+      pendingAuth = null;
+      clearSession();
+      socket?.disconnect();
+      socket = null;
+      set({
+        status: 'solo', token: null, profile: null, presence: [], roomChat: [], lobby: emptyLobby,
+        table: null, tableId: null, tableChat: [], authError: 'Session ouverte sur un autre appareil. Reconnectez-vous ici si besoin.',
+      });
+    });
     socket.on('notice', (n: { text: string }) => set({ notice: { text: n.text, at: ++noticeSeq, tone: 'info' } }));
     socket.on('chat:error', (n: { error: string }) => set({ notice: { text: n.error, at: ++noticeSeq, tone: 'error' } }));
     return socket;
+  }
+
+  function beginAuth(auth: PendingAuth): Promise<{ ok: boolean; error?: string }> {
+    return new Promise((resolve) => {
+      if (!get().configured || !get().serverUrl) {
+        resolve({ ok: false, error: 'Serveur multijoueur non configuré : indiquez son adresse ou jouez en solo.' });
+        return;
+      }
+      pendingAuth = auth;
+      set({ authError: null, status: 'connecting' });
+      const s = ensureSocket();
+      if (!s) {
+        resolve({ ok: false, error: 'Serveur indisponible.' });
+        return;
+      }
+      if (s.connected) emitAuth();
+      const started = Date.now();
+      const wait = () => {
+        const st = get();
+        if (st.authError) {
+          resolve({ ok: false, error: st.authError });
+          return;
+        }
+        if (st.status === 'online' && st.profile) {
+          resolve({ ok: true });
+          return;
+        }
+        if (Date.now() - started > 6000) {
+          pendingAuth = null;
+          set({ status: 'unreachable' });
+          resolve({ ok: false, error: 'Serveur injoignable pour le moment. Le solo reste disponible.' });
+          return;
+        }
+        window.setTimeout(wait, 80);
+      };
+      wait();
+    });
   }
 
   setProfileFields = (profile) =>
@@ -456,7 +553,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
   return {
     initialized: false,
-    configured: serverUrlFromEnv(import.meta.env.VITE_SERVER_URL) !== '',
+    configured: ENV_SERVER_URL !== '',
+    serverUrl: ENV_SERVER_URL,
     status: 'solo',
     token: null,
     profile: null,
@@ -475,9 +573,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     init: () => {
       if (get().initialized) return;
-      const configured = serverUrlFromEnv(import.meta.env.VITE_SERVER_URL) !== '';
-      set({ initialized: true, configured });
-      if (!configured) return;
+      const url = loadServerUrl() || ENV_SERVER_URL;
+      set({ initialized: true, serverUrl: url, configured: !!url });
+      if (!url) return;
       const saved = loadSession();
       if (saved) {
         set({ token: saved.token, status: 'connecting' });
@@ -485,42 +583,27 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       }
     },
 
-    connect: (pseudo, avatar) =>
-      new Promise((resolve) => {
-        if (!get().configured) {
-          resolve({ ok: false, error: 'Serveur multijoueur non configuré : le jeu reste en solo.' });
-          return;
-        }
-        pendingAuth = { pseudo, avatar };
-        set({ authError: null, status: 'connecting' });
-        const s = ensureSocket();
-        if (!s) {
-          resolve({ ok: false, error: 'Serveur indisponible.' });
-          return;
-        }
-        if (s.connected) {
-          emitAuth();
-        }
-        const started = Date.now();
-        const wait = () => {
-          const st = get();
-          if (st.authError) {
-            resolve({ ok: false, error: st.authError });
-            return;
-          }
-          if (st.status === 'online' && st.profile) {
-            resolve({ ok: true });
-            return;
-          }
-          if (Date.now() - started > 6000) {
-            pendingAuth = null;
-            resolve({ ok: false, error: 'Serveur injoignable pour le moment. Le solo reste disponible.' });
-            return;
-          }
-          window.setTimeout(wait, 80);
-        };
-        wait();
-      }),
+    setServerUrl: (raw) => {
+      const url = normalizeServerUrl(raw);
+      if (!url) {
+        const error = 'Adresse invalide : utilisez https://… ou http://localhost:8787.';
+        set({ authError: error });
+        return { ok: false, error };
+      }
+      saveServerUrl(url);
+      socket?.disconnect();
+      socket = null;
+      pendingAuth = null;
+      clearSession();
+      set({
+        serverUrl: url, configured: true, status: 'solo', token: null, profile: null, authError: null,
+        presence: [], roomChat: [], table: null, tableId: null, tableChat: [], lobby: emptyLobby, notice: null,
+      });
+      return { ok: true };
+    },
+
+    register: (pseudo, password, avatar) => beginAuth({ mode: 'register', pseudo, password, avatar }),
+    login: (pseudo, password) => beginAuth({ mode: 'login', pseudo, password }),
 
     logout: () => {
       socket?.disconnect();
@@ -598,6 +681,47 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         // confirmation serveur ignorée : l'état local est déjà remis à zéro
       });
       set({ table: null, tableId: null, tableChat: [] });
+    },
+
+    startTable: () =>
+      new Promise((resolve) => {
+        const { tableId, status } = get();
+        if (!socket || !tableId || status !== 'online') {
+          resolve({ ok: false, error: 'Action impossible hors ligne.' });
+          return;
+        }
+        socket.emit('table:start', { tableId }, (res: { ok: boolean; error?: string; bots?: number } | undefined) => {
+          if (!res || !res.ok) {
+            const error = res?.error ?? 'Lancement impossible.';
+            set({ notice: { text: error, at: ++noticeSeq, tone: 'error' } });
+            resolve({ ok: false, error });
+            return;
+          }
+          resolve(res);
+        });
+      }),
+
+    linkSolo: async (useLocalBalance) => {
+      const profile = get().profile;
+      if (!profile || profile.soloLinked !== false) return { ok: false, error: 'Liaison indisponible.' };
+      const localBalance = useLocalBalance ? Math.max(0, Math.round(useWallet.getState().balance)) : null;
+      const res = await get().emitAck<{ ok: boolean; error?: string; balance?: number }>('wallet:link-solo', { balance: localBalance });
+      if (!res || !res.ok) {
+        const error = res?.error ?? 'Liaison impossible.';
+        set({ notice: { text: error, at: ++noticeSeq, tone: 'error' } });
+        return { ok: false, error };
+      }
+      const balance = typeof res.balance === 'number' && Number.isFinite(res.balance) ? res.balance : profile.balance;
+      const merged = { ...get().profile, ...profile, balance, soloLinked: true } as OnlineProfile;
+      setProfileFields(merged);
+      syncServerWallet(merged);
+      set({
+        notice: {
+          text: useLocalBalance ? `Solde solo relié au compte : ${Math.round(balance)} RC` : `Solde du compte conservé : ${Math.round(balance)} RC`,
+          at: ++noticeSeq, tone: 'win',
+        },
+      });
+      return { ok: true };
     },
 
     action: (action, payload = {}) =>

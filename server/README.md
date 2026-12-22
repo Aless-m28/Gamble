@@ -1,4 +1,4 @@
-# Royale Casino — serveur multijoueur autoritaire (Phase 5)
+# Royale Casino — serveur multijoueur autoritaire (Phase 43)
 
 Serveur Node.js 22 + Socket.IO pour le casino 3D Royale Casino. Le frontend reste un site
 statique sur GitHub Pages ; ce serveur vit à part (`server/`) et s’héberge sur Render, Railway,
@@ -8,13 +8,24 @@ Fly.io ou tout hôte Docker/Node.
 
 ## Ce que fait le serveur
 
-- **Comptes** : pseudo (2–16 caractères) + avatar, sans mot de passe. Le serveur crée un jeton de session
-  aléatoire (conservé dans le navigateur) ; la reconnexion est automatique. Stockage : fichier JSON
-  (`DATA_FILE`) écrit de façon atomique, sans dépendance native (choisi plutôt que SQLite pour sa fiabilité
-  sur tous les hébergeurs ; Supabase n’est pas utilisé).
-- **Présence et salons** : 10 salles + couloir. Positions validées (bornes du bâtiment) et limitées à
+- **Comptes (Phase 43)** : pseudo (2–16 caractères), **mot de passe** (6 à 128 caractères, haché avec
+  **scrypt + sel aléatoire**, jamais stocké en clair) et avatar. Chaque connexion réussie émet un **nouveau
+  jeton de session** pour l’appareil, sans invalider les autres jetons ; une seule session active à la fois
+  par compte (l’ancien onglet est déconnecté proprement). Stockage : fichier JSON (`DATA_FILE`) écrit de
+  façon atomique, sans dépendance native.
+- **Liaison du solde solo (première connexion)** : `wallet:link-solo` transfère une seule fois le solde
+  solo local (plafond 100 000 000 RC) ou conserve le solde du compte (`balance: null`). Ensuite le serveur
+  est strictement autoritaire : `wallet:claim-offline` est refusé et l’ancien mécanisme de report hors ligne
+  est plafonné à 20 000 RC cumulés par compte avant liaison. Profil, avatar, XP, succès, inventaire et
+  historique sont persistés sur le compte et retrouvés depuis n’importe quel appareil.
+- **Présence et salons** : 11 salles. Positions validées (bornes du bâtiment) et limitées à
   10 messages/s côté serveur, diffusées à 10 Hz ; le client interpole.
-- **Tables** : publiques (liste, matchmaking : vrais joueurs d’abord, puis bots) et privées (code à 6 caractères).
+- **Tables** : publiques (liste, matchmaking : vrais joueurs d’abord, puis bots), privées et **salles par
+  code** (poker / blackjack) : code de **6 caractères** tiré cryptographiquement dans un alphabet sans
+  ambiguïté (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, ni I, ni O, ni 0, ni 1), unique parmi les tables ouvertes.
+  La salle reste en phase `lobby` : l’hôte voit les joueurs présents et lance la partie (`table:start`) ;
+  les places libres sont alors complétées par des bots (jusqu’à 6 au poker, 5 au blackjack). Si l’hôte
+  quitte la salle d’attente, l’hôte est transféré au joueur humain suivant.
 - **Autoritaire** : le client n’envoie que des intentions (`roulette:bet`, `bj:hit`, `poker:raise`…).
   Le serveur vérifie la phase, le tour, le montant, les limites de table et le solde, tire l’aléatoire
   (`crypto.randomInt`), applique les règles et diffuse l’état. Anti-triche : soldes verrouillés côté serveur,
@@ -38,17 +49,24 @@ Fly.io ou tout hôte Docker/Node.
 cd server
 npm install
 npm start            # http://localhost:8787  (santé : GET /health)
-npm test             # 30 tests (règles, hold’em, tables, anti-triche, bots, reconnexion, 2 clients réels)
+npm test             # 103 tests (règles, hold’em, tables, anti-triche, bots, reconnexion, comptes,
+                     # salles par code, 2 clients réels, poker et blackjack multijoueurs)
 ```
 
-Puis côté frontend :
+Puis côté frontend (deux possibilités) :
 
 ```bash
+# 1) URL au build
 VITE_SERVER_URL=http://localhost:8787 npm run dev
+
+# 2) Sans rebuild : lancer le frontend, ouvrir Salon multijoueur → « Adresse du serveur »
+#    et saisir http://localhost:8787 (ou « same-origin » avec le proxy Vite vers 8787).
+npm run dev
 ```
 
-Ouvrez deux onglets ou deux navigateurs sur l’URL de dev : chacun crée son compte, rejoint le salon,
-et vous voyez l’avatar de l’autre dans la salle, les chats, les tables et les parties en direct.
+Ouvrez deux navigateurs (ou deux profils) : créez un compte dans chacun, ouvrez le salon, créez une
+salle poker ou blackjack par code, partagez le code à 6 caractères, l’hôte lance la partie (les places
+libres sont complétées par des bots).
 
 ## Variables d’environnement
 
@@ -63,26 +81,38 @@ Voir `.env.example`.
 
 ## Déployer
 
+> **État actuel : le serveur n’est pas encore hébergé.** Le site GitHub Pages reste en solo tant qu’Alessio
+> n’a pas déployé `server/` et indiqué l’URL du serveur (champ dans le salon ou variable `VITE_SERVER_URL`).
+
 Le serveur n’est **pas** déployé par la CI GitHub Pages (le frontend seul l’est). Étapes pour le mettre en ligne :
 
-1. **Render (offre gratuite)** : tableau de bord → *New* → *Blueprint* → choisir le dépôt `Aless-m28/Gamble`
-   (le fichier `server/render.yaml` est détecté). Noter l’URL `https://<service>.onrender.com`.
-   Sans disque persistant, `DATA_FILE` pointe sur `/tmp` : les comptes survivent tant que le service tourne.
-   Pour conserver les comptes entre redémarrages, ajoutez un disque Render et `DATA_FILE=/data/db.json`.
-2. **Railway** : *New Project* → *Deploy from GitHub* → dossier `server` (Dockerfile détecté) → variables ci-dessus.
-   Ajoutez un volume monté sur `/data` et `DATA_FILE=/data/db.json`.
-3. **Fly.io** : `fly launch --dockerfile server/Dockerfile`, créer un volume `royale_data` (voir `fly.toml`), `fly deploy`.
-4. **Rebrancher le frontend** : dans GitHub → *Settings → Secrets and variables → Actions → Variables*,
-   ajouter `VITE_SERVER_URL = https://<votre-service>` puis relancer le workflow (ou pousser sur `main`).
-   Le build Pages injecte l’URL ; sans cette variable, le site reste en solo.
-5. Vérifier `GET https://<votre-service>/health` → `{"ok":true,...}`.
+1. **Render — bouton « Deploy to Render »** : ouvrir <https://render.com/deploy?repo=https://github.com/Aless-m28/Gamble>,
+   se connecter avec GitHub (compte Alessio), autoriser le dépôt `Gamble`, vérifier le Blueprint `render.yaml`
+   à la racine (Docker `server/Dockerfile`, plan **Starter** + disque persistant 1 Go monté sur `/data`,
+   `DATA_FILE=/data/db.json`, `ALLOWED_ORIGINS=https://aless-m28.github.io,...`), puis **Apply**.
+   Le disque persistant est indispensable pour retrouver les comptes après un redémarrage ; il n’existe pas
+   sur l’offre gratuite Render (prévoir l’offre Starter, facturation Render). Alternative sans durabilité :
+   créer un Web Service gratuit, sans disque, avec `DATA_FILE=/tmp/royale-data/db.json` (comptes perdus au
+   redémarrage).
+2. Copier l’URL fournie par Render (par ex. `https://royale-casino-server.onrender.com`) et vérifier
+   `GET https://<url>/health` → `{"ok":true,...}`.
+3. **Rebrancher le site sans rebuild** : ouvrir le site, *Salon multijoueur* → coller l’URL dans
+   « Adresse du serveur » → *Utiliser ce serveur* (mémorisée dans le navigateur). Pour l’inscrire au build :
+   GitHub → *Settings → Secrets and variables → Actions → Variables*, ajouter `VITE_SERVER_URL = https://<url>`
+   puis relancer le workflow *Déployer le frontend sur GitHub Pages*.
+4. **Railway** : *New Project* → *Deploy from GitHub* → dossier `server` (Dockerfile détecté) → variables
+   ci-dessus. Ajoutez un volume monté sur `/data` et `DATA_FILE=/data/db.json`.
+5. **Fly.io** : `fly launch --dockerfile server/Dockerfile --no-deploy`, créer un volume `royale_data`
+   (voir `fly.toml`), `fly deploy`.
 
 ## Événements Socket.IO (résumé)
 
-Client → serveur : `auth` {token | pseudo, avatar, room} · `room:join` · `move` {x, z, yaw} ·
-`chat:room` / `chat:table` {text | quick | emote} · `chat:history` · `table:create` · `table:join` {tableId | code} ·
-`table:quick` {game, mode} · `table:leave` · `table:action` {tableId, action, payload} · `table:list` ·
-`slot:spin` {machineId, bet} · `slot:state`.
+Client → serveur : `auth` {mode: 'register' | 'login', pseudo, password, avatar, room} ou {token, room} ·
+`wallet:link-solo` {balance | null} · `room:join` · `move` {x, z, yaw} ·
+`chat:room` / `chat:table` {text | quick | emote} · `chat:history` ·
+`table:create` {game, name, isPrivate, waitForHost, minBet, maxBet, mode, bots} · `table:join` {tableId | code} ·
+`table:quick` {game, mode} · `table:start` {tableId} (hôte uniquement) · `table:leave` ·
+`table:action` {tableId, action, payload} · `table:list` · `slot:spin` {machineId, bet} · `slot:state`.
 
 Serveur → client : `lobby` · `profile` · `room:presence` · `room:chat` · `room:chat:history` · `table:state` ·
 `table:chat` · `slots:state` · `slots:win` · `notice` · `chat:error`.
@@ -94,6 +124,8 @@ Actions de table : `roulette:bet` {type, selector, amount}, `roulette:undo`, `be
 ## Limites connues
 
 - Stockage JSON : un seul processus (pas de partage multi-instances). Pour plusieurs instances, migrer `src/store.js` vers PostgreSQL/SQLite.
+- Le serveur n’est pas hébergé par défaut : sans déploiement Render/Fly/Railway et sans URL configurée, le site reste en solo.
+- Pas de réinitialisation de mot de passe par e-mail (aucune adresse e-mail collectée).
+- Après la liaison unique du solde solo, les gains solo hors ligne ne sont plus crédités automatiquement au compte (choix anti-triche : le serveur fait foi).
 - Blackjack : pas de split ni d’assurance en multijoueur (tirer, rester, doubler).
 - Craps : Pass / Don’t Pass uniquement (pas de Come, Place ni cotes).
-- Le solde en ligne est distinct du portefeuille solo local (le serveur fait autorité pour tout ce qui est en ligne).

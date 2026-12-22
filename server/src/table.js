@@ -10,7 +10,7 @@ import {
   rollDice, resolveCraps,
 } from './rules.js';
 import * as holdem from './holdem.js';
-import { botRouletteBets, botBlackjackAction, botBaccaratBets, botCrapsBets, botPokerAction, BOT_LEVELS } from './bots.js';
+import { botRouletteBets, botBlackjackAction, botBaccaratBets, botCrapsBets, botPokerAction, pickBots, BOT_LEVELS } from './bots.js';
 import { randomInt, shuffle } from './rng.js';
 
 export const TABLE_GAMES = ['roulette', 'blackjack', 'baccarat', 'craps', 'poker'];
@@ -37,6 +37,9 @@ export class Table {
     this.name = opts.name ?? `Table de ${opts.game}`;
     this.isPrivate = !!opts.isPrivate;
     this.code = opts.code ?? null;
+    /** Salle par code : la partie attend que l'hôte clique sur « Lancer la partie ». */
+    this.waitForHost = !!opts.waitForHost && (this.game === 'poker' || this.game === 'blackjack');
+    this.hostId = opts.hostId ?? null;
     this.mode = opts.mode === 'sng' ? 'sng' : 'cash';
     this.minBet = opts.minBet ?? 10;
     this.maxBet = opts.maxBet ?? 500;
@@ -58,6 +61,10 @@ export class Table {
     this.lastTickNow = this.now;
     this.round = null;
     this._initGame();
+    if (this.waitForHost) {
+      this.phase = 'lobby';
+      this.deadline = null;
+    }
   }
 
   // ============================================================ COMMUN
@@ -124,6 +131,7 @@ export class Table {
         if (this.mode === 'sng') this.prizePool = (this.prizePool ?? 0) + want;
       }
     }
+    if (!this.hostId && !seat.isBot) this.hostId = seat.id;
     this.seats[free] = seat;
     this.emptySince = null;
     this.onJoin(seat);
@@ -144,15 +152,53 @@ export class Table {
     if (idx < 0) return { ok: true };
     const seat = this.seats[idx];
     if (this.game === 'poker' && seat.stack > 0) {
-      if (this.mode === 'sng') this.prizePool = (this.prizePool ?? 0); // tapis perdu : reverse au pot
-      else this.bank.add(playerId, seat.stack);
+      const inLobby = this.phase === 'lobby' || (this.phase === 'waiting' && !this.hand);
+      if (!seat.isBot && (this.mode !== 'sng' || inLobby)) {
+        // Cash game ou salle d'attente : le tapis est remboursé.
+        this.bank.add(playerId, seat.stack);
+        if (this.mode === 'sng') this.prizePool = Math.max(0, (this.prizePool ?? 0) - seat.stack);
+      }
+      // Sit & Go lancé : le tapis quitté reste au pot.
       seat.stack = 0;
     }
     if (this.game === 'blackjack' && this.hands?.[playerId]) this.forfeitHand(playerId, seat);
     this.seats[idx] = null;
+    if (this.hostId === playerId) {
+      const nextHost = this.seats.find((s) => s && !s.isBot && s.connected) ?? this.seats.find((s) => s && !s.isBot) ?? null;
+      this.hostId = nextHost?.id ?? null;
+    }
     this.onLeave(idx, playerId, now);
     if (this.humans.length === 0) this.emptySince = now;
     return { ok: true };
+  }
+
+  /**
+   * Lancement par l'hôte d'une salle par code : complète les sièges libres avec des bots,
+   * puis démarre la partie (main de poker ou fenêtre de mise du blackjack).
+   */
+  startByHost(playerId, now = this.now) {
+    if (!this.waitForHost || this.phase !== 'lobby') return { ok: false, error: 'La partie a déjà commencé.' };
+    if (playerId !== this.hostId) return { ok: false, error: "Seul l'hôte peut lancer la partie." };
+    if (!['poker', 'blackjack'].includes(this.game)) return { ok: false, error: 'Lancement indisponible pour ce jeu.' };
+    if (this.humans.length === 0) return { ok: false, error: 'Aucun joueur dans la salle.' };
+    this.now = now;
+    const free = Math.max(0, this.maxSeats - this.playerCount);
+    const bots = free > 0 ? pickBots(free) : [];
+    // Les bots s'assoient pendant la phase lobby (aucun démarrage automatique).
+    if (bots.length > 0) this.fillBots(bots);
+    this.phase = 'waiting';
+    this.deadline = null;
+    if (this.game === 'poker') {
+      if (this.mode === 'sng') {
+        this.phase = 'countdown';
+        this.deadline = now + this.timings.sngStartMs;
+      } else {
+        this.startPokerHand(now);
+      }
+    } else {
+      this.startBlackjackBetting(now);
+    }
+    return { ok: true, bots: bots.length, phase: this.phase };
   }
 
   markDisconnected(playerId, now) {
@@ -213,6 +259,7 @@ export class Table {
 
   onJoin(seat) {
     const now = this.now;
+    if (this.phase === 'lobby') return;
     if (this.game === 'poker') {
       if (this.phase === 'waiting' || this.phase === 'handover') {
         const active = this.seats.filter((s) => s && s.stack > 0).length;
@@ -787,7 +834,7 @@ export class Table {
     }
 
     if (this.game === 'blackjack') {
-      if (this.phase === 'waiting') return this.events;
+      if (this.phase === 'waiting' || this.phase === 'lobby') return this.events;
       if (this.phase === 'betting' && this.deadline !== null && now >= this.deadline) {
         this.dealBlackjack(now);
       } else if (this.phase === 'player') {
@@ -855,6 +902,7 @@ export class Table {
     );
     const base = {
       id: this.id, game: this.game, name: this.name, isPrivate: this.isPrivate, mode: this.game === 'poker' ? this.mode : null,
+      code: this.seatOf(viewerId) >= 0 ? this.code : null, hostId: this.hostId, waitForHost: this.waitForHost,
       minBet: this.minBet, maxBet: this.maxBet, bigBlind: this.game === 'poker' ? this.bigBlind : null, smallBlind: this.game === 'poker' ? this.smallBlind : null,
       buyIn: this.game === 'poker' ? this.buyIn : null, maxSeats: this.maxSeats, seats, phase: this.phase,
       deadline: this.deadline, now: this.now, roundId: this.roundId, history: this.history?.slice(-12) ?? [],

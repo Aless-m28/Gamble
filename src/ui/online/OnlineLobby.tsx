@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { zoneName, type RoomZone } from '../../data/rooms';
 import { useGameStore } from '../../game/store';
+import { useWallet } from '../../economy/walletStore';
 import { rc, statusLabel } from '../../net/onlineLogic';
 import { useOnlineStore } from '../../net/onlineStore';
 import { L, msg, type Lang } from '../../polish/polish';
@@ -35,30 +36,68 @@ const GAMES = ['roulette', 'blackjack', 'baccarat', 'craps', 'poker'] as const;
 function LoginCard() {
   const lang = usePolish((s) => s.lang);
   const configured = useOnlineStore((s) => s.configured);
+  const serverUrl = useOnlineStore((s) => s.serverUrl);
   const status = useOnlineStore((s) => s.status);
   const authError = useOnlineStore((s) => s.authError);
-  const connect = useOnlineStore((s) => s.connect);
+  const register = useOnlineStore((s) => s.register);
+  const login = useOnlineStore((s) => s.login);
+  const setServerUrl = useOnlineStore((s) => s.setServerUrl);
+  const [mode, setMode] = useState<'register' | 'login'>('register');
   const [pseudo, setPseudo] = useState('');
+  const [password, setPassword] = useState('');
   const [avatar, setAvatar] = useState('fox');
   const [busy, setBusy] = useState(false);
+  const [urlInput, setUrlInput] = useState(serverUrl);
+  const [urlError, setUrlError] = useState<string | null>(null);
 
   if (!configured) {
+    const applyUrl = () => {
+      const res = setServerUrl(urlInput);
+      setUrlError(res.ok ? null : res.error ?? 'Adresse invalide.');
+    };
     return (
       <div className="online-login">
         <p className="online-eyebrow">{L(lang, 'Multijoueur', 'Multiplayer')}</p>
-        <h2 className="online-title">{L(lang, 'Mode solo actif', 'Solo mode active')}</h2>
+        <h2 className="online-title">{L(lang, 'Connecter le serveur multijoueur', 'Connect the multiplayer server')}</h2>
         <p className="online-text">
-          {L(lang, 'Ce build n’est pas relié à un serveur multijoueur (', 'This build is not connected to a multiplayer server (')}<code>VITE_SERVER_URL</code>{L(lang, ' non défini). Le casino fonctionne exactement comme avant, en solo : les 15 salles, les jeux, les défis et le portefeuille local restent disponibles.', ' is not set). The casino works exactly as before, solo: all 15 rooms, games, challenges and your local wallet remain available.')}
+          {L(lang, 'Le site fonctionne en solo tant qu’aucune adresse de serveur n’est indiquée. Déployez le dossier ', 'The site runs solo until a server address is set. Deploy the ')}<code>server/</code>{L(lang, ' (Render, voir docs/PHASE43.md), puis collez son adresse https ici. Elle est mémorisée dans ce navigateur, sans reconstruire le site.', ' folder (Render, see docs/PHASE43.md), then paste its https address here. It is saved in this browser without rebuilding the site.')}
         </p>
-        <p className="online-muted">{L(lang, 'Indicateur :', 'Indicator:')} {statusText(lang, 'solo', 0, false)}</p>
+        <label className="online-field">
+          <span>{L(lang, 'Adresse du serveur', 'Server address')}</span>
+          <input
+            className="online-input"
+            value={urlInput}
+            placeholder="https://royale-casino-server.onrender.com"
+            autoComplete="url"
+            onChange={(e) => setUrlInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') applyUrl();
+              e.stopPropagation();
+            }}
+          />
+        </label>
+        {urlError && <p className="online-error" role="alert">{msg(lang, urlError)}</p>}
+        <div className="online-actions">
+          <button type="button" className="btn btn--gold" disabled={urlInput.trim().length < 8} onClick={applyUrl}>
+            {L(lang, 'Utiliser ce serveur', 'Use this server')}
+          </button>
+        </div>
+        <p className="online-muted">{L(lang, 'Indicateur :', 'Indicator:')} {statusText(lang, 'solo', 0, false)} — {L(lang, 'le jeu continue en solo.', 'the game continues solo.')}</p>
       </div>
     );
   }
 
+  const canSubmit = pseudo.trim().length >= 2 && password.length >= 6;
   const submit = async () => {
+    if (!canSubmit) return;
     setBusy(true);
-    await connect(pseudo, avatar);
+    if (mode === 'register') await register(pseudo.trim(), password, avatar);
+    else await login(pseudo.trim(), password);
     setBusy(false);
+  };
+  const changeServer = () => {
+    const res = setServerUrl(urlInput);
+    setUrlError(res.ok ? null : res.error ?? 'Adresse invalide.');
   };
 
   return (
@@ -66,42 +105,81 @@ function LoginCard() {
       <p className="online-eyebrow">{L(lang, 'Comptes en ligne', 'Online accounts')}</p>
       <h2 className="online-title">{L(lang, 'Entrer dans le casino en ligne', 'Enter the online casino')}</h2>
       <p className="online-text">
-        {L(lang, 'Choisissez un pseudo et un avatar. Aucun mot de passe : le serveur crée un jeton de session, conservé dans ce navigateur pour vous reconnecter automatiquement. Solde de départ : 10 000 Royal Chips (serveur autoritaire).', 'Pick a nickname and an avatar. No password: the server creates a session token stored in this browser so you reconnect automatically. Starting balance: 10,000 Royal Chips (server-authoritative).')}
+        {L(lang, 'Un compte = un pseudo, un mot de passe et un avatar. Connectez-vous depuis n’importe quel appareil pour retrouver votre solde de Royal Chips, votre profil, votre avatar et vos succès. Au premier login, vous pouvez relier votre solde solo au compte. Le serveur décide et enregistre tous les soldes en ligne.', 'One account = a nickname, a password and an avatar. Sign in from any device to get back your Royal Chips balance, profile, avatar and achievements. On first sign-in you can link your solo balance to the account. The server decides and saves all online balances.')}
       </p>
+      <div className="online-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={mode === 'register'} className={`online-tab${mode === 'register' ? ' online-tab--on' : ''}`} onClick={() => { setMode('register'); useOnlineStore.setState({ authError: null }); }}>
+          {L(lang, 'Créer un compte', 'Create account')}
+        </button>
+        <button type="button" role="tab" aria-selected={mode === 'login'} className={`online-tab${mode === 'login' ? ' online-tab--on' : ''}`} onClick={() => { setMode('login'); useOnlineStore.setState({ authError: null }); }}>
+          {L(lang, 'Se connecter', 'Sign in')}
+        </button>
+      </div>
       <label className="online-field">
         <span>{L(lang, 'Pseudo', 'Nickname')}</span>
         <input
           className="online-input"
           value={pseudo}
           maxLength={16}
+          autoComplete="username"
           placeholder={L(lang, '2 à 16 lettres, chiffres, . _ -', '2–16 letters, digits, . _ -')}
           onChange={(e) => setPseudo(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && pseudo.trim().length >= 2) void submit();
+            if (e.key === 'Enter') void submit();
             e.stopPropagation();
           }}
         />
       </label>
-      <div className="online-field">
-        <span>Avatar</span>
-        <div className="online-avatars">
-          {AVATAR_LIST.map((a) => (
-            <button key={a} type="button" className={`online-avatar-btn${avatar === a ? ' online-avatar-btn--on' : ''}`} onClick={() => setAvatar(a)} aria-label={L(lang, `Avatar ${a}`, `Avatar ${a}`)} aria-pressed={avatar === a}>
-              <AvatarBadge avatar={a} size={38} />
-              <small>{AVATAR_EMOJI[a]}</small>
-            </button>
-          ))}
+      <label className="online-field">
+        <span>{L(lang, 'Mot de passe (6 caractères minimum)', 'Password (6 characters minimum)')}</span>
+        <input
+          className="online-input"
+          type="password"
+          value={password}
+          maxLength={128}
+          autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void submit();
+            e.stopPropagation();
+          }}
+        />
+      </label>
+      {mode === 'register' && (
+        <div className="online-field">
+          <span>Avatar</span>
+          <div className="online-avatars">
+            {AVATAR_LIST.map((a) => (
+              <button key={a} type="button" className={`online-avatar-btn${avatar === a ? ' online-avatar-btn--on' : ''}`} onClick={() => setAvatar(a)} aria-label={L(lang, `Avatar ${a}`, `Avatar ${a}`)} aria-pressed={avatar === a}>
+                <AvatarBadge avatar={a} size={38} />
+                <small>{AVATAR_EMOJI[a]}</small>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       {authError && <p className="online-error" role="alert">{msg(lang, authError)}</p>}
       <div className="online-actions">
-        <button type="button" className="btn btn--gold" disabled={busy || pseudo.trim().length < 2} onClick={() => void submit()}>
-          {busy || status === 'connecting' ? L(lang, 'Connexion…', 'Connecting…') : L(lang, 'Créer mon compte / Se connecter', 'Create account / Sign in')}
+        <button type="button" className="btn btn--gold" disabled={busy || !canSubmit} onClick={() => void submit()}>
+          {busy || status === 'connecting'
+            ? L(lang, 'Connexion…', 'Connecting…')
+            : mode === 'register'
+              ? L(lang, 'Créer mon compte', 'Create my account')
+              : L(lang, 'Se connecter', 'Sign in')}
         </button>
       </div>
       <p className="online-muted">
         {L(lang, 'État :', 'Status:')} {statusText(lang, status, 0, configured)} — {L(lang, 'si le serveur est absent, le jeu continue en solo.', 'if the server is down, the game continues solo.')}
       </p>
+      <details className="online-server">
+        <summary>{L(lang, 'Serveur :', 'Server:')} {serverUrl}</summary>
+        <div className="online-row">
+          <input className="online-input" value={urlInput} autoComplete="url" onChange={(e) => setUrlInput(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
+          <button type="button" className="btn btn--ghost btn--compact" onClick={changeServer}>{L(lang, 'Changer', 'Change')}</button>
+        </div>
+        {urlError && <p className="online-error" role="alert">{msg(lang, urlError)}</p>}
+        <p className="online-muted">{L(lang, 'Changer de serveur déconnecte la session en cours.', 'Changing server signs out the current session.')}</p>
+      </details>
     </div>
   );
 }
@@ -176,17 +254,19 @@ function Dashboard() {
   const createTable = useOnlineStore((s) => s.createTable);
   const joinTable = useOnlineStore((s) => s.joinTable);
   const quickMatch = useOnlineStore((s) => s.quickMatch);
+  const linkSolo = useOnlineStore((s) => s.linkSolo);
+  const localBalance = useWallet((s) => s.balance);
   const [code, setCode] = useState('');
   const [shareCode, setShareCode] = useState<string | null>(null);
   const [form, setForm] = useState({ game: 'roulette', name: '', minBet: 10, maxBet: 500, isPrivate: false, bots: 2, mode: 'cash' });
   const [busy, setBusy] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
 
   const goOnline = () => {
     const game = useGameStore.getState();
-    if (game.screen === 'menu') {
-      game.enterGame();
-      game.closePanel();
-    }
+    if (game.screen === 'menu') game.enterGame();
+    // Ferme toujours le salon (même s'il a été ouvert en jeu) pour laisser place à la table.
+    game.closePanel();
   };
   const closeLobby = () => {
     // Si le joueur est déjà assis à une table, la fermeture du salon le ramène au jeu.
@@ -224,6 +304,28 @@ function Dashboard() {
       goOnline();
     }
   };
+  const doCreateRoom = async (game: 'poker' | 'blackjack', mode?: 'cash' | 'sng') => {
+    if (busy) return;
+    setBusy(true);
+    const res = await createTable({
+      game, mode: game === 'poker' ? (mode === 'sng' ? 'sng' : 'cash') : 'cash',
+      waitForHost: true, isPrivate: true,
+      name: game === 'poker' ? (mode === 'sng' ? 'Sit & Go entre amis' : 'Poker entre amis') : 'Blackjack entre amis',
+      minBet: 10, maxBet: 500,
+    });
+    setBusy(false);
+    if (res.ok) {
+      setShareCode(null);
+      setCode('');
+      goOnline();
+    }
+  };
+  const doLinkSolo = async (useLocal: boolean) => {
+    if (linkBusy) return;
+    setLinkBusy(true);
+    await linkSolo(useLocal);
+    setLinkBusy(false);
+  };
 
   return (
     <div className="online-lobby">
@@ -233,6 +335,23 @@ function Dashboard() {
         {statusText(lang, status, lobby.online, true)} · {L(lang, 'Salon :', 'Room:')} {roomLabel(lang, room) || msg(lang, zoneName(room as RoomZone)) || room}
         <button type="button" className="online-link" onClick={logout}>{L(lang, 'Se déconnecter', 'Sign out')}</button>
       </p>
+      {profile && profile.soloLinked === false && (
+        <div className="online-share online-link-solo" role="status">
+          <span>
+            {L(lang, 'Première connexion : reliez votre solde solo au compte (une seule fois).', 'First sign-in: link your solo balance to the account (one time only).')}{' '}
+            {L(lang, 'Solde solo local :', 'Local solo balance:')} <strong>{rc(localBalance)}</strong> · {L(lang, 'Solde du compte :', 'Account balance:')} <strong>{rc(profile.balance)}</strong>
+          </span>
+          <button type="button" className="btn btn--gold btn--compact" disabled={linkBusy} onClick={() => void doLinkSolo(true)}>
+            {L(lang, `Relier mon solde solo (${rc(localBalance)})`, `Link my solo balance (${rc(localBalance)})`)}
+          </button>
+          <button type="button" className="btn btn--ghost btn--compact" disabled={linkBusy} onClick={() => void doLinkSolo(false)}>
+            {L(lang, `Garder le solde du compte (${rc(profile.balance)})`, `Keep the account balance (${rc(profile.balance)})`)}
+          </button>
+          <small className="online-muted">
+            {L(lang, 'Ensuite, le serveur décide et enregistre seul votre solde en ligne.', 'After that, the server alone decides and saves your online balance.')}
+          </small>
+        </div>
+      )}
       {shareCode && (
         <div className="online-share" role="status">
           <span>{L(lang, 'Table privée créée. Code d’invitation à partager :', 'Private table created. Invite code to share:')}</span>
@@ -271,6 +390,16 @@ function Dashboard() {
         </section>
 
         <section className="online-panel">
+          <h3 className="online-h3">{L(lang, 'Créer une salle par code', 'Create a room with a code')}</h3>
+          <p className="online-muted">
+            {L(lang, 'Poker ou blackjack : recevez un code à 6 caractères (sans I, O, 0 ni 1), partagez-le, voyez qui arrive, puis lancez la partie. Les places libres sont complétées par des bots.', 'Poker or blackjack: get a 6-character code (no I, O, 0 or 1), share it, see who joins, then start the game. Open seats are filled with bots.')}
+          </p>
+          <div className="online-quick">
+            <button type="button" className="btn btn--gold btn--compact" disabled={busy} onClick={() => void doCreateRoom('poker', 'cash')}>{L(lang, 'Salle poker cash', 'Cash poker room')}</button>
+            <button type="button" className="btn btn--gold btn--compact" disabled={busy} onClick={() => void doCreateRoom('poker', 'sng')}>{L(lang, 'Salle poker Sit & Go', 'Poker Sit & Go room')}</button>
+            <button type="button" className="btn btn--gold btn--compact" disabled={busy} onClick={() => void doCreateRoom('blackjack')}>{L(lang, 'Salle blackjack', 'Blackjack room')}</button>
+          </div>
+
           <h3 className="online-h3">{L(lang, 'Partie rapide', 'Quick match')}</h3>
           <p className="online-muted">{L(lang, 'Le serveur vous place à une table publique avec de vrais joueurs, puis complète avec des bots si besoin.', 'The server seats you at a public table with real players, then fills empty seats with bots if needed.')}</p>
           <div className="online-quick">
@@ -327,8 +456,19 @@ function Dashboard() {
 
           <h3 className="online-h3">{L(lang, 'Rejoindre par code', 'Join by code')}</h3>
           <div className="online-row">
-            <input className="online-input online-input--code" value={code} maxLength={6} placeholder={L(lang, 'CODE', 'CODE')} onChange={(e) => setCode(e.target.value.toUpperCase())} />
-            <button type="button" className="btn btn--ghost btn--compact" disabled={busy || code.trim().length !== 6} onClick={() => void doJoin({ code: code.trim() })}>{L(lang, 'Rejoindre', 'Join')}</button>
+            <input
+              className="online-input online-input--code"
+              value={code}
+              maxLength={6}
+              placeholder={L(lang, 'EX : ABC234', 'E.G. ABC234')}
+              aria-label={L(lang, 'Code de la salle (6 caractères)', 'Room code (6 characters)')}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && code.trim().length === 6 && !busy) void doJoin({ code: code.trim() });
+                e.stopPropagation();
+              }}
+            />
+            <button type="button" className="btn btn--gold btn--compact" disabled={busy || code.trim().length !== 6} onClick={() => void doJoin({ code: code.trim() })}>{L(lang, 'Rejoindre la salle', 'Join room')}</button>
           </div>
 
           <h3 className="online-h3">{L(lang, 'Tables publiques', 'Public tables')} ({lobby.tables.filter((t) => !t.isPrivate).length})</h3>

@@ -1,0 +1,244 @@
+# Phase 43 — Correctif « salle noire » + multijoueur en ligne par code de salle
+
+Point de départ : Phase 41 (`f79c259`). La Phase 42 est annulée et n’est pas reprise.
+Deux livraisons dans l’ordre : d’abord le bug bloquant de la salle noire, puis le multi poker / blackjack
+avec comptes reliés. Aucune modification de GD ni de The Last Call.
+
+---
+
+## 1. Bug prioritaire : salle noire à l’entrée d’une salle
+
+### Symptôme et reproduction
+
+À l’entrée d’une salle (depuis le hall ou par le voyage rapide), tout l’écran devient noir : plus de scène 3D,
+plus de HUD, plus rien. Seul un rafraîchissement ou une sortie de salle rétablit l’affichage.
+
+Reproduction locale (Chromium/Playwright, rendu logiciel, taille desktop et mobile) :
+- parcours réel menu → Jouer → hall → entrée dans les salles, en mode normal et animations réduites,
+  qualité élevée et faible, vue 2D et 3D ;
+- scénario déclencheur identifié : onglet en arrière-plan / animations mises en pause (`data-tab-hidden="true"`,
+  règle globale `html[data-tab-hidden='true'] * { animation-play-state: paused !important }` de `phase27.css`)
+  puis entrée dans une salle ou voyage rapide ;
+- avant correctif : `.room-veil` reste figé à `opacity: 0.92` (animation en pause, `animation-fill-mode: both`),
+  capture `shots/repro-p43-black-veil.jpg` : luminance moyenne **7,5 / 255**, **100 %** de l’image sombre.
+
+### Cause réelle
+
+Le voile de transition de salle `.room-veil` (`src/styles/phase22.css`, `z-index: 28`, au-dessus du canvas et
+d’une partie du HUD) et le fondu `.room-fade` (`src/styles/phase25.css`, `z-index: 95`) avaient un **état de repos
+opaque** (`opacity: 1` / `0.94`) et ne devenaient invisibles que grâce à leur animation avec
+`animation-fill-mode: both` / `forwards`. Dès que l’animation est mise en pause (onglet caché, animations
+réduites, performances dégradées) ou n’atteint pas sa fin, le voile reste affiché à ~0,92 et masque **tout**
+(canvas 3D + HUD) → écran noir. Les pistes brume 3D / événements saisonniers (phase 41), shaders/lumière
+(phase 38) et caméra ont été vérifiées : elles ne sont pas la cause ; le voile opaque explique aussi que le HUD
+disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
+
+### Correctif
+
+- **Voiles transparents au repos** : `.room-veil` et `.room-fade` ont désormais `opacity: 0` par défaut et leur
+  animation part de l’opacité pour finir à 0, **sans `both` ni `forwards`** : si l’animation est en pause ou
+  interrompue, le voile reste transparent, jamais noir.
+- **Masquage explicite** (`display: none !important; animation: none !important`) sous :
+  `html[data-tab-hidden='true']`, `html[data-motion='reduce']`, `html[data-perf='low']`, et
+  `@media (prefers-reduced-motion: reduce)`.
+- **Resynchronisation de l’état d’onglet** (`src/ui/App.tsx`) sur `visibilitychange`, `focus` et `pageshow` :
+  `data-tab-hidden` est recalculé immédiatement au retour sur l’onglet.
+- **Repli automatique WebGL / rendu** (`src/game/Game.ts`) : écoute de `webglcontextlost` (avec `preventDefault()`)
+  et `webglcontextrestored` ; en cas de perte de contexte, `enableCompatMode()` bascule en qualité faible
+  (`compatMode` empêche la remontée automatique de qualité) et affiche un message visible ; les erreurs de rendu
+  sont encadrées (`try/catch`) et deux échecs consécutifs affichent un message d’erreur lisible au lieu d’un écran noir.
+- Après correctif, même scénario (`data-tab-hidden` + voyage rapide) : voile `display: none`, capture
+  `shots/repro-p43-fixed-tabhidden.jpg` : luminance moyenne **57,7 / 255**, **18 %** sombre, salle blackjack visible.
+
+### Tests et vérifications du bug
+
+- `src/games/__tests__/phase43-render.test.ts` (4 tests) : voiles transparents au repos et sans `fill-mode`
+  conservateur, masquage sous `data-tab-hidden` / `data-motion` / `data-perf` / `prefers-reduced-motion`,
+  resynchronisation de `data-tab-hidden`, repli WebGL (`webglcontextlost` → `defaultPrevented`, mode compat,
+  message, pas de remontée auto).
+- Suite locale : 3 fichiers ciblés (`phase43-render`, `phase40`, `phase27`) = **29 tests verts** ; `tsc` et
+  `vite build` verts.
+- Campagne locale sur les **21 salles** une par une (carte + téléportation, qualité faible) : toutes visibles
+  après correctif (captures `shots/p43scan/*`, luminosité minimale ~18,8 pour le bar). Allers-retours
+  salle → hall → salle, voyage rapide, vue 2D/3D, animations réduites OS et in-app, `data-motion=reduce` et
+  `data-tab-hidden` vérifiés.
+- Repli WebGL local : événement `webglcontextlost` synthétique → `defaultPrevented: true`, toast
+  « Affichage simplifié… », qualité faible conservée ; `webglcontextrestored` → le rendu reprend.
+- Déploiement du correctif : commit `f66430c` (« fix: phase 43 - salle noire (voile de transition et repli
+  WebGL) ») déployé sur https://aless-m28.github.io/Gamble/ (workflow *Déployer le frontend sur GitHub Pages*
+  vert). Le CSS live contient bien `.room-veil{...opacity:0...}` sans `both`, avec masquage
+  `html[data-tab-hidden=true] .room-veil{animation:none!important;display:none!important}`.
+
+---
+
+## 2. Multijoueur en ligne par code de salle
+
+### Codes de salle et salon d’attente
+
+- **Code court lisible** : 6 caractères tirés cryptographiquement (`crypto.randomInt`) dans
+  `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (32 caractères, **sans I, O, 0 ni 1**), unique parmi les tables ouvertes
+  (`Manager.makeUniqueCode()`, régénération si collision). La saisie est insensible à la casse et les caractères
+  non alphanumériques sont filtrés côté client.
+- **Salles par code** (`waitForHost: true`, poker ou blackjack uniquement) : la table est privée, dotée d’un code,
+  et démarre en phase `lobby`. Le serveur ne lance rien automatiquement. L’hôte (`hostId`) est le créateur ;
+  s’il quitte la salle d’attente, l’hôte est transféré au joueur humain suivant.
+- **Lancement par l’hôte** : événement `table:start` (refusé pour tout autre joueur : « Seul l’hôte peut lancer
+  la partie. »). Au lancement, `Table.startByHost()` complète les **places libres avec des bots**
+  (`pickBots(maxSeats - joueurs présents)`), puis démarre :
+  - poker cash : main Hold’em immédiate (`startPokerHand`) ; Sit & Go : compte à rebours puis main ;
+  - blackjack : fenêtre de mise (`startBlackjackBetting`) avec les bots déjà misés, puis manche normale
+    (tour de parole, croupier, règlement).
+- **Achat et remboursement** : en poker, le tapis est débité à l’entrée ; quitter la salle d’attente (ou une
+  table cash) rembourse le tapis ; en Sit & Go non lancé, le buy-in est remboursé et retiré de la cagnotte.
+  Une fois le Sit & Go lancé, le tapis quitté reste au pot (règle existante).
+- **Synchronisation** : `table:state` diffuse à tous les joueurs assis l’état autoritaire (sièges, hôte, code,
+  phase, pot, cartes privées uniquement au propriétaire, croupier, mains, résultats, soldes via `profile`).
+  Les timings, mises, relances, tours et résultats restent calculés côté serveur (`server/src/table.js`,
+  `holdem.js`, `rules.js`), inchangés sur le fond.
+- **Interface** : dans le salon (`OnlineLobby.tsx`), boutons « Salle poker cash », « Salle poker Sit & Go »,
+  « Salle blackjack » ; dans `OnlineTable.tsx`, écran de salle (`RoomLobby`) avec code en grand, bouton
+  « Copier le code », liste des joueurs présents, badge hôte, nombre de places libres, bouton hôte
+  « Lancer la partie (+N bots) » ou attente côté invités. Le champ « Rejoindre par code » mène directement à la
+  salle d’attente ou à la table.
+- Correctif d’interface associé : `goOnline()` ferme désormais toujours le panneau salon (même s’il a été ouvert
+  en jeu), pour que l’overlay de table soit visible immédiatement après création/quick match/rejoint.
+
+### Comptes reliés entre appareils
+
+- **Inscription / connexion** : `auth` accepte `{mode:'register'|'login', pseudo, password, avatar, room}` ou
+  `{token, room}`. Mot de passe **6 à 128 caractères**, stocké **haché avec scrypt + sel aléatoire de 16 octets**
+  (`hashPassword` / `verifyPassword`, comparaison à temps constant) ; le fichier JSON ne contient jamais le mot
+  de passe en clair. Erreur générique « Pseudo ou mot de passe incorrect. » (pas d’énumération de comptes).
+- **Sessions multi-appareils** : chaque connexion réussie émet un **nouveau jeton** (24 octets aléatoires) ajouté
+  à la table `tokens` sans invalider les anciens. Une seule session active à la fois par compte : si le même
+  compte se connecte ailleurs, l’ancien onglet reçoit `session:replaced`, efface sa session locale et est
+  déconnecté proprement **sans se reconnecter en boucle** (pas de double table, pas de ping-pong entre appareils).
+- **Profil / avatar / succès / solde** : tout est persisté sur le compte serveur (progression, inventaire,
+  équipement, historique, succès, XP, solde). À la connexion, le client reçoit `profile` + `prog:update` et
+  reflète pseudo, avatar équipé, inventaire, succès, XP et historique dans le profil local
+  (`syncAccountIdentity`, `mergeServerProg`, `applyProgUpdate`). Un autre appareil retrouve donc le même compte.
+- **Liaison du solde solo au premier login** : `publicProfile.soloLinked` vaut `false` à la création du compte.
+  Le salon affiche un bandeau « Première connexion » avec le solde solo local et le solde du compte :
+  - « Relier mon solde solo (X RC) » → `wallet:link-solo {balance: X}` : le serveur fixe le solde du compte à X
+    (plafond 100 000 000 RC), marque `soloLinked = true` et enregistre ;
+  - « Garder le solde du compte (Y RC) » → `wallet:link-solo {balance: null}` : le solde serveur reste Y et est
+    verrouillé.
+  La liaison est **unique** : toute nouvelle tentative est refusée. Le portefeuille local adopte alors
+  exactement le solde serveur (`adoptServerBalance`), sans report caché.
+- **Anti-triche** : après liaison, le serveur refuse `wallet:claim-offline` (« Votre solde solo est déjà relié
+  au compte : le serveur fait foi. »). Pour les anciens clients, ce mécanisme est désormais plafonné à
+  **20 000 RC cumulés par compte** (et non plus par réclamation) avant liaison. Les soldes et résultats des
+  parties multi (mises, gains, remboursements, récompenses) sont débités/crédités uniquement par le serveur ;
+  le client n’envoie que des intentions.
+- **Jeu solo sans connexion** : inchangé. Sans serveur configuré ou hors ligne, le casino fonctionne avec le
+  portefeuille local. Après liaison, les gains solo hors ligne ne sont plus crédités automatiquement au compte
+  (choix assumé pour que le serveur reste seul maître du solde en ligne).
+- **Adresse du serveur sans rebuild** : le salon propose un champ « Adresse du serveur » (https ou
+  `http://localhost:8787`, validation `normalizeServerUrl`, stockage `localStorage`
+  `royale_online_server_url_v1`). `VITE_SERVER_URL` au build reste prioritaire par défaut ; une adresse saisie
+  à l’exécution la remplace. En local, le proxy Vite (dev et preview) relaie `/socket.io` vers
+  `http://127.0.0.1:8787` pour l’adresse `same-origin`.
+
+### Fichiers principaux
+
+- Serveur : `server/src/store.js` (scrypt, `authenticate`, jetons multiples, `publicProfile.soloLinked`),
+  `server/src/progression.js` (`linkSolo`, `claimOffline` plafonné/verrouillé, `publicProg.soloLinked`),
+  `server/src/table.js` (`waitForHost`, `hostId`, phase `lobby`, `startByHost`, transfert d’hôte, remboursement
+  SNG en attente, code dans `publicState`), `server/src/manager.js` (`ROOM_CODE_ALPHABET`,
+  `generateRoomCode`, `makeUniqueCode`, `waitForHost`), `server/src/index.js` (auth register/login/token,
+  `table:start`, `wallet:link-solo`, `waitForHost`).
+- Client : `src/net/onlineLogic.ts` (`normalizeServerUrl`), `src/net/onlineStore.ts` (register/login,
+  setServerUrl, startTable, linkSolo, solde adopté), `src/economy/walletStore.ts` (`adoptServerBalance`),
+  `src/progression/profileStore.ts` (`syncAccountIdentity`), `src/ui/online/OnlineLobby.tsx` (onglets
+  Créer un compte / Se connecter, mot de passe, configuration serveur, bandeau de liaison, salles par code),
+  `src/ui/online/OnlineTable.tsx` (`RoomLobby`), `src/styles/online.css`, `vite.config.ts` (proxy preview).
+- Déploiement / doc : `render.yaml` (racine, Blueprint Render durable), `server/render.yaml` (copie de
+  référence), `server/README.md`, `README.md`, ce fichier.
+
+### Tests et vérifications
+
+- **Serveur** : `cd server && npm test` → **103 tests verts** (96 existants adaptés aux comptes avec mot de
+  passe + 7 nouveaux dans `server/test/phase43.test.js`) :
+  - codes 6 caractères sans caractères ambigus + unicité (collision régénérée) ;
+  - mot de passe haché scrypt + sel, mauvais mot de passe refusé, jetons multi-appareils tous valides,
+    persistance disque ;
+  - liaison solo unique, plafond, option « garder le solde du compte », refus des crédits hors ligne après liaison ;
+  - salle par code : phase `lobby` sans démarrage automatique, code masqué aux non-membres, seul l’hôte lance,
+    bots de complément (poker 6 sièges, blackjack 5 sièges), transfert d’hôte, achat/remboursement ;
+  - intégration deux clients réels : inscription, connexion depuis un second appareil, liaison solde solo,
+    changement d’avatar, reconnexion avec l’ancien jeton, persistance ;
+  - intégration poker : création de salle, rejoindre par code en minuscules, hôte, lancement (+4 bots),
+    cartes privées, main jouée jusqu’au résultat diffusé aux deux, soldes/tapis serveur ;
+  - intégration blackjack : salle par code, +3 bots, mises des deux joueurs débitées, croupier et mains
+    identiques chez les deux, résultats enregistrés au compte et dans l’historique.
+- **Front** : `npx tsc -p tsconfig.app.json --noEmit` et `npm run typecheck` verts ; tests ciblés
+  `onlineLogic.test.ts`, `progression.test.ts`, `phase43-render.test.ts` = **30 tests verts** ; suite complète
+  vitest = **69 fichiers, 768 tests verts**. Nouveaux tests : validation d’URL de serveur à l’exécution,
+  méthodes register/login/linkSolo sans serveur, adoption du solde serveur sans report hors ligne.
+- **Build** : `npm run build` vert (`vite build`).
+- **Test multi réel en local** (serveur `node server/src/index.js` sur 8787 + `vite preview` sur 3001 + proxy
+  `/socket.io` + deux pages Chromium dans des contextes de stockage séparés) :
+  - page A : configuration du serveur `same-origin` dans le salon, création du compte `AlessioTest`
+    (mot de passe), bandeau de liaison affiché, clic « Relier mon solde solo » → bandeau disparu, solde 9 500 RC
+    après achat du tapis poker ;
+  - création d’une salle poker : code **GAUSSQ** (6 caractères), hôte `AlessioTest`, 5 places libres ;
+  - page B : compte `CamilleTest` créé, liaison « garder le solde du compte », code saisi → la salle affiche
+    **2 joueurs**, hôte `AlessioTest`, 4 places libres, « En attente que l’hôte lance la partie… » ;
+  - l’hôte lance : **6 sièges** (2 humains + 4 bots), statut synchronisé `Pot 15 RC · to call 10 RC` chez les
+    deux, cartes privées visibles uniquement par leur propriétaire (A : 2♠ 4♥ ; B : 9♦ 8♦), jetons et blindes
+    identiques ;
+  - salle blackjack : code **TNA2HV**, 2 humains + 3 bots, dealer et mises des bots visibles à l’identique ;
+    les deux joueurs misent 50 RC ; manche terminée : croupier 17, `AlessioTest` et `CamilleTest` perdent 50 RC,
+    Gaspard blackjack 45 RC, Elena gagne 40 RC — affichage identique chez les deux, soldes 9 950 RC puis
+    solde final crédité des récompenses serveur ;
+  - troisième page (stockage vierge) : onglet « Se connecter », `CamilleTest` / mot de passe → même compte
+    retrouvé (niveau 4, 11 350 RC, 9 succès, pas de bandeau de liaison) : profil, solde et succès synchronisés
+    depuis un autre appareil.
+- **Vérification live finale** : voir section 4.
+
+---
+
+## 3. Déploiement du serveur multi (ce qui reste à Alessio)
+
+**Le serveur multi n’est pas en ligne à la fin de cette phase** : GitHub Pages n’héberge que le site statique
+et aucune clé / aucun compte Render n’est disponible dans l’environnement Freebuff. Tout est prêt pour un
+déploiement en un clic.
+
+1. Ouvrir <https://render.com/deploy?repo=https://github.com/Aless-m28/Gamble> (ou render.com → *New* →
+   *Blueprint* → dépôt `Aless-m28/Gamble`).
+2. Se connecter avec le compte GitHub d’Alessio et autoriser Render sur le dépôt.
+3. Vérifier le Blueprint racine `render.yaml` : service Docker `server/Dockerfile`, plan **Starter**, disque
+   persistant 1 Go monté sur `/data`, `DATA_FILE=/data/db.json`, `ALLOWED_ORIGINS` avec
+   `https://aless-m28.github.io`. Cliquer **Apply** puis confirmer le plan Starter (facturation Render ;
+   le disque persistant est indispensable pour conserver les comptes aux redémarrages et n’existe pas sur
+   l’offre gratuite).
+   - Option test gratuit sans durabilité : créer un Web Service gratuit (runtime Docker, root `server`,
+     `DATA_FILE=/tmp/royale-data/db.json`, `ALLOWED_ORIGINS=https://aless-m28.github.io`) ; les comptes sont
+     alors perdus au redémarrage.
+4. Attendre la fin du déploiement, copier l’URL `https://<service>.onrender.com` et ouvrir
+   `https://<service>.onrender.com/health` : la réponse doit contenir `{"ok":true,...}`.
+5. Rebrancher le site **sans rebuild** : sur https://aless-m28.github.io/Gamble/, ouvrir *Salon multijoueur*,
+   coller l’URL dans « Adresse du serveur », cliquer *Utiliser ce serveur* (mémorisé dans ce navigateur).
+   Pour que tous les visiteurs l’aient par défaut : GitHub → *Settings → Secrets and variables → Actions →
+   Variables* → ajouter `VITE_SERVER_URL = https://<service>.onrender.com`, puis relancer le workflow
+   *Déployer le frontend sur GitHub Pages*.
+6. Créer un compte (pseudo + mot de passe + avatar), choisir « Relier mon solde solo » au premier login, puis
+   créer une salle poker ou blackjack par code et partager le code à 6 caractères.
+
+Autres hébergeurs possibles : `server/fly.toml` + volume `royale_data` monté sur `/data` (Dockerfile prévu),
+ou Railway avec volume `/data`. Le stockage JSON impose **un seul processus** (pas de scale horizontal) ;
+les comptes durables exigent un disque persistant.
+
+---
+
+## 4. Bilan final et vérification live
+
+- Correctif salle noire : déployé sur `main` (`f66430c`) et déjà en ligne ; inclus dans le déploiement final
+  de la Phase 43.
+- Multijoueur : **testé et validé en local uniquement** ; le site public reste en solo tant que l’étape 3
+  ci-dessus (déploiement Render) n’a pas été faite par Alessio. Ne pas considérer le multi comme en ligne avant
+  que `/health` réponde et que l’URL soit saisie / `VITE_SERVER_URL` défini.
+- Limites connues : pas de réinitialisation de mot de passe par e-mail ; stockage JSON mono-instance ; les gains
+  solo hors ligne ne sont plus reportés automatiquement après la liaison unique du solde solo ; blackjack sans
+  split ni assurance ; pas de spectateur dédié pour les nouvelles salles par code au-delà du comportement existant.
+- Fichiers de travail temporaires (`shots/repro-p43-*`, `shots/p43scan/*`, sauvegardes) non inclus dans le commit.

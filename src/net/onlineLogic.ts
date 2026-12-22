@@ -4,16 +4,34 @@
  */
 export type OnlineStatus = 'solo' | 'connecting' | 'online' | 'unreachable';
 
+/** Clé localStorage de l'URL du serveur saisie à l'exécution (sans reconstruire le site). */
+export const SERVER_URL_STORAGE_KEY = 'royale_online_server_url_v1';
+
 /**
- * URL du serveur, configurée au build par VITE_SERVER_URL. Vide = mode solo uniquement.
+ * Normalise l'adresse du serveur multijoueur. Vide = mode solo uniquement.
  * Valeur spéciale « same-origin » : même origine que la page (proxy de développement Vite
  * ou reverse-proxy en production), pratique pour les tests multi-onglets locaux.
+ * Seules les URL http(s) sans identifiants intégrés sont acceptées.
  */
-export function serverUrlFromEnv(raw: unknown): string {
+export function normalizeServerUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const value = raw.trim().replace(/\/+$/, '');
+  if (!value) return '';
   if (value === 'same-origin') return typeof window !== 'undefined' && window.location ? window.location.origin : '';
-  return value;
+  if (!/^https?:\/\//i.test(value)) return '';
+  try {
+    const parsed = new URL(value);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.host) return '';
+    if (parsed.username || parsed.password) return '';
+    return value;
+  } catch {
+    return '';
+  }
+}
+
+/** URL du serveur configurée au build par VITE_SERVER_URL (vide par défaut = solo). */
+export function serverUrlFromEnv(raw: unknown): string {
+  return normalizeServerUrl(raw);
 }
 
 /** Libellé clair de l'indicateur « hors ligne / solo ». */

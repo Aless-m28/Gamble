@@ -24,8 +24,9 @@ import {
 import { friendCodeFor } from './social.js';
 import {
   ensureProg, publicProg, recordGame, claimDaily, claimMission, claimSafety, buyItem, equipItem,
-  claimOffline, mirrorCosmetics, leaderboard, missionDef,
+  claimOffline, linkSolo, mirrorCosmetics, leaderboard, missionDef,
 } from './progression.js';
+import { PASSWORD_MIN, PASSWORD_MAX, PASSWORD_ERROR } from './store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ORIGINS = [
@@ -201,15 +202,42 @@ export function createCasinoServer(options = {}) {
 
     socket.on('auth', (payload = {}, ack) => {
       try {
-        let user = payload.token ? store.findByToken(payload.token) : null;
-        if (!user) {
-          const created = store.createUser(payload.pseudo, payload.avatar);
+        const fail = (error) => {
+          if (typeof ack === 'function') ack({ ok: false, error });
+          else socket.emit('auth:error', { error });
+        };
+        let user = null;
+        let authToken = null;
+        if (payload.token) {
+          user = store.findByToken(payload.token);
+          if (!user) {
+            fail('Session expirée ou invalide. Reconnectez-vous avec votre mot de passe.');
+            return;
+          }
+          authToken = payload.token;
+        } else if (payload.mode === 'register') {
+          if (typeof payload.password !== 'string' || payload.password.length < PASSWORD_MIN || payload.password.length > PASSWORD_MAX) {
+            fail(PASSWORD_ERROR);
+            return;
+          }
+          const created = store.createUser(payload.pseudo, payload.avatar, nowMs(), payload.password);
           if (!created.ok) {
-            if (typeof ack === 'function') ack({ ok: false, error: created.error });
-            else socket.emit('auth:error', { error: created.error });
+            fail(created.error);
             return;
           }
           user = created.user;
+          authToken = user.token;
+        } else if (payload.mode === 'login') {
+          const logged = store.authenticate(payload.pseudo, payload.password);
+          if (!logged.ok) {
+            fail(logged.error);
+            return;
+          }
+          user = logged.user;
+          authToken = logged.token;
+        } else {
+          fail('Choisissez « Créer un compte » ou « Se connecter » avec un mot de passe.');
+          return;
         }
         playerId = user.id;
         pseudo = user.pseudo;
@@ -219,6 +247,8 @@ export function createCasinoServer(options = {}) {
           const prevSock = io.sockets.sockets.get(prevSid);
           if (prevSock) {
             prevSock.emit('notice', { text: 'Votre compte est connecté dans un autre onglet.' });
+            // Informe l'ancien client pour qu'il ne se reconnecte pas en boucle avec le même jeton.
+            prevSock.emit('session:replaced');
             prevSock.disconnect(true);
           }
         }
@@ -238,7 +268,7 @@ export function createCasinoServer(options = {}) {
         }
         const table = manager.tableOf(playerId);
         const response = {
-          ok: true, token: user.token, profile: store.publicProfile(user), room,
+          ok: true, token: authToken, profile: store.publicProfile(user), room,
           serverTime: nowMs(), quick: QUICK_MESSAGES, emotes: EMOTES, rooms: ROOMS,
           table: table ? table.publicState(playerId) : null,
         };
@@ -340,13 +370,14 @@ export function createCasinoServer(options = {}) {
       const user = store.getUser(playerId);
       if (!user) return;
       if (manager.tableOf(playerId)) manager.leaveTable(playerId);
+      const waitForHost = payload.waitForHost === true;
       const res = manager.createTable({
-        game: payload.game, name: payload.name, isPrivate: !!payload.isPrivate,
+        game: payload.game, name: payload.name, isPrivate: !!payload.isPrivate, waitForHost,
         minBet: payload.minBet ?? 10, maxBet: payload.maxBet ?? 500, mode: payload.mode ?? 'cash',
         owner: whoOf(user),
-        bots: Math.max(0, Math.min(5, Number.isInteger(payload.bots) ? payload.bots : 0)),
+        bots: waitForHost ? 0 : Math.max(0, Math.min(5, Number.isInteger(payload.bots) ? payload.bots : 0)),
       });
-      if (typeof ack === 'function') ack(res.ok ? { ok: true, tableId: res.table.id, code: res.code } : { ok: false, error: res.error });
+      if (typeof ack === 'function') ack(res.ok ? { ok: true, tableId: res.table.id, code: res.code, phase: res.table.phase } : { ok: false, error: res.error });
       if (res.ok) {
         const sid = manager.sessions.get(playerId);
         const sock = io.sockets.sockets.get(sid);
@@ -396,6 +427,30 @@ export function createCasinoServer(options = {}) {
         manager.markDirty(table.id);
       }
       if (typeof ack === 'function') ack({ ok: true });
+      emitProfile(playerId);
+      emitLobby();
+    });
+
+    socket.on('table:start', (payload = {}, ack) => {
+      if (!requireAuth()) return;
+      const table = payload.tableId ? manager.getTable(payload.tableId) : manager.tableOf(playerId);
+      if (!table) {
+        if (typeof ack === 'function') ack({ ok: false, error: 'Table introuvable ou fermée.' });
+        return;
+      }
+      if (table.seatOf(playerId) < 0) {
+        if (typeof ack === 'function') ack({ ok: false, error: "Vous n'êtes pas assis à cette table." });
+        return;
+      }
+      const now = nowMs();
+      const res = table.startByHost(playerId, now);
+      if (typeof ack === 'function') ack(res.ok ? { ok: true, bots: res.bots, phase: res.phase } : { ok: false, error: res.error });
+      if (!res.ok) {
+        socket.emit('notice', { text: res.error });
+        return;
+      }
+      manager.markDirty(table.id);
+      manager.tick(now);
       emitProfile(playerId);
       emitLobby();
     });
@@ -599,6 +654,15 @@ export function createCasinoServer(options = {}) {
       const res = claimOffline(user, payload, now);
       if (!res.ok) return res;
       if (res.credited > 0) notice(user.id, `Gains hors ligne synchronisés : +${res.credited} RC`);
+      return res;
+    }));
+
+    socket.on('wallet:link-solo', progEvent('wallet:link-solo', (user, payload, now) => {
+      const res = linkSolo(user, payload, now);
+      if (!res.ok) return res;
+      store.save();
+      const linked = payload && payload.balance !== null && payload.balance !== undefined;
+      notice(user.id, linked ? `Solde solo relié au compte : ${Math.round(res.balance)} RC` : `Solde du compte conservé : ${Math.round(res.balance)} RC`);
       return res;
     }));
 

@@ -26,17 +26,23 @@ function royaleBuildVersion(): Plugin {
   };
 }
 
+// Proxy local (dev et preview) : permet de tester le multi avec l'adresse « same-origin »
+// quand le serveur Socket.IO tourne sur http://127.0.0.1:8787.
+const localServerProxy = {
+  '/socket.io': { target: 'http://127.0.0.1:8787', ws: true, changeOrigin: true },
+  '/health': { target: 'http://127.0.0.1:8787', changeOrigin: true },
+};
+
 // `base: './'` rend le build indépendant de l'URL d'hébergement :
 // il fonctionne sur GitHub Pages (sous-dossier /Gamble/) comme en local.
 export default defineConfig({
   base: './',
   plugins: [react(), royaleBuildVersion()],
   server: {
-    // Proxy de développement : permet VITE_SERVER_URL=same-origin (tests multi-onglets sans CORS).
-    proxy: {
-      '/socket.io': { target: 'http://127.0.0.1:8787', ws: true, changeOrigin: true },
-      '/health': { target: 'http://127.0.0.1:8787', changeOrigin: true },
-    },
+    proxy: localServerProxy,
+  },
+  preview: {
+    proxy: localServerProxy,
   },
   build: {
     target: 'es2022',

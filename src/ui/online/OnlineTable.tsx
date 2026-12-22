@@ -7,6 +7,7 @@ import {
   type CrapsRound,
   type PokerState,
   type RouletteRound,
+  type SeatInfo,
   type TableState,
 } from '../../net/onlineStore';
 import { L, msg, type Lang } from '../../polish/polish';
@@ -500,6 +501,89 @@ function PokerView({ table, meId }: { table: TableState; meId: string }) {
   );
 }
 
+// ------------------------------------------------------------------ SALLE PAR CODE
+function RoomLobby({ table, meId }: { table: TableState; meId: string }) {
+  const lang = usePolish((s) => s.lang);
+  const startTable = useOnlineStore((s) => s.startTable);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const code = table.code ?? '';
+  const isHost = table.hostId === meId;
+  const humans = table.seats.filter((s): s is SeatInfo => !!s && !s.isBot);
+  const free = Math.max(0, table.maxSeats - table.seats.filter(Boolean).length);
+  const copyCode = () => {
+    if (!code) return;
+    try {
+      void navigator.clipboard?.writeText(code);
+    } catch {
+      // presse-papiers indisponible : le code reste visible à l'écran
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  };
+  const start = async () => {
+    if (busy) return;
+    setBusy(true);
+    await startTable();
+    setBusy(false);
+  };
+  return (
+    <div className="online-game online-room">
+      <div className="online-room__code-box">
+        <span className="online-eyebrow">{L(lang, 'Code de la salle', 'Room code')}</span>
+        <strong className="online-room__code" aria-label={L(lang, `Code de la salle : ${code}`, `Room code: ${code}`)}>{code || '------'}</strong>
+        <button type="button" className="btn btn--ghost btn--compact" onClick={copyCode}>
+          {copied ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Copier le code', 'Copy code')}
+        </button>
+      </div>
+      <p className="online-muted">
+        {L(lang, 'Partagez ce code à 6 caractères : les autres joueurs le saisissent dans « Rejoindre par code ».', 'Share this 6-character code: other players enter it in “Join by code”.')}
+      </p>
+      <div className="online-room__info">
+        <span>
+          {gameLabel(lang, table.game)} · {table.game === 'poker' ? (table.mode === 'sng' ? 'Sit & Go' : L(lang, 'Cash game', 'Cash game')) : `${table.minBet}–${table.maxBet} RC`}
+        </span>
+        <span>{humans.length} {L(lang, humans.length > 1 ? 'joueurs présents' : 'joueur présent', humans.length > 1 ? 'players here' : 'player here')} · {table.maxSeats} {L(lang, 'places', 'seats')}</span>
+      </div>
+      <ul className="online-room__players">
+        {humans.map((h) => (
+          <li key={h.id ?? h.index}>
+            <AvatarBadge avatar={h.avatar} size={26} />
+            <span>{h.name}</span>
+            {h.id === table.hostId && <span className="online-seat__tag">{L(lang, 'hôte', 'host')}</span>}
+            {h.id === meId && <span className="online-seat__tag">{L(lang, 'vous', 'you')}</span>}
+            {!h.connected && <small className="online-muted">{L(lang, 'hors ligne', 'offline')}</small>}
+          </li>
+        ))}
+      </ul>
+      <p className="online-muted">
+        {free > 0
+          ? L(
+            lang,
+            `${free} place${free > 1 ? 's' : ''} libre${free > 1 ? 's' : ''} : ${isHost ? 'elles seront complétées par des bots au lancement.' : 'l’hôte peut lancer la partie ; les places libres seront complétées par des bots.'}`,
+            `${free} open seat${free > 1 ? 's' : ''}: ${isHost ? 'they will be filled with bots when you start.' : 'the host can start the game; open seats will be filled with bots.'}`,
+          )
+          : L(lang, 'Toutes les places sont occupées.', 'All seats are taken.')}
+      </p>
+      {isHost ? (
+        <div className="online-actions">
+          <button type="button" className="btn btn--gold" disabled={busy} onClick={() => void start()}>
+            {busy
+              ? L(lang, 'Lancement…', 'Starting…')
+              : free > 0
+                ? L(lang, `Lancer la partie (+${free} bot${free > 1 ? 's' : ''})`, `Start the game (+${free} bot${free > 1 ? 's' : ''})`)
+                : L(lang, 'Lancer la partie', 'Start the game')}
+          </button>
+        </div>
+      ) : (
+        <p className="online-room__wait" role="status">
+          {L(lang, 'En attente que l’hôte lance la partie…', 'Waiting for the host to start the game…')}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ TABLE
 export default function OnlineTable() {
   const lang = usePolish((s) => s.lang);
@@ -532,11 +616,12 @@ export default function OnlineTable() {
         <SeatStrip table={table} />
         <div className="online-table__body">
           <div className="online-table__game">
-            {table.game === 'roulette' && <RouletteView table={table} meId={meId} balance={table.maxBet > 0 ? limitFor(table, profile.balance) : 0} />}
-            {table.game === 'baccarat' && <BaccaratView table={table} meId={meId} balance={limitFor(table, profile.balance)} />}
-            {table.game === 'craps' && <CrapsView table={table} meId={meId} balance={limitFor(table, profile.balance)} />}
-            {table.game === 'blackjack' && <BlackjackView table={table} meId={meId} balance={limitFor(table, profile.balance)} />}
-            {table.game === 'poker' && <PokerView table={table} meId={meId} />}
+            {table.phase === 'lobby' && <RoomLobby table={table} meId={meId} />}
+            {table.phase !== 'lobby' && table.game === 'roulette' && <RouletteView table={table} meId={meId} balance={table.maxBet > 0 ? limitFor(table, profile.balance) : 0} />}
+            {table.phase !== 'lobby' && table.game === 'baccarat' && <BaccaratView table={table} meId={meId} balance={limitFor(table, profile.balance)} />}
+            {table.phase !== 'lobby' && table.game === 'craps' && <CrapsView table={table} meId={meId} balance={limitFor(table, profile.balance)} />}
+            {table.phase !== 'lobby' && table.game === 'blackjack' && <BlackjackView table={table} meId={meId} balance={limitFor(table, profile.balance)} />}
+            {table.phase !== 'lobby' && table.game === 'poker' && <PokerView table={table} meId={meId} />}
           </div>
           <aside className="online-table__side">
             <ChatBox title={L(lang, 'Chat de table', 'Table chat')} messages={tableChat} meId={meId} onSend={sendTableChat} />
