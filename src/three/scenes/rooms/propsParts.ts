@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createCardTexture } from '../../materials/roomTextures';
 import { shop39CardBack } from '../../../games/phase39/shop39Store';
-import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary';
+import { instantiateVariant } from '../../assets/ModelLibrary';
 import { buildSegmentedCharacter } from '../../models/SegmentedCharacter';
 import type { SceneKit } from './kit';
 
@@ -25,14 +25,8 @@ const CHIP_COLORS = ['#c8102e', '#1d4ed8', '#0f8a3c', '#111114', '#d4a53a'];
 
 /** Petite pile de jetons. */
 export function addChipStack(kit: SceneKit, parent: THREE.Object3D, x: number, y: number, z: number, colorIndex = 0, count = 5): void {
-  const chipKeys = ['chips_red', 'chips_blue', 'chips_green', 'chips_black', 'chips_gold'] as const;
-  const glbChips = instantiateModel(chipKeys[colorIndex % chipKeys.length]!, false);
-  if (glbChips) {
-    glbChips.position.set(x, y, z);
-    glbChips.rotation.y = colorIndex * 0.7 + x * 3.1 + z * 1.7;
-    parent.add(glbChips);
-    return;
-  }
+  // Phase 47 (lot 12) : pile de jetons en cylindres partagés par couleur
+  // (≈ 100 triangles au lieu de 1 500 pour le GLB), fusionnée par matériau dans la salle.
   const color = CHIP_COLORS[colorIndex % CHIP_COLORS.length];
   const mat = kit.mat({ color, roughness: 0.5, metalness: 0.1 });
   for (let i = 0; i < count; i++) {
