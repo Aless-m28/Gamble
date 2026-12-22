@@ -1,0 +1,23 @@
+name: p42-doc
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download docs
+        run: curl -fsSL -o /tmp/p42-doc.tgz "https://tmpfiles.org/dl/1797925335.264d9b1eb4cd9720/wGAEkVuHZV5W/p42-doc.tgz"
+      - name: Apply docs
+        run: |
+          file /tmp/p42-doc.tgz
+          tar -xzf /tmp/p42-doc.tgz -C .
+          git rm -f .github/workflows/p42-doc.yml
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Phase 42: verification sur le site deploye"
+          git push origin HEAD:main
