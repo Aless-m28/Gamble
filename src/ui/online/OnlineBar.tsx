@@ -1,39 +1,42 @@
 import { useGameStore } from '../../game/store';
-import { statusLabel } from '../../net/onlineLogic';
 import { useOnlineStore } from '../../net/onlineStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 
-/** Indicateur permanent « hors ligne / solo » ou « en ligne » + accès au salon multijoueur. */
+/**
+ * Accès permanent au multi « entre amis » (entraînement, pair à pair).
+ * Aucun serveur, aucun compte : le bouton ouvre le salon local.
+ */
 export default function OnlineBar() {
   const lang = usePolish((s) => s.lang);
-  const configured = useOnlineStore((s) => s.configured);
-  const status = useOnlineStore((s) => s.status);
-  const online = useOnlineStore((s) => s.lobby.online);
-  const profile = useOnlineStore((s) => s.profile);
-  const rawLabel = statusLabel(status, online, configured);
-  const label = lang === 'en'
-    ? rawLabel
-      .replace(/^Hors ligne · solo$/, 'Offline · solo')
-      .replace(/^En ligne · (\d+) joueurs?$/, (_, n) => `Online · ${n} player${Number(n) > 1 ? 's' : ''}`)
-      .replace(/^Connexion…$/, 'Connecting…')
-      .replace(/^Serveur injoignable · solo$/, 'Server unreachable · solo')
-    : rawLabel;
-  const isOnline = status === 'online' && profile !== null;
+  const mode = useOnlineStore((s) => s.mode);
+  const roomCode = useOnlineStore((s) => s.roomCode);
+  const status = useOnlineStore((s) => s.p2pStatus);
+  const table = useOnlineStore((s) => s.table);
+  const active = mode !== 'idle';
+  const connected = status === 'connected';
+  const waiting = active && (status === 'waiting' || status === 'starting' || status === 'connecting');
+  const label = active
+    ? `${L(lang, 'Salle', 'Room')} ${roomCode || '…'} · ${L(lang, 'entraînement', 'practice')}`
+    : L(lang, 'Entre amis · entraînement', 'Play with friends · practice');
+  const humans = table ? table.seats.filter((s) => s && !s.isBot).length : 0;
   const openLobby = () => useGameStore.getState().openPanel('online');
-
   return (
     <button
       type="button"
-      className={`online-bar${isOnline ? ' online-bar--on' : ''}`}
+      className={`online-bar${active ? ' online-bar--on' : ''}`}
       onClick={openLobby}
-      title={L(lang, 'Ouvrir le salon multijoueur', 'Open the multiplayer lobby')}
-      aria-label={L(lang, `Multijoueur : ${label}`, `Multiplayer: ${msg(lang, label)}`)}
+      title={L(lang, 'Ouvrir le multi entre amis (sans serveur, jetons d’entraînement)', 'Open play-with-friends multiplayer (serverless, practice chips)')}
+      aria-label={L(lang, `Multi entre amis : ${label}`, `Play with friends: ${msg(lang, label)}`)}
     >
-      <span className={`online-bar__dot${isOnline ? ' online-bar__dot--on' : ''}`} aria-hidden="true" />
+      <span className={`online-bar__dot${connected ? ' online-bar__dot--on' : ''}`} aria-hidden="true" />
       <span className="online-bar__label">{label}</span>
-      {isOnline && <span className="online-bar__balance">{Math.round(profile.balance)} RC</span>}
-      {!isOnline && configured && <span className="online-bar__cta">{L(lang, 'Se connecter', 'Sign in')}</span>}
+      {active && (
+        <span className="online-bar__balance">
+          {waiting ? L(lang, 'en attente', 'waiting') : `${humans} ${L(lang, humans > 1 ? 'joueurs' : 'joueur', humans > 1 ? 'players' : 'player')}`}
+        </span>
+      )}
+      {!active && <span className="online-bar__cta">{L(lang, 'Jouer', 'Play')}</span>}
     </button>
   );
 }

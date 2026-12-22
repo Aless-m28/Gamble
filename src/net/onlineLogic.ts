@@ -1,49 +1,8 @@
 /**
- * Logique pure du mode en ligne (testée par src/net/__tests__/onlineLogic.test.ts) :
- * URL du serveur au build, libellés d'état, lissage des déplacements, formats d'affichage.
+ * Logique pure partagée par le multi « entre amis » (Phase 45) et les avatars
+ * 3D de présence : lissage des déplacements, formats d'affichage, accents.
+ * Le multi ne dépend d'aucun serveur : voir src/net/p2p/.
  */
-export type OnlineStatus = 'solo' | 'connecting' | 'online' | 'unreachable';
-
-/** Clé localStorage de l'URL du serveur saisie à l'exécution (sans reconstruire le site). */
-export const SERVER_URL_STORAGE_KEY = 'royale_online_server_url_v1';
-
-/**
- * Normalise l'adresse du serveur multijoueur. Vide = mode solo uniquement.
- * Valeur spéciale « same-origin » : même origine que la page (proxy de développement Vite
- * ou reverse-proxy en production), pratique pour les tests multi-onglets locaux.
- * Seules les URL http(s) sans identifiants intégrés sont acceptées.
- */
-export function normalizeServerUrl(raw: unknown): string {
-  if (typeof raw !== 'string') return '';
-  const value = raw.trim().replace(/\/+$/, '');
-  if (!value) return '';
-  if (value === 'same-origin') return typeof window !== 'undefined' && window.location ? window.location.origin : '';
-  if (!/^https?:\/\//i.test(value)) return '';
-  try {
-    const parsed = new URL(value);
-    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.host) return '';
-    if (parsed.username || parsed.password) return '';
-    return value;
-  } catch {
-    return '';
-  }
-}
-
-/** URL du serveur configurée au build par VITE_SERVER_URL (vide par défaut = solo). */
-export function serverUrlFromEnv(raw: unknown): string {
-  return normalizeServerUrl(raw);
-}
-
-/** Libellé clair de l'indicateur « hors ligne / solo ». */
-export function statusLabel(status: OnlineStatus, onlineCount: number, configured: boolean): string {
-  if (!configured) return 'Hors ligne · solo';
-  if (status === 'online') return `En ligne · ${onlineCount} joueur${onlineCount > 1 ? 's' : ''}`;
-  if (status === 'connecting') return 'Connexion…';
-  if (status === 'unreachable') return 'Serveur injoignable · solo';
-  return 'Hors ligne · solo';
-}
-
-/** Facteur de lissage exponentiel (indépendant du nombre d'images par seconde). */
 export function smoothFactor(dt: number, rate = 10): number {
   return 1 - Math.exp(-rate * Math.max(0, Math.min(0.1, dt)));
 }
@@ -78,10 +37,16 @@ export function cardLabel(card: { r: string; s: string }): string {
   return `${card.r}${card.s}`;
 }
 
-/** Formate un montant de Royal Chips pour les panneaux en ligne. */
+/** Formate un montant de Royal Chips (solo uniquement). */
 export function rc(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(rounded)} RC`;
+}
+
+/** Formate un montant de jetons d'entraînement (multi entre amis, aucun RC réel). */
+export function jt(value: number): string {
+  const rounded = Math.round(value);
+  return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(rounded)} JT`;
 }
 
 /** Vrai si la salle (ou le couloir) peut être partagée avec les autres joueurs. */

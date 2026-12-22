@@ -1,4 +1,10 @@
-# Royale Casino — serveur multijoueur autoritaire (Phase 43)
+# Royale Casino — serveur multijoueur autoritaire (Phase 43) — INACTIF depuis la Phase 45
+
+> **⚠️ INACTIF depuis la Phase 45.** Le multi du site public est désormais **pair à pair (WebRTC)** :
+> aucun serveur à héberger, aucun compte. Ce dossier `server/` est conservé en place pour l’historique
+> et les tests serveur, mais il **n’est plus chargé, appelé ni référencé par l’interface publique**
+> (`socket.io-client` a été retiré du client, les proxies `/socket.io` et `/health` ont été retirés de
+> `vite.config.ts`). Voir [docs/PHASE45.md](../docs/PHASE45.md).
 
 Serveur Node.js 22 + Socket.IO pour le casino 3D Royale Casino. Le frontend reste un site
 statique sur GitHub Pages ; ce serveur vit à part (`server/`) et s’héberge sur Render, Railway,

@@ -259,3 +259,61 @@
 .online-room__players li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(231, 182, 74, 0.14); }
 .online-room__wait { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(231, 182, 74, 0.08); border: 1px solid rgba(231, 182, 74, 0.3); color: #ffe6b0; text-align: center; }
 .online-room .online-actions { margin-top: 4px; }
+
+/* ============================================================ Phase 45 — multi pair à pair « entre amis » (entraînement) */
+.p2p-modal { display: flex; flex-direction: column; gap: 12px; width: min(980px, 96vw); }
+.p2p-head { padding-right: 44px; }
+.p2p-training-badge {
+  display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0;
+  padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+  color: #ffe6b0; background: rgba(231, 182, 74, 0.12); border: 1px solid rgba(231, 182, 74, 0.45);
+}
+.p2p-identity { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(231, 182, 74, 0.16); }
+.p2p-identity .online-avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.p2p-identity .online-avatar-btn small { display: none; }
+.p2p-home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .p2p-home-grid { grid-template-columns: 1fr; } }
+.p2p-card { background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(231, 182, 74, 0.2); border-radius: 14px; padding: 12px 14px; min-width: 0; }
+.p2p-card .online-quick { margin-top: 8px; }
+.p2p-card .online-row { flex-wrap: nowrap; }
+.p2p-card .online-input--code { width: 132px; font-size: 1.05rem; font-weight: 700; }
+.p2p-manual-details { border-radius: 14px; border: 1px solid rgba(231, 182, 74, 0.22); background: rgba(0, 0, 0, 0.22); padding: 8px 12px; }
+.p2p-manual-details summary { cursor: pointer; color: #e7b64a; font-size: 0.86rem; font-weight: 600; }
+.p2p-manual { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.p2p-code-box { min-height: 84px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; line-height: 1.35; word-break: break-all; }
+.p2p-code-card { margin-top: 4px; }
+.p2p-room { display: flex; flex-direction: column; gap: 8px; }
+.p2p-room__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.p2p-room__status { margin: 0; font-size: 0.92rem; color: #d9ffd9; font-weight: 600; }
+.p2p-room .online-room__players { flex-direction: row; flex-wrap: wrap; }
+.p2p-room .online-room__players li { padding: 5px 10px; }
+.p2p-room .online-check { margin: 2px 0; }
+.p2p-room .online-actions { margin-top: 2px; }
+.p2p-room .p2p-manual { margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(231, 182, 74, 0.2); }
+.p2p-room__leave { border-top: 1px dashed rgba(231, 182, 74, 0.18); padding-top: 8px; }
+.p2p-alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: rgba(255, 120, 120, 0.12); border: 1px solid rgba(255, 120, 120, 0.5); }
+.p2p-alert p { margin: 0; font-size: 0.88rem; }
+.p2p-help { padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.025); border: 1px solid rgba(231, 182, 74, 0.14); }
+.p2p-help ol { margin: 4px 0 8px; padding-left: 20px; color: #d9d0bd; font-size: 0.86rem; line-height: 1.5; }
+.p2p-training-note { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(231, 182, 74, 0.1); border: 1px solid rgba(231, 182, 74, 0.35); color: #ffe6b0; font-size: 0.84rem; }
+.p2p-no-account { text-align: center; }
+.p2p-connecting { display: flex; flex-direction: column; gap: 8px; }
+
+.online-table .p2p-training-pill { border-color: rgba(231, 182, 74, 0.45); color: #ffe6b0; background: rgba(231, 182, 74, 0.1); }
+.p2p-table-note { margin: 4px 0 10px; }
+.p2p-table-players { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.online-seat__tag--warn { background: rgba(255, 120, 120, 0.2); color: #ffd6d6; }
+.p2p-raise-row { margin-top: 2px; align-items: flex-end; }
+.online-poker-actions .online-game__status { margin: 0; }
+.p2p-bj-dealer { background: rgba(11, 92, 56, 0.25); }
+.p2p-overlay {
+  position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(4, 3, 6, 0.82); backdrop-filter: blur(4px);
+}
+.p2p-overlay__card {
+  width: min(480px, 94vw); padding: 22px 22px 20px; border-radius: 18px;
+  background: radial-gradient(120% 120% at 10% 0%, #1d1626 0%, #0d0a12 65%);
+  border: 1px solid rgba(231, 182, 74, 0.45); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+  color: #f2ead6; display: flex; flex-direction: column; gap: 10px;
+}
+.p2p-overlay__card .online-title { margin: 0; }

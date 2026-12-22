@@ -1,0 +1,261 @@
+/**
+ * Phase 45 — sessions pair à pair au-dessus d'un `DataLink`.
+ * `HostSession` : l'hôte fait autorité (moteur, filtrage des cartes, diffusion).
+ * `GuestSession` : l'invité envoie ses intentions et affiche l'état reçu.
+ * Testables sans navigateur avec deux liens factices.
+ */
+import { cleanChat, HostEngine } from './hostEngine';
+import {
+  parseMessage,
+  sanitizeAvatar,
+  sanitizeIdentity,
+  sanitizePlayerName,
+  serializeMessage,
+  type HostToGuestMessage,
+} from './protocol';
+import type { ChatMessage, P2PIdentity, TableState } from './types';
+import type { DataLink } from './transport';
+
+export interface HostSessionOptions {
+  engine: HostEngine;
+  onStateChange?: () => void;
+  onChat?: (message: ChatMessage) => void;
+  onError?: (text: string) => void;
+}
+
+export class HostSession {
+  private readonly engine: HostEngine;
+  private readonly opts: HostSessionOptions;
+  private readonly links = new Map<DataLink, string>();
+  private chatSeq = 0;
+
+  constructor(opts: HostSessionOptions) {
+    this.opts = opts;
+    this.engine = opts.engine;
+  }
+
+  /** Nombre d'invités connectés (hors hôte). */
+  get guestCount(): number {
+    return this.links.size;
+  }
+
+  playerIdOf(link: DataLink): string | null {
+    return this.links.get(link) ?? null;
+  }
+
+  attach(link: DataLink): void {
+    link.onMessage = (raw) => this.handleMessage(link, raw);
+    link.onClose = () => this.handleClose(link);
+  }
+
+  private send(link: DataLink, msg: HostToGuestMessage): void {
+    if (!link.open) return;
+    link.send(serializeMessage(msg));
+  }
+
+  private handleMessage(link: DataLink, raw: string): void {
+    const msg = parseMessage(raw);
+    if (!msg) return;
+    if (msg.t === 'hello') {
+      const fallbackId = `guest-${Math.random().toString(36).slice(2, 10)}`;
+      const player = sanitizeIdentity(msg.player, fallbackId);
+      const res = this.engine.joinOrReconnect(player);
+      if (!res.ok) {
+        this.send(link, { t: 'notice', text: res.error ?? 'Impossible de rejoindre la table.' });
+        link.close();
+        return;
+      }
+      const prevId = this.links.get(link);
+      if (prevId && prevId !== player.id) this.engine.disconnectHuman(prevId);
+      // Un même joueur qui se reconnecte remplace son ancien lien.
+      for (const [other, id] of [...this.links.entries()]) {
+        if (id === player.id && other !== link) {
+          this.links.delete(other);
+          other.close();
+        }
+      }
+      this.links.set(link, player.id);
+      this.send(link, {
+        t: 'welcome',
+        you: { id: player.id, name: sanitizePlayerName(player.name), avatar: sanitizeAvatar(player.avatar) },
+        hostId: this.engine.hostId,
+        state: this.engine.stateFor(player.id),
+      });
+      this.broadcastState();
+      this.opts.onStateChange?.();
+      return;
+    }
+    const playerId = this.links.get(link);
+    if (!playerId) return;
+    if (msg.t === 'action') {
+      const res = this.engine.handleIntent(playerId, msg.action, msg.payload ?? {});
+      if (!res.ok) {
+        this.send(link, { t: 'notice', text: res.error ?? 'Action refusée.' });
+        this.opts.onError?.(res.error ?? 'Action refusée.');
+      } else {
+        this.broadcastState();
+        this.opts.onStateChange?.();
+      }
+      return;
+    }
+    if (msg.t === 'guest-chat') {
+      const player = this.engine.player(playerId);
+      const text = cleanChat(msg.text);
+      if (!player || !text) return;
+      const message: ChatMessage = {
+        id: `${Date.now()}-${++this.chatSeq}`,
+        from: { id: player.id, pseudo: player.name, avatar: player.avatar },
+        text,
+        kind: 'text',
+        at: Date.now(),
+      };
+      this.opts.onChat?.(message);
+      for (const l of this.links.keys()) this.send(l, { t: 'chat', message });
+      return;
+    }
+    if (msg.t === 'ping') this.send(link, { t: 'pong' });
+  }
+
+  private handleClose(link: DataLink): void {
+    const playerId = this.links.get(link);
+    if (!playerId) return;
+    this.links.delete(link);
+    this.engine.disconnectHuman(playerId, Date.now());
+    this.broadcastState();
+    this.opts.onStateChange?.();
+  }
+
+  broadcastState(): void {
+    for (const [link, playerId] of this.links) {
+      this.send(link, { t: 'state', state: this.engine.stateFor(playerId) });
+    }
+  }
+
+  /** Envoie un message de chat de l'hôte à tous les invités. */
+  broadcastChat(message: ChatMessage): void {
+    for (const link of this.links.keys()) this.send(link, { t: 'chat', message });
+  }
+
+  /**
+   * Prévient tous les invités que l'hôte part, puis ferme les liens après un
+   * court délai pour laisser le message `host-left` partir sur le canal.
+   */
+  closeAll(reason = 'L’hôte a quitté la table.'): void {
+    const links = [...this.links.keys()];
+    this.links.clear();
+    for (const link of links) this.send(link, { t: 'host-left', reason });
+    globalThis.setTimeout(() => {
+      for (const link of links) {
+        try {
+          link.close();
+        } catch {
+          // rien
+        }
+      }
+    }, 80);
+  }
+}
+
+export interface GuestSessionOptions {
+  me: P2PIdentity;
+  onState: (state: TableState) => void;
+  onHostLeft: (reason: string) => void;
+  onConnectFailed?: (error: string) => void;
+  onChat?: (message: ChatMessage) => void;
+  onNotice?: (text: string) => void;
+}
+
+export class GuestSession {
+  private readonly opts: GuestSessionOptions;
+  private link: DataLink | null = null;
+  private welcomed = false;
+  private closedByMe = false;
+  private hostLeftReceived = false;
+
+  constructor(opts: GuestSessionOptions) {
+    this.opts = opts;
+    this.me = opts.me;
+  }
+
+  me: P2PIdentity;
+
+  get connected(): boolean {
+    return this.welcomed;
+  }
+
+  updateIdentity(me: P2PIdentity): void {
+    this.me = me;
+  }
+
+  attach(link: DataLink): void {
+    this.link = link;
+    this.welcomed = false;
+    this.closedByMe = false;
+    this.hostLeftReceived = false;
+    link.onMessage = (raw) => this.handleMessage(raw);
+    link.onClose = () => {
+      if (this.closedByMe || this.link !== link) return;
+      this.link = null;
+      if (this.welcomed && !this.hostLeftReceived) this.opts.onHostLeft('La connexion avec l’hôte a été interrompue.');
+      else if (!this.welcomed) this.opts.onConnectFailed?.('Connexion interrompue avant la réponse de l’hôte.');
+    };
+    const hello = () => {
+      if (this.closedByMe) return;
+      link.send(serializeMessage({ t: 'hello', player: this.me }));
+    };
+    link.onOpen = hello;
+    if (link.open) hello();
+  }
+
+  private handleMessage(raw: string): void {
+    const msg = parseMessage(raw);
+    if (!msg) return;
+    if (msg.t === 'welcome') {
+      this.welcomed = true;
+      this.me = { ...this.me, ...sanitizeIdentity(msg.you, this.me.id, this.me.name) };
+      this.opts.onState(msg.state);
+      return;
+    }
+    if (msg.t === 'state') {
+      this.opts.onState(msg.state);
+      return;
+    }
+    if (msg.t === 'chat') {
+      this.opts.onChat?.(msg.message);
+      return;
+    }
+    if (msg.t === 'notice') {
+      this.opts.onNotice?.(msg.text);
+      return;
+    }
+    if (msg.t === 'host-left') {
+      this.hostLeftReceived = true;
+      this.opts.onHostLeft(msg.reason ?? 'L’hôte a quitté la table.');
+    }
+  }
+
+  sendAction(action: string, payload: Record<string, unknown> = {}): { ok: boolean; error?: string } {
+    if (!this.link || !this.link.open) return { ok: false, error: 'Connexion à l’hôte indisponible.' };
+    this.link.send(serializeMessage({ t: 'action', action, payload }));
+    return { ok: true };
+  }
+
+  sendChat(text: string): void {
+    if (!this.link || !this.link.open) return;
+    this.link.send(serializeMessage({ t: 'guest-chat', text }));
+  }
+
+  /** Départ volontaire de l'invité : ne déclenche pas l'alerte « hôte parti ». */
+  leave(): void {
+    this.closedByMe = true;
+    const link = this.link;
+    this.link = null;
+    if (link) {
+      try {
+        link.close();
+      } catch {
+        // rien
+      }
+    }
+  }
+}

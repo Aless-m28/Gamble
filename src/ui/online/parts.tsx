@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { avatarAccent } from '../../net/onlineLogic';
-import { useOnlineStore, type Card, type ChatMessage, type OnlineState } from '../../net/onlineStore';
+import { useOnlineStore, type Card, type ChatMessage } from '../../net/onlineStore';
 
 import { AVATAR_EMOJI, FREE_AVATARS } from '../../progression/catalog';
 import { L, msg, type Lang } from '../../polish/polish';
@@ -25,7 +25,7 @@ export function levelLabel(lang: Lang, level: string): string {
     default: return msg(lang, level);
   }
 }
-export const QUICK_MESSAGES = ['Bonne chance !', 'Bien joué !', 'Quelle main !', 'Je tente ma chance.', 'La banque saute !', 'Rendez-vous au bar ?'];
+export const QUICK_MESSAGES = ['Bonne chance !', 'Bien joué !', 'Quelle main !', 'Je tente ma chance.', 'La banque saute !', 'Bien joué, on remet ça ?'];
 export function quickMessages(lang: Lang): string[] {
   return QUICK_MESSAGES.map((q) => msg(lang, q));
 }
@@ -54,13 +54,13 @@ export function CardView({ card, hidden }: { card?: Card; hidden?: boolean }) {
   );
 }
 
-/** Toast global : messages du serveur (erreurs, gains, jackpots), effacé automatiquement. */
+/** Toast global : erreurs d'action, déconnexions, messages de table. */
 export function NoticeToast() {
   const lang = usePolish((s) => s.lang);
-  const notice = useOnlineStoreNotice();
+  const notice = useOnlineStore((s) => s.notice);
   useEffect(() => {
     if (!notice) return;
-    const id = window.setTimeout(() => useOnlineStoreActions.clearNotice(), 4800);
+    const id = window.setTimeout(() => useOnlineStore.getState().clearNotice(), 4800);
     return () => window.clearTimeout(id);
   }, [notice]);
   if (!notice) return null;
@@ -70,14 +70,6 @@ export function NoticeToast() {
     </div>
   );
 }
-
-// Petits accesseurs pour éviter de recréer des sélecteurs dans plusieurs composants.
-function useOnlineStoreNotice() {
-  return useOnlineStore((s) => s.notice);
-}
-const useOnlineStoreActions = {
-  clearNotice: () => useOnlineStore.getState().clearNotice(),
-};
 
 interface ChatBoxProps {
   title: string;
@@ -145,7 +137,7 @@ export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProp
           className="online-input"
           value={text}
           maxLength={140}
-          placeholder={disabled ? L(lang, 'Connectez-vous pour discuter', 'Sign in to chat') : L(lang, 'Écrire un message…', 'Type a message…')}
+          placeholder={disabled ? L(lang, 'Rejoins une salle pour discuter', 'Join a room to chat') : L(lang, 'Écrire un message…', 'Type a message…')}
           disabled={disabled}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -157,28 +149,6 @@ export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProp
           {L(lang, 'Envoyer', 'Send')}
         </button>
       </div>
-    </div>
-  );
-}
-
-export function OnlineHeader({ profile, onClose }: { profile: OnlineState['profile']; onClose?: () => void }) {
-  const lang = usePolish((s) => s.lang);
-  return (
-    <div className="online-head">
-      <div className="online-head__me">
-        {profile && <AvatarBadge avatar={profile.avatar} size={40} />}
-        <div>
-          <p className="online-head__name">{profile ? profile.pseudo : L(lang, 'Non connecté', 'Not signed in')}</p>
-          <p className="online-head__meta">
-            {profile ? L(lang, `Niveau ${profile.level} · ${Math.round(profile.balance)} RC`, `Level ${profile.level} · ${Math.round(profile.balance)} RC`) : L(lang, 'Mode solo disponible', 'Solo mode available')}
-          </p>
-        </div>
-      </div>
-      {onClose && (
-        <button type="button" className="btn btn--ghost btn--compact" onClick={onClose}>
-          {L(lang, 'Fermer', 'Close')}
-        </button>
-      )}
     </div>
   );
 }

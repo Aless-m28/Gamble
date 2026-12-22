@@ -1,0 +1,857 @@
+/**
+ * Phase 45 — moteur de table autoritaire côté hôte (poker Hold'em et blackjack).
+ * 100 % local au navigateur de l'hôte : aucun serveur, aucun appel réseau.
+ * Les seuls jetons sont des jetons d'entraînement (JT), sans lien avec le
+ * portefeuille Royal Chips, le profil, les succès, la carrière ou la boutique.
+ */
+import {
+  applyAction,
+  legalActions,
+  startHand,
+  type HandValue,
+  type PokerAction,
+  type PokerHand,
+  type SeatStyle,
+} from '../../games/poker';
+import { decideBotAction } from '../../games/pokerBots';
+import {
+  createBlackjackShoe,
+  handValue as bjValue,
+  isBlackjack as isBjNatural,
+  type Card as BjCard,
+} from '../../games/blackjack';
+import { createRng, randomSeed, type Rng } from '../../slots/rng';
+import type { BjHand, Card, P2PIdentity, P2PGame, PokerSeatState, PokerState, SeatInfo, TableState } from './types';
+import { sanitizeAvatar, sanitizeChatText, sanitizePlayerName } from './protocol';
+
+export const TRAINING_START_STACK = 1000;
+export const TRAINING_MIN_BET = 10;
+export const TRAINING_MAX_BET = 500;
+export const TRAINING_SMALL_BLIND = 10;
+export const TRAINING_BIG_BLIND = 20;
+export const P2P_MAX_SEATS = 6;
+export const POKER_TURN_MS = 20000;
+export const BJ_TURN_MS = 20000;
+export const BJ_BETTING_MS = 15000;
+export const POKER_HANDOVER_MS = 5000;
+export const BJ_RESULT_MS = 5000;
+export const DISCONNECT_GRACE_MS = 60000;
+const BOT_DELAY_MS = 800;
+
+type BotProfile = { name: string; avatar: string; style: SeatStyle; level: string };
+
+const BOT_POOL: BotProfile[] = [
+  { name: 'Comtesse Vera', avatar: 'fox', style: 'prudent', level: 'intermediaire' },
+  { name: 'Marco « Lux »', avatar: 'wolf', style: 'agressif', level: 'avance' },
+  { name: 'Dorian Bluff', avatar: 'owl', style: 'bluffeur', level: 'intermediaire' },
+  { name: 'Prof. Ada', avatar: 'panda', style: 'mathematique', level: 'expert' },
+  { name: 'Lucky Sam', avatar: 'tiger', style: 'prudent', level: 'debutant' },
+  { name: 'Nina Cash', avatar: 'falcon', style: 'agressif', level: 'avance' },
+];
+
+interface EngineSeat extends SeatInfo {
+  id: string;
+  name: string;
+  avatar: string;
+  index: number;
+  isBot: boolean;
+  connected: boolean;
+  stack: number;
+  style: SeatStyle;
+  level: string | null;
+}
+
+export interface HostEngineOptions {
+  roomCode: string;
+  game: P2PGame;
+  host: P2PIdentity;
+  fillBots?: boolean;
+  name?: string;
+  rng?: Rng;
+  clock?: () => number;
+  graceMs?: number;
+}
+
+export interface IntentResult {
+  ok: boolean;
+  error?: string;
+}
+
+function toUiCard(card: { rank: string; suit: string }): Card {
+  return { r: card.rank, s: card.suit };
+}
+
+function toUiCards(cards: readonly { rank: string; suit: string }[]): Card[] {
+  return cards.map(toUiCard);
+}
+
+/** Convertit les cartes d'affichage ({ r, s }) vers le format du moteur blackjack ({ rank, suit }). */
+function uiToBj(cards: readonly Card[]): BjCard[] {
+  return cards.map((c) => ({ rank: c.r as BjCard['rank'], suit: c.s as BjCard['suit'] }));
+}
+
+function clampInt(value: unknown, fallback = 0): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? Math.trunc(n) : fallback;
+}
+
+/**
+ * Moteur autoritaire d'une table d'entraînement. L'hôte l'instancie, applique
+ * les intentions reçues des invités et diffuse à chacun un état filtré (les
+ * cartes fermées des adversaires ne quittent jamais l'hôte avant l'abattage).
+ */
+export class HostEngine {
+  readonly roomCode: string;
+  readonly game: P2PGame;
+  readonly hostId: string;
+  readonly maxSeats: number;
+  readonly name: string;
+  readonly minBet = TRAINING_MIN_BET;
+  readonly maxBet = TRAINING_MAX_BET;
+
+  private readonly rng: Rng;
+  private readonly clock: () => number;
+  private readonly graceMs: number;
+  private seats: Array<EngineSeat | null> = [];
+  private phase: 'lobby' | 'betting' | 'hand' | 'handover' | 'player' | 'dealer' | 'result' | 'finished' = 'lobby';
+  private deadline: number | null = null;
+  private nowMs: number;
+  private roundId = 0;
+  private version = 0;
+
+  // Poker
+  private pokerHand: PokerHand | null = null;
+  private handNo = 0;
+  private lastButtonSeat = -1;
+  private lastPokerResult: NonNullable<PokerState['lastResult']> | null = null;
+  private actAt = 0;
+
+  // Blackjack
+  private bjShoe: BjCard[] = [];
+  private bjHands: Record<string, BjHand> = {};
+  private bjDealer: BjCard[] = [];
+  private bjActor: string | null = null;
+
+  private readonly disconnectedAt = new Map<string, number>();
+
+  constructor(opts: HostEngineOptions) {
+    this.roomCode = opts.roomCode;
+    this.game = opts.game;
+    this.hostId = opts.host.id;
+    this.maxSeats = P2P_MAX_SEATS;
+    this.name = opts.name ?? (opts.game === 'poker' ? 'Poker entre amis · entraînement' : 'Blackjack entre amis · entraînement');
+    this.rng = opts.rng ?? createRng(randomSeed());
+    this.clock = opts.clock ?? Date.now;
+    this.graceMs = opts.graceMs ?? DISCONNECT_GRACE_MS;
+    this.nowMs = this.clock();
+    for (let i = 0; i < this.maxSeats; i++) this.seats.push(null);
+    this.seats[0] = this.makeHumanSeat(opts.host, 0);
+    this.touch();
+  }
+
+  private makeHumanSeat(identity: P2PIdentity, index: number): EngineSeat {
+    return {
+      id: identity.id,
+      index,
+      name: sanitizePlayerName(identity.name),
+      avatar: sanitizeAvatar(identity.avatar),
+      level: null,
+      isBot: false,
+      connected: true,
+      stack: TRAINING_START_STACK,
+      style: 'humain',
+    };
+  }
+
+  private touch(): void {
+    this.version++;
+  }
+
+  /** Numéro de version incrémenté à chaque changement d'état (pour la diffusion). */
+  get stateVersion(): number {
+    return this.version;
+  }
+
+  get tablePhase(): string {
+    return this.phase;
+  }
+
+  private get now(): number {
+    return this.nowMs;
+  }
+
+  private seatById(id: string): EngineSeat | null {
+    return this.seats.find((s): s is EngineSeat => !!s && s.id === id) ?? null;
+  }
+
+  private humanSeats(): EngineSeat[] {
+    return this.seats.filter((s): s is EngineSeat => !!s && !s.isBot);
+  }
+
+  player(id: string): P2PIdentity | null {
+    const s = this.seatById(id);
+    return s ? { id: s.id, name: s.name, avatar: s.avatar } : null;
+  }
+
+  /** Ajoute un humain en lobby, ou le reconnecte à son siège existant. */
+  joinOrReconnect(raw: P2PIdentity): { ok: boolean; error?: string; seat?: number; reconnected?: boolean } {
+    const id = raw.id;
+    const existing = this.seatById(id);
+    if (existing) {
+      existing.connected = true;
+      existing.name = sanitizePlayerName(raw.name, existing.name);
+      existing.avatar = sanitizeAvatar(raw.avatar);
+      this.disconnectedAt.delete(id);
+      if (this.phase !== 'lobby') {
+        // Reconnexion en cours de partie : on redonne un délai normal si c'était son tour.
+        if (this.game === 'poker' && this.phase === 'hand' && this.pokerHand) {
+          const actor = this.pokerHand.toAct;
+          if (actor >= 0 && this.pokerHand.players[actor]?.id === id) this.schedulePokerTurn(this.now);
+        }
+        if (this.game === 'blackjack' && this.phase === 'player' && this.bjActor === id) {
+          this.deadline = this.now + BJ_TURN_MS;
+        }
+      }
+      this.touch();
+      return { ok: true, seat: existing.index, reconnected: true };
+    }
+    if (this.phase === 'finished') return { ok: false, error: 'Cette session est terminée.' };
+    const free = this.seats.findIndex((s) => s === null);
+    if (free < 0) return { ok: false, error: 'Table complète (6 joueurs maximum).' };
+    const clean: P2PIdentity = { id, name: sanitizePlayerName(raw.name), avatar: sanitizeAvatar(raw.avatar) };
+    const seat = this.makeHumanSeat(clean, free);
+    this.seats[free] = seat;
+    this.disconnectedAt.delete(id);
+    this.touch();
+    return { ok: true, seat: free, reconnected: false };
+  }
+
+  /** Marque un joueur déconnecté ; son tour est joué automatiquement après un court délai. */
+  disconnectHuman(id: string, now = this.now): void {
+    const seat = this.seatById(id);
+    if (!seat || seat.isBot) return;
+    seat.connected = false;
+    this.disconnectedAt.set(id, now);
+    if (this.phase === 'lobby') {
+      // En lobby, on garde le siège le temps du délai de reconnexion (nettoyé par tick).
+    } else if (this.game === 'poker' && this.phase === 'hand' && this.pokerHand) {
+      const actor = this.pokerHand.toAct;
+      if (actor >= 0 && this.pokerHand.players[actor]?.id === id) {
+        this.actAt = now + 1200;
+        this.deadline = null;
+      }
+    } else if (this.game === 'blackjack' && this.phase === 'player' && this.bjActor === id) {
+      this.deadline = now + 1200;
+    }
+    this.touch();
+  }
+
+  private expireDisconnected(now: number): boolean {
+    let changed = false;
+    for (const seat of [...this.seats]) {
+      if (!seat || seat.isBot || seat.connected) continue;
+      const since = this.disconnectedAt.get(seat.id) ?? now;
+      if (now - since <= this.graceMs) continue;
+      // En cours de main de poker, on attend la fin de la main pour libérer le siège.
+      if (this.game === 'poker' && this.phase === 'hand') continue;
+      if (this.game === 'blackjack' && (this.phase === 'player' || this.phase === 'dealer')) continue;
+      this.removeSeat(seat.index);
+      changed = true;
+    }
+    return changed;
+  }
+
+  private removeSeat(index: number): void {
+    const seat = this.seats[index];
+    if (!seat) return;
+    if (this.game === 'blackjack') {
+      delete this.bjHands[seat.id];
+      if (this.bjActor === seat.id) this.bjActor = null;
+    }
+    if (seat.id) this.disconnectedAt.delete(seat.id);
+    this.seats[index] = null;
+    this.touch();
+  }
+
+  /**
+   * Lance la partie : l'hôte remplit les places libres avec des bots (si demandé)
+   * puis distribue la première main de poker ou ouvre les mises du blackjack.
+   */
+  start(hostId: string, opts: { fillBots?: boolean } = {}): { ok: boolean; error?: string; bots?: number } {
+    if (hostId !== this.hostId) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
+    if (this.phase !== 'lobby') return { ok: false, error: 'La partie a déjà commencé.' };
+    const fillBots = opts.fillBots !== false;
+    const humans = this.humanSeats().filter((s) => s.connected);
+    if (humans.length === 0) return { ok: false, error: 'Aucun joueur connecté.' };
+    if (!fillBots && humans.length < 2) {
+      return { ok: false, error: 'Il faut au moins 2 joueurs, ou activez les bots pour compléter.' };
+    }
+    let bots = 0;
+    if (fillBots) {
+      let poolIdx = 0;
+      for (let i = 0; i < this.maxSeats; i++) {
+        if (this.seats[i]) continue;
+        while (poolIdx < BOT_POOL.length) {
+          const profile = BOT_POOL[poolIdx++]!;
+          if (this.seats.some((s) => s?.name === profile.name)) continue;
+          this.seats[i] = {
+            id: `bot-${i}-${profile.name.toLowerCase().replace(/[^a-z]+/g, '-')}`,
+            index: i,
+            name: profile.name,
+            avatar: profile.avatar,
+            level: profile.level,
+            isBot: true,
+            connected: true,
+            stack: TRAINING_START_STACK,
+            style: profile.style,
+          };
+          bots++;
+          break;
+        }
+      }
+    }
+    const now = this.clock();
+    this.nowMs = now;
+    this.roundId++;
+    if (this.game === 'poker') {
+      this.handNo = 0;
+      this.lastButtonSeat = -1;
+      this.startNextPokerHand(now);
+    } else {
+      this.startBjBetting(now);
+    }
+    this.touch();
+    return { ok: true, bots };
+  }
+
+  // ============================================================ POKER
+
+  private activePokerSeats(): EngineSeat[] {
+    return this.seats.filter((s): s is EngineSeat => !!s && (s.stack ?? 0) > 0);
+  }
+
+  private startNextPokerHand(now: number): void {
+    // Jetons d'entraînement : recharge automatique à 1 000 quand ils sont presque épuisés.
+    for (const seat of this.seats) {
+      if (seat && seat.stack < TRAINING_BIG_BLIND * 5) seat.stack = TRAINING_START_STACK;
+    }
+    const active = this.activePokerSeats();
+    if (active.length < 2) {
+      this.phase = 'finished';
+      this.deadline = null;
+      this.pokerHand = null;
+      return;
+    }
+    const cur = active.findIndex((s) => s.index === this.lastButtonSeat);
+    const nextButton = (cur + 1) % active.length;
+    this.lastButtonSeat = active[nextButton]!.index;
+    this.handNo++;
+    const defs = active.map((s) => ({ id: s.id, name: s.name, style: s.style, stack: s.stack }));
+    const hand = startHand(
+      defs,
+      { handNumber: this.handNo, button: nextButton, smallBlind: TRAINING_SMALL_BLIND, bigBlind: TRAINING_BIG_BLIND },
+      this.rng,
+    );
+    this.pokerHand = hand;
+    this.lastPokerResult = null;
+    this.phase = 'hand';
+    this.deadline = null;
+    if (hand.phase === 'complete') {
+      this.finishPokerHand(now);
+      return;
+    }
+    this.schedulePokerTurn(now);
+    this.touch();
+  }
+
+  private schedulePokerTurn(now: number): void {
+    const hand = this.pokerHand;
+    if (!hand || hand.phase !== 'betting' || hand.toAct < 0) return;
+    const actorId = hand.players[hand.toAct]?.id;
+    const seat = actorId ? this.seatById(actorId) : null;
+    if (seat && seat.isBot) {
+      this.actAt = now + BOT_DELAY_MS;
+      this.deadline = null;
+    } else if (!seat || !seat.connected) {
+      this.actAt = now + 1200;
+      this.deadline = null;
+    } else {
+      this.actAt = 0;
+      this.deadline = now + POKER_TURN_MS;
+    }
+  }
+
+  private applyPokerTurn(actor: number, action: PokerAction, now: number): boolean {
+    const hand = this.pokerHand;
+    if (!hand || hand.phase !== 'betting' || hand.toAct !== actor) return false;
+    const next = applyAction(hand, actor, action);
+    if (next === hand) {
+      const legal = legalActions(hand, actor);
+      const fallback: PokerAction = legal.canCheck ? { type: 'check' } : { type: 'fold' };
+      const safe = applyAction(hand, actor, fallback);
+      if (safe === hand) return false;
+      this.pokerHand = safe;
+    } else {
+      this.pokerHand = next;
+    }
+    const updated = this.pokerHand;
+    if (updated.phase === 'complete') {
+      this.finishPokerHand(now);
+    } else {
+      this.phase = 'hand';
+      this.schedulePokerTurn(now);
+    }
+    this.touch();
+    return true;
+  }
+
+  private finishPokerHand(now: number): void {
+    const hand = this.pokerHand;
+    if (!hand) return;
+    const outcome = hand.outcome;
+    for (const p of hand.players) {
+      const seat = this.seatById(p.id);
+      if (seat) seat.stack = p.stack;
+    }
+    const winners: string[] = [];
+    const payouts: Record<string, number> = {};
+    let pot = 0;
+    if (outcome) {
+      for (const [idx, amount] of Object.entries(outcome.winnings)) {
+        const p = hand.players[Number(idx)];
+        if (!p || amount <= 0) continue;
+        winners.push(p.id);
+        payouts[p.id] = (payouts[p.id] ?? 0) + amount;
+        pot += amount;
+      }
+      const revealed: Array<{ id: string; hole: Card[]; hand: string }> = outcome.showdown
+        ? outcome.reveal.map((idx) => {
+            const p = hand.players[idx];
+            const hv: HandValue | undefined = outcome.hands[idx];
+            return { id: p?.id ?? '', hole: toUiCards(p?.cards ?? []), hand: hv?.name ?? '' };
+          })
+        : [];
+      this.lastPokerResult = {
+        winners,
+        pot,
+        payouts,
+        type: outcome.showdown ? 'showdown' : 'fold',
+        revealed,
+        board: toUiCards(hand.community),
+      };
+    }
+    this.phase = 'handover';
+    this.deadline = now + POKER_HANDOVER_MS;
+    this.touch();
+  }
+
+  private pokerIntent(playerId: string, action: string, payload: Record<string, unknown>, now: number): IntentResult {
+    if (this.phase !== 'hand' || !this.pokerHand) return { ok: false, error: 'Aucune main en cours.' };
+    if (action === 'poker:rebuy') return { ok: false, error: 'La recharge d’entraînement est automatique.' };
+    const actor = this.pokerHand.toAct;
+    if (actor < 0) return { ok: false, error: 'Aucune action attendue.' };
+    if (this.pokerHand.players[actor]?.id !== playerId) return { ok: false, error: 'Ce n’est pas votre tour.' };
+    let pokerAction: PokerAction;
+    switch (action) {
+      case 'poker:fold':
+        pokerAction = { type: 'fold' };
+        break;
+      case 'poker:check':
+        pokerAction = { type: 'check' };
+        break;
+      case 'poker:call':
+        pokerAction = { type: 'call' };
+        break;
+      case 'poker:allin':
+        pokerAction = { type: 'allin' };
+        break;
+      case 'poker:raise': {
+        const to = clampInt(payload.amount ?? payload.to, -1);
+        if (to <= 0) return { ok: false, error: 'Montant de relance invalide.' };
+        pokerAction = { type: 'raise', to };
+        break;
+      }
+      default:
+        return { ok: false, error: 'Action inconnue.' };
+    }
+    const ok = this.applyPokerTurn(actor, pokerAction, now);
+    return ok ? { ok: true } : { ok: false, error: 'Action refusée par les règles.' };
+  }
+
+  private pokerTick(now: number): boolean {
+    if (this.phase === 'handover') {
+      if (this.deadline !== null && now >= this.deadline) {
+        this.startNextPokerHand(now);
+        return true;
+      }
+      return false;
+    }
+    if (this.phase !== 'hand' || !this.pokerHand) return false;
+    const hand = this.pokerHand;
+    if (hand.phase === 'complete') {
+      this.finishPokerHand(now);
+      return true;
+    }
+    const actor = hand.toAct;
+    if (actor < 0) return false;
+    const actorId = hand.players[actor]?.id ?? '';
+    const seat = this.seatById(actorId);
+    const isAuto = !seat || seat.isBot || !seat.connected;
+    const due = isAuto ? this.actAt : this.deadline;
+    if (due === null || now < due) return false;
+    let action: PokerAction;
+    if (seat && seat.isBot) {
+      action = decideBotAction(hand, actor, this.rng);
+    } else {
+      const legal = legalActions(hand, actor);
+      action = legal.canCheck ? { type: 'check' } : { type: 'fold' };
+    }
+    return this.applyPokerTurn(actor, action, now);
+  }
+
+  private publicPoker(viewerId: string): PokerState {
+    const hand = this.pokerHand;
+    if (!hand) {
+      return { handNo: this.handNo, button: 0, phase: 'waiting', actor: null, community: [], pot: 0, currentBet: 0, minRaise: 0, seats: [], lastResult: this.lastPokerResult };
+    }
+    const showdown = hand.phase === 'complete' && !!hand.outcome?.showdown;
+    const pot = hand.players.reduce((sum, p) => sum + p.totalBet, 0);
+    const seats: PokerSeatState[] = hand.players.map((p, idx) => {
+      const seat = this.seatById(p.id);
+      const showCards = p.id === viewerId || (showdown && !p.folded);
+      return {
+        id: p.id,
+        name: p.name,
+        seat: idx,
+        stack: p.stack,
+        bet: p.bet,
+        folded: p.folded,
+        allIn: p.allIn,
+        hole: showCards ? toUiCards(p.cards) : [],
+        isBot: seat?.isBot ?? false,
+        level: seat?.level ?? null,
+        connected: seat?.connected ?? true,
+      };
+    });
+    return {
+      handNo: this.handNo,
+      button: hand.button,
+      phase: hand.phase,
+      actor: hand.phase === 'betting' ? hand.toAct : null,
+      community: toUiCards(hand.community),
+      pot,
+      currentBet: hand.currentBet,
+      minRaise: hand.currentBet + hand.minRaise,
+      seats,
+      lastResult: this.lastPokerResult,
+    };
+  }
+
+  // ============================================================ BLACKJACK
+
+  private startBjBetting(now: number): void {
+    for (const seat of this.seats) {
+      if (seat && (seat.stack ?? 0) < TRAINING_MIN_BET) seat.stack = TRAINING_START_STACK;
+    }
+    if (this.bjShoe.length < 78) this.bjShoe = createBlackjackShoe(this.rng);
+    this.phase = 'betting';
+    this.roundId++;
+    this.deadline = now + BJ_BETTING_MS;
+    this.bjHands = {};
+    this.bjDealer = [];
+    this.bjActor = null;
+    for (const seat of this.seats) {
+      if (!seat || !seat.isBot) continue;
+      const stake = Math.max(TRAINING_MIN_BET, Math.min(TRAINING_MAX_BET, Math.min(seat.stack, 50)));
+      if (seat.stack >= stake) {
+        seat.stack -= stake;
+        this.bjHands[seat.id] = { bet: stake, cards: [], doubled: false, done: false, outcome: null, returned: 0 };
+      }
+    }
+    this.touch();
+  }
+
+  private drawBj(): BjCard {
+    if (this.bjShoe.length < 30) this.bjShoe = createBlackjackShoe(this.rng);
+    return this.bjShoe.pop() as BjCard;
+  }
+
+  private maybeDealBj(now: number): void {
+    if (this.phase !== 'betting') return;
+    const humans = this.humanSeats().filter((s) => s.connected);
+    if (humans.length > 0 && humans.every((s) => !!this.bjHands[s.id])) this.dealBj(now);
+  }
+
+  private dealBj(now: number): void {
+    const entries = Object.entries(this.bjHands);
+    if (entries.length === 0) {
+      this.deadline = now + 3000;
+      return;
+    }
+    this.bjDealer = [this.drawBj()];
+    for (const [, hand] of entries) {
+      hand.cards = [toUiCard(this.drawBj()), toUiCard(this.drawBj())];
+      hand.done = isBjNatural(uiToBj(hand.cards));
+      hand.outcome = null;
+    }
+    this.phase = 'player';
+    this.advanceBjActor(now);
+  }
+
+  private advanceBjActor(now: number): void {
+    const order = this.seats.filter((s): s is EngineSeat => !!s).map((s) => s.id);
+    const nextId = order.find((id) => this.bjHands[id] && !this.bjHands[id]!.done);
+    if (!nextId) {
+      this.phase = 'dealer';
+      this.bjActor = null;
+      this.deadline = now + 1200;
+      this.touch();
+      return;
+    }
+    this.bjActor = nextId;
+    this.phase = 'player';
+    const seat = this.seatById(nextId);
+    if (seat?.isBot) {
+      this.actAt = now + BOT_DELAY_MS;
+      this.deadline = null;
+    } else if (!seat || !seat.connected) {
+      this.actAt = now + 1200;
+      this.deadline = null;
+    } else {
+      this.actAt = 0;
+      this.deadline = now + BJ_TURN_MS;
+    }
+    this.touch();
+  }
+
+  private blackjackAction(playerId: string, action: string, now: number): IntentResult {
+    if (this.phase !== 'player') return { ok: false, error: 'Ce n’est pas le moment d’agir.' };
+    if (this.bjActor !== playerId) return { ok: false, error: 'Ce n’est pas votre tour.' };
+    const hand = this.bjHands[playerId];
+    const seat = this.seatById(playerId);
+    if (!hand || !seat || hand.done) return { ok: false, error: 'Main terminée.' };
+    if (action === 'bj:hit') {
+      hand.cards.push(toUiCard(this.drawBj()));
+      if (bjValue(uiToBj(hand.cards)).total >= 21) hand.done = true;
+    } else if (action === 'bj:stand') {
+      hand.done = true;
+    } else if (action === 'bj:double') {
+      if (hand.cards.length !== 2 || hand.doubled) return { ok: false, error: 'Double impossible sur cette main.' };
+      if (seat.stack < hand.bet) return { ok: false, error: 'Jetons d’entraînement insuffisants pour doubler.' };
+      seat.stack -= hand.bet;
+      hand.bet *= 2;
+      hand.doubled = true;
+      hand.cards.push(toUiCard(this.drawBj()));
+      hand.done = true;
+    } else {
+      return { ok: false, error: 'Action inconnue.' };
+    }
+    this.advanceBjActor(now);
+    return { ok: true };
+  }
+
+  private settleBj(now: number): void {
+    this.bjDealer = [...this.bjDealer];
+    while (bjValue(this.bjDealer).total < 17 || this.bjDealer.length < 2) this.bjDealer.push(this.drawBj());
+    const dealerValue = bjValue(this.bjDealer);
+    const dealerBust = dealerValue.total > 21;
+    const dealerNatural = isBjNatural(this.bjDealer);
+    for (const [id, hand] of Object.entries(this.bjHands)) {
+      const seat = this.seatById(id);
+      const value = bjValue(uiToBj(hand.cards));
+      const natural = isBjNatural(uiToBj(hand.cards)) && !hand.doubled;
+      let outcome = 'lose';
+      let returned = 0;
+      if (value.total > 21) outcome = 'lose';
+      else if (dealerNatural) {
+        if (natural) {
+          outcome = 'push';
+          returned = hand.bet;
+        }
+      } else if (natural) {
+        outcome = 'blackjack';
+        returned = Math.round(hand.bet * 2.5);
+      } else if (dealerBust || value.total > dealerValue.total) {
+        outcome = 'win';
+        returned = hand.bet * 2;
+      } else if (value.total === dealerValue.total) {
+        outcome = 'push';
+        returned = hand.bet;
+      }
+      hand.outcome = outcome;
+      hand.returned = returned;
+      hand.done = true;
+      if (seat && returned > 0) seat.stack += returned;
+    }
+    this.phase = 'result';
+    this.deadline = now + BJ_RESULT_MS;
+    this.touch();
+  }
+
+  private blackjackIntent(playerId: string, action: string, payload: Record<string, unknown>, now: number): IntentResult {
+    if (action === 'bj:bet') {
+      if (this.phase !== 'betting') return { ok: false, error: 'Les mises sont fermées.' };
+      const seat = this.seatById(playerId);
+      if (!seat || seat.isBot) return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
+      if (this.bjHands[playerId]) return { ok: false, error: 'Mise déjà placée pour cette manche.' };
+      const amount = clampInt(payload.amount, -1);
+      if (amount < TRAINING_MIN_BET) return { ok: false, error: `Mise minimale : ${TRAINING_MIN_BET} jetons d’entraînement.` };
+      if (amount > TRAINING_MAX_BET) return { ok: false, error: `Mise maximale : ${TRAINING_MAX_BET} jetons d’entraînement.` };
+      if (seat.stack < amount) return { ok: false, error: 'Jetons d’entraînement insuffisants.' };
+      seat.stack -= amount;
+      this.bjHands[playerId] = { bet: amount, cards: [], doubled: false, done: false, outcome: null, returned: 0 };
+      this.touch();
+      this.maybeDealBj(now);
+      return { ok: true };
+    }
+    if (action === 'bj:hit' || action === 'bj:stand' || action === 'bj:double') {
+      return this.blackjackAction(playerId, action, now);
+    }
+    return { ok: false, error: 'Action inconnue.' };
+  }
+
+  private blackjackTick(now: number): boolean {
+    if (this.phase === 'lobby' || this.phase === 'finished') return false;
+    if (this.phase === 'betting') {
+      if (this.deadline !== null && now >= this.deadline) {
+        this.dealBj(now);
+        this.touch();
+        return true;
+      }
+      return false;
+    }
+    if (this.phase === 'player' && this.bjActor) {
+      const seat = this.seatById(this.bjActor);
+      const isAuto = !seat || seat.isBot || !seat.connected;
+      const due = isAuto ? this.actAt : this.deadline;
+      if (due === null || now < due) return false;
+      if (seat?.isBot) {
+        const hand = this.bjHands[this.bjActor];
+        if (!hand) {
+          this.bjHands[this.bjActor] = { bet: 0, cards: [], doubled: false, done: true, outcome: null, returned: 0 };
+          this.advanceBjActor(now);
+          return true;
+        }
+        const value = bjValue(uiToBj(hand.cards));
+        const dealUp = this.bjDealer[0] ? bjValue([this.bjDealer[0]]).total : 10;
+        let action: 'bj:hit' | 'bj:stand' | 'bj:double' = 'bj:stand';
+        if (value.total < 12) action = 'bj:hit';
+        else if (value.total === 12 && dealUp >= 7) action = 'bj:hit';
+        else if (value.total <= 16) action = dealUp >= 7 ? 'bj:hit' : 'bj:stand';
+        else if (value.total === 11 && hand.cards.length === 2 && (seat.stack ?? 0) >= hand.bet) action = 'bj:double';
+        if (action === 'bj:double' && (hand.cards.length !== 2 || hand.doubled)) action = 'bj:hit';
+        const res = this.blackjackAction(this.bjActor, action, now);
+        if (!res.ok) {
+          hand.done = true;
+          this.advanceBjActor(now);
+        }
+        return true;
+      }
+      // Joueur humain absent, déconnecté ou hors délai : il reste sur sa main.
+      const res = this.blackjackAction(this.bjActor, 'bj:stand', now);
+      if (!res.ok) {
+        const hand = this.bjHands[this.bjActor];
+        if (hand) hand.done = true;
+        this.advanceBjActor(now);
+      }
+      return true;
+    }
+    if (this.phase === 'dealer') {
+      if (this.deadline !== null && now >= this.deadline) {
+        this.settleBj(now);
+        return true;
+      }
+      return false;
+    }
+    if (this.phase === 'result') {
+      if (this.deadline !== null && now >= this.deadline) {
+        this.startBjBetting(now);
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  // ============================================================ INTENTIONS / BOUCLE
+
+  handleIntent(playerId: string, action: string, payload: Record<string, unknown> = {}): IntentResult {
+    const now = this.clock();
+    this.nowMs = now;
+    const seat = this.seatById(playerId);
+    if (!seat) return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
+    if (seat.isBot) return { ok: false, error: 'Action réservée aux joueurs.' };
+    if (typeof action !== 'string') return { ok: false, error: 'Action invalide.' };
+    if (this.phase === 'lobby') return { ok: false, error: 'L’hôte n’a pas encore lancé la partie.' };
+    if (this.game === 'poker') return this.pokerIntent(playerId, action, payload, now);
+    return this.blackjackIntent(playerId, action, payload, now);
+  }
+
+  /** Avance le temps (bots, délais, déconnexions). Renvoie true si l'état a changé. */
+  tick(now = this.clock()): boolean {
+    this.nowMs = now;
+    let changed = this.expireDisconnected(now);
+    if (this.game === 'poker') changed = this.pokerTick(now) || changed;
+    else changed = this.blackjackTick(now) || changed;
+    if (changed) this.touch();
+    return changed;
+  }
+
+  /** État filtré pour un spectateur donné (cartes fermées masquées). */
+  stateFor(viewerId: string): TableState {
+    const seats: Array<SeatInfo | null> = this.seats.map((s) =>
+      s
+        ? {
+            id: s.id,
+            index: s.index,
+            name: s.name,
+            avatar: s.avatar,
+            level: s.level,
+            isBot: s.isBot,
+            connected: s.connected,
+            stack: s.stack,
+          }
+        : null,
+    );
+    const base: TableState = {
+      id: `p2p-${this.roomCode}`,
+      game: this.game,
+      name: this.name,
+      isPrivate: true,
+      code: this.roomCode,
+      hostId: this.hostId,
+      waitForHost: true,
+      mode: 'training',
+      minBet: this.minBet,
+      maxBet: this.maxBet,
+      bigBlind: this.game === 'poker' ? TRAINING_BIG_BLIND : null,
+      smallBlind: this.game === 'poker' ? TRAINING_SMALL_BLIND : null,
+      buyIn: null,
+      maxSeats: this.maxSeats,
+      seats,
+      phase: this.phase,
+      deadline: this.deadline,
+      now: this.nowMs,
+      roundId: this.roundId,
+      history: [],
+      prizePool: null,
+      training: true,
+    };
+    if (this.game === 'poker') {
+      base.poker = this.publicPoker(viewerId);
+      return base;
+    }
+    base.blackjack = {
+      actor: this.bjActor,
+      dealer: toUiCards(this.bjDealer),
+      hands: Object.fromEntries(Object.entries(this.bjHands).map(([id, h]) => [id, { ...h, cards: h.cards.map((c) => ({ ...c })) }])),
+      phase: this.phase,
+    };
+    return base;
+  }
+}
+
+/** Nettoie un texte de chat (utilisé par les sessions). */
+export function cleanChat(raw: unknown): string {
+  return sanitizeChatText(raw);
+}

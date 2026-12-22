@@ -26,24 +26,14 @@ function royaleBuildVersion(): Plugin {
   };
 }
 
-// Proxy local (dev et preview) : permet de tester le multi avec l'adresse « same-origin »
-// quand le serveur Socket.IO tourne sur http://127.0.0.1:8787.
-const localServerProxy = {
-  '/socket.io': { target: 'http://127.0.0.1:8787', ws: true, changeOrigin: true },
-  '/health': { target: 'http://127.0.0.1:8787', changeOrigin: true },
-};
-
+// Phase 45 — plus de serveur multijoueur : pas de proxy Socket.IO.
+// Le multi est pair à pair (WebRTC) : PeerJS public pour le code court,
+// repli par code d'invitation long (voir docs/PHASE45.md).
 // `base: './'` rend le build indépendant de l'URL d'hébergement :
 // il fonctionne sur GitHub Pages (sous-dossier /Gamble/) comme en local.
 export default defineConfig({
   base: './',
   plugins: [react(), royaleBuildVersion()],
-  server: {
-    proxy: localServerProxy,
-  },
-  preview: {
-    proxy: localServerProxy,
-  },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1800,
