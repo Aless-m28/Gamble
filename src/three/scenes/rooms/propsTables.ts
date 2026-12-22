@@ -35,7 +35,10 @@ export function addFeltsTable(
   // Table complète fabriquée avec Blender (pied, feutre, bordure, chaises).
   const prestige = !!tableId?.startsWith('prestige-');
   const glbBase = prestige && (kind === 'blackjack' || kind === 'poker') ? `prestige_${kind}_table` : `${kind}_table`;
-  const glbTable = instantiateVariant(glbBase as 'blackjack_table' | 'poker_table' | 'baccarat_table', tableId ?? `${x},${z}`);
+  // Lot 13 : seul le premier exemplaire (id '-1') garde le GLB détaillé ; les tables
+  // secondaires utilisent le repli procédural allégé.
+  const primaryTable = !tableId || tableId.includes('prestige') || /-1$/.test(tableId);
+  const glbTable = primaryTable ? instantiateVariant(glbBase as 'blackjack_table' | 'poker_table' | 'baccarat_table', tableId ?? `${x},${z}`) : null;
   if (glbTable) g.add(glbTable);
   const isPoker = kind === 'poker';
   const isBaccarat = kind === 'baccarat';
@@ -177,7 +180,9 @@ export function addRouletteTable(kit: SceneKit, x: number, z: number, rotY: numb
   const d = big ? 2.5 : 2.2;
   // Table et roue fabriquées avec Blender : nœuds animés Wheel > Rotor, Ball.
   const glbBase = tableId?.startsWith('prestige-') ? 'prestige_roulette_table' : 'roulette_table';
-  const glbRoulette = instantiateVariant(glbBase as 'roulette_table', tableId ?? `${x},${z}`);
+  // Lot 13 : GLB réservé à la table n°1 ; les autres roues passent en version procédurale.
+  const primaryRoulette = !tableId || tableId.startsWith('prestige-') || /-1$/.test(tableId);
+  const glbRoulette = primaryRoulette ? instantiateVariant(glbBase as 'roulette_table', tableId ?? `${x},${z}`) : null;
   if (glbRoulette) {
     g.add(glbRoulette);
     const matTexG = kit.track(createRouletteMatTexture());
@@ -262,7 +267,9 @@ export function addCrapsTable(kit: SceneKit, x: number, z: number, rotY: number,
   if (tableId) g.userData.tableId = tableId;
   const w = 4.4;
   const d = 2.0;
-  const glbCraps = instantiateModel('craps_table');
+  // Lot 13 : GLB réservé à la table n°1 ; la seconde table passe en version procédurale.
+  const primaryCraps = !tableId || /-1$/.test(tableId);
+  const glbCraps = primaryCraps ? instantiateModel('craps_table') : null;
   if (glbCraps) {
     g.add(glbCraps);
     const matTexC = kit.track(createCrapsMatTexture());
