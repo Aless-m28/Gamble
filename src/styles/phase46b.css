@@ -1,0 +1,1124 @@
+/* =====================================================================
+   Phase 46 — Refonte des interfaces, lot 2 : écrans de jeu
+   Tables (poker, blackjack, baccarat, roulette, craps), machines à sous,
+   HUD de table 3D et table multijoueur d'entraînement.
+   Toutes les valeurs viennent de src/styles/tokens.css.
+   Ce fichier ajoute des règles : il ne remplace pas les feuilles existantes.
+   ===================================================================== */
+
+/* ============================ Surfaces communes ============================ */
+.table,
+.slot {
+  font-family: var(--g-font-ui);
+  color: var(--g-text);
+  background: linear-gradient(
+    180deg,
+    rgba(5, 9, 20, 0.84) 0%,
+    rgba(5, 9, 20, 0) 20%,
+    rgba(5, 9, 20, 0) 58%,
+    rgba(5, 9, 20, 0.92) 100%
+  );
+}
+
+.table--3d {
+  background: linear-gradient(
+    180deg,
+    rgba(5, 9, 20, 0.74) 0%,
+    rgba(5, 9, 20, 0) 16%,
+    rgba(5, 9, 20, 0) 64%,
+    rgba(5, 9, 20, 0.94) 100%
+  );
+}
+
+.table--poker:not(.table--3d),
+.slot.slot--2d {
+  background: radial-gradient(circle at 50% 30%, var(--g-night-700) 0%, var(--g-night-900) 58%, var(--g-night-950) 100%);
+}
+
+/* ============================ Barre du haut ============================ */
+.slot__eyebrow,
+.table__top .slot__eyebrow {
+  color: var(--g-gold);
+  letter-spacing: 0.2em;
+  font-size: var(--g-text-xs);
+  text-shadow: none;
+}
+
+.slot__name,
+.table__top .slot__name {
+  color: var(--g-text);
+  font-family: var(--g-font-display);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.7);
+}
+
+.slot__tagline,
+.table__limits {
+  color: var(--g-text-muted);
+}
+
+.slot__actions .wallet-pill--slot,
+.table__top .slot__actions .wallet-pill--slot {
+  min-height: var(--g-control-h);
+  padding: 0.3rem 0.85rem 0.3rem 0.5rem;
+  border-radius: var(--g-radius-pill);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+  box-shadow: var(--g-shadow-sm), var(--g-glass-highlight);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.slot__actions .wallet-pill__value,
+.table__top .slot__actions .slot__actions .wallet-pill__value {
+  color: var(--g-gold-light);
+}
+
+.slot-icon-btn,
+.slot .slot__actions .slot-icon-btn,
+.table .table__top .slot__actions .slot-icon-btn {
+  min-height: var(--g-control-h);
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--g-radius-pill);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+  color: var(--g-text);
+  font-family: var(--g-font-ui);
+  font-size: var(--g-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
+  box-shadow: var(--g-glass-highlight);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.slot-icon-btn:hover:not(:disabled),
+.slot .slot__actions .slot-icon-btn:hover:not(:disabled),
+.table .table__top .slot__actions .slot-icon-btn:hover:not(:disabled) {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+  color: var(--g-gold-light);
+}
+
+.slot-icon-btn--quit,
+.slot .slot__actions .slot-icon-btn--quit,
+.table .table__top .slot__actions .slot-icon-btn--quit {
+  border-color: var(--g-gold-line);
+  color: var(--g-gold-light);
+}
+
+.table__hall-btn,
+.t40-qhelp-btn {
+  border-color: var(--g-gold-line) !important;
+  color: var(--g-gold-light) !important;
+}
+
+/* ============================ Docks et boutons ============================ */
+.table-dock,
+.slot__dock,
+.t3d__dock {
+  border-radius: var(--g-radius-lg);
+  border: 1px solid var(--g-glass-border);
+  background:
+    linear-gradient(160deg, rgba(29, 53, 96, 0.36) 0%, rgba(8, 17, 36, 0.2) 45%),
+    var(--g-glass-strong);
+  box-shadow: var(--g-shadow-lg), var(--g-glass-highlight);
+  color: var(--g-text);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.table-dock__total,
+.t3d__total {
+  color: var(--g-text);
+}
+
+.table-dock__total strong,
+.t3d__total strong,
+.bj__bet-value strong {
+  color: var(--g-gold-light);
+}
+
+.table-dock__warn,
+.t3d__warn,
+.slot-controls__warn {
+  color: var(--g-danger);
+  font-weight: 700;
+}
+
+.table-btn {
+  min-height: var(--g-control-h);
+  min-width: var(--g-control-h);
+  padding: 0.5rem 1.05rem;
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-glass-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--g-text);
+  font-family: var(--g-font-ui);
+  font-size: var(--g-text-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: var(--g-glass-highlight);
+  transition: transform var(--g-dur) ease, background var(--g-dur) ease, border-color var(--g-dur) ease,
+    opacity var(--g-dur) ease;
+  touch-action: manipulation;
+}
+
+.table-btn:hover:not(:disabled) {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+}
+
+.table-btn:focus-visible,
+.chip-btn:focus-visible,
+.slot-icon-btn:focus-visible,
+.slot-chip-btn:focus-visible,
+.stepper__btn:focus-visible,
+.spin-btn:focus-visible,
+.cr-spot:focus-visible,
+.roulette__mode:focus-visible,
+.p19-holdem__actions .table-btn:focus-visible,
+.online-table button:focus-visible {
+  outline: 2px solid var(--g-gold-light);
+  outline-offset: 2px;
+}
+
+.table-btn:disabled {
+  opacity: 0.42;
+}
+
+.table-btn--primary {
+  border: 1px solid rgba(255, 240, 196, 0.78);
+  background: linear-gradient(165deg, var(--g-gold-light) 0%, var(--g-gold) 55%, var(--g-gold-deep) 100%);
+  color: var(--g-gold-ink);
+  box-shadow: var(--g-shadow-gold), inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  padding: 0.5rem 1.3rem;
+  font-weight: 800;
+}
+
+.table-btn--primary:hover:not(:disabled) {
+  border-color: rgba(255, 244, 214, 0.95);
+  background: linear-gradient(165deg, #fff1c4 0%, var(--g-gold-light) 45%, var(--g-gold) 100%);
+}
+
+.table-btn--primary .t3d__kbd,
+.table-btn--primary kbd {
+  border-color: rgba(26, 18, 6, 0.35);
+  background: rgba(255, 255, 255, 0.28);
+  color: var(--g-gold-ink);
+}
+
+.table-btn--small {
+  min-height: var(--g-control-h);
+  min-width: var(--g-control-h);
+  padding: 0.35rem 0.75rem;
+  font-size: var(--g-text-sm);
+}
+
+.chip-btn,
+.t3d__chip {
+  width: var(--g-control-h);
+  height: var(--g-control-h);
+  min-width: var(--g-control-h);
+  min-height: var(--g-control-h);
+  font-size: var(--g-text-xs);
+}
+
+.chip-btn.is-active {
+  box-shadow: 0 0 0 2px var(--g-gold-light), 0 0 16px rgba(247, 220, 138, 0.55), 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+
+.t3d__notice {
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--g-radius-sm);
+  border: 1px solid rgba(255, 138, 154, 0.4);
+  background: var(--g-danger-bg);
+  color: var(--g-danger);
+  font-size: var(--g-text-xs);
+}
+
+.t3d__turn {
+  color: var(--g-gold-light);
+  font-weight: 700;
+}
+
+.t3d__kbd {
+  border: 1px solid var(--g-gold-line);
+  background: rgba(5, 9, 20, 0.55);
+  color: var(--g-gold-light);
+}
+
+.t3d__warn {
+  color: var(--g-danger);
+}
+
+/* ============================ HUD 3D et sièges ============================ */
+.t3d__tag,
+.t3d__hot,
+.t3d__seat,
+.t3d__result {
+  border: 1px solid var(--g-gold-line);
+  background: rgba(8, 17, 36, 0.8);
+  color: var(--g-text);
+  box-shadow: var(--g-shadow-sm);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.t3d__tag {
+  border-radius: var(--g-radius-pill);
+}
+
+.t3d__hot {
+  min-height: var(--g-control-h);
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--g-radius-sm);
+  font-size: var(--g-text-sm);
+}
+
+.t3d__hot:hover:not(:disabled),
+.t3d__hot:focus-visible {
+  border-color: var(--g-gold);
+  box-shadow: 0 0 16px rgba(247, 220, 138, 0.35);
+}
+
+.t3d__tag-title,
+.t3d__seat-name {
+  color: var(--g-gold-light);
+}
+
+.t3d__tag-sub {
+  color: var(--g-text-muted);
+  opacity: 1;
+}
+
+.t3d__cards-hot {
+  min-height: var(--g-control-h);
+}
+
+.t3d__cards-hot.is-live {
+  border-color: var(--g-gold);
+  box-shadow: 0 0 16px rgba(247, 220, 138, 0.45);
+}
+
+.t3d__cards-label .is-active,
+.t3d__hint {
+  color: var(--g-gold-light);
+}
+
+.t3d__seat {
+  border-radius: var(--g-radius-sm);
+  font-size: var(--g-text-xs);
+}
+
+.t3d__seat.is-turn {
+  border-color: var(--g-gold);
+  box-shadow: 0 0 0 1px var(--g-gold), 0 0 14px rgba(247, 220, 138, 0.45);
+}
+
+.t3d__seat-bet {
+  color: var(--g-gold-light);
+}
+
+.t3d__seat-win {
+  color: var(--g-ok);
+}
+
+.t3d__btn-dealer {
+  background: var(--g-gold);
+  color: var(--g-gold-ink);
+}
+
+.t3d__result {
+  border-color: var(--g-gold);
+  color: var(--g-gold-light);
+}
+
+.t3d__mat {
+  border: 1px solid var(--g-glass-border);
+  background: rgba(8, 17, 36, 0.72);
+  box-shadow: var(--g-shadow-md);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.t3d__outside,
+.t3d__zero-row > .t3d__num,
+.t3d__zone {
+  border-color: var(--g-glass-border);
+  color: var(--g-text);
+}
+
+.t3d__outside.has-chip,
+.t3d__num.has-chip {
+  box-shadow: 0 0 0 2px var(--g-gold), 0 0 14px rgba(247, 220, 138, 0.35);
+}
+
+.t3d__amt {
+  border-color: var(--g-gold-light);
+  background: var(--g-gold);
+  color: var(--g-gold-ink);
+}
+
+/* ============================ Cartes ============================ */
+.pcard {
+  border-radius: 8px;
+  box-shadow: var(--g-shadow-sm);
+}
+
+.pcard--back {
+  border: 1px solid var(--g-gold-line);
+  background: repeating-linear-gradient(45deg, var(--g-night-800), var(--g-night-800) 4px, var(--g-night-600) 4px, var(--g-night-600) 8px);
+  color: var(--g-gold-light);
+}
+
+/* ============================ Blackjack ============================ */
+.bj__welcome {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+  box-shadow: var(--g-shadow-md), var(--g-glass-highlight);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.bj__welcome-title {
+  color: var(--g-gold-light);
+}
+
+.bj__welcome-text {
+  color: var(--g-text-muted);
+  opacity: 1;
+}
+
+.bj__side,
+.bj__hand {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+  box-shadow: var(--g-glass-highlight);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.bj__side-title,
+.bj__hand-title {
+  color: var(--g-gold);
+}
+
+.bj__total {
+  border: 1px solid var(--g-gold-line);
+  background: var(--g-gold-soft);
+  color: var(--g-gold-light);
+  font-weight: 800;
+}
+
+.bj__hand.is-active {
+  border-color: var(--g-gold);
+  box-shadow: 0 0 0 1px var(--g-gold-line), 0 0 20px rgba(247, 220, 138, 0.28);
+}
+
+.bj__hand.is-win {
+  border-color: var(--g-ok);
+  box-shadow: 0 0 18px rgba(89, 214, 154, 0.22);
+}
+
+.bj__hand.is-lose {
+  border-color: var(--g-danger);
+}
+
+.bj__hand.is-push {
+  border-color: var(--g-neutral);
+}
+
+.bj__turn,
+.bj__bet {
+  color: var(--g-gold-light);
+}
+
+.bj__bet {
+  opacity: 1;
+}
+
+.bj__hand.is-win .bj__res {
+  color: var(--g-ok);
+}
+
+.bj__hand.is-lose .bj__res {
+  color: var(--g-danger);
+}
+
+.bj__hand.is-push .bj__res {
+  color: var(--g-neutral);
+}
+
+.bj__insurance-note,
+.bj__rules-line,
+.bj__bet-value {
+  color: var(--g-text-muted);
+  opacity: 1;
+}
+
+.bj__insurance {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-gold-line);
+  background: var(--g-gold-soft);
+}
+
+.bj__insurance p {
+  color: var(--g-text);
+}
+
+/* ============================ Roulette, baccarat, craps (2D) ============================ */
+.roulette__panel {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass-strong);
+  box-shadow: var(--g-shadow-md), var(--g-glass-highlight);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.roulette__hint,
+.roulette__result-text {
+  color: var(--g-text);
+  opacity: 1;
+}
+
+.roulette__history-label,
+.roulette__history-empty {
+  color: var(--g-text-muted);
+  opacity: 1;
+}
+
+.roulette__history-num {
+  border-color: var(--g-gold-line);
+}
+
+.roulette__mode {
+  min-height: var(--g-control-h);
+  border-radius: var(--g-radius-pill);
+  border: 1px solid var(--g-glass-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--g-text);
+  font-weight: 600;
+}
+
+.roulette__mode.is-active {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+  color: var(--g-gold-light);
+}
+
+.rk {
+  border-color: var(--g-glass-border);
+}
+
+.rk.has-chip {
+  box-shadow: 0 0 0 2px var(--g-gold), 0 0 12px rgba(247, 220, 138, 0.35);
+}
+
+.p19-announced {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+  color: var(--g-text);
+}
+
+.p19-announced__head {
+  color: var(--g-text-muted);
+}
+
+.p19-announced__head strong {
+  color: var(--g-gold-light);
+}
+
+.cr__board {
+  border-radius: var(--g-radius-md);
+}
+
+.cr-spot {
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-glass-border);
+  background: linear-gradient(170deg, rgba(29, 53, 96, 0.6), rgba(8, 17, 36, 0.86));
+  color: var(--g-text);
+  min-height: 3.4rem;
+}
+
+.cr-spot:hover:not(:disabled) {
+  border-color: var(--g-gold);
+  background: linear-gradient(170deg, rgba(29, 53, 96, 0.8), rgba(8, 17, 36, 0.94));
+}
+
+.cr-spot--dont {
+  background: linear-gradient(170deg, rgba(90, 22, 34, 0.55), rgba(20, 8, 14, 0.9));
+}
+
+.cr-spot--place {
+  background: linear-gradient(170deg, rgba(20, 38, 74, 0.85), rgba(5, 9, 20, 0.94));
+}
+
+.cr-spot.has-bet {
+  border-color: var(--g-gold);
+  box-shadow: 0 0 0 1px var(--g-gold-line), 0 0 18px rgba(247, 220, 138, 0.28);
+}
+
+.cr-spot__amount,
+.cr-spot.has-bet .cr-spot__amount {
+  color: var(--g-gold-light);
+}
+
+.cr-spot__pay {
+  color: var(--g-text-faint);
+  opacity: 1;
+}
+
+.cr__total,
+.cr__phase {
+  color: var(--g-text);
+}
+
+.cr-line--win {
+  border-color: rgba(89, 214, 154, 0.5);
+  background: var(--g-ok-bg);
+  color: var(--g-ok);
+}
+
+.cr-line--lose {
+  border-color: rgba(255, 138, 154, 0.45);
+  background: var(--g-danger-bg);
+  color: var(--g-danger);
+}
+
+.cr-line--push {
+  border-color: rgba(159, 178, 208, 0.4);
+  background: var(--g-neutral-bg);
+  color: var(--g-neutral);
+}
+
+.cr__history li {
+  color: var(--g-text-muted);
+}
+
+.cr__history li.is-win .cr__history-net {
+  color: var(--g-ok);
+}
+
+.cr__history li.is-lose .cr__history-net {
+  color: var(--g-danger);
+}
+
+/* ============================ Machines à sous ============================ */
+.slot__jackpot,
+.slot__grid-wrap,
+.slot__banner {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass-strong);
+  box-shadow: var(--g-shadow-md), var(--g-glass-highlight);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.slot__jackpot-label,
+.slot__grid-label,
+.slot__banner-title {
+  color: var(--g-gold);
+}
+
+.slot__jackpot-value {
+  background: linear-gradient(180deg, var(--g-gold-light) 0%, var(--g-gold) 55%, var(--g-gold-deep) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(247, 220, 138, 0.35));
+}
+
+.slot__jackpot-unit,
+.slot__grid-hint {
+  color: var(--g-text-muted);
+}
+
+.slot__grid-win {
+  color: var(--g-gold-light);
+}
+
+.slot__last {
+  border-radius: var(--g-radius-pill);
+  border-color: var(--g-gold-line);
+  background: var(--g-glass-strong);
+  color: var(--g-gold-light);
+}
+
+.slot__last.is-win,
+.slot__last.is-jackpot {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+}
+
+.slot__notice {
+  border-radius: var(--g-radius-sm);
+  border: 1px solid rgba(255, 138, 154, 0.45);
+  background: var(--g-danger-bg);
+  color: var(--g-danger);
+}
+
+.stepper__label {
+  color: var(--g-gold);
+  letter-spacing: 0.1em;
+}
+
+.stepper__btn {
+  width: var(--g-control-h);
+  height: var(--g-control-h);
+  border-color: var(--g-glass-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--g-gold-light);
+}
+
+.stepper__btn:hover:not(:disabled) {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+}
+
+.stepper__value {
+  color: var(--g-text);
+}
+
+.slot-controls__total {
+  color: var(--g-text-muted);
+}
+
+.slot-controls__total strong {
+  color: var(--g-gold-light);
+}
+
+.spin-btn {
+  border: 2px solid rgba(255, 240, 196, 0.85);
+  background: radial-gradient(circle at 35% 28%, var(--g-gold-light) 0%, var(--g-gold) 50%, var(--g-gold-deep) 100%);
+  color: var(--g-gold-ink);
+  box-shadow: var(--g-shadow-gold), inset 0 2px 0 rgba(255, 255, 255, 0.6), inset 0 -7px 14px rgba(80, 50, 8, 0.35);
+}
+
+.spin-btn__ring {
+  border-color: rgba(247, 220, 138, 0.65);
+}
+
+.slot-chip-btn {
+  min-height: var(--g-control-h);
+  padding: 0.5rem 0.95rem;
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-glass-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--g-text);
+  font-size: var(--g-text-sm);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.slot-chip-btn:hover {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+  color: var(--g-gold-light);
+}
+
+.slot__dock .t40-shortcuts,
+.table > .t40-shortcuts {
+  border-radius: var(--g-radius-pill);
+  border: 1px solid var(--g-gold-line);
+  background: var(--g-glass);
+  color: var(--g-text-muted);
+}
+
+/* ============================ Poker 2D (Hold'em 6-max / 4-max) ============================ */
+.p19-game,
+.p28-holdem {
+  color: var(--g-text);
+}
+
+.p19-section,
+.p28-tutorial,
+.p28-holdem__board {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+  box-shadow: var(--g-glass-highlight);
+  backdrop-filter: blur(var(--g-glass-blur));
+  -webkit-backdrop-filter: blur(var(--g-glass-blur));
+}
+
+.p28-tutorial__badge,
+.p28-holdem__best {
+  color: var(--g-gold-light);
+}
+
+.p19-holdem__pot {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: rgba(8, 17, 36, 0.72);
+}
+
+.p19-odds {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-gold-line);
+  background: var(--g-gold-soft);
+  color: var(--g-text);
+}
+
+.p19-odds strong {
+  color: var(--g-gold-light);
+}
+
+.p19-banner {
+  border-radius: var(--g-radius-md);
+  border: 1px solid rgba(255, 138, 154, 0.4);
+  background: var(--g-danger-bg);
+  color: var(--g-text);
+}
+
+.p19-banner.is-win {
+  border-color: rgba(89, 214, 154, 0.45);
+  background: var(--g-ok-bg);
+  color: var(--g-text);
+}
+
+.p28-holdem__banner {
+  border-radius: var(--g-radius-md);
+  border: 1px solid rgba(89, 214, 154, 0.4);
+  background: var(--g-ok-bg);
+  color: var(--g-text);
+}
+
+.p19-holdem__actions .table-btn {
+  min-height: var(--g-control-h);
+}
+
+.p19-raise input[type='range'],
+.pk__slider {
+  accent-color: var(--g-gold);
+}
+
+.p19-section h3,
+.p19-section h4 {
+  color: var(--g-text);
+}
+
+.p19-text,
+.p19-sub {
+  color: var(--g-text-muted);
+}
+
+.p19-notice {
+  border-radius: var(--g-radius-sm);
+  border-color: rgba(89, 214, 154, 0.4);
+  background: var(--g-ok-bg);
+  color: var(--g-text);
+}
+
+.p19-notice--warn {
+  border-color: rgba(255, 138, 154, 0.45);
+  background: var(--g-danger-bg);
+  color: var(--g-danger);
+}
+
+.p19-seat__meta {
+  color: var(--g-text-muted);
+}
+
+.p19-seat__meta em {
+  color: var(--g-gold-light);
+}
+
+.p19-details summary {
+  color: var(--g-gold-light);
+  min-height: var(--g-control-h);
+  display: flex;
+  align-items: center;
+}
+
+/* ============================ Table multijoueur d'entraînement ============================ */
+.online-table__card,
+.p2p-overlay__card {
+  border-radius: var(--g-radius-lg);
+  border: 1px solid var(--g-glass-border);
+  background: linear-gradient(165deg, rgba(20, 38, 74, 0.9) 0%, rgba(5, 9, 20, 0.96) 100%);
+  box-shadow: var(--g-shadow-lg), var(--g-glass-highlight);
+  color: var(--g-text);
+}
+
+.online-table__timer {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: var(--g-radius-pill);
+  border: 1px solid var(--g-gold-line);
+  background: var(--g-gold-soft);
+  color: var(--g-gold-light);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.online-table__balance,
+.online-poker-seat__stack,
+.online-hand__total,
+.online-game__status {
+  color: var(--g-gold-light);
+}
+
+.online-table .btn,
+.online-poker-actions .btn {
+  min-height: var(--g-control-h);
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--g-radius-sm);
+  font-family: var(--g-font-ui);
+  font-size: var(--g-text-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.online-table .btn--gold {
+  border: 1px solid rgba(255, 240, 196, 0.78);
+  background: linear-gradient(165deg, var(--g-gold-light) 0%, var(--g-gold) 55%, var(--g-gold-deep) 100%);
+  color: var(--g-gold-ink);
+  box-shadow: var(--g-shadow-gold), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.online-table .btn--ghost {
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+  color: var(--g-text);
+  box-shadow: var(--g-glass-highlight);
+}
+
+.online-table .btn--ghost:hover:not(:disabled) {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+}
+
+.online-table .online-input {
+  min-height: var(--g-control-h);
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-glass-border);
+  background: rgba(5, 9, 20, 0.6);
+  color: var(--g-text);
+}
+
+.online-chip {
+  min-width: var(--g-control-h);
+  min-height: var(--g-control-h);
+  border-radius: var(--g-radius-pill);
+  border: 1px solid var(--g-glass-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--g-text);
+  font-weight: 700;
+}
+
+.online-chip--on {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+  color: var(--g-gold-light);
+}
+
+.online-poker-seat {
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-glass-border);
+  background: var(--g-glass);
+}
+
+.online-poker-seat--turn {
+  border-color: var(--g-gold);
+  background: var(--g-gold-soft);
+  box-shadow: 0 0 0 2px var(--g-gold-line);
+}
+
+.online-poker-seat__name,
+.online-poker-result__text {
+  color: var(--g-text);
+}
+
+.online-poker-result {
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-gold-line);
+  background: var(--g-gold-soft);
+}
+
+.online-board {
+  border-radius: var(--g-radius-md);
+  border: 1px solid var(--g-glass-border);
+  background: rgba(8, 17, 36, 0.72);
+}
+
+.online-hand--active {
+  border-radius: var(--g-radius-sm);
+  border: 1px solid var(--g-gold);
+  background: var(--g-gold-soft);
+}
+
+.online-muted {
+  color: var(--g-text-muted);
+}
+
+/* ============================ Responsive ============================ */
+@media (max-width: 900px) {
+  .slot--3d .slot__top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'jackpot' 'actions';
+    gap: var(--g-space-2);
+  }
+
+  .slot--3d .slot__jackpot,
+  .slot--2d .slot__jackpot {
+    justify-self: center;
+    max-width: 100%;
+  }
+
+  .slot .slot__actions,
+  .table .table__top .slot__actions {
+    justify-content: flex-start;
+    gap: var(--g-space-2);
+  }
+}
+
+@media (max-width: 720px) {
+  .table,
+  .slot {
+    padding: calc(0.5rem + var(--safe-top)) calc(0.55rem + var(--safe-right)) calc(0.5rem + var(--safe-bottom))
+      calc(0.55rem + var(--safe-left));
+    gap: 0.35rem;
+  }
+
+  .slot__name,
+  .table__top .slot__name {
+    font-size: clamp(1.35rem, 6vw, 1.9rem);
+  }
+
+  .slot-icon-btn,
+  .slot .slot__actions .slot-icon-btn,
+  .table .table__top .slot__actions .slot-icon-btn {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  .table-dock,
+  .slot__dock,
+  .t3d__dock {
+    padding: 0.5rem 0.55rem;
+    border-radius: var(--g-radius-md);
+  }
+
+  .table-btn {
+    padding: 0.45rem 0.8rem;
+    font-size: var(--g-text-xs);
+  }
+
+  .table-btn--primary {
+    padding: 0.45rem 1rem;
+  }
+
+  .t3d__actions,
+  .table-dock__actions,
+  .online-actions {
+    justify-content: center;
+  }
+
+  .t3d__mat {
+    bottom: calc(12rem + var(--safe-bottom));
+  }
+
+  .spin-btn {
+    width: 96px;
+    height: 96px;
+  }
+
+  .slot__grid-wrap {
+    max-width: calc(100vw - 1.1rem);
+  }
+}
+
+/* Paysage téléphone : les barres restent compactes et défilent au lieu de passer hors écran. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .table,
+  .slot {
+    gap: 0.25rem;
+    padding-top: calc(0.35rem + var(--safe-top));
+    padding-bottom: calc(0.35rem + var(--safe-bottom));
+  }
+
+  .slot__name,
+  .table__top .slot__name {
+    font-size: 1.2rem;
+  }
+
+  .slot__tagline,
+  .table__limits {
+    font-size: 0.68rem;
+  }
+
+  .slot__jackpot {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.25rem 0.9rem;
+  }
+
+  .slot__jackpot-value {
+    font-size: 1.2rem;
+  }
+
+  .slot__jackpot-unit {
+    display: none;
+  }
+
+  .table-dock,
+  .slot__dock,
+  .t3d__dock {
+    max-height: 52dvh;
+    overflow-y: auto;
+    padding: 0.35rem 0.5rem;
+    gap: 0.25rem;
+  }
+
+  .t3d__dock {
+    width: min(60rem, calc(100vw - 1rem));
+  }
+
+  .slot-controls {
+    gap: 0.3rem 0.5rem;
+  }
+
+  .spin-btn {
+    width: 84px;
+    height: 84px;
+  }
+
+  .slot--3d .slot__grid-wrap {
+    top: 44%;
+    max-height: 54dvh;
+    overflow-y: auto;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .slot--3d .slot__grid-label {
+    display: none;
+  }
+
+  .t3d__dock .t40-shortcuts {
+    display: none;
+  }
+
+  .p19-details {
+    max-height: 30dvh;
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-btn,
+  .t3d__hot {
+    transition: none;
+  }
+}
