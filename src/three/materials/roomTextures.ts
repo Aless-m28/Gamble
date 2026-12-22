@@ -11,10 +11,10 @@ function makeCanvas(width: number, height: number): { c: HTMLCanvasElement; ctx:
   return { c, ctx };
 }
 
-function toTexture(c: HTMLCanvasElement, repeat = false): THREE.CanvasTexture {
+function toTexture(c: HTMLCanvasElement, repeat = false, anisotropy = 4): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = anisotropy;
   if (repeat) {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -416,29 +416,43 @@ export function createCardTexture(face: 'back' | 'ace' | 'king' = 'back', backPa
   return toTexture(c);
 }
 
-/** Carte à jouer dynamique (rang + couleur) pour les mains de blackjack et de baccarat. */
+/** Dimensions et tailles de police de la texture de carte 3D (nettes et lisibles de près). */
+export const PLAYING_CARD_TEXTURE = { width: 256, height: 360, rankFont: 62, suitFont: 44, centerFont: 140 } as const;
+
+/** Carte à jouer dynamique (rang + couleur) pour les mains de blackjack, baccarat et poker. */
 export function createPlayingCardTexture(rank: string, suit: string): THREE.CanvasTexture {
-  const w = 128;
-  const h = 180;
+  const { width: w, height: h, rankFont, suitFont, centerFont } = PLAYING_CARD_TEXTURE;
   const { c, ctx } = makeCanvas(w, h);
   const red = suit === '♥' || suit === '♦';
   ctx.fillStyle = '#fbf7ec';
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = '#cfc3a6';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(3, 3, w - 6, h - 6);
+  ctx.lineWidth = 7;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
+  ctx.strokeStyle = 'rgba(160, 145, 112, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(13, 13, w - 26, h - 26);
   ctx.fillStyle = red ? '#c3181f' : '#17171b';
+  // Coins lisibles : le rang « 10 » tient dans la marge, le coin bas-droit est pivoté à 180°.
+  const drawCorner = (mirror: boolean) => {
+    ctx.save();
+    if (mirror) {
+      ctx.translate(w, h);
+      ctx.rotate(Math.PI);
+    }
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = `700 ${rankFont}px Georgia, serif`;
+    ctx.fillText(rank, 24, 22);
+    ctx.font = `700 ${suitFont}px Georgia, serif`;
+    ctx.fillText(suit, 27, 88);
+    ctx.restore();
+  };
+  drawCorner(false);
+  drawCorner(true);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 34px Georgia, serif';
-  ctx.fillText(rank, 24, 26);
-  ctx.font = '700 22px Georgia, serif';
-  ctx.fillText(suit, 24, 54);
-  ctx.font = '700 72px Georgia, serif';
-  ctx.fillText(suit, w / 2 + 6, h / 2 + 8);
-  ctx.font = '700 34px Georgia, serif';
-  ctx.fillText(rank, w - 24, h - 26);
-  ctx.font = '700 22px Georgia, serif';
-  ctx.fillText(suit, w - 24, h - 56);
-  return toTexture(c);
+  ctx.font = `700 ${centerFont}px Georgia, serif`;
+  ctx.fillText(suit, w / 2 + 4, h / 2 + 14);
+  return toTexture(c, false, 8);
 }

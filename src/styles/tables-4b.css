@@ -95,15 +95,11 @@
   width: 1.75rem;
   height: 2.45rem;
   border-radius: 5px;
-  padding: 0.12rem 0.15rem;
-}
-
-.pk-seat__cards .pcard__rank {
-  font-size: 0.7rem;
-}
-
-.pk-seat__cards .pcard__suit {
-  font-size: 0.7rem;
+  padding: 0.1rem 0.12rem;
+  --pcard-corner-font: 0.58rem;
+  --pcard-corner-inset-y: 0.12rem;
+  --pcard-corner-inset-x: 0.16rem;
+  --pcard-center-suit: 1.05rem;
 }
 
 .pk-seat__out {
@@ -193,12 +189,21 @@
 
 .pk__community {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.28rem;
+  max-width: 100%;
   align-items: center;
   justify-content: center;
 }
 
 .pk__community .pcard {
+  width: 2.2rem;
+  height: 3.15rem;
+  padding: 0.14rem 0.18rem;
+  --pcard-corner-font: 0.64rem;
+  --pcard-corner-inset-y: 0.16rem;
+  --pcard-corner-inset-x: 0.2rem;
+  --pcard-center-suit: 1.35rem;
   animation: pk-card-in 0.32s ease both;
 }
 
@@ -303,7 +308,17 @@
 
 .pk__self-cards {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.3rem;
+}
+
+.pk__self-cards .pcard {
+  width: 2.6rem;
+  height: 3.65rem;
+  padding: 0.16rem 0.2rem;
+  --pcard-corner-font: 0.74rem;
+  --pcard-corner-inset-y: 0.2rem;
+  --pcard-corner-inset-x: 0.24rem;
+  --pcard-center-suit: 1.6rem;
 }
 
 .pk__notice {
@@ -958,19 +973,18 @@
   }
 
   .pk-seat__cards {
-    min-height: 1.9rem;
+    min-height: 2.1rem;
   }
 
   .pk-seat__cards .pcard {
-    width: 1.35rem;
-    height: 1.9rem;
-    padding: 0.06rem 0.1rem;
+    width: 1.5rem;
+    height: 2.1rem;
+    padding: 0.06rem 0.09rem;
     border-radius: 4px;
-  }
-
-  .pk-seat__cards .pcard__rank,
-  .pk-seat__cards .pcard__suit {
-    font-size: 0.56rem;
+    --pcard-corner-font: 0.56rem;
+    --pcard-corner-inset-y: 0.09rem;
+    --pcard-corner-inset-x: 0.12rem;
+    --pcard-center-suit: 0.88rem;
   }
 
   .pk-seat__style {
@@ -980,15 +994,11 @@
   .pk__community .pcard {
     width: 2.05rem;
     height: 2.95rem;
-    padding: 0.18rem 0.22rem;
-  }
-
-  .pk__community .pcard__rank {
-    font-size: 0.8rem;
-  }
-
-  .pk__community .pcard__suit {
-    font-size: 0.82rem;
+    padding: 0.12rem 0.16rem;
+    --pcard-corner-font: 0.6rem;
+    --pcard-corner-inset-y: 0.14rem;
+    --pcard-corner-inset-x: 0.18rem;
+    --pcard-center-suit: 1.2rem;
   }
 
   .pk__slot {
@@ -1012,6 +1022,11 @@
   .pk__self-cards .pcard {
     width: 2.35rem;
     height: 3.35rem;
+    padding: 0.14rem 0.18rem;
+    --pcard-corner-font: 0.68rem;
+    --pcard-corner-inset-y: 0.18rem;
+    --pcard-corner-inset-x: 0.22rem;
+    --pcard-center-suit: 1.45rem;
   }
 
   .pk__actions-main {
@@ -1019,9 +1034,10 @@
   }
 
   .pk__actions-main .table-btn {
-    padding: 0.3rem 0.7rem;
-    font-size: 0.74rem;
-    min-height: 2.5rem;
+    padding: 0.28rem 0.55rem;
+    font-size: 0.7rem;
+    min-height: 2.3rem;
+    white-space: nowrap;
   }
 
   .pk__slider {
@@ -1035,7 +1051,7 @@
 
   .pk__log {
     font-size: 0.62rem;
-    max-height: 3rem;
+    max-height: 2.2rem;
   }
 
   .pk__modes {

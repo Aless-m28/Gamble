@@ -48,11 +48,11 @@ const CAM_KIND: Record<TableGameKind, TableCameraKind> = {
 };
 
 const POKER_SEAT: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: 0.86 },
-  { x: -0.88, z: 0.2 },
+  { x: 0, z: 0.56 },
+  { x: -0.88, z: 0.36 },
   { x: -0.46, z: -0.78 },
   { x: 0.46, z: -0.78 },
-  { x: 0.88, z: 0.2 },
+  { x: 0.88, z: 0.36 },
 ];
 
 type PlaceBetFn = (type: RouletteBetType, numbers: number[]) => void;
@@ -955,7 +955,15 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           const pos = POKER_SEAT[p.index] ?? POKER_SEAT[0]!;
           // Phase 37 : en vue de dessus, les étiquettes des sièges sont reculées vers l'extérieur pour laisser voir les cartes.
           const seatK = cameraView === 'top' ? (Math.abs(pos.x) > 0.6 ? 1.65 : 1.55) : 1.16;
-          const at = pt(pos.x * seatK, pos.z * seatK);
+          const projected = pt(pos.x * seatK, pos.z * seatK);
+          // Écran étroit : les sièges latéraux sont ramenés dans le cadre pour qu'aucun texte ne soit coupé.
+          const narrowTop = cameraView === 'top' && aspect < 0.68;
+          const at = narrowTop
+            ? {
+                x: pos.x < -0.1 ? 0.16 : pos.x > 0.1 ? 0.84 : 0.5,
+                y: Math.abs(pos.x) > 0.6 ? Math.min(0.66, projected.y + 0.05) : projected.y,
+              }
+            : projected;
           const style: CSSProperties = { left: `${(at.x * 100).toFixed(2)}%`, top: `${(at.y * 100).toFixed(2)}%` };
           const won = (pokerHand.outcome?.winnings[p.index] ?? 0) > 0;
           return (
@@ -987,10 +995,18 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           </span>
         </Hot>
 
-        {pkHuman && !pkHuman.out && (
+        {pkHuman && !pkHuman.out && (() => {
+          const narrow = aspect < 0.9;
+          const selfAt =
+            cameraView === 'top'
+              ? { x: 0.5, y: narrow ? 0.68 : 0.76 }
+              : narrow
+                ? { x: 0.5, y: 0.645 }
+                : pt(0, 0.98);
+          return (
           <Hot
-            at={pt(cameraView === 'top' ? 0.8 : 0, cameraView === 'top' ? 0.72 : 1.42)}
-            className={`t3d__cards-hot t3d__cards-hot--self${pkLegal ? ' is-live' : ''}${pkPeek ? ' is-peek' : ''}`}
+            at={selfAt}
+            className={`t3d__cards-hot t3d__cards-hot--self is-${cameraView}${narrow ? ' is-compact' : ''}${pkLegal ? ' is-live' : ''}${pkPeek ? ' is-peek' : ''}`}
             label={pkLegal ? L(lang, 'Vos cartes — touchez pour parler ou suivre', 'Your cards — tap to check or call') : L(lang, 'Votre main — touchez pour agrandir', 'Your hand — tap to enlarge')}
             title={pkLegal ? L(lang, 'Touchez vos cartes = Parler / Suivre (C)', 'Tap your cards = Check / Call (C)') : L(lang, 'Agrandir vos cartes', 'Enlarge your cards')}
             testId="poker-cards-self"
@@ -1006,7 +1022,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
               {myValue ? <strong>{msg(lang, myValue.name)}</strong> : null}
               <span className="t3d__hole-row" data-testid="poker-cards-self-faces">
                 {pkHuman.cards.map((c, i) => (
-                  <span key={i} className={`t3d__hole${c.suit === '♥' || c.suit === '♦' ? ' is-red' : ''}`}>{c.rank}{c.suit}</span>
+                  <span key={`${pokerHand.handNumber}-${i}`} className={`t3d__hole${c.suit === '♥' || c.suit === '♦' ? ' is-red' : ''}`}>{c.rank}{c.suit}</span>
                 ))}
               </span>
               <span>
@@ -1015,7 +1031,8 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
               {pkLegal && <span className="t3d__hint">{L(lang, 'Touchez vos cartes = Parler / Suivre', 'Tap your cards = Check / Call')}</span>}
             </span>
           </Hot>
-        )}
+          );
+        })()}
 
         {pokerComplete && pokerHand.outcome && (
           <Hot at={pt(0, 0.05)} className="t3d__result" label={L(lang, 'Résultat de la main', 'Hand result')}>

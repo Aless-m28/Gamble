@@ -1013,6 +1013,30 @@ html, body, #root { max-width: 100%; overflow-x: hidden; }
   .touch__interact-label { font-size: 0.58rem; }
 }
 
+/* En table ou machine, le bandeau du tournoi en direct laisse la place aux cartes. */
+body:has(.table) .p41-ticker,
+body:has(.slot) .p41-ticker {
+  display: none;
+}
+
+/* En-tête de table sur mobile : titre au-dessus des actions (aucun texte coupé par la grille). */
+@media (max-width: 900px) {
+  .table .table__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'actions';
+    gap: 0.3rem;
+  }
+
+  .table .table__top .slot__title {
+    max-width: 100%;
+  }
+
+  .table .table__top .slot__actions {
+    justify-content: flex-start;
+  }
+}
+
 /* Très petits écrans : la grille de stats passe sur une colonne. */
 @media (max-width: 360px) {
   .p41-grid--stats { grid-template-columns: 1fr; }

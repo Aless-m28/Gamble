@@ -374,7 +374,7 @@ function handTotal(cards: Array<{ r: string }>): number {
 }
 
 // ------------------------------------------------------------------ POKER
-function PokerSeat({ seat, isActor, isMe, isButton }: { seat: NonNullable<PokerState['seats']>[number]; isActor: boolean; isMe: boolean; isButton: boolean }) {
+function PokerSeat({ seat, isActor, isMe, isButton, handNo }: { seat: NonNullable<PokerState['seats']>[number]; isActor: boolean; isMe: boolean; isButton: boolean; handNo: number }) {
   const lang = usePolish((s) => s.lang);
   return (
     <div className={`online-poker-seat${isActor ? ' online-poker-seat--turn' : ''}${seat.folded ? ' online-poker-seat--folded' : ''}`}>
@@ -389,8 +389,8 @@ function PokerSeat({ seat, isActor, isMe, isButton }: { seat: NonNullable<PokerS
         {seat.folded
           ? <span className="online-muted">{L(lang, 'couché', 'folded')}</span>
           : seat.hole.length > 0
-            ? seat.hole.map((c, i) => <CardView key={i} card={c} />)
-            : <><CardView hidden /><CardView hidden /></>}
+            ? seat.hole.map((c, i) => <CardView key={`${handNo}-h-${i}`} card={c} />)
+            : <><CardView key={`${handNo}-hb-0`} hidden /><CardView key={`${handNo}-hb-1`} hidden /></>}
         {seat.allIn && <span className="online-chip online-chip--static">{L(lang, 'Tapis', 'All in')}</span>}
       </div>
       {seat.bet > 0 && <span className="online-poker-seat__bet">{L(lang, 'Mise :', 'Bet:')} {rc(seat.bet)}</span>}
@@ -486,14 +486,14 @@ function PokerView({ table, meId }: { table: TableState; meId: string }) {
         <span className="online-hand__label">{L(lang, 'Tableau', 'Board')}</span>
         <div className="online-cards">
           {(poker.community ?? []).map((c, i) => (
-            <CardView key={i} card={c} />
+            <CardView key={`${poker.handNo ?? 0}-b-${i}`} card={c} />
           ))}
           {(poker.community ?? []).length === 0 && <span className="online-muted">{L(lang, 'Les cartes du tableau arrivent après les mises.', 'Board cards are dealt after the betting round.')}</span>}
         </div>
       </div>
       <div className="online-poker-seats">
         {seats.map((s) => (
-          <PokerSeat key={s.id} seat={s} isActor={actorId === s.id} isMe={s.id === meId} isButton={s.seat === poker.button} />
+          <PokerSeat key={s.id} seat={s} isActor={actorId === s.id} isMe={s.id === meId} isButton={s.seat === poker.button} handNo={poker.handNo ?? 0} />
         ))}
       </div>
       <PokerButton table={table} meId={meId} />

@@ -95,13 +95,20 @@ const DICE_REST_EULER: Record<number, [number, number, number]> = {
 };
 
 /** Positions locales des cartes fermées des 5 sièges de poker (0 = joueur humain, en bas). */
-const POKER_SEAT_POS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: 0.86 },
-  { x: -0.88, z: 0.2 },
+export const POKER_SEAT_POS: ReadonlyArray<{ x: number; z: number }> = [
+  { x: 0, z: 0.56 },
+  { x: -0.88, z: 0.36 },
   { x: -0.46, z: -0.78 },
   { x: 0.46, z: -0.78 },
-  { x: 0.88, z: 0.2 },
+  { x: 0.88, z: 0.36 },
 ];
+/** Écartement horizontal des deux cartes d'une main (aucun chevauchement). */
+export const POKER_HOLE_SPACING = 0.19;
+/** Écartement des cartes communes au centre du tapis (cartes de 0,30 m de large). */
+export const POKER_BOARD_SPACING = 0.33;
+/** Ligne des cartes communes (au-dessus du pot) et ligne des cartes du joueur. */
+export const POKER_BOARD_Z = -0.06;
+export const POKER_POT_Z = 0.25;
 
 interface CrapsAnim {
   t: number;
@@ -814,27 +821,32 @@ export class TableGames3D {
       this.clearChips();
       return;
     }
+    // Les clés incluent le numéro de main : à chaque nouvelle donne, les anciennes
+    // cartes sont retirées et les nouvelles arrivent du sabot (aucune carte figée).
+    const handKey = hand.handNumber;
     const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();
     hand.community.forEach((card, i) => {
-      desired.set(`c-${i}`, { card, hidden: false, x: -0.62 + i * 0.31, z: 0.0 });
+      const offset = (i - (hand.community.length - 1) / 2) * POKER_BOARD_SPACING;
+      desired.set(`c-${handKey}-${i}`, { card, hidden: false, x: offset, z: POKER_BOARD_Z });
     });
     const reveal = new Set(hand.outcome?.reveal ?? []);
     hand.players.forEach((p, seat) => {
       const pos = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
       p.cards.forEach((card, j) => {
         const hidden = seat !== 0 && !reveal.has(seat);
-        desired.set(`h-${seat}-${j}`, { card, hidden, x: pos.x + (j === 0 ? -0.16 : 0.16), z: pos.z });
+        const dx = j === 0 ? -POKER_HOLE_SPACING : j === 1 ? POKER_HOLE_SPACING : (j - 1) * POKER_HOLE_SPACING * 2;
+        desired.set(`h-${handKey}-${seat}-${j}`, { card, hidden, x: pos.x + dx, z: pos.z });
       });
     });
     this.reconcileCards(desired);
-    // Jetons : pot au centre et mises devant chaque joueur.
+    // Jetons : pot au centre (entre le tableau et les cartes du joueur) et mises devant chaque joueur.
     this.clearChips();
     const pot = hand.players.reduce((sum, p) => sum + p.totalBet, 0);
     const mat = this.chipMat(chipColorFor(Math.max(20, pot)));
     const potStack = Math.min(7, Math.max(1, Math.round(pot / 40)));
     for (let k = 0; k < potStack; k++) {
       const chip = new THREE.Mesh(this.chipGeo, mat);
-      chip.position.set(0.05 + (k % 2) * 0.04, TABLE_TOP + 0.012 + k * 0.026, 0.42);
+      chip.position.set(0.05 + (k % 2) * 0.04, TABLE_TOP + 0.012 + k * 0.026, POKER_POT_Z);
       this.activeGroup.add(chip);
       this.chips.push(chip);
     }
@@ -844,12 +856,13 @@ export class TableGames3D {
       const prev = this.lastSeatBets[p.index] ?? 0;
       if (p.bet > prev && !complete) {
         const seat = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
+        const source = p.index === 0 ? { x: 0.46, z: 0.56 } : { x: seat.x * 0.55, z: seat.z * 0.55 };
         const n = Math.min(4, Math.max(1, Math.round((p.bet - prev) / 40)));
         for (let k = 0; k < n; k++) {
           this.spawnFlyingChip(
             chipColorFor(Math.max(20, p.bet)),
-            new THREE.Vector3(seat.x * 0.8, TABLE_TOP + 0.03, seat.z * 0.8),
-            new THREE.Vector3(0.05 + (k % 2) * 0.04, TABLE_TOP + 0.012 + (potStack + k) * 0.024, 0.42),
+            new THREE.Vector3(source.x, TABLE_TOP + 0.03, source.z),
+            new THREE.Vector3(0.05 + (k % 2) * 0.04, TABLE_TOP + 0.012 + (potStack + k) * 0.024, POKER_POT_Z),
             k * 0.07,
             0.55,
           );
@@ -871,11 +884,13 @@ export class TableGames3D {
     for (const p of hand.players) {
       if (p.bet <= 0) continue;
       const pos = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
+      // Au siège du joueur, les jetons se posent à droite des cartes pour ne rien masquer.
+      const spot = p.index === 0 ? { x: 0.46, z: 0.56 } : { x: pos.x * 0.55, z: pos.z * 0.55 };
       const stack = Math.min(4, Math.max(1, Math.round(p.bet / 40)));
       const m = this.chipMat(chipColorFor(Math.max(20, p.bet)));
       for (let k = 0; k < stack; k++) {
         const chip = new THREE.Mesh(this.chipGeo, m);
-        chip.position.set(pos.x * 0.55, TABLE_TOP + 0.014 + k * 0.026, pos.z * 0.55);
+        chip.position.set(spot.x, TABLE_TOP + 0.014 + k * 0.026, spot.z);
         this.activeGroup.add(chip);
         this.chips.push(chip);
       }
@@ -887,12 +902,13 @@ export class TableGames3D {
       entries.forEach(([idx], w) => {
         const winner = hand.players[Number(idx)];
         const seat = POKER_SEAT_POS[winner ? winner.index : 0] ?? POKER_SEAT_POS[0]!;
+        const dest = winner && winner.index === 0 ? { x: 0.46, z: 0.56 } : { x: seat.x * 0.72, z: seat.z * 0.72 };
         const stack = Math.min(8, potStack);
         for (let k = 0; k < stack; k++) {
           this.spawnFlyingChip(
             chipColorFor(Math.max(20, pot)),
-            new THREE.Vector3(0.05, TABLE_TOP + 0.02 + k * 0.024, 0.42),
-            new THREE.Vector3(seat.x * 0.72 + (k % 2) * 0.045, TABLE_TOP + 0.02 + (k % 3) * 0.026, seat.z * 0.72),
+            new THREE.Vector3(0.05, TABLE_TOP + 0.02 + k * 0.024, POKER_POT_Z),
+            new THREE.Vector3(dest.x + (k % 2) * 0.045, TABLE_TOP + 0.02 + (k % 3) * 0.026, dest.z),
             w * 0.18 + k * 0.055,
             0.62,
           );
@@ -929,6 +945,13 @@ export class TableGames3D {
       seen.add(key);
       const existing = this.cardByKey.get(key);
       if (existing) {
+        // Une clé déjà présente doit refléter la carte demandée : sans cette mise à jour,
+        // une carte visible restait figée sur la main précédente.
+        const cardChanged = existing.card.rank !== want.card.rank || existing.card.suit !== want.card.suit;
+        if (cardChanged) {
+          existing.card = want.card;
+          existing.front = this.frontMat(want.card);
+        }
         if (existing.hidden && !want.hidden) {
           // Retournement carte par carte (effet lisible à l'abattage).
           existing.hidden = false;
@@ -937,10 +960,33 @@ export class TableGames3D {
           revealIndex += 1;
           existing.t = 0;
           existing.flipped = false;
+          existing.mesh.material = existing.back;
+        } else if (!existing.hidden && want.hidden) {
+          // Carte masquée à nouveau (nouvelle donne avec la même clé) : dos visible.
+          existing.hidden = true;
+          existing.mesh.material = existing.back;
+          existing.mesh.rotation.x = Math.PI / 2;
+          existing.phase = 'idle';
+          existing.t = 0;
+          existing.flipped = false;
+        } else if (!want.hidden && cardChanged) {
+          // Carte visible remplacée par une autre : texture et face mises à jour immédiatement.
+          existing.mesh.material = existing.front;
+          existing.mesh.rotation.x = -Math.PI / 2;
+          existing.phase = 'idle';
+          existing.t = 0;
+          existing.flipped = true;
+        } else if (want.hidden) {
+          existing.mesh.material = existing.back;
         }
         existing.x = want.x;
         existing.z = want.z;
         existing.to.set(want.x, existing.to.y, want.z);
+        if (existing.phase === 'idle') {
+          existing.mesh.position.copy(existing.to);
+          existing.mesh.scale.setScalar(1);
+          existing.mesh.rotation.x = existing.hidden ? Math.PI / 2 : -Math.PI / 2;
+        }
         continue;
       }
       const front = this.frontMat(want.card);
@@ -948,7 +994,7 @@ export class TableGames3D {
       mesh.renderOrder = 3;
       const from = this.shoePos.clone();
       from.x += newIndex * 0.012;
-      const to = new THREE.Vector3(want.x, TABLE_TOP + 0.006 + newIndex * 0.002, want.z);
+      const to = new THREE.Vector3(want.x, TABLE_TOP + 0.012 + newIndex * 0.0015, want.z);
       mesh.position.copy(from);
       mesh.rotation.x = Math.PI / 2;
       mesh.scale.setScalar(0.75);

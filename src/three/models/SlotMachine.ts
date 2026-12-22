@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { createCurvedTileGeometry, createSymbolStripAtlas } from '../materials/symbolTextures';
+import { SlotPaylineOverlay, type PaylineLayout } from './SlotPaylines';
 
 export interface SlotPlacement {
   position: [number, number];
@@ -22,9 +23,13 @@ interface ReelState {
   stopIndex: number;
 }
 
-const REEL_RADIUS = 0.3;
-const REEL_Y = 1.42;
-const REEL_Z = 0.08;
+export const REEL_RADIUS = 0.3;
+export const REEL_Y = 1.42;
+export const REEL_Z = 0.08;
+export const SLOT_OPENING_HEIGHT = 0.7;
+/** Face avant du verre fumé et plan des lignes de paiement (devant la vitre). */
+export const SLOT_GLASS_FRONT_Z = 0.406;
+export const SLOT_PAYLINE_Z = 0.414;
 const WIDTH_3 = 1.02;
 const WIDTH_5 = 1.5;
 const REEL_DURATIONS = [1.2, 1.55, 1.9, 2.2, 2.48] as const;
@@ -60,19 +65,48 @@ function reelCountOf(config: SlotMachineConfig): number {
   return config.reels === 5 ? 5 : 3;
 }
 
+export interface SlotBox {
+  name: string;
+  w: number;
+  h: number;
+  d: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Coffre évidé de la machine : une niche ouverte devant les rouleaux (montants
+ * latéraux, linteau, caisson bas, fond derrière les rouleaux) pour que les trois
+ * rangées de symboles soient visibles à travers la vitre.
+ */
+export function slotBodyParts(reels: number): { width: number; openingW: number; spacing: number; boxes: SlotBox[] } {
+  const width = reels === 5 ? WIDTH_5 : WIDTH_3;
+  const openingW = width - 0.26;
+  const sideW = (width - openingW) / 2;
+  const depth = 0.72;
+  const boxes: SlotBox[] = [
+    // Fond de niche : avant à z = -0,24, derrière les rouleaux (dos des rouleaux à z = -0,22).
+    { name: 'back', w: openingW, h: 1.84, d: 0.12, x: 0, y: 1.04, z: -0.3 },
+    { name: 'left', w: sideW, h: 1.84, d: depth, x: -(openingW / 2 + sideW / 2), y: 1.04, z: 0 },
+    { name: 'right', w: sideW, h: 1.84, d: depth, x: openingW / 2 + sideW / 2, y: 1.04, z: 0 },
+    { name: 'crown', w: width + 0.04, h: 0.38, d: 0.76, x: 0, y: 2.16, z: 0 },
+    // Linteau au-dessus de l'ouverture (haut de niche à 1,77 m).
+    { name: 'lintel', w: openingW, h: 0.19, d: depth, x: 0, y: REEL_Y + SLOT_OPENING_HEIGHT / 2 + 0.095, z: 0 },
+    // Caisson bas sous l'ouverture (bas de niche à 1,07 m).
+    { name: 'base', w: openingW, h: 0.95, d: depth, x: 0, y: REEL_Y - SLOT_OPENING_HEIGHT / 2 - 0.475, z: 0 },
+  ];
+  return { width, openingW, spacing: openingW / reels, boxes };
+}
+
 function staticGeometries(reels: number): StaticGeometries {
   const cached = staticGeoCache.get(reels);
   if (cached) return cached;
-  const width = reels === 5 ? WIDTH_5 : WIDTH_3;
-  const openingW = width - 0.26;
+  const { width, openingW, boxes } = slotBodyParts(reels);
   const frameZ = 0.375;
 
-  // Marbre noir : socle de l'armoire, caisson, couronnement et fond de niche.
-  const bodyParts = [
-    boxGeo(width, 1.84, 0.72, 0, 1.04, 0),
-    boxGeo(width + 0.04, 0.38, 0.76, 0, 2.16, 0),
-    boxGeo(openingW, 0.7, 0.03, 0, REEL_Y, 0.355),
-  ];
+  // Marbre noir : armoire évidée autour de la niche des rouleaux.
+  const bodyParts = boxes.map((b) => boxGeo(b.w, b.h, b.d, b.x, b.y, b.z));
 
   // Laiton : plinthe, bandeaux, cadre de la fenêtre et encadrement d'écran.
   const goldParts = [
@@ -94,7 +128,7 @@ function staticGeometries(reels: number): StaticGeometries {
     boxGeo(width - 0.34, 0.035, 0.03, 0, 2.335, 0.395),
   ];
 
-  // Verre fumé : une seule vitre devant les rouleaux.
+  // Verre fumé : une seule vitre devant les rouleaux (avant à z = 0,406).
   const glassParts = [boxGeo(openingW, 0.68, 0.016, 0, REEL_Y, 0.398)];
 
   const geo: StaticGeometries = {
@@ -168,6 +202,9 @@ export class SlotMachine {
   private readonly lcdCtx: CanvasRenderingContext2D;
   private readonly lcdTexture: THREE.CanvasTexture;
   private readonly lcdMat: THREE.MeshStandardMaterial;
+  /** Lignes de paiement créées à la demande (à l'entrée dans la machine) pour ne pas alourdir la salle. */
+  private paylines: SlotPaylineOverlay | null = null;
+  private readonly paylineLayout: PaylineLayout;
   private readonly disposables: Array<{ dispose(): void }> = [];
 
   private activeLines = 1;
@@ -190,6 +227,7 @@ export class SlotMachine {
     const reels = reelCountOf(config);
     const geo = staticGeometries(reels);
     const width = reels === 5 ? WIDTH_5 : WIDTH_3;
+    const { openingW, spacing } = slotBodyParts(reels);
 
     const addStatic = (geometry: THREE.BufferGeometry, material: THREE.Material, cast = true): THREE.Mesh => {
       const mesh = new THREE.Mesh(geometry, material);
@@ -207,7 +245,6 @@ export class SlotMachine {
     // ============================================================ ROULEAUX (1 maillage par rouleau)
     const stripLength = config.strips[0]?.length ?? 12;
     this.segAngle = (Math.PI * 2) / stripLength;
-    const spacing = (width - 0.28) / reels;
     const tileWidth = Math.max(0.1, spacing * 0.94);
     const atlas = createSymbolStripAtlas(config.symbols, config.theme.accent);
     const reelMat = new THREE.MeshStandardMaterial({
@@ -274,6 +311,15 @@ export class SlotMachine {
     // La géométrie de tuile de base n'est plus nécessaire après fusion.
     tileGeo.dispose();
 
+    // Disposition des lignes de paiement devant la vitre (maillage créé à l'entrée dans la machine).
+    const reelCenters = Array.from({ length: reels }, (_, r) => (r - (reels - 1) / 2) * spacing);
+    this.paylineLayout = {
+      reelCenters,
+      rowPitch: REEL_RADIUS * this.segAngle,
+      z: SLOT_PAYLINE_Z,
+      halfWidth: openingW / 2 - 0.02,
+    };
+
     // ============================================================ ÉCRAN EN TEXTURE (titre + solde/mise/gain)
     this.lcdCanvas = document.createElement('canvas');
     this.lcdCanvas.width = 512;
@@ -307,9 +353,21 @@ export class SlotMachine {
   }
 
   // ============================================================ API DE JEU
-  /** Mémorise les lignes actives (aucune surimpression 3D en Phase 23). */
+  /** Crée (une seule fois) les barres lumineuses des lignes de paiement devant les rouleaux. */
+  private ensurePaylines(): SlotPaylineOverlay {
+    if (!this.paylines) {
+      const overlay = new SlotPaylineOverlay(this.config, this.paylineLayout);
+      overlay.group.position.set(0, REEL_Y, 0);
+      this.group.add(overlay.group);
+      this.paylines = overlay;
+    }
+    return this.paylines;
+  }
+
+  /** Mémorise les lignes actives et les met en évidence devant les rouleaux. */
   setPaylines(activeCount: number): void {
     this.activeLines = Math.max(0, Math.min(this.config.paylines.length, activeCount));
+    this.ensurePaylines().setActive(this.activeLines);
   }
 
   /**
@@ -342,9 +400,10 @@ export class SlotMachine {
   }
 
   /** Embrase l'écran et la machine après un gain (jackpot = flash doré). */
-  flashWin(_lineIds: number[], jackpot: boolean): void {
+  flashWin(lineIds: number[], jackpot: boolean): void {
     this.winFlash = 2.4;
     this.jackpotFlash = jackpot;
+    if (lineIds.length > 0 || jackpot) this.ensurePaylines().flash(lineIds, jackpot);
   }
 
   /** Met à jour l'écran de la machine (solde, mise, gain affiché dans la scène). */
@@ -418,6 +477,7 @@ export class SlotMachine {
   private readonly finishedReels: number[] = [];
 
   update(dt: number, _elapsed?: number): void {
+    this.paylines?.update(dt);
     const finished = this.finishedReels;
     finished.length = 0;
     for (let i = 0; i < this.reels.length; i++) {
@@ -454,10 +514,11 @@ export class SlotMachine {
     this.lcdMat.emissiveIntensity = 0.95 + pulse * 0.2 + boost;
     // Redessine l'écran seulement au changement d'état de gain (pas de travail inutile).
     if (this.winFlash > 0 && !this.animating) this.drawLcd(this.lastBalance, this.lastBet, this.lastWin);
-    void this.activeLines;
   }
 
   dispose(): void {
+    this.paylines?.dispose();
+    this.paylines = null;
     for (const item of this.disposables) item.dispose();
     for (const reel of this.reels) {
       for (const child of [...reel.spinner.children]) reel.spinner.remove(child);

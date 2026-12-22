@@ -764,6 +764,7 @@ export class Game {
           z: def.position[1],
           rotationY: def.rotationY,
           view: isTopCameraKind(kind) ? useTableStore.getState().cameraView : 'seat',
+          aspect: this.camera.aspect,
         });
         return;
       }
@@ -862,6 +863,7 @@ export class Game {
             z: def.position[1],
             rotationY: def.rotationY,
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
+            aspect: this.camera.aspect,
           });
         }
         this.hall.tableGames.enter(tableId, kind, def.position[0], def.position[1], def.rotationY);
@@ -1304,6 +1306,7 @@ export class Game {
       z: def.position[1],
       rotationY: def.rotationY,
       view: isTopCameraKind(kind) ? useTableStore.getState().cameraView : 'seat',
+      aspect: this.camera.aspect,
     });
     return true;
   }

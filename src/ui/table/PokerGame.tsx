@@ -78,7 +78,7 @@ function SeatBadge({ player, hand, isButton, isTurn }: { player: PokerPlayerStat
         ) : player.folded ? (
           <span className="pk-seat__out">{L(lang, 'Couché', 'Folded')}</span>
         ) : (
-          player.cards.map((card, i) => <PlayingCard key={i} card={card} hidden={!revealed} />)
+          player.cards.map((card, i) => <PlayingCard key={`${hand.handNumber}-${i}`} card={card} hidden={!revealed} />)
         )}
       </div>
       <div className="pk-seat__stack">
@@ -326,7 +326,7 @@ export default function PokerGame() {
             {!human.out && (
               <div className="pk__self-cards" aria-label={L(lang, 'Vos cartes', 'Your cards')}>
                 {human.cards.map((card: Card, i: number) => (
-                  <PlayingCard key={i} card={card} delay={i * 80} />
+                  <PlayingCard key={`${hand.handNumber}-${i}`} card={card} delay={i * 80} />
                 ))}
               </div>
             )}

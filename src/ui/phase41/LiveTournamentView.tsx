@@ -348,7 +348,7 @@ export default function LiveTournamentView() {
             <div className="p41-board__hand">
               <span className="p41-board__label">{L(lang, 'Votre main', 'Your hand')}</span>
               <div className="p41-cards" data-testid="p41-hole-cards">
-                {human?.cards.map((c, i) => <PlayingCard key={`h-${i}`} card={c} delay={i * 60} />)}
+                {human?.cards.map((c, i) => <PlayingCard key={`${hand.handNumber}-h-${i}`} card={c} delay={i * 60} />)}
                 {(!human || human.out) && <span className="p41-hint">—</span>}
               </div>
               {bestName && <span className="p41-hint">{bestName}</span>}
@@ -357,7 +357,7 @@ export default function LiveTournamentView() {
               <span className="p41-board__label">{L(lang, 'Tapis communautaire', 'Community cards')} · {L(lang, 'pot', 'pot')} <strong data-testid="p41-pot">{formatChips(pot)}</strong></span>
               <div className="p41-cards" data-testid="p41-board-cards">
                 {hand.community.length === 0 && <span className="p41-hint">{L(lang, 'Préflop — les cartes tombent au flop.', 'Preflop — the flop comes next.')}</span>}
-                {hand.community.map((c, i) => <PlayingCard key={`c-${i}`} card={c} delay={i * 70} />)}
+                {hand.community.map((c, i) => <PlayingCard key={`${hand.handNumber}-c-${i}`} card={c} delay={i * 70} />)}
               </div>
             </div>
           </div>
@@ -432,8 +432,8 @@ export default function LiveTournamentView() {
                 </div>
                 <div className="p41-seat__cards">
                   {i === 0
-                    ? p.cards.map((c, k) => <span key={`sm-${k}`} className="p41-seat__card">{c.rank}{c.suit}</span>)
-                    : p.cards.map((_, k) => <span key={`smb-${k}`} className="p41-seat__card p41-seat__card--back">🂠</span>)}
+                    ? p.cards.map((c, k) => <span key={`${hand.handNumber}-sm-${k}`} className="p41-seat__card">{c.rank}{c.suit}</span>)
+                    : p.cards.map((_, k) => <span key={`${hand.handNumber}-smb-${k}`} className="p41-seat__card p41-seat__card--back">🂠</span>)}
                 </div>
                 <div className="p41-seat__stack">
                   <span>{formatChips(p.stack)}</span>

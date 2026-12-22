@@ -92,7 +92,48 @@
 .p19-seat--me { background: rgba(34, 42, 66, 0.95); }
 .p19-seat__top { display: flex; justify-content: space-between; gap: 6px; font-size: 0.82rem; color: #f2e9d8; }
 .p19-seat__top span { color: #9fa9bd; font-size: 0.74rem; text-align: right; }
-.p19-seat__cards { display: flex; gap: 4px; min-height: 62px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.p19-seat__cards { display: flex; gap: 0.25rem; min-height: 3.1rem; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+.p19-seat__cards .pcard {
+  width: 2.15rem;
+  height: 3rem;
+  padding: 0.12rem 0.16rem;
+  --pcard-corner-font: 0.62rem;
+  --pcard-corner-inset-y: 0.16rem;
+  --pcard-corner-inset-x: 0.2rem;
+  --pcard-center-suit: 1.3rem;
+}
+.p19-holdem__cards { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.p19-holdem__cards .p19-card-slot { margin-right: 0; }
+.p19-holdem__board .pcard {
+  width: 2.2rem;
+  height: 3.15rem;
+  padding: 0.14rem 0.18rem;
+  --pcard-corner-font: 0.64rem;
+  --pcard-corner-inset-y: 0.16rem;
+  --pcard-corner-inset-x: 0.2rem;
+  --pcard-center-suit: 1.35rem;
+}
+
+@media (max-width: 720px) {
+  .p19-seat__cards .pcard {
+    width: 1.85rem;
+    height: 2.6rem;
+    padding: 0.1rem 0.14rem;
+    --pcard-corner-font: 0.56rem;
+    --pcard-corner-inset-y: 0.12rem;
+    --pcard-corner-inset-x: 0.16rem;
+    --pcard-center-suit: 1.1rem;
+  }
+  .p19-holdem__board .pcard {
+    width: 2.05rem;
+    height: 2.95rem;
+    padding: 0.12rem 0.16rem;
+    --pcard-corner-font: 0.6rem;
+    --pcard-corner-inset-y: 0.14rem;
+    --pcard-corner-inset-x: 0.18rem;
+    --pcard-center-suit: 1.2rem;
+  }
+}
 .p19-seat__out { color: #98a2b8; font-size: 0.78rem; font-style: italic; }
 .p19-seat__meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.76rem; color: #c9d0df; }
 .p19-seat__meta em { color: #f3d58a; font-style: normal; }

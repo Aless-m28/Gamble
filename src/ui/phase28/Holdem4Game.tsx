@@ -60,7 +60,7 @@ function Seat({
         ) : player.folded ? (
           <span className="pk-seat__out">{L(lang, 'Couché', 'Folded')}</span>
         ) : (
-          player.cards.map((c, i) => <PlayingCard key={i} card={c} hidden={!revealed} />)
+          player.cards.map((c, i) => <PlayingCard key={`${hand.handNumber}-${i}`} card={c} hidden={!revealed} />)
         )}
       </div>
       <div className="pk-seat__stack">{formatChips(player.stack)} <span>{L(lang, 'jetons', 'chips')}</span></div>

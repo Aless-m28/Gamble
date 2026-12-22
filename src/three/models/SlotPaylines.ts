@@ -8,11 +8,20 @@ interface LineVisual {
 }
 
 export interface PaylineLayout {
-  reelCenters: readonly [number, number, number];
+  /** Centres horizontaux des rouleaux (3 ou 5). */
+  reelCenters: readonly number[];
   rowPitch: number;
   z: number;
   /** Demi-largeur couverte par les barres (un peu au-delà des centres de rouleaux). */
   halfWidth: number;
+}
+
+/** Points (x, y locaux au groupe) d'une ligne de paiement : un point par rouleau. */
+export function paylinePoints(line: { rows: readonly number[] }, layout: PaylineLayout): Array<{ x: number; y: number }> {
+  return line.rows.map((row, reel) => ({
+    x: layout.reelCenters[reel] ?? 0,
+    y: (1 - row) * layout.rowPitch,
+  }));
 }
 
 /**
@@ -26,13 +35,14 @@ export class SlotPaylineOverlay {
   private readonly disposables: Array<{ dispose(): void }> = [];
   private readonly winColor = new THREE.Color(0xffe08a);
   private flashTimer = 0;
+  private activeCount: number;
 
   constructor(config: SlotMachineConfig, layout: PaylineLayout) {
     this.group.name = 'SlotPaylines';
     const barGeo = new THREE.BoxGeometry(1, 1, 1);
     const jointGeo = new THREE.SphereGeometry(1, 10, 8);
     this.disposables.push(barGeo, jointGeo);
-    const xs = [-layout.halfWidth, layout.reelCenters[1], layout.halfWidth];
+    this.activeCount = Math.max(1, Math.min(config.paylines.length, 1));
     const thickness = 0.017;
 
     for (const line of config.paylines) {
@@ -45,7 +55,12 @@ export class SlotPaylineOverlay {
       });
       this.disposables.push(material);
       const meshes: THREE.Mesh[] = [];
-      const points = line.rows.map((row, reel) => new THREE.Vector2(xs[reel] ?? 0, (1 - row) * layout.rowPitch));
+      const pts = paylinePoints(line, layout);
+      const points = pts.map((pt, reel) => {
+        // Les extrémités débordent légèrement du premier/dernier rouleau comme sur le pupitre.
+        const x = reel === 0 ? -layout.halfWidth : reel === pts.length - 1 ? layout.halfWidth : pt.x;
+        return new THREE.Vector2(x, pt.y);
+      });
       for (let i = 0; i < points.length - 1; i++) {
         const a = points[i] as THREE.Vector2;
         const b = points[i + 1] as THREE.Vector2;
@@ -73,10 +88,16 @@ export class SlotPaylineOverlay {
 
   /** Affiche les `count` premières lignes (les lignes actives du joueur). */
   setActive(count: number): void {
+    this.activeCount = Math.max(0, Math.min(this.lines.length, count));
     if (this.flashTimer > 0) return;
+    this.applyActive();
+  }
+
+  /** Applique la visibilité et la couleur dorée des lignes actives (hors clignotement). */
+  private applyActive(): void {
     for (let i = 0; i < this.lines.length; i++) {
       const line = this.lines[i] as LineVisual;
-      const active = i < count;
+      const active = i < this.activeCount;
       for (const mesh of line.meshes) mesh.visible = active;
       if (active) {
         // Lignes actives : trait doré lumineux, bien visible sur la vitre.
@@ -89,9 +110,12 @@ export class SlotPaylineOverlay {
 
   /** Fait clignoter les lignes gagnantes en or (la ligne centrale aussi en cas de jackpot). */
   flash(winningLineIds: number[], jackpot: boolean, duration = 2.4): void {
+    const wonIds = new Set(winningLineIds);
+    if (jackpot) wonIds.add(1);
+    if (wonIds.size === 0) return;
     this.flashTimer = duration;
     for (const line of this.lines) {
-      const won = winningLineIds.includes(line.id) || (jackpot && line.id === 1);
+      const won = wonIds.has(line.id);
       for (const mesh of line.meshes) mesh.visible = won;
       if (won) {
         line.material.color.set(this.winColor);
@@ -105,8 +129,9 @@ export class SlotPaylineOverlay {
     if (this.flashTimer <= 0) return;
     this.flashTimer -= dt;
     if (this.flashTimer <= 0) {
-      for (const line of this.lines) for (const mesh of line.meshes) mesh.visible = false;
+      // Fin du gain : on restaure les lignes actives du joueur (et non un écran vide).
       this.flashTimer = 0;
+      this.applyActive();
       return;
     }
     const pulse = 0.5 + 0.5 * Math.sin(this.flashTimer * 14);

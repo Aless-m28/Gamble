@@ -159,20 +159,28 @@
 .roulette__stat strong { color: #ffe9a8; }
 .roulette__rtp { margin: 0.3rem 0 0; font-size: 0.76rem; color: #f2d9a0; }
 
-/* Cartes lisibles : coins + enseigne centrale */
-.pcard { overflow: hidden; }
+/* Cartes lisibles : coins + enseigne centrale (tailles pilotées par variables selon le contexte) */
+.pcard {
+  overflow: hidden;
+  --pcard-corner-font: 0.72rem;
+  --pcard-corner-inset-y: 0.22rem;
+  --pcard-corner-inset-x: 0.28rem;
+  --pcard-center-suit: 1.9rem;
+}
 .pcard__corner {
   position: absolute;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 0.9;
-  font-size: 0.72rem;
+  font-size: var(--pcard-corner-font, 0.72rem);
   font-weight: 800;
 }
-.pcard__corner--tl { top: 0.22rem; left: 0.28rem; }
-.pcard__corner--br { bottom: 0.22rem; right: 0.28rem; transform: rotate(180deg); }
-.pcard__suit--center { font-size: 1.9rem; margin-top: 0; opacity: 0.92; }
+.pcard__corner > span { line-height: 0.92; }
+.pcard__corner--tl { top: var(--pcard-corner-inset-y, 0.22rem); left: var(--pcard-corner-inset-x, 0.28rem); }
+.pcard__corner--br { bottom: var(--pcard-corner-inset-y, 0.22rem); right: var(--pcard-corner-inset-x, 0.28rem); transform: rotate(180deg); }
+.pcard__suit--center { font-size: var(--pcard-center-suit, 1.9rem); line-height: 1; margin-top: 0; opacity: 0.92; }
 
 @media (max-width: 720px) {
   .session-bar { bottom: 0.35rem; padding: 0.3rem 0.45rem; font-size: 0.7rem; border-radius: 0.8rem; }

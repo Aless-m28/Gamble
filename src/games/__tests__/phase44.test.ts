@@ -1,0 +1,591 @@
+import { describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+// @ts-expect-error — les types Node ne sont pas installés dans ce projet front.
+import { readFileSync } from 'node:fs';
+
+vi.mock('../../three/materials/roomTextures', () => ({
+  createCardTexture: () => new THREE.Texture(),
+  createDiceFaceTexture: () => new THREE.Texture(),
+  createPlayingCardTexture: () => new THREE.Texture(),
+}));
+
+import {
+  POKER_BOARD_SPACING,
+  POKER_BOARD_Z,
+  POKER_HOLE_SPACING,
+  POKER_POT_Z,
+  POKER_SEAT_POS,
+  TableGames3D,
+} from '../../three/models/TableGames3D';
+import {
+  REEL_RADIUS,
+  SLOT_GLASS_FRONT_Z,
+  SLOT_OPENING_HEIGHT,
+  SLOT_PAYLINE_Z,
+  slotBodyParts,
+} from '../../three/models/SlotMachine';
+import { SlotPaylineOverlay, paylinePoints, type PaylineLayout } from '../../three/models/SlotPaylines';
+import { POKER_TOP_MIN_HALF_WIDTH, computeTablePose, tableScreenPoint } from '../../game/camera/tableCamera';
+import { buildGrid, evaluateLines, visibleRows } from '../../slots/engine';
+import { resolveSpin, winningCells, type SpinOutcome } from '../../slots/resolveSpin';
+import type { SlotMachineConfig } from '../../slots/types';
+import { cosmicJackpot } from '../../data/machines/cosmicJackpot';
+import { royalFive } from '../../data/machines/phase23';
+
+const src = (path: string) => readFileSync(path, 'utf8');
+
+// ------------------------------------------------------------------ POKER 3D
+
+const CARD_W = 0.3;
+const CARD_H = 0.42;
+
+interface Rect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+function cardRect(x: number, z: number): Rect {
+  return { x0: x - CARD_W / 2, x1: x + CARD_W / 2, z0: z - CARD_H / 2, z1: z + CARD_H / 2 };
+}
+
+function overlaps(a: Rect, b: Rect): boolean {
+  const eps = 1e-6;
+  return a.x0 < b.x1 - eps && a.x1 > b.x0 + eps && a.z0 < b.z1 - eps && a.z1 > b.z0 + eps;
+}
+
+/** Grille de cartes du poker telle que placée par `syncPoker` (board de 5 + 2 cartes par siège). */
+function pokerCardRects(): { name: string; rect: Rect }[] {
+  const cards: { name: string; rect: Rect }[] = [];
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * POKER_BOARD_SPACING;
+    cards.push({ name: `board-${i}`, rect: cardRect(x, POKER_BOARD_Z) });
+  }
+  POKER_SEAT_POS.forEach((pos, seat) => {
+    cards.push({ name: `seat-${seat}-0`, rect: cardRect(pos.x - POKER_HOLE_SPACING, pos.z) });
+    cards.push({ name: `seat-${seat}-1`, rect: cardRect(pos.x + POKER_HOLE_SPACING, pos.z) });
+  });
+  return cards;
+}
+
+function rawProject(local: { x: number; y: number; z: number }, aspect: number, view: 'top' | 'seat' = 'top'): { x: number; y: number } {
+  const pose = computeTablePose({ kind: 'poker', x: 0, z: 0, rotationY: 0, view, aspect });
+  const cam = new THREE.PerspectiveCamera(pose.fov, aspect, 0.1, 80);
+  cam.up.copy(pose.up);
+  cam.position.copy(pose.eye);
+  cam.lookAt(pose.look);
+  cam.updateMatrixWorld(true);
+  const v = new THREE.Vector3(local.x, local.y, local.z).project(cam);
+  return { x: v.x, y: v.y };
+}
+
+describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () => {
+  it('aucune carte du board, des bots ou du joueur n’en recouvre une autre', () => {
+    const cards = pokerCardRects();
+    const collisions: string[] = [];
+    for (let i = 0; i < cards.length; i++) {
+      for (let j = i + 1; j < cards.length; j++) {
+        if (overlaps(cards[i]!.rect, cards[j]!.rect)) collisions.push(`${cards[i]!.name} × ${cards[j]!.name}`);
+      }
+    }
+    expect(collisions).toEqual([]);
+  });
+
+  it('le board, le pot et les cartes du joueur sont sur des lignes distinctes', () => {
+    const board = cardRect(0, POKER_BOARD_Z);
+    const self0 = cardRect(-POKER_HOLE_SPACING, POKER_SEAT_POS[0]!.z);
+    const self1 = cardRect(POKER_HOLE_SPACING, POKER_SEAT_POS[0]!.z);
+    const selfLeft = Math.min(self0.x0, self1.x0);
+    const selfRight = Math.max(self0.x1, self1.x1);
+    // Le pot (rayon d'un jeton 0,058 m) tient entre le bas du board et le haut des cartes du joueur.
+    expect(board.z1).toBeLessThanOrEqual(POKER_POT_Z - 0.058 + 1e-9);
+    expect(POKER_POT_Z + 0.058).toBeLessThanOrEqual(self0.z0 + 1e-9);
+    // Les deux cartes du joueur sont centrées et espacées.
+    expect(selfLeft).toBeLessThan(-0.3);
+    expect(selfRight).toBeGreaterThan(0.3);
+    expect(POKER_SEAT_POS[0]!.x).toBe(0);
+  });
+
+  it('en 390×844, la caméra recule et toutes les cartes tiennent dans le cadre', () => {
+    const mobile = 390 / 844;
+    const pose = computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: mobile });
+    expect(pose.eye.y).toBeGreaterThan(5.4);
+    // Desktop : cadrage inchangé.
+    expect(computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 16 / 9 }).eye.y).toBe(4.2);
+    // Tous les coins des cartes (board 5 cartes, joueur, sièges latéraux et du fond) restent dans l'écran.
+    const corners: Array<{ x: number; z: number }> = [];
+    for (let i = 0; i < 5; i++) {
+      const x = (i - 2) * POKER_BOARD_SPACING;
+      corners.push({ x: x - CARD_W / 2, z: POKER_BOARD_Z - CARD_H / 2 }, { x: x + CARD_W / 2, z: POKER_BOARD_Z + CARD_H / 2 });
+    }
+    POKER_SEAT_POS.forEach((pos) => {
+      for (const dx of [-POKER_HOLE_SPACING, POKER_HOLE_SPACING]) {
+        corners.push({ x: pos.x + dx - CARD_W / 2, z: pos.z - CARD_H / 2 }, { x: pos.x + dx + CARD_W / 2, z: pos.z + CARD_H / 2 });
+      }
+    });
+    for (const c of corners) {
+      const ndc = rawProject({ x: c.x, y: 0.936, z: c.z }, mobile);
+      expect(Math.abs(ndc.x)).toBeLessThanOrEqual(0.98);
+      expect(Math.abs(ndc.y)).toBeLessThanOrEqual(0.98);
+    }
+    // Les cartes des sièges latéraux sont entièrement cadrées : demi-largeur nécessaire respectée.
+    expect((0.88 + POKER_HOLE_SPACING + CARD_W / 2) / POKER_TOP_MIN_HALF_WIDTH).toBeLessThan(1);
+    // Le rappel des cartes du joueur (y = 0,68) est sous ses cartes et au-dessus du dock mobile.
+    const cardBottom = rawProject({ x: 0, y: 0.936, z: POKER_SEAT_POS[0]!.z + CARD_H / 2 }, mobile);
+    const cardBottomPx = ((1 - cardBottom.y) / 2) * 844;
+    expect(cardBottomPx).toBeLessThan(0.68 * 844 - 20);
+  });
+
+  it('la projection de l’interface (tableScreenPoint) suit le même recul sur mobile', () => {
+    const mobile = 390 / 844;
+    const edge = tableScreenPoint('poker', { x: 1.22, z: 0.36 }, mobile, 'none', 'top');
+    expect(edge.x).toBeGreaterThan(0.02);
+    expect(edge.x).toBeLessThan(0.98);
+    const desktop = tableScreenPoint('poker', { x: 0, z: 0.56 }, 16 / 9, 'none', 'top');
+    expect(desktop.x).toBeCloseTo(0.5, 5);
+  });
+});
+
+describe('Phase 44 — les cartes 3D se mettent à jour à chaque main', () => {
+  type Hand = Parameters<TableGames3D['syncPoker']>[0];
+  type Slot = {
+    card: { rank: string; suit: string };
+    hidden: boolean;
+    mesh: THREE.Mesh;
+    front: THREE.Material;
+    back: THREE.Material;
+    phase: string;
+    x: number;
+    z: number;
+  };
+  const makeCard = (rank: string, suit: string) => ({ rank, suit }) as never;
+  const makeHand = (handNumber: number, community: [string, string][], seats: [string, string][][], extra: Record<string, unknown> = {}) =>
+    ({
+      handNumber,
+      phase: 'betting',
+      community: community.map(([r, s]) => makeCard(r, s)),
+      players: seats.map((cards, index) => ({
+        index,
+        id: `p${index}`,
+        name: `J${index}`,
+        style: 'tight',
+        stack: 1000,
+        bet: 20,
+        totalBet: 20,
+        folded: false,
+        out: false,
+        lastAction: null,
+        cards: cards.map(([r, s]) => makeCard(r, s)),
+      })),
+      ...extra,
+    }) as unknown as Hand;
+  const cardMap = (games: TableGames3D) => (games as unknown as { cardByKey: Map<string, Slot> }).cardByKey;
+  const settle = (games: TableGames3D) => {
+    for (let i = 0; i < 90; i++) games.update(0.05);
+  };
+  const hiddenSeats: [string, string][][] = [
+    [['A', '♠'], ['K', '♠']],
+    [['Q', '♥'], ['J', '♥']],
+    [['10', '♦'], ['9', '♦']],
+    [['8', '♣'], ['7', '♣']],
+    [['6', '♠'], ['5', '♠']],
+  ];
+
+  it('la main 2 remplace les cartes de la main 1 (clés, matériau, texture, position)', () => {
+    const games = new TableGames3D([]);
+    games.enter('pk-test', 'poker', 0, 0, 0);
+    const hand1 = makeHand(1, [['2', '♣'], ['3', '♦']], hiddenSeats);
+    games.syncPoker(hand1);
+    settle(games);
+    const first = cardMap(games);
+    expect([...first.keys()]).toContain('c-1-0');
+    expect([...first.keys()]).toContain('h-1-0-0');
+    expect(first.get('h-1-0-0')?.card).toMatchObject({ rank: 'A', suit: '♠' });
+    const oldBoardMat = first.get('c-1-0')!.mesh.material as THREE.Material;
+    const oldBoardMap = (oldBoardMat as THREE.MeshBasicMaterial).map;
+    const oldHoleMat = first.get('h-1-0-0')!.mesh.material as THREE.Material;
+
+    const hand2 = makeHand(2, [['4', '♥'], ['5', '♥'], ['6', '♥']], [
+      [['9', '♠'], ['9', '♦']],
+      [['Q', '♥'], ['J', '♥']],
+      ...hiddenSeats.slice(2),
+    ]);
+    games.syncPoker(hand2);
+    settle(games);
+    const second = cardMap(games);
+    // Les clés de l'ancienne main ont disparu, celles de la nouvelle existent.
+    expect([...second.keys()].some((k) => k.startsWith('c-1-') || k.startsWith('h-1-'))).toBe(false);
+    expect([...second.keys()]).toEqual(expect.arrayContaining(['c-2-0', 'c-2-1', 'c-2-2', 'h-2-0-0', 'h-2-4-1']));
+    const newBoard = second.get('c-2-0')!;
+    const newHole = second.get('h-2-0-0')!;
+    expect(newBoard.card).toMatchObject({ rank: '4', suit: '♥' });
+    expect(newHole.card).toMatchObject({ rank: '9', suit: '♠' });
+    // Nouvelles cartes visibles : matériau et texture neufs, face tournée vers le haut.
+    expect(newBoard.mesh.material).toBe(newBoard.front);
+    expect(newBoard.mesh.material).not.toBe(oldBoardMat);
+    expect((newBoard.mesh.material as THREE.MeshBasicMaterial).map).not.toBe(oldBoardMap);
+    expect(newHole.mesh.material).toBe(newHole.front);
+    expect(newHole.mesh.material).not.toBe(oldHoleMat);
+    expect(newHole.mesh.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+    // Les 5 cartes du board sont centrées sur le tapis.
+    const xs = [0, 1, 2].map((i) => second.get(`c-2-${i}`)!.x);
+    expect(xs[0]).toBeLessThan(0);
+    expect(xs[1]).toBeCloseTo(0, 5);
+    expect(xs[2]).toBeGreaterThan(0);
+    // Les cartes des bots non révélées montrent toujours le dos.
+    const botCard = second.get('h-2-4-1')!;
+    expect(botCard.hidden).toBe(true);
+    expect(botCard.mesh.material).toBe(botCard.back);
+  });
+
+  it('une clé réutilisée met à jour la carte visible, le retournement et le masquage', () => {
+    const games = new TableGames3D([]);
+    games.enter('pk-test', 'poker', 0, 0, 0);
+    const hand = makeHand(3, [['2', '♣']], hiddenSeats);
+    games.syncPoker(hand);
+    settle(games);
+    const map = cardMap(games);
+    const before = map.get('h-3-0-0')!;
+    const oldMat = before.mesh.material;
+    const oldMap = (oldMat as THREE.MeshBasicMaterial).map;
+
+    // Même main, même clé, carte différente : le matériau et la texture changent immédiatement.
+    const changed = makeHand(3, [['2', '♣']], [[['K', '♦'], ['Q', '♦']], ...hiddenSeats.slice(1)]);
+    games.syncPoker(changed);
+    games.update(0.05);
+    const afterChange = map.get('h-3-0-0')!;
+    expect(afterChange.card).toMatchObject({ rank: 'K', suit: '♦' });
+    expect(afterChange.mesh.material).toBe(afterChange.front);
+    expect(afterChange.mesh.material).not.toBe(oldMat);
+    expect((afterChange.mesh.material as THREE.MeshBasicMaterial).map).not.toBe(oldMap);
+    expect(afterChange.phase).toBe('idle');
+    expect(afterChange.mesh.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+
+    // Carte de bot masquée → révélée à l'abattage (même clé).
+    const botKey = 'h-3-1-0';
+    expect(map.get(botKey)!.hidden).toBe(true);
+    expect(map.get(botKey)!.mesh.material).toBe(map.get(botKey)!.back);
+    const showdown = makeHand(3, [['2', '♣']], [[['K', '♦'], ['Q', '♦']], ...hiddenSeats.slice(1)], {
+      phase: 'complete',
+      outcome: { reveal: [1], winnings: { 0: 40 }, showdown: true, hands: {} },
+    });
+    games.syncPoker(showdown);
+    expect(map.get(botKey)!.hidden).toBe(false);
+    settle(games);
+    const revealed = map.get(botKey)!;
+    expect(revealed.mesh.material).toBe(revealed.front);
+    expect(revealed.mesh.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+
+    // Même main rejouée sans abattage : la carte redevient masquée (dos visible).
+    games.syncPoker(makeHand(3, [['2', '♣']], [[['K', '♦'], ['Q', '♦']], ...hiddenSeats.slice(1)]));
+    expect(map.get(botKey)!.hidden).toBe(true);
+    expect(map.get(botKey)!.mesh.material).toBe(map.get(botKey)!.back);
+    expect(map.get(botKey)!.mesh.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+  });
+
+  it('la texture des cartes 3D est agrandie et le coin bas-droit est pivoté', () => {
+    const tex = src('src/three/materials/roomTextures.ts');
+    expect(tex).toContain('export const PLAYING_CARD_TEXTURE = { width: 256, height: 360');
+    expect(tex).toContain('ctx.rotate(Math.PI)');
+    expect(tex).toContain('return toTexture(c, false, 8)');
+    expect(tex).toContain('anisotropy = 4');
+  });
+});
+
+// ------------------------------------------------------------------ MACHINES À SOUS
+
+function layoutFor(config: SlotMachineConfig, rowCount = 12): PaylineLayout {
+  const reels = config.reels;
+  const spacing = 0.25;
+  const seg = (Math.PI * 2) / rowCount;
+  return {
+    reelCenters: Array.from({ length: reels }, (_, r) => (r - (reels - 1) / 2) * spacing),
+    rowPitch: REEL_RADIUS * seg,
+    z: SLOT_PAYLINE_Z,
+    halfWidth: (reels === 5 ? 1.24 : 0.76) / 2 - 0.02,
+  };
+}
+
+describe('Phase 44 — machine à sous : les 3 rangées restent visibles', () => {
+  it('le corps de la machine est évidé autour des rouleaux (aucun panneau devant)', () => {
+    for (const reels of [3, 5]) {
+      const { width, openingW, spacing, boxes } = slotBodyParts(reels);
+      expect(width).toBe(reels === 5 ? 1.5 : 1.02);
+      expect(openingW).toBeCloseTo(width - 0.26, 5);
+      const back = boxes.find((b) => b.name === 'back')!;
+      const backFront = back.z + back.d / 2;
+      const reelBack = 0.08 - REEL_RADIUS;
+      // Le fond est derrière les rouleaux ; le verre et les lignes sont devant.
+      expect(backFront).toBeLessThan(reelBack);
+      expect(backFront).toBeCloseTo(-0.24, 5);
+      expect(SLOT_GLASS_FRONT_Z).toBeGreaterThan(0.08 + REEL_RADIUS);
+      expect(SLOT_PAYLINE_Z).toBeGreaterThan(SLOT_GLASS_FRONT_Z);
+      const openBottom = 1.42 - SLOT_OPENING_HEIGHT / 2;
+      const openTop = 1.42 + SLOT_OPENING_HEIGHT / 2;
+      const lintel = boxes.find((b) => b.name === 'lintel')!;
+      const base = boxes.find((b) => b.name === 'base')!;
+      expect(base.y + base.h / 2).toBeCloseTo(openBottom, 5);
+      expect(lintel.y - lintel.h / 2).toBeCloseTo(openTop, 5);
+      const left = boxes.find((b) => b.name === 'left')!;
+      const right = boxes.find((b) => b.name === 'right')!;
+      expect(left.x + left.w / 2).toBeCloseTo(-openingW / 2, 5);
+      expect(right.x - right.w / 2).toBeCloseTo(openingW / 2, 5);
+      // Aucun bloc de marbre n'occupe l'ouverture devant le fond.
+      for (const b of boxes) {
+        const coversX = b.x - b.w / 2 < openingW / 2 - 1e-6 && b.x + b.w / 2 > -openingW / 2 + 1e-6;
+        const overlapsY = b.y + b.h / 2 > openBottom + 1e-6 && b.y - b.h / 2 < openTop - 1e-6;
+        const inFront = b.z + b.d / 2 > backFront + 1e-6;
+        if (b.name !== 'back') expect(coversX && overlapsY && inFront, `${reels} rouleaux : ${b.name} obstrue l'ouverture`).toBe(false);
+      }
+      // Les 3 rangées (pas angulaire du rouleau) tiennent dans l'ouverture.
+      const pitch = REEL_RADIUS * ((Math.PI * 2) / 12);
+      expect(pitch * 2).toBeLessThan(SLOT_OPENING_HEIGHT - 0.2);
+      // Les N rouleaux tiennent dans la largeur d'ouverture.
+      for (let r = 0; r < reels; r++) {
+        const x = (r - (reels - 1) / 2) * spacing;
+        expect(Math.abs(x) + spacing * 0.47).toBeLessThan(openingW / 2);
+      }
+    }
+  });
+
+  it('SlotMachine branche les lignes de paiement devant la vitre et les met à jour', () => {
+    const machine = src('src/three/models/SlotMachine.ts');
+    expect(machine).toContain('new SlotPaylineOverlay(this.config, this.paylineLayout)');
+    expect(machine).toContain('overlay.group.position.set(0, REEL_Y, 0)');
+    expect(machine).toContain('z: SLOT_PAYLINE_Z');
+    expect(machine).toContain('rowPitch: REEL_RADIUS * this.segAngle');
+    expect(machine).toContain('reelCenters');
+    expect(machine).toContain('this.ensurePaylines().setActive(this.activeLines)');
+    expect(machine).toContain('this.ensurePaylines().flash(lineIds, jackpot)');
+    expect(machine).toContain('this.paylines?.update(dt)');
+    expect(machine).toContain('this.paylines?.dispose()');
+    // Les barres ne sont créées qu'à l'entrée dans la machine (budget de la salle inchangé).
+    expect(machine).toContain('private ensurePaylines(): SlotPaylineOverlay');
+    expect(machine).toMatch(/constructor\(config: SlotMachineConfig[\s\S]*this\.paylineLayout = /);
+    // Le rouleau s'arrête sur `stop` : la tuile du centre est bien celle du résultat.
+    expect(machine).toContain('const targetBase = -stop * this.segAngle');
+  });
+
+  it('SlotPaylineOverlay place une barre par rouleau (3 et 5) et restaure les lignes actives après le gain', () => {
+    for (const config of [cosmicJackpot, royalFive]) {
+      const reels = config.reels;
+      const layout = layoutFor(config);
+      const overlay = new SlotPaylineOverlay(config, layout);
+      const perLine = (reels - 1) + reels; // segments + joints
+      expect(overlay.group.children.length).toBe(config.paylines.length * perLine);
+      const meshesOf = (index: number) => overlay.group.children.slice(index * perLine, (index + 1) * perLine) as THREE.Mesh[];
+
+      // Toutes les lignes sont masquées au départ, puis seules les N premières sont actives.
+      for (const m of overlay.group.children as THREE.Mesh[]) expect(m.visible).toBe(false);
+      overlay.setActive(3);
+      expect(meshesOf(0).every((m) => m.visible)).toBe(true);
+      expect(meshesOf(1).every((m) => m.visible)).toBe(true);
+      expect(meshesOf(2).every((m) => m.visible)).toBe(true);
+      expect(meshesOf(3).some((m) => m.visible)).toBe(false);
+      expect((meshesOf(0)[0]!.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xffe08a);
+
+      // Positions : chaque joint est à x = centre du rouleau (extrémités débordantes) et y = (1 - rangée) × pas.
+      const line = config.paylines[1]!; // ligne « Haut » : rangée 0 partout
+      const points = paylinePoints(line, layout);
+      const expectedY = (1 - line.rows[0]!) * layout.rowPitch;
+      const joints = meshesOf(1).slice(reels - 1);
+      expect(joints.length).toBe(reels);
+      for (let r = 0; r < reels; r++) {
+        expect(joints[r]!.position.y).toBeCloseTo(expectedY, 5);
+        const expectedX = r === 0 ? -layout.halfWidth : r === reels - 1 ? layout.halfWidth : layout.reelCenters[r]!;
+        expect(joints[r]!.position.x).toBeCloseTo(expectedX, 5);
+        expect(joints[r]!.position.z).toBeCloseTo(SLOT_PAYLINE_Z, 5);
+      }
+      expect(points.map((p) => p.x)).toEqual([...layout.reelCenters]);
+      // Une ligne en V passe du haut au milieu puis au bas.
+      const vLine = config.paylines[3]!;
+      const vPts = paylinePoints(vLine, layout);
+      vPts.forEach((p, reel) => expect(p.y).toBeCloseTo((1 - vLine.rows[reel]!) * layout.rowPitch, 5));
+
+      // Flash du gain : seule la ligne gagnante brille, puis les lignes actives reviennent.
+      overlay.flash([2], false, 1);
+      expect(overlay.isFlashing).toBe(true);
+      expect(meshesOf(1).every((m) => m.visible)).toBe(true);
+      expect(meshesOf(0).some((m) => m.visible)).toBe(false);
+      // Un changement de lignes actives pendant le flash est mémorisé sans couper le flash.
+      overlay.setActive(5);
+      expect(meshesOf(0).some((m) => m.visible)).toBe(false);
+      overlay.update(0.5);
+      expect(overlay.isFlashing).toBe(true);
+      overlay.update(0.6);
+      expect(overlay.isFlashing).toBe(false);
+      for (let l = 0; l < Math.min(5, config.paylines.length); l++) {
+        expect(meshesOf(l).every((m) => m.visible)).toBe(true);
+      }
+      if (config.paylines.length > 5) expect(meshesOf(5).some((m) => m.visible)).toBe(false);
+
+      // Flash sans ligne gagnante : aucun clignotement, les lignes actives restent affichées.
+      overlay.flash([], false, 1);
+      expect(overlay.isFlashing).toBe(false);
+      expect(meshesOf(0).every((m) => m.visible)).toBe(true);
+      overlay.dispose();
+    }
+  });
+
+  it('le résultat affiché (stops, grille 3 rangées, lignes gagnantes) est cohérent avec le tirage', () => {
+    const config = cosmicJackpot;
+    const mulberry = (seed: number) => {
+      let a = seed >>> 0;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    let outcome: SpinOutcome | null = null;
+    for (let seed = 1; seed < 300 && (!outcome || outcome.totalWin === 0); seed++) {
+      const res = resolveSpin({
+        config,
+        balance: 10000,
+        jackpotPool: config.jackpot.seed,
+        betPerLine: 10,
+        activeLines: 3,
+        rng: mulberry(seed),
+      });
+      if (res.ok) outcome = res.outcome;
+    }
+    expect(outcome).not.toBeNull();
+    const o = outcome!;
+    expect(o.totalWin).toBeGreaterThan(0);
+    expect(o.grid).toEqual(buildGrid(config, o.stops));
+    o.grid.forEach((column, reel) => {
+      expect(column).toEqual(visibleRows(config.strips[reel]!, o.stops[reel]!));
+      expect(column.length).toBe(3);
+    });
+    const reevaluated = evaluateLines(config, o.grid, o.betPerLine, o.activeLines);
+    expect(reevaluated.lineWins).toEqual(o.lineWins);
+    expect(reevaluated.total).toBe(o.lineWinTotal);
+    const cells = winningCells(o);
+    const expectedCells = new Set<string>();
+    for (const win of o.lineWins) {
+      const line = config.paylines.find((p) => p.id === win.lineId)!;
+      expect(line.id).toBeLessThanOrEqual(o.activeLines);
+      expect(win.lineName).toBe(line.name);
+      win.cells.forEach((cell, i) => {
+        expectedCells.add(`${cell.reel}-${cell.row}`);
+        expect(cell.row).toBe(line.rows[cell.reel]);
+        expect(i).toBe(cell.reel);
+        expect(o.grid[cell.reel]![cell.row]).toBe(win.symbol);
+      });
+      expect(win.amount).toBe(win.multiplier * o.betPerLine);
+    }
+    expect(new Set(cells.keys())).toEqual(expectedCells);
+    // La ligne gagnante est bien dessinée sur la grille de paiement 3D.
+    const layout = layoutFor(config);
+    const overlay = new SlotPaylineOverlay(config, layout);
+    overlay.setActive(o.activeLines);
+    overlay.flash(o.lineWins.map((w) => w.lineId), o.jackpotHit);
+    const perLine = 5;
+    if (o.lineWins.length > 0) {
+      const winIndex = config.paylines.findIndex((p) => p.id === o.lineWins[0]!.lineId);
+      const meshes = overlay.group.children.slice(winIndex * perLine, (winIndex + 1) * perLine) as THREE.Mesh[];
+      expect(meshes.every((m) => m.visible)).toBe(true);
+      const win = o.lineWins[0]!;
+      const joints = meshes.slice(2);
+      win.cells.forEach((cell, reel) => {
+        const joint = reel === 0 ? joints[0]! : reel === config.reels - 1 ? joints[config.reels - 1]! : joints[reel]!;
+        expect(joint.position.y).toBeCloseTo((1 - cell.row) * layout.rowPitch, 5);
+      });
+    }
+    overlay.dispose();
+  });
+});
+
+// ------------------------------------------------------------------ UI / CSS / CLÉS REACT
+
+describe('Phase 44 — interface : grille lisible, clés de main et CSS des cartes', () => {
+  it('SlotGame affiche la grille des 3 rangées et la ligne gagnante en 3D comme en 2D', () => {
+    const game = src('src/ui/slot/SlotGame.tsx');
+    expect(game).toContain("import ResultGrid from '../widgets/ResultGrid'");
+    expect(game).toContain('data-testid="slot-result-grid"');
+    expect(game).toContain('slot__grid-win');
+    expect(game).toContain('Aucune ligne gagnante');
+    expect(game).toContain('showGrid');
+    expect(game).toContain('buildGrid(config, config.strips.map(() => 0))');
+    expect(game).toContain('key={`${spinToken}-${config.id}`}');
+    const grid = src('src/ui/widgets/ResultGrid.tsx');
+    expect(grid).toContain('outcome?: SpinOutcome | null');
+    expect(grid).toContain('grid?: SlotGrid');
+    expect(grid).toContain('showWins?: boolean');
+  });
+
+  it('les styles gardent la grille de résultat visible sur mobile et lisent les 3 rangées', () => {
+    const slot = src('src/styles/slot.css');
+    const media = slot.slice(slot.indexOf('@media (max-width: 860px)'));
+    expect(media).toContain('.slot__grid-wrap');
+    expect(media).toContain('position: static');
+    expect(media).toContain('order: 2');
+    expect(media).not.toMatch(/\.slot__grid-wrap\s*\{\s*display:\s*none/);
+    expect(slot).toContain('.slot__grid-win');
+    expect(slot).toContain('.slot--2d .slot__grid-wrap');
+    const p40 = src('src/styles/phase40.css');
+    expect(p40).toMatch(/\.slot--2d \.slot__last\s*\{[^}]*left:\s*50%/);
+  });
+
+  it('les cartes 2D utilisent des variables de coin et d’enseigne cohérentes', () => {
+    const p18 = src('src/styles/phase18.css');
+    for (const v of ['--pcard-corner-font', '--pcard-corner-inset-y', '--pcard-corner-inset-x', '--pcard-center-suit']) {
+      expect(p18).toContain(v);
+    }
+    expect(p18).toMatch(/\.pcard__corner--tl\s*\{[^}]*top:\s*var\(--pcard-corner-inset-y/);
+    expect(p18).toMatch(/\.pcard__corner--br\s*\{[^}]*bottom:\s*var\(--pcard-corner-inset-y/);
+    expect(p18).toMatch(/\.pcard__suit--center\s*\{[^}]*font-size:\s*var\(--pcard-center-suit/);
+    const t4b = src('src/styles/tables-4b.css');
+    expect(t4b).toMatch(/\.pk-seat__cards \.pcard\s*\{[^}]*--pcard-corner-font/);
+    expect(t4b).toMatch(/\.pk__community \.pcard\s*\{[^}]*width:\s*2\.2rem;[^}]*height:\s*3\.15rem/);
+    expect(t4b).toMatch(/\.pk__self-cards \.pcard\s*\{[^}]*--pcard-corner-font/);
+    expect(t4b).toContain('flex-wrap: wrap;');
+    const p19 = src('src/styles/phase19.css');
+    expect(p19).toContain('.p19-holdem__cards');
+    expect(p19).toContain('.p19-seat__cards .pcard');
+    expect(p19).toContain('.p19-holdem__board .pcard');
+  });
+
+  it('la vue 2D du poker est opaque, sans panneaux qui recouvrent le tapis', () => {
+    const p40 = src('src/styles/phase40.css');
+    expect(p40).toContain('.table--poker:not(.table--3d)');
+    expect(p40).toMatch(/\.table--poker:not\(\.table--3d\) > \.companions/);
+    expect(p40).toMatch(/\.table--poker \.table-dock\.pk__dock\s*\{[^}]*position:\s*static/);
+    const p41 = src('src/styles/phase41.css');
+    expect(p41).toMatch(/body:has\(\.table\) \.p41-ticker/);
+    expect(p41).toMatch(/\.table \.table__top\s*\{[^}]*grid-template-areas:\s*'title' 'actions'/);
+    expect(p41).toContain('display: none;');
+  });
+
+  it('toutes les variantes de hold’em re-montent les cartes à chaque main (clés handNumber)', () => {
+    for (const file of ['src/ui/table/PokerGame.tsx', 'src/ui/phase28/Holdem4Game.tsx']) {
+      const code = src(file);
+      const count = code.match(/key=\{`\$\{hand\.handNumber\}-[^`]+`\}/g)?.length ?? 0;
+      expect(count, file).toBeGreaterThanOrEqual(2);
+    }
+    expect(src('src/ui/phase19/HoldemTable.tsx')).toContain('key={`${handNumber}-board-${i}`}');
+    const live = src('src/ui/phase41/LiveTournamentView.tsx');
+    expect(live).toContain('key={`${hand.handNumber}-h-${i}`}');
+    expect(live).toContain('key={`${hand.handNumber}-c-${i}`}');
+    expect(live).toContain('key={`${hand.handNumber}-sm-${k}`}');
+    const online = src('src/ui/online/OnlineTable.tsx');
+    expect(online).toContain('key={`${handNo}-h-${i}`}');
+    expect(online).toContain('key={`${poker.handNo ?? 0}-b-${i}`}');
+    expect(online).toContain('handNo={poker.handNo ?? 0}');
+    const t3d = src('src/ui/table/Table3DView.tsx');
+    expect(t3d).toContain('key={`${pokerHand.handNumber}-${i}`}');
+    expect(t3d).toContain('is-compact');
+    expect(t3d).toContain('POKER_SEAT');
+  });
+
+  it('le cadrage 3D du poker transmet le ratio de l’écran à la caméra', () => {
+    const game = src('src/game/Game.ts');
+    const matches = game.match(/aspect: this\.camera\.aspect/g)?.length ?? 0;
+    expect(matches).toBeGreaterThanOrEqual(3);
+    const t3d = src('src/ui/table/Table3DView.tsx');
+    expect(t3d).toContain("cameraView === 'top' && aspect < 0.68");
+    expect(t3d).toContain('is-${cameraView}');
+  });
+});

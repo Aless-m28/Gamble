@@ -174,7 +174,7 @@ export default function HoldemTable() {
         <div className="p19-holdem__pot">
           <strong>{L(lang, 'Pot', 'Pot')} : {formatChips(pot)}</strong>
           {hand.street !== 'preflop' && (
-            <span>
+            <span className="p19-holdem__cards">
               {hand.community.map((c, i) => (
                 <span key={`${handNumber}-board-${i}`} className="p19-card-slot">
                   <PlayingCard card={c} delay={i * 170} />

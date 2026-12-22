@@ -38,6 +38,8 @@ export interface TableCameraSpec {
   y?: number;
   /** Cadrage demandé (défaut : `seat` ; les tables jouables passent `top` par défaut). */
   view?: TableCameraView;
+  /** Rapport largeur/hauteur de l'écran : en vue de dessus étroite, la caméra recule pour cadrer tout le tapis. */
+  aspect?: number;
 }
 
 export interface TableCameraPose {
@@ -100,6 +102,9 @@ const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: n
   quiz: { eyeY: 9.4, lookY: 1.2, fov: 58, lookZ: -2.0 },
   auction: { eyeY: 10.0, lookY: 1.2, fov: 58, lookZ: -2.4 },
 };
+
+/** Demi-largeur minimale (m) à cadrer en vue de dessus du poker (cartes des sièges latéraux). */
+export const POKER_TOP_MIN_HALF_WIDTH = 1.28;
 
 /** Tables jouables qui disposent de la vue de dessus. */
 export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = [
@@ -180,8 +185,17 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
   const top = spec.view === 'top' ? TOP_PROFILES[spec.kind] : undefined;
   if (top) {
     const tz = top.lookZ ?? 0;
+    let eyeY = top.eyeY;
+    // Poker sur écran étroit (mobile portrait) : la caméra recule pour que les cartes
+    // des sièges latéraux et du joueur tiennent entièrement dans le cadre.
+    if (spec.kind === 'poker' && spec.aspect && spec.aspect > 0) {
+      const tanHalf = Math.tan(THREE.MathUtils.degToRad(top.fov) / 2);
+      const baseHalfH = (top.eyeY - top.lookY) * tanHalf;
+      const neededHalfH = POKER_TOP_MIN_HALF_WIDTH / spec.aspect;
+      if (neededHalfH > baseHalfH) eyeY = top.lookY + neededHalfH / tanHalf;
+    }
     return {
-      eye: toWorld(0, top.eyeY, tz),
+      eye: toWorld(0, eyeY, tz),
       look: toWorld(0, top.lookY, tz),
       up: new THREE.Vector3(-sin, 0, -cos),
       fov: top.fov,
@@ -291,7 +305,7 @@ export function tableScreenPoint(
   mood: TableCameraMood = 'none',
   view: TableCameraView = 'seat',
 ): { x: number; y: number } {
-  const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0, view };
+  const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0, view, aspect };
   const base = computeTablePose(spec);
   const acc = MOOD_ACCENTS[view === 'top' && mood === 'center' ? 'none' : mood];
   const look = base.look.clone().add(new THREE.Vector3(acc.lookX, 0, acc.lookZ));

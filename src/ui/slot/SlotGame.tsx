@@ -7,6 +7,7 @@ import { isGrandSoir } from '../../games/phase29/grandSoir';
 import { formatChips, useWallet } from '../../economy/walletStore';
 import { getCurrentGame } from '../../game/engineBridge';
 import { useSlotStore } from '../../slots/slotStore';
+import { buildGrid } from '../../slots/engine';
 import { theoreticalSlotRtp } from '../../slots/rtp';
 import { downloadObjectAsGLB } from '../../three/utils/glbExport';
 import { L, msg } from '../../polish/polish';
@@ -18,6 +19,7 @@ import HelpButton from '../help/HelpButton';
 import TableQuickHelp, { QuickHelpButton } from '../table/TableQuickHelp';
 import ShortcutBar from '../table/ShortcutBar';
 import { useSpecialView } from '../table/SpecialHud';
+import ResultGrid from '../widgets/ResultGrid';
 import { backToHall } from '../table/backToHall';
 
 type ExportState = 'idle' | 'working' | 'done' | 'error';
@@ -56,6 +58,10 @@ export default function SlotGame() {
 
   const config = getSlotConfig(machineId);
   const settledOutcome = phase === 'result' && outcome ? outcome : null;
+  // Grille lisible des 3 rangées : résultat du tour, ou aperçu au repos en vue 2D.
+  const previewGrid = !settledOutcome && config ? buildGrid(config, config.strips.map(() => 0)) : undefined;
+  const showGrid = Boolean(settledOutcome) || viewMode === '2d';
+  const rowLabel = (row: number) => (row === 0 ? L(lang, 'Haut', 'Top') : row === 1 ? L(lang, 'Milieu', 'Middle') : L(lang, 'Bas', 'Bottom'));
 
   // Raccourci clavier : Espace ou Entrée lance un tour (hors modale et hors bouton focalisé).
   useEffect(() => {
@@ -229,6 +235,41 @@ export default function SlotGame() {
               : L(lang, ' · bonus doublé', ' · doubled bonus')
             : ''}
         </p>
+      )}
+
+      {showGrid && (
+        <div className={`slot__grid-wrap${viewMode === '2d' ? ' slot__grid-wrap--2d' : ''}`} data-testid="slot-result-grid">
+          <p className="slot__grid-label">{settledOutcome ? L(lang, 'Résultat des 3 rangées', 'Result of the 3 rows') : L(lang, 'Rouleaux · 3 rangées', 'Reels · 3 rows')}</p>
+          <ResultGrid
+            key={`${spinToken}-${config.id}`}
+            config={config}
+            outcome={settledOutcome}
+            grid={previewGrid}
+            showWins={Boolean(settledOutcome)}
+          />
+          <div className="slot__grid-wins">
+            {settledOutcome ? (
+              settledOutcome.lineWins.length > 0 ? (
+                settledOutcome.lineWins.map((win) => {
+                  const line = config.paylines.find((p) => p.id === win.lineId);
+                  const rows = line ? line.rows.map(rowLabel).join(' · ') : '';
+                  const label = config.symbols.find((s) => s.id === win.symbol)?.label ?? win.symbol;
+                  return (
+                    <p key={`win-${win.lineId}`} className="slot__grid-win">
+                      {L(lang, `Ligne ${win.lineId} · ${rows} · ${label} ×${win.count} · +${formatChips(win.amount)} RC`, `Line ${win.lineId} · ${rows} · ${label} ×${win.count} · +${formatChips(win.amount)} RC`)}
+                    </p>
+                  );
+                })
+              ) : (
+                <p className="slot__grid-hint">{L(lang, `Aucune ligne gagnante · ${activeLines} ligne${activeLines > 1 ? 's' : ''} active${activeLines > 1 ? 's' : ''}`, `No winning line · ${activeLines} active line${activeLines > 1 ? 's' : ''}`)}</p>
+              )
+            ) : (
+              <p className="slot__grid-hint">
+                {L(lang, `Lignes actives : ${activeLines} / ${config.paylines.length} · haut, milieu, bas`, `Active lines: ${activeLines} / ${config.paylines.length} · top, middle, bottom`)}
+              </p>
+            )}
+          </div>
+        </div>
       )}
 
       <footer className="slot__dock">
