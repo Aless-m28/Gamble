@@ -164,3 +164,106 @@ ci-dessus montrent les personnages en 3D réels dans la salle de poker.
   la perte a été capturée), personnages debout des autres salles que le hall.
 - Le joueur de roulette n'est pas créé en qualité faible.
 - Fluidité mobile non mesurée sur appareil physique.
+
+## 8. Lot 8 — trous restants, qualité faible et performance
+
+### Ce qui a été ajouté ou corrigé
+
+- **Paramètre `?slot=`** (`src/config/focusUrl.ts`, `src/ui/App.tsx`) :
+  `?slot=classic-slots` (identifiant) ou `?slot=1` à `12` ouvre directement la
+  machine à sous demandée. Sans paramètre, rien ne change. 1 test ajouté.
+- **Joueur de roulette en qualité faible** (`TableGames3D.setupDealer`) : le joueur
+  assis est maintenant créé aussi en qualité faible, avec la version allégée du
+  personnage (avant : pas de joueur en faible).
+- **Compteurs d'animations** (`src/game/perf/animCounters.ts`, `Npc.ts`,
+  `TableGames3D.ts`) : `window.__royaleAnims` donne `{ npcWalkers, npcSwayers,
+  tableChars }` à chaque image. Sert à vérifier la mise en pause hors salle et
+  après la sortie d'une table. Aucune règle, aucun montant, aucun solde touché.
+- **Budget triangles de la table de poker** : en vue de dessus, les 4 bots de
+  poker étaient construits en détail élevé (92 appels / 176 098 triangles en 1440,
+  88 / 167 928 en 390, au-dessus du budget de 150 000 triangles). Ils utilisent
+  maintenant la version allégée (`low: true`, ils sont petits à l'écran en vue de
+  dessus) : 76 / 132 194 en 1440 et 75 / 136 528 en 390.
+
+### Performance mesurée (site en ligne, build `mxz5jlko`)
+
+Méthode : navigateur de test, qualité « Faible (auto) », WebGL logiciel. Le temps
+par image est la moyenne de 5 à 8 intervalles entre images consécutives
+(`requestAnimationFrame`) après stabilisation. Appels et triangles viennent de
+`renderer.info` (`window.__royalePerf`).
+
+| Scène | Taille | Appels de rendu | Triangles | Temps par image |
+| --- | --- | ---: | ---: | ---: |
+| Hall (en jeu) | 1440×900 | 39 | 75 266 | ≈ 417 ms |
+| Hall (en jeu) | 390×844 | 25 | 55 622 | ≈ 97 ms |
+| Poker, vue de dessus (croupier + 4 bots) | 1440×900 | 76 | 132 194 | ≈ 692 ms |
+| Poker, vue de dessus (croupier + 4 bots) | 390×844 | 75 | 136 528 | ≈ 246 ms |
+| Roulette (croupier + joueur, 6 PNJ debout) | 1440×900 | 66 | 93 210 | ≈ 467 ms |
+| Roulette | 390×844 | 55 | 80 538 | ≈ 283 ms |
+
+Budgets retenus (README) : ≤ 150 appels de rendu et ≤ 150 000 triangles. Les six
+scènes mesurées sont sous les deux budgets après l'allègement des bots de poker.
+Les temps en ms sont ceux d'un rendu logiciel sur la VM de test : ils ne
+représentent pas un vrai GPU. **Le mobile réel n'est pas mesuré.**
+
+### Nettoyage : animations actives (compteurs `window.__royaleAnims`)
+
+| Salle / état | Marcheurs | Debout/assis | Personnages de table |
+| --- | ---: | ---: | ---: |
+| Hall en jeu | 5 | 3 | 0 |
+| Salle des machines (machine ouverte) | 2 | 0 | 0 |
+| Roulette (table ouverte) | 0 | 6 | 2 |
+| Roulette après « Leave the table » | 0 | 6 | 0 |
+| Poker vue de dessus | 0 | 4 | 5 |
+| Blackjack | 0 | 7 | 1 |
+| Craps | 0 | 4 | 1 |
+| VIP / baccara | 0 | 5 | 1 |
+
+- Chaque salle ne compte que ses propres PNJ (ceux de la zone affichée) : les
+  personnages des salles masquées ne sont pas animés.
+- Après la sortie d'une table, `tableChars` retombe de 2 à 0 : plus aucun
+  personnage de table n'est animé.
+
+### Vérifications
+
+- `npm run typecheck` : 0 erreur ; `npm run test` : 72 fichiers, 811 tests verts ;
+  `npm run build` : vert (avertissement `INEFFECTIVE_DYNAMIC_IMPORT` préexistant).
+- État poussé sur `main` : arbre identique au commit local, commits `b17c294` et
+  `2560106` ; typecheck/test/build relancés sur cet état.
+- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès
+  (run 51157578039 pour `b17c294`, puis `2560106`), `version.json` =
+  `mxz5jlko-wy3nvu`, marqueurs `SlotPunter` et `__royaleAnims` présents dans le
+  chunk en ligne `assets/Game-DWlJ7ChQ.js`.
+
+### Captures (site en ligne, 1440×900, build `mxz5jlko`)
+
+- ![Machine à sous — joueur](../shots/phase47-lot8-slot-1440.png)
+  `?slot=classic-slots` ouvre directement Classic Slots ; le joueur en chemise est
+  devant la machine (qualité faible).
+- ![Machine à sous — tour en cours](../shots/phase47-lot8-slot-pull-1440.png)
+  Après « Spin » : « SPINNING... », le joueur a levé le bras vers la machine.
+- ![Machine à sous — résultat](../shots/phase47-lot8-slot-result-1440.png)
+  Fin du tour : « No win », solde 9 680, le joueur reste devant la machine.
+- ![Roulette — joueur en qualité faible](../shots/phase47-lot8-roulette-low-1440.png)
+  `?table=roulette` en qualité faible : le joueur assis est présent à gauche de la
+  table (capture prise avant l'allègement des bots de poker, sans effet ici).
+- ![Poker — vue de dessus après allègement](../shots/phase47-lot8-poker-1440.png)
+  `?table=poker` en vue de dessus : croupier et 4 bots allégés, 76 appels /
+  132 194 triangles.
+- ![Blackjack](../shots/phase47-lot8-blackjack-1440.png)
+  `?table=blackjack` ouvre directement Blackjack Table 1 (croupier et table 3D).
+
+Vérifiés à l'écran sans capture (budget de 8 captures atteint) :
+`?table=craps` ouvre DICE HALL / Craps Table 1 (4 PNJ debout, croupier actif) ;
+`?table=baccarat` ouvre VIP LOUNGE / Baccarat Table (5 PNJ debout, croupier actif).
+
+### Limites du lot 8
+
+- La réaction de **gain** à la roulette n'a pas été revue à l'écran (aucun gain
+  obtenu pendant les essais) ; le chemin de code lit `rouletteResult.totalReturned`
+  et déclenche `punterMood = 'win'` et le geste de paiement du croupier.
+- Le geste de paiement des croupiers (blackjack, baccara, craps) n'a pas été
+  capturé en pleine main ; seuls l'invitation à miser et l'état de table sont
+  couverts par les captures.
+- Les temps par image viennent d'un rendu logiciel : ils sont donnés pour
+  comparaison relative, pas comme mesure de fluidité réelle. Mobile réel non mesuré.
