@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import type { RoomZone } from '../../data/rooms';
-import { instantiateModel, tintCharacter, type ModelName } from '../assets/ModelLibrary';
 import type { SceneKit } from '../scenes/rooms/kit';
 import { animCounters } from '../../game/perf/animCounters';
 import {
-  buildSegmentedCharacter, SEGMENTED_HIP_Y, SEGMENTED_LOOKS,
-  type SegmentedCharacter, type SegmentedParts,
+  buildSegmentedCharacter,
+  SEGMENTED_HIP_Y,
+  SEGMENTED_LOOKS,
+  type SegmentedCharacter,
+  type SegmentedParts,
 } from './SegmentedCharacter';
 
 /**
- * PNJ décoratifs (Phase 3, enrichis Phase 24) : les gens du casino.
- * - Six visiteurs fabriqués avec Blender (tools/blender/p24.py : visiteur_1…6),
- *   un croupier (croupier.glb) et un patron (patron.glb) : silhouette, vêtements
- *   en plusieurs pièces, mains avec doigts, tête avec visage simple.
- * - Poses animées dans le code : `walk` (marche), `stand` (debout qui regarde),
- *   `sit` (joue assis), `drink` (assis qui lève son verre).
- * - Repli procédural (géométries partagées) si les modèles manquent.
- * - Les PNJ fixes d'une même salle sont fusionnés en un seul groupe statique
- *   (1 draw call par matériau) pour tenir les budgets de rendu.
+ * PNJ décoratifs du casino.
+ * Phase 47 (lot 12) : tous les PNJ décoratifs utilisent le personnage segmenté
+ * en version allégée (`low: true`, 4 ou 6 segments, un seul matériau partagé).
+ * Les PNJ fixes (assis, debout, boisson) sont fusionnés par matériau dans
+ * `NpcStatic_<salle>` : un seul appel de dessin pour toute la salle, hors
+ * parties animées (torse/bras des personnages debout ou qui boivent).
+ * Les marcheurs sont masqués et mis en pause au-delà de `WALKER_VIEW_DISTANCE`.
  */
 
 export type NpcPose = 'walk' | 'sit' | 'stand' | 'drink';
@@ -39,223 +39,38 @@ export interface NpcDef {
   phase?: number;
   /** Rôle : croupier/barman (tenue de service), visiteur ou meneur. */
   role?: 'dealer' | 'visitor' | 'host';
-  /** Variante de visiteur Blender (1 à 6) ; par défaut dérivée de la palette. */
+  /** Variante de visiteur (coiffure, accessoire) ; par défaut dérivée de la palette. */
   variant?: number;
   /** Phase 28 — membre de la foule supplémentaire (affiché selon l'affluence). */
   crowd?: boolean;
 }
 
-const PALETTES: Array<{ suit: number; vest: number; hair: number }> = [
-  { suit: 0x1c2333, vest: 0xb3141f, hair: 0x241a14 },
-  { suit: 0x3a1d2c, vest: 0xd4a53a, hair: 0x120d0a },
-  { suit: 0x103b2e, vest: 0xe8dcc0, hair: 0x5a3a1c },
-  { suit: 0x2b2440, vest: 0x8a6cff, hair: 0x1a1420 },
-  { suit: 0x4a2a12, vest: 0xffb347, hair: 0x2c1b10 },
-  { suit: 0x1a3d55, vest: 0x9fe0ff, hair: 0x0e0c0c },
-];
-
-const SKIN_TONES = [0xe7b891, 0xc99268, 0x8d5a3b, 0xf0c9a4];
-
-/** Identifiants historiques de personnages de service (tenue de croupier). */
-const DEALER_IDS = new Set([
-  'bj-dealer', 'rl-croupier', 'bar-bartender', 'tr-speaker', 'croupier', 'prestige-dealer',
-  'bj-dealer-1', 'bj-dealer-2', 'bj-dealer-3', 'rl-dealer-1', 'rl-dealer-2', 'rl-dealer-3',
-  'baccarat-dealer', 'craps-dealer-1', 'craps-dealer-2', 'vip-dealer',
-]);
+/** Au-delà de cette distance au joueur, un marcheur n'est ni dessiné ni animé. */
+const WALKER_VIEW_DISTANCE = 22;
 
 interface CharacterParts {
   torso: THREE.Object3D | null;
   head: THREE.Object3D | null;
   armL: THREE.Object3D | null;
   armR: THREE.Object3D | null;
-  legL: THREE.Object3D | null;
-  legR: THREE.Object3D | null;
 }
 
-function findParts(root: THREE.Object3D): CharacterParts {
-  return {
-    torso: root.getObjectByName('Torso') ?? null,
-    head: root.getObjectByName('Head') ?? null,
-    armL: root.getObjectByName('ArmL') ?? null,
-    armR: root.getObjectByName('ArmR') ?? null,
-    legL: root.getObjectByName('LegL') ?? null,
-    legR: root.getObjectByName('LegR') ?? null,
-  };
+function toParts(p: SegmentedParts | undefined): CharacterParts {
+  return { torso: p?.torso ?? null, head: p?.head ?? null, armL: p?.armL ?? null, armR: p?.armR ?? null };
 }
 
-interface SharedNpcResources {
-  legGeo: THREE.BufferGeometry;
-  torsoGeo: THREE.BufferGeometry;
-  armGeo: THREE.BufferGeometry;
-  headGeo: THREE.BufferGeometry;
-  hairGeo: THREE.BufferGeometry;
-  shoeGeo: THREE.BufferGeometry;
-  glassGeo: THREE.BufferGeometry;
-  glassMat: THREE.Material;
-  suits: THREE.Material[];
-  vests: THREE.Material[];
-  hairs: THREE.Material[];
-  skins: THREE.Material[];
-}
-
-function createResources(kit: SceneKit): SharedNpcResources {
-  const track = <T extends { dispose(): void }>(x: T): T => kit.track(x);
-  const geos = {
-    legGeo: track(new THREE.BoxGeometry(0.13, 0.78, 0.15)),
-    torsoGeo: track(new THREE.CylinderGeometry(0.2, 0.23, 0.62, 10)),
-    armGeo: track(new THREE.CylinderGeometry(0.05, 0.045, 0.56, 8)),
-    headGeo: track(new THREE.SphereGeometry(0.145, 14, 10)),
-    hairGeo: track(new THREE.SphereGeometry(0.152, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)),
-    shoeGeo: track(new THREE.BoxGeometry(0.15, 0.08, 0.26)),
-    glassGeo: track(new THREE.CylinderGeometry(0.036, 0.028, 0.11, 8)),
-  };
-  const glassMat = track(kit.mat({ color: 0xd9b25f, roughness: 0.2, metalness: 0.2, transparent: true, opacity: 0.82 }));
-  const suits = PALETTES.map((p) => kit.mat({ color: p.suit, roughness: 0.72, metalness: 0.04 }));
-  const vests = PALETTES.map((p) => kit.mat({ color: p.vest, roughness: 0.62, metalness: 0.06 }));
-  const hairs = PALETTES.map((p) => kit.mat({ color: p.hair, roughness: 0.85, metalness: 0 }));
-  const skins = SKIN_TONES.map((c) => kit.mat({ color: c, roughness: 0.7, metalness: 0 }));
-  return { ...geos, glassMat, suits, vests, hairs, skins };
-}
-
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D): THREE.Mesh {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(x, y, z);
-  m.castShadow = false;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-
-function markDynamic(part: THREE.Object3D | null, root: THREE.Object3D): void {
+function markDynamic(part: THREE.Object3D | null): void {
   if (!part) return;
   part.traverse((obj) => {
-    if (obj !== root) obj.userData.dynamic = true;
+    obj.userData.dynamic = true;
   });
 }
 
-function buildBody(
-  res: SharedNpcResources,
-  pose: NpcPose,
-  paletteIndex: number,
-  dealer: boolean,
-  variant: number,
-  tintCache: Map<string, THREE.Material>,
-): THREE.Group {
-  const palette = PALETTES[paletteIndex % PALETTES.length]!;
-  const skin = SKIN_TONES[(paletteIndex * 3) % SKIN_TONES.length]!;
-
-  // ---- Personnage Blender : visiteur (6 variantes), croupier ou patron.
-  const modelName = (dealer ? 'croupier' : `visiteur_${((variant - 1) % 6 + 6) % 6 + 1}`) as ModelName;
-  const glb = instantiateModel(dealer ? 'croupier' : modelName, false) ?? instantiateModel(dealer ? 'croupier' : 'patron', false);
-  if (glb) {
-    // Teintes partagées : deux PNJ de même palette partagent leurs matériaux
-    // (la fusion statique les regroupe alors en un seul draw call).
-    tintCharacter(
-      glb,
-      {
-        Suit: dealer ? 0x16161c : palette.suit,
-        Vest: dealer ? 0x7a0f1e : palette.vest,
-        Skin: skin,
-        Hair: palette.hair,
-        Hat: palette.hair,
-        Shoe: 0x0d0c0e,
-        Shirt: 0xf4f1ea,
-      },
-      tintCache,
-    );
-    const parts = findParts(glb);
-    if (pose === 'walk') {
-      // Marche : toutes les parties sont animées par image.
-      glb.traverse((obj) => {
-        if (obj !== glb) obj.userData.dynamic = true;
-      });
-      glb.userData.parts = parts;
-    } else if (pose === 'sit' || pose === 'drink') {
-      if (parts.legL) parts.legL.rotation.x = -1.3;
-      if (parts.legR) parts.legR.rotation.x = -1.3;
-      if (parts.armL) parts.armL.rotation.x = -0.55;
-      if (parts.armR) parts.armR.rotation.x = -0.55;
-      glb.userData.sitDrop = -0.4;
-      if (pose === 'drink') {
-        // Verre dans la main droite et bras droit animé (il lève son verre).
-        if (parts.torso) markDynamic(parts.torso, glb);
-        if (parts.armR) {
-          const glass = new THREE.Mesh(res.glassGeo, res.glassMat);
-          glass.position.set(0, -0.68, 0.03);
-          glass.castShadow = false;
-          parts.armR.add(glass);
-          parts.armR.rotation.x = -1.25;
-          parts.armR.rotation.z = 0.22;
-          markDynamic(parts.armR, glb);
-        }
-        glb.userData.parts = { torso: parts.torso, head: parts.head, armL: null, armR: parts.armR, legL: null, legR: null };
-      } else {
-        glb.userData.parts = null;
-      }
-    } else {
-      // Debout : buste, tête et bras restent séparés pour les gestes (attente, discussion, appui au bar).
-      for (const part of [parts.torso, parts.head, parts.armL, parts.armR]) markDynamic(part, glb);
-      glb.userData.parts = parts;
-    }
-    return glb;
-  }
-
-  // ---- Repli procédural (géométries partagées).
-  const g = new THREE.Group();
-  const suit = res.suits[paletteIndex % PALETTES.length]!;
-  const vest = res.vests[(paletteIndex + 1) % PALETTES.length]!;
-  const hair = res.hairs[paletteIndex % PALETTES.length]!;
-  const skinMat = res.skins[(paletteIndex * 3) % SKIN_TONES.length]!;
-
-  if (pose === 'sit' || pose === 'drink') {
-    for (const sx of [-0.11, 0.11]) {
-      const thigh = mesh(res.legGeo, suit, sx, 0.52, 0.2, g);
-      thigh.rotation.x = Math.PI / 2;
-      thigh.position.set(sx, 0.5, 0.24);
-      const shin = mesh(res.legGeo, suit, sx, 0.2, 0.54, g);
-      shin.scale.set(1, 0.55, 1);
-      mesh(res.shoeGeo, res.suits[0]!, sx, 0.06, 0.62, g);
-    }
-    mesh(res.torsoGeo, suit, 0, 0.82, 0, g);
-    const bib = mesh(res.torsoGeo, vest, 0, 0.84, 0.16, g);
-    bib.scale.set(0.62, 0.8, 0.25);
-    for (const sx of [-0.27, 0.27]) {
-      const arm = mesh(res.armGeo, suit, sx, 0.84, 0.08, g);
-      arm.rotation.x = pose === 'drink' && sx > 0 ? -1.2 : -0.9;
-      arm.rotation.z = sx * 0.15;
-      if (pose === 'drink' && sx > 0) {
-        const hand = mesh(res.headGeo, skinMat, 0, -0.38, 0.3, arm);
-        hand.scale.setScalar(0.45);
-        mesh(res.glassGeo, res.glassMat, 0, -0.44, 0.34, arm);
-      }
-    }
-    mesh(res.headGeo, skinMat, 0, 1.3, 0, g);
-    const h = mesh(res.hairGeo, hair, 0, 1.31, -0.005, g);
-    h.rotation.x = -0.12;
-    return g;
-  }
-
-  for (const sx of [-0.11, 0.11]) {
-    const leg = mesh(res.legGeo, suit, sx, 0.42, 0, g);
-    leg.scale.set(1, 1.04, 1);
-    mesh(res.shoeGeo, res.suits[0]!, sx, 0.05, 0.04, g);
-  }
-  mesh(res.torsoGeo, suit, 0, 1.12, 0, g);
-  const bib = mesh(res.torsoGeo, vest, 0, 1.14, 0.15, g);
-  bib.scale.set(0.62, 0.8, 0.25);
-  for (const sx of [-0.27, 0.27]) {
-    const arm = mesh(res.armGeo, suit, sx, 1.06, 0, g);
-    arm.rotation.z = sx * 0.12;
-    const hand = mesh(res.headGeo, skinMat, sx * 0.29, 0.76, 0, g);
-    hand.scale.setScalar(0.45);
-  }
-  mesh(res.headGeo, skinMat, 0, 1.6, 0, g);
-  mesh(res.hairGeo, hair, 0, 1.61, -0.005, g);
-  return g;
-}
-
-function getParts(group: THREE.Object3D): CharacterParts | null {
-  return (group.userData.parts as CharacterParts | undefined) ?? null;
+function disableShadows(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh) mesh.castShadow = false;
+  });
 }
 
 interface Walker {
@@ -265,8 +80,7 @@ interface Walker {
   dir: 1 | -1;
   speed: number;
   phase: number;
-  /** Personnage segmenté (genoux et coudes articulés) ; null pour un simple repli. */
-  rig: SegmentedCharacter | null;
+  rig: SegmentedCharacter;
   crowd: boolean;
   room: RoomZone;
   /** Temps d'arrêt restant au point de passage (secondes). */
@@ -296,20 +110,12 @@ interface Swayer {
 function animateWalkerRig(p: SegmentedParts, elapsed: number, phase: number, speed: number): void {
   const t = elapsed * (6.4 * (speed / 1.1)) + phase;
   const swing = Math.sin(t);
-  const liftL = Math.max(0, Math.sin(t + 0.7));
-  const liftR = Math.max(0, Math.sin(t + Math.PI + 0.7));
   p.torso.position.y = SEGMENTED_HIP_Y + Math.abs(Math.sin(t)) * 0.012;
   p.torso.rotation.set(0.045, swing * 0.05, Math.sin(t * 0.5) * 0.02);
   if (p.legL) p.legL.rotation.x = -swing * 0.5;
   if (p.legR) p.legR.rotation.x = swing * 0.5;
-  if (p.shinL) p.shinL.rotation.x = 0.06 + liftL * 0.85;
-  if (p.shinR) p.shinR.rotation.x = 0.06 + liftR * 0.85;
   if (p.armL) p.armL.rotation.set(swing * 0.42, 0, -0.06);
   if (p.armR) p.armR.rotation.set(-swing * 0.42, 0, 0.06);
-  if (p.foreL) p.foreL.rotation.x = -0.28 - Math.max(0, -swing) * 0.25;
-  if (p.foreR) p.foreR.rotation.x = -0.28 - Math.max(0, swing) * 0.25;
-  if (p.handL) p.handL.rotation.set(0, 0, 0);
-  if (p.handR) p.handR.rotation.set(0, 0, 0);
   if (p.head) p.head.rotation.set(0.04 + Math.sin(t * 2) * 0.015, Math.sin(elapsed * 0.6 + phase) * 0.16, 0);
 }
 
@@ -321,14 +127,8 @@ function poseWalkerIdle(p: SegmentedParts | null, elapsed: number, phase: number
   p.torso.rotation.set(0.02, 0, Math.sin(elapsed * 0.45 + phase) * 0.035);
   if (p.legL) p.legL.rotation.x = 0.02;
   if (p.legR) p.legR.rotation.x = -0.02;
-  if (p.shinL) p.shinL.rotation.x = 0.04;
-  if (p.shinR) p.shinR.rotation.x = 0.04;
   if (p.armL) p.armL.rotation.set(0.02 + breath * 0.02, 0, -0.06);
   if (p.armR) p.armR.rotation.set(0.02 + breath * 0.02, 0, 0.06);
-  if (p.foreL) p.foreL.rotation.x = -0.14;
-  if (p.foreR) p.foreR.rotation.x = -0.14;
-  if (p.handL) p.handL.rotation.set(0, 0, 0);
-  if (p.handR) p.handR.rotation.set(0, 0, 0);
   if (p.head) p.head.rotation.set(0.03, Math.sin(elapsed * 0.8 + phase) * 0.42, Math.sin(elapsed * 0.5 + phase) * 0.025);
 }
 
@@ -338,35 +138,27 @@ export class NpcSystem {
   private readonly swayers: Swayer[] = [];
   private readonly zoneUnits: Array<{ object: THREE.Object3D; room: RoomZone }> = [];
   private readonly staticRooms = new Map<RoomZone, THREE.Group>();
-  private readonly tintCache = new Map<string, THREE.Material>();
   private visibleZone: RoomZone | null = null;
   private crowdFactor = 1;
   private elapsed = 0;
+  private playerX = Infinity;
+  private playerZ = Infinity;
 
   constructor(kit: SceneKit, defs: NpcDef[]) {
     if (defs.length === 0) return;
-    const res = createResources(kit);
     for (const def of defs) {
-      const dealer = def.role === 'dealer' || DEALER_IDS.has(def.id);
+      const dealer = def.role === 'dealer' || def.role === 'host';
       const variant = def.variant ?? ((def.palette % 6) + 1);
       const groundY = def.groundY ?? 0;
       const isWalker = def.pose === 'walk' && !!def.path && def.path.length >= 2;
-      let group: THREE.Group;
-      let parts: CharacterParts | null;
-      let rig: SegmentedCharacter | null = null;
-      if (isWalker) {
-        // Phase 47 (lot 2) : les marcheurs utilisent le personnage segmenté (genoux, coudes, cou)
-        // pour que les jambes se plient réellement pendant la marche.
-        const li = (((def.palette + variant) % SEGMENTED_LOOKS.length) + SEGMENTED_LOOKS.length) % SEGMENTED_LOOKS.length;
-        rig = buildSegmentedCharacter('walker', { palette: def.palette, variant, look: SEGMENTED_LOOKS[li] });
-        group = rig.group;
-        parts = null;
-      } else {
-        group = buildBody(res, def.pose, def.palette, dealer, variant, this.tintCache);
-        parts = getParts(group);
-      }
+      const li = (((def.palette + variant) % SEGMENTED_LOOKS.length) + SEGMENTED_LOOKS.length) % SEGMENTED_LOOKS.length;
+      const look = dealer ? 'vest' : SEGMENTED_LOOKS[li]!;
+      const role = def.pose === 'sit' || def.pose === 'drink' ? 'bot-sit' : 'walker';
+      const rig = buildSegmentedCharacter(role, { palette: def.palette, variant, look, low: true });
+      const group = rig.group;
       group.name = `Npc_${def.id}`;
-      const sitDrop = (group.userData.sitDrop as number | undefined) ?? 0;
+      disableShadows(group);
+
       if (isWalker) {
         const waypoints = def.path!.map(([x, z]) => new THREE.Vector3(x, groundY, z));
         group.position.copy(waypoints[0]!);
@@ -385,30 +177,40 @@ export class NpcSystem {
           room: def.room,
           pause: (def.phase ?? 0) % 0.9,
         });
-      } else {
-        // Personnages fixes : regroupés dans un conteneur par salle, fusionné
-        // en un seul maillage par matériau par HallScene.finalize().
-        let container = this.staticRooms.get(def.room);
-        if (!container) {
-          container = new THREE.Group();
-          container.name = `NpcStatic_${def.room}`;
-          container.visible = false;
-          kit.add(container);
-          this.staticRooms.set(def.room, container);
-          this.zoneUnits.push({ object: container, room: def.room });
-        }
-        const [x, z] = def.position ?? [0, 0];
-        group.position.set(x, groundY + sitDrop, z);
-        const yaw = def.yaw ?? 0;
-        group.rotation.y = yaw;
-        container.add(group);
-        const amp = def.pose === 'sit' ? 0.07 : def.pose === 'drink' ? 0.05 : def.pose === 'stand' ? 0.12 : 0.1;
-        this.swayers.push({
-          group, baseYaw: yaw, phase: def.phase ?? 0, amp, pose: def.pose, parts, dealer,
-          nodKind: null, nodStart: 0, room: def.room, chatPartner: -1, chatYaw: 0,
-          barLean: def.room === 'bar' && def.pose === 'stand',
-        });
+        continue;
       }
+
+      // Personnages fixes : regroupés dans un conteneur par salle, fusionné
+      // en un seul maillage par matériau par HallScene.finalize().
+      let container = this.staticRooms.get(def.room);
+      if (!container) {
+        container = new THREE.Group();
+        container.name = `NpcStatic_${def.room}`;
+        container.visible = false;
+        kit.add(container);
+        this.staticRooms.set(def.room, container);
+        this.zoneUnits.push({ object: container, room: def.room });
+      }
+      const [x, z] = def.position ?? [0, 0];
+      group.position.set(x, groundY, z);
+      const yaw = def.yaw ?? 0;
+      group.rotation.y = yaw;
+      container.add(group);
+      const parts = toParts(rig.parts);
+      if (def.pose === 'drink') {
+        // Bras droit animé (verre levé) ; le reste du corps est fusionné avec la salle.
+        markDynamic(rig.parts.armR);
+      } else if (def.pose === 'stand') {
+        // Buste, tête et bras restent animés (gestes, discussion, appui au bar).
+        markDynamic(rig.parts.torso);
+      }
+      const amp = def.pose === 'sit' ? 0.07 : def.pose === 'drink' ? 0.05 : def.pose === 'stand' ? 0.12 : 0.1;
+      this.swayers.push({
+        group, baseYaw: yaw, phase: def.phase ?? 0, amp, pose: def.pose,
+        parts: def.pose === 'sit' ? null : parts, dealer,
+        nodKind: null, nodStart: 0, room: def.room, chatPartner: -1, chatYaw: 0,
+        barLean: def.room === 'bar' && def.pose === 'stand',
+      });
     }
     // Paires de discussion : deux personnages debout proches (même salle) se tournent l'un vers l'autre.
     const standIdx: number[] = [];
@@ -431,8 +233,6 @@ export class NpcSystem {
         a.chatYaw = Math.atan2(Math.sin(raw), Math.cos(raw));
       }
     }
-    // Matériaux teintés partagés : libérés avec la scène.
-    for (const mat of this.tintCache.values()) kit.track(mat);
   }
 
   /**
@@ -454,12 +254,18 @@ export class NpcSystem {
     this.applyCrowdVisibility();
   }
 
-  private applyCrowdVisibility(): void {
+  private showCrowdWalker(index: number): boolean {
     const extras = this.walkers.filter((w) => w.crowd);
     const show = Math.round(extras.length * this.crowdFactor);
-    extras.forEach((w, i) => {
-      if (w.room === this.visibleZone) w.group.visible = i < show;
-    });
+    return !extras[index] || index < show;
+  }
+
+  private applyCrowdVisibility(): void {
+    let extraIndex = 0;
+    for (const w of this.walkers) {
+      const rule = w.crowd ? extraIndex++ < Math.round(this.walkers.filter((x) => x.crowd).length * this.crowdFactor) : true;
+      if (w.room === this.visibleZone) w.group.visible = rule;
+    }
   }
 
   /** Phase 28 — le croupier de la salle acquiesce selon le résultat de la main. */
@@ -473,15 +279,27 @@ export class NpcSystem {
     }
   }
 
-  update(dt: number, elapsed: number): void {
+  update(dt: number, elapsed: number, playerX?: number, playerZ?: number): void {
     this.elapsed = elapsed;
+    if (playerX !== undefined && playerZ !== undefined) {
+      this.playerX = playerX;
+      this.playerZ = playerZ;
+    }
     let activeWalkers = 0;
     let activeSwayers = 0;
+    const maxDist2 = WALKER_VIEW_DISTANCE * WALKER_VIEW_DISTANCE;
     for (const w of this.walkers) {
-      // Phase 47 (lot 2) : aucun calcul d'animation pour les personnages hors de la salle affichée.
-      if (w.room !== this.visibleZone || !w.group.visible) continue;
+      // Phase 47 (lot 12) : marcheur hors salle, hors affluence ou trop loin → ni dessin ni animation.
+      if (w.room !== this.visibleZone) continue;
+      const crowdOk = w.crowd ? this.showCrowdWalker(this.walkers.indexOf(w)) : true;
+      const dxp = w.group.position.x - this.playerX;
+      const dzp = w.group.position.z - this.playerZ;
+      const near = !Number.isFinite(this.playerX) || dxp * dxp + dzp * dzp <= maxDist2;
+      const visible = crowdOk && near;
+      if (w.group.visible !== visible) w.group.visible = visible;
+      if (!visible) continue;
       activeWalkers += 1;
-      const rigParts = w.rig?.parts ?? null;
+      const rigParts = w.rig.parts;
       const target = w.waypoints[w.index]!;
       const pos = w.group.position;
       const groundY = w.waypoints[0]?.y ?? 0;
@@ -502,7 +320,7 @@ export class NpcSystem {
         w.index = next;
         // Arrêt court au point de passage : il regarde autour de lui avant de repartir.
         w.pause = 1.0 + ((w.phase * 0.37 + w.index * 0.61) % 1.4);
-        if (w.rig) w.group.position.y = groundY;
+        w.group.position.y = groundY;
         continue;
       }
       const step = Math.min(dist, w.speed * dt);
@@ -514,11 +332,7 @@ export class NpcSystem {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       w.group.rotation.y += diff * Math.min(1, dt * 6);
-      if (rigParts) {
-        animateWalkerRig(rigParts, elapsed, w.phase, w.speed);
-      } else {
-        w.group.position.y = groundY + Math.abs(Math.sin(elapsed * 6.5 + w.phase)) * 0.035;
-      }
+      animateWalkerRig(rigParts, elapsed, w.phase, w.speed);
     }
     for (const s of this.swayers) {
       // Phase 47 (lot 2) : les personnages des salles masquées sont mis en pause (zéro calcul).
@@ -599,15 +413,11 @@ export class NpcSystem {
       }
       // Assis : léger balancement du buste (le maillage statique reste en place).
       s.group.rotation.y = s.baseYaw + Math.sin(elapsed * 0.65 + ph) * s.amp;
-      if (parts?.torso) {
-        parts.torso.rotation.x = 0.05 + Math.sin(elapsed * 1.25 + ph) * 0.018;
-      }
       if (s.pose === 'drink' && parts?.armR) {
         // Assis au bar : lève son verre par intermittence.
         const sip = Math.sin(elapsed * 0.85 + ph);
         parts.armR.rotation.x = -1.22 + sip * 0.32;
         parts.armR.rotation.z = 0.22;
-        if (parts.head) parts.head.rotation.x = 0.05 + Math.max(0, sip) * 0.08;
       }
     }
     // Phase 47 (lot 8) : compteurs exposés pour vérifier la mise en pause hors salle.
