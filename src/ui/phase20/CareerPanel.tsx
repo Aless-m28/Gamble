@@ -35,6 +35,12 @@ export default function CareerPanel() {
   const totalRc = useMemo(() => CAREER_CHAPTERS.reduce((sum, c) => sum + c.reward.rc, 0), []);
   const totalItems = useMemo(() => CAREER_CHAPTERS.filter((c) => c.reward.itemId).length, []);
   const replayDef = replayId ? CAREER_CHAPTERS.find((c) => c.id === replayId) ?? null : null;
+  const activeDef = CAREER_CHAPTERS[activeIndex] ?? CAREER_CHAPTERS[0]!;
+  const activeIsReplay = replayId === activeDef.id;
+  const activeTitle = lang === 'en' ? activeDef.titleEn : activeDef.titleFr;
+  const continueToActive = () => {
+    document.querySelector('[data-p20-active="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   return (
     <div className="modal p20-modal" role="dialog" aria-modal="true" aria-labelledby="career-title">
@@ -140,6 +146,13 @@ export default function CareerPanel() {
                 `Récompenses totales de carrière : ${totalRc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC virtuels et ${totalItems} cosmétiques (dont titre, cadre et émotes de légende). Aucun achat réel.`,
                 `Total career rewards: ${totalRc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} virtual RC and ${totalItems} cosmetics (including legend title, frame and emotes). No real purchases.`)}
             </p>
+            <div className="p20-continue-row">
+              <button type="button" className="btn btn--gold p20-continue" data-testid="career-continue" onClick={continueToActive}>
+                {activeIsReplay
+                  ? L(lang, `Reprendre le rejeu · ${activeTitle}`, `Resume replay · ${activeTitle}`)
+                  : L(lang, `Continuer · chapitre ${activeDef.number} : ${activeTitle}`, `Continue · chapter ${activeDef.number}: ${activeTitle}`)}
+              </button>
+            </div>
           </section>
 
           {replayDef && (
@@ -178,7 +191,7 @@ export default function CareerPanel() {
               const staffLabel = lang === 'en' ? staff.en : staff.fr;
               const stateClass = done ? 'is-done' : isActive ? 'is-active' : 'is-locked';
               return (
-                <article key={chapter.id} className={`p20-chapter ${stateClass}${isReplay ? ' is-replay' : ''}`} style={{ ['--chapter-accent' as string]: chapter.accent }}>
+                <article key={chapter.id} data-p20-active={isActive ? 'true' : undefined} className={`p20-chapter ${stateClass}${isReplay ? ' is-replay' : ''}`} style={{ ['--chapter-accent' as string]: chapter.accent }}>
                   <div className="p20-chapter__head">
                     <span className="p20-chapter__num">{done ? '✓' : chapter.number}</span>
                     <div className="p20-chapter__titles">
@@ -227,10 +240,10 @@ export default function CareerPanel() {
           </div>
 
           <div className="p20-actions">
-            <button type="button" className="btn btn--gold" onClick={() => useGameStore.getState().openPanel('league')}>
+            <button type="button" className="btn btn--gold p46d-secondary" onClick={() => useGameStore.getState().openPanel('league')}>
               {L(lang, '🏆 Ouvrir la Ligue hebdomadaire', '🏆 Open the weekly League')}
             </button>
-            <button type="button" className="btn btn--gold" onClick={() => useGameStore.getState().openPanel('map')}>
+            <button type="button" className="btn btn--gold p46d-secondary" onClick={() => useGameStore.getState().openPanel('map')}>
               {L(lang, 'Ouvrir le plan du casino', 'Open the casino map')}
             </button>
             <button type="button" className="btn btn--ghost" onClick={() => useGameStore.getState().closePanel()}>
