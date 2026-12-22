@@ -1,0 +1,33 @@
+name: p43 apply
+on:
+  push:
+    paths:
+      - '.github/workflows/p43-apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Replace tree by Phase 41 plus fix
+        run: |
+          set -e
+          mkdir -p /tmp/base
+          curl -sL https://codeload.github.com/Aless-m28/Gamble/tar.gz/f79c259 | tar xz --strip-components=1 -C /tmp/base
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/base/. .
+          curl -sL -o /tmp/fix.tgz "https://tmpfiles.org/dl/1797928472.d85e502c0a0b1694/wGAqkoQOSpzz/p43-fix.tar.gz"
+          tar xzf /tmp/fix.tgz -C .
+          rm -f .github/workflows/p43-apply.yml
+          ls -l src/games/__tests__/phase43-render.test.ts
+      - name: Commit and push
+        run: |
+          set -e
+          git config user.name "p43-bot"
+          git config user.email "p43-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: phase 43 - salle noire (voile de transition et repli WebGL)"
+          git push origin HEAD:main
