@@ -748,6 +748,24 @@
   color: #211406;
 }
 
+/* ---------- Cartes à jouer : fond clair garanti ----------
+   tables.css définit un fond rouge générique pour .is-red ; sans sélecteur renforcé,
+   il écrase le fond clair des cartes (Switch, Baccara Royal, Poker). */
+.p34-playing-card.p34-playing-card {
+  background: #fdf8ee;
+  color: #17141c;
+}
+
+.p34-playing-card.p34-playing-card.is-red {
+  background: #fdf8ee;
+  color: #c81e2c;
+}
+
+.p34-playing-card.p34-playing-card--back {
+  background: repeating-linear-gradient(45deg, #7a1230, #7a1230 6px, #b3203a 6px, #b3203a 12px);
+  color: #ffe3a6;
+}
+
 /* ---------- Poker : cartes du joueur cliquables ---------- */
 .t3d__hole-row {
   display: inline-flex;
