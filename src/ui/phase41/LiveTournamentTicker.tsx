@@ -12,6 +12,19 @@ import { usePolish } from '../../polish/polishStore';
 import { useNow } from './useNow';
 
 /**
+ * Horloge globale du tournoi en direct (montée une seule fois dans App) :
+ * le départ automatique au créneau réel fonctionne dans toutes les salles,
+ * même quand le bandeau du hall et le hub sont fermés.
+ */
+export function LiveTournamentClock() {
+  const now = useNow(1000);
+  useEffect(() => {
+    useLiveTournamentStore.getState().tick(now);
+  }, [now]);
+  return null;
+}
+
+/**
  * Bandeau Phase 41 visible dans le hall et dans la salle des Tournois :
  * prochain tournoi en direct + compte à rebours (ou tournoi en cours / inscrit),
  * et raccourci vers l'événement saisonnier actif. Un clic ouvre le hub.
@@ -23,10 +36,6 @@ export default function LiveTournamentTicker({ visible }: { visible: boolean }) 
   const registeredSlot = useLiveTournamentStore((s) => s.registeredSlot);
   const tournament = useLiveTournamentStore((s) => s.tournament);
   const lastResult = useLiveTournamentStore((s) => s.lastResult);
-
-  useEffect(() => {
-    if (visible) useLiveTournamentStore.getState().tick(now);
-  }, [now, visible]);
 
   if (!visible) return null;
   const slot = registeredSlot ?? nextLiveSlot(now);

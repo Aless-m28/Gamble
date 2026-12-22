@@ -70,6 +70,10 @@ export const TITLES: TitleDef[] = [
   { id: 'title-millionnaire', label: 'Millionnaire virtuel', cost: 0, unlock: { kind: 'achievement', id: 'ach-wealth-25000' } },
   { id: 'title-jackpot', label: 'Élu du Jackpot', cost: 0, unlock: { kind: 'achievement', id: 'ach-jackpot' } },
   { id: 'title-legende', label: 'Légende du Royale', cost: 0, unlock: { kind: 'achievement', id: 'ach-career-legende' } },
+  // Phase 41 — titres exclusifs gagnés pendant les événements saisonniers (non achetables).
+  { id: 'title-couronne-minuit', label: 'Couronne de Minuit', cost: 0 },
+  { id: 'title-highroller-star', label: 'Étoile du High-Roller', cost: 0 },
+  { id: 'title-as-rouleaux', label: 'As des Rouleaux', cost: 0 },
 ];
 
 // ------------------------------------------------------------------ BOUTIQUE
@@ -85,6 +89,8 @@ export interface ShopItem {
   emoji?: string;
   /** Objet exclusif de la Saison 2 : non achetable, obtenu en réclamant un palier. */
   seasonOnly?: boolean;
+  /** Récompense exclusive d'événement saisonnier : non achetable, obtenue en réclamant l'objectif. */
+  eventOnly?: boolean;
 }
 
 export const SHOP_CATEGORIES: Array<{ id: ShopCategory; label: string; equippedKey?: keyof Equipped }> = [
@@ -181,6 +187,10 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'title-poker', category: 'title', name: 'Requin du Poker', description: 'Redoutable au Hold’em.', price: 900, value: 'title-poker' },
   { id: 'title-slots', category: 'title', name: 'Chasseur de Jackpot', description: 'Toujours sur les rouleaux.', price: 800, value: 'title-slots' },
   { id: 'title-hall', category: 'title', name: 'Légende du Hall', description: 'Le titre le plus prestigieux.', price: 1500, value: 'title-hall' },
+  // Phase 41 — titres exclusifs des événements saisonniers (débloqués en réclamant l'objectif, non achetables).
+  { id: 'title-couronne-minuit', category: 'title', name: 'Couronne de Minuit', description: 'Récompense exclusive de la Semaine du Nouvel An.', price: 0, value: 'title-couronne-minuit', emoji: '🏷️', eventOnly: true },
+  { id: 'title-highroller-star', category: 'title', name: 'Étoile du High-Roller', description: 'Récompense exclusive de la Nuit High-Roller.', price: 0, value: 'title-highroller-star', emoji: '🏷️', eventOnly: true },
+  { id: 'title-as-rouleaux', category: 'title', name: 'As des Rouleaux', description: 'Récompense exclusive du Week-end Machines.', price: 0, value: 'title-as-rouleaux', emoji: '🏷️', eventOnly: true },
   // Émotes
   { id: 'emote-party', category: 'emote', name: 'Émotes fête', description: '5 émotes festives pour le chat.', price: 250, value: 'party', emoji: '🥳' },
   { id: 'emote-royal', category: 'emote', name: 'Émotes royales', description: '5 émotes royales pour le chat.', price: 400, value: 'royal', emoji: '👑' },
@@ -214,7 +224,7 @@ export function shopItem(id: string): ShopItem | undefined {
 }
 
 /** Objets gratuits possédés au départ (hors récompenses exclusives de saison). */
-export const STARTER_ITEMS = SHOP_ITEMS.filter((i) => i.price === 0 && !i.seasonOnly).map((i) => i.id).concat(['emote-default']);
+export const STARTER_ITEMS = SHOP_ITEMS.filter((i) => i.price === 0 && !i.seasonOnly && !i.eventOnly).map((i) => i.id).concat(['emote-default']);
 
 export interface Equipped {
   avatar: string;

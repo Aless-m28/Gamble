@@ -29,6 +29,8 @@ export interface EventBadge {
   badge: string;
   titleFr: string;
   titleEn: string;
+  /** Identifiant du titre équipable débloqué (Phase 41). */
+  titleId?: string;
   at: number;
 }
 
@@ -104,6 +106,7 @@ export function loadEvents41(storage: StorageLike | null = defaultStorage()): Ev
             badge: typeof b.badge === 'string' ? b.badge : '🏅',
             titleFr: typeof b.titleFr === 'string' ? b.titleFr : '',
             titleEn: typeof b.titleEn === 'string' ? b.titleEn : '',
+            titleId: typeof b.titleId === 'string' ? b.titleId : undefined,
             at: typeof b.at === 'number' && Number.isFinite(b.at) ? b.at : 0,
           }))
           .filter((b) => b.id !== '')
@@ -215,6 +218,7 @@ export const useEvents41Store = create<Events41State>((set, get) => ({
       badge: occ.def.reward.badge,
       titleFr: occ.def.reward.titleFr,
       titleEn: occ.def.reward.titleEn,
+      titleId: occ.def.reward.titleId,
       at: now,
     };
     const badges = [...s.badges.filter((b) => b.id !== badge.id), badge].slice(-30);
@@ -224,12 +228,14 @@ export const useEvents41Store = create<Events41State>((set, get) => ({
       bankCredit(rc, `Récompense exclusive — ${occ.def.reward.titleFr}`, 'bonus');
       useSessionStore.getState().record(0, rc);
     }
+    // Le titre exclusif devient un vrai objet de profil, équipable dans Profil → Boutique → Titres.
+    useProfile.getState().grantItem(occ.def.reward.titleId);
     useCareerStore.getState().recordEventExclusive();
     useProfile.getState().recordMissionMetrics({ eventExclusivesClaimed: 1 }, now);
     useProfile.getState().pushToast({
       kind: 'reward',
       icon: occ.def.reward.badge,
-      text: `Récompense exclusive « ${occ.def.reward.titleFr} » débloquée : +${rc} RC`,
+      text: `Récompense exclusive « ${occ.def.reward.titleFr} » débloquée : titre équipable + ${rc} RC`,
     });
     return { ok: true, rc, title: occ.def.reward.titleFr, eventId: occ.def.id };
   },

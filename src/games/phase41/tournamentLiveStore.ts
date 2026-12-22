@@ -12,10 +12,10 @@ import { useEvents41Store } from './events41Store';
 import {
   LIVE_ENTRANTS,
   LIVE_ENTRY_FEE,
-  formatLiveCountdown,
   humanAct,
   liveHumanResult,
   liveRankLabel,
+  liveSlotLabel,
   liveStandings,
   newLiveTournament,
   nextLiveSlot,
@@ -33,6 +33,8 @@ import {
  * l'inscription au prochain créneau et l'historique le sont.
  */
 export const TOURNAMENT41_STORAGE_KEY = 'royale-casino:v2:tournament41';
+/** Délai de grâce après le créneau : au-delà, une inscription non jouée est remboursée. */
+export const LIVE_REGISTRATION_GRACE_MS = 2 * 60_000;
 
 export interface LiveHistoryEntry {
   at: number;
@@ -74,10 +76,18 @@ function defaultStorage(): StorageLike | null {
   }
 }
 
-export function loadTournament41(storage: StorageLike | null = defaultStorage(), now: number = Date.now()): { registeredSlot: number | null; history: LiveHistoryEntry[] } {
+export interface LoadedTournament41 {
+  registeredSlot: number | null;
+  prizeMultiplier: number;
+  /** Buy-in à recréditer quand l'inscription chargée a expiré avant le retour du joueur. */
+  refundDue: number;
+  history: LiveHistoryEntry[];
+}
+
+export function loadTournament41(storage: StorageLike | null = defaultStorage(), now: number = Date.now()): LoadedTournament41 {
   try {
     const raw = storage?.getItem(TOURNAMENT41_STORAGE_KEY);
-    if (!raw) return { registeredSlot: null, history: [] };
+    if (!raw) return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history: [] };
     const d = JSON.parse(raw) as Record<string, unknown>;
     const history: LiveHistoryEntry[] = Array.isArray(d.history)
       ? (d.history as unknown[])
@@ -94,17 +104,24 @@ export function loadTournament41(storage: StorageLike | null = defaultStorage(),
           .slice(0, 12)
       : [];
     const slot = typeof d.registeredSlot === 'number' && Number.isFinite(d.registeredSlot) ? d.registeredSlot : null;
-    // Une inscription vieille de plus de 24 h est considérée comme expirée.
-    const registeredSlot = slot !== null && slot > now - 86_400_000 ? slot : null;
-    return { registeredSlot, history };
+    if (slot === null) return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history };
+    // Créneau encore jouable (dans le délai de grâce) : on conserve l'inscription.
+    if (now < slot + LIVE_REGISTRATION_GRACE_MS) {
+      const storedMult = typeof d.prizeMultiplier === 'number' && Number.isFinite(d.prizeMultiplier)
+        ? Math.min(2, Math.max(1, d.prizeMultiplier))
+        : eventPrizeMultiplier(slot);
+      return { registeredSlot: slot, prizeMultiplier: storedMult, refundDue: 0, history };
+    }
+    // Créneau manqué (application fermée) : le buy-in est remboursé, pas perdu.
+    return { registeredSlot: null, prizeMultiplier: 1, refundDue: LIVE_ENTRY_FEE, history };
   } catch {
-    return { registeredSlot: null, history: [] };
+    return { registeredSlot: null, prizeMultiplier: 1, refundDue: 0, history: [] };
   }
 }
 
-function persist(slot: number | null, history: LiveHistoryEntry[]): void {
+function persist(slot: number | null, history: LiveHistoryEntry[], prizeMultiplier = 1): void {
   try {
-    defaultStorage()?.setItem(TOURNAMENT41_STORAGE_KEY, JSON.stringify({ version: 1, registeredSlot: slot, history }));
+    defaultStorage()?.setItem(TOURNAMENT41_STORAGE_KEY, JSON.stringify({ version: 1, registeredSlot: slot, prizeMultiplier, history }));
   } catch {
     /* stockage indisponible */
   }
@@ -120,6 +137,10 @@ function recordHands(oldHands: number, newHands: number, now: number): void {
 }
 
 const initial = loadTournament41();
+if (initial.refundDue > 0) {
+  bank().creditChips(initial.refundDue, 'Remboursement inscription tournoi expirée', 'bonus');
+  persist(null, initial.history, 1);
+}
 
 export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => {
   let rng: Rng = createRng(randomSeed());
@@ -128,8 +149,6 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
     const s = get();
     if (s.phase === 'finished') return;
     const result = liveHumanResult(t, s.prizeMultiplier);
-    const handPlayedDelta = 0;
-    void handPlayedDelta;
     const rc = result.rc;
     if (rc > 0) {
       bank().creditChips(rc, `Tournoi Royal en direct — ${liveRankLabel(result.rank)}`, 'reward');
@@ -148,7 +167,7 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
       notice: null,
       registeredSlot: null,
     });
-    persist(null, history);
+    persist(null, history, 1);
     useCareerStore.getState().recordLiveTournament({ rank: result.rank, prize: rc });
     useProfile.getState().recordMissionMetrics({ liveTournamentsPlayed: 1 }, now);
     useEvents41Store.getState().recordActivity('tournament', 1, now);
@@ -160,17 +179,16 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
         : `Tournoi Royal en direct : ${liveRankLabel(result.rank)} sur ${LIVE_ENTRANTS}.`,
     });
     audio[rc > 0 ? 'winBig' : 'lose']();
-    void formatLiveCountdown;
   };
 
   return {
     phase: initial.registeredSlot !== null ? 'registered' : 'idle',
     registeredSlot: initial.registeredSlot,
-    notice: null,
+    notice: initial.refundDue > 0 ? 'expired-refunded' : null,
     history: initial.history,
     tournament: null,
     hand: null,
-    prizeMultiplier: 1,
+    prizeMultiplier: initial.prizeMultiplier,
     paid: 0,
     lastResult: null,
 
@@ -187,8 +205,10 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
       }
       useSessionStore.getState().record(LIVE_ENTRY_FEE, 0);
       const slot = nextLiveSlot(now);
-      set({ phase: 'registered', registeredSlot: slot, notice: null, tournament: null, hand: null, paid: 0, lastResult: null });
-      persist(slot, s.history);
+      // Le multiplicateur d'événement est figé sur le créneau visé (pas sur l'heure d'inscription).
+      const multiplier = eventPrizeMultiplier(slot);
+      set({ phase: 'registered', registeredSlot: slot, prizeMultiplier: multiplier, notice: null, tournament: null, hand: null, paid: 0, lastResult: null });
+      persist(slot, s.history, multiplier);
       audio.click();
       return { ok: true, slot };
     },
@@ -197,8 +217,8 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
       const s = get();
       if (s.phase !== 'registered') return { ok: false };
       bank().creditChips(LIVE_ENTRY_FEE, 'Remboursement inscription Tournoi Royal en direct', 'bonus');
-      set({ phase: 'idle', registeredSlot: null, notice: null });
-      persist(null, s.history);
+      set({ phase: 'idle', registeredSlot: null, notice: null, prizeMultiplier: 1 });
+      persist(null, s.history, 1);
       return { ok: true, refunded: LIVE_ENTRY_FEE };
     },
 
@@ -207,10 +227,11 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
       if (s.phase !== 'registered') return false;
       const t0 = newLiveTournament(createRng(randomSeed()), now);
       rng = createRng(randomSeed());
-      const multiplier = eventPrizeMultiplier(now);
+      // Multiplicateur verrouillé à l'inscription ; repli sur l'événement actif si absent.
+      const multiplier = s.prizeMultiplier > 0 ? s.prizeMultiplier : eventPrizeMultiplier(now);
       const opened = openNextHand(t0, rng);
-      let t = opened.t;
-      let hand = opened.hand;
+      const t = opened.t;
+      const hand = opened.hand;
       if (t.handsPlayed > 0) recordHands(0, t.handsPlayed, now);
       if (t.status === 'finished') {
         set({ phase: 'playing', registeredSlot: null, tournament: t, hand, prizeMultiplier: multiplier, paid: 0, lastResult: null, notice: opened.notice });
@@ -228,8 +249,6 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
         notice: opened.notice,
       });
       audio.click();
-      void hand;
-      void t;
       return true;
     },
 
@@ -248,10 +267,8 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
         finalize(res.t, now);
         return;
       }
-      const human = res.hand.players[0];
       const winnings = res.hand.phase === 'complete' ? res.hand.outcome?.winnings[0] ?? 0 : 0;
       if (res.hand.phase === 'complete' && winnings > 0) audio.winSmall();
-      void human;
       set({ tournament: res.t, hand: res.hand, notice: res.notice });
     },
 
@@ -274,22 +291,42 @@ export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => 
     forfeit: () => {
       const s = get();
       if (s.phase !== 'playing') return;
-      set({ phase: 'idle', tournament: null, hand: null, paid: 0, lastResult: null, registeredSlot: null, notice: 'forfait' });
-      persist(null, s.history);
+      set({ phase: 'idle', tournament: null, hand: null, paid: 0, lastResult: null, registeredSlot: null, prizeMultiplier: 1, notice: 'forfait' });
+      persist(null, s.history, 1);
     },
 
     dismissFinished: () => {
       const s = get();
       if (s.phase !== 'finished' && s.phase !== 'idle') return;
-      set({ phase: 'idle', tournament: null, hand: null, paid: 0, lastResult: null, notice: null, registeredSlot: null });
-      persist(null, s.history);
+      set({ phase: 'idle', tournament: null, hand: null, paid: 0, lastResult: null, notice: null, registeredSlot: null, prizeMultiplier: 1 });
+      persist(null, s.history, 1);
     },
 
     tick: (now = Date.now()) => {
       const s = get();
-      if (s.phase === 'registered' && s.registeredSlot !== null && now >= s.registeredSlot) {
-        get().startNow(now);
+      if (s.phase !== 'registered' || s.registeredSlot === null) return;
+      if (now > s.registeredSlot + LIVE_REGISTRATION_GRACE_MS) {
+        // Créneau manqué (onglet en veille, retour tardif) : rembourser le buy-in au lieu de démarrer en retard.
+        bank().creditChips(LIVE_ENTRY_FEE, 'Remboursement inscription tournoi expirée', 'bonus');
+        set({
+          phase: 'idle',
+          registeredSlot: null,
+          tournament: null,
+          hand: null,
+          paid: 0,
+          lastResult: null,
+          prizeMultiplier: 1,
+          notice: 'expired-refunded',
+        });
+        persist(null, s.history, 1);
+        useProfile.getState().pushToast({
+          kind: 'info',
+          icon: '🏆',
+          text: `Tournoi de ${liveSlotLabel(s.registeredSlot)} manqué : buy-in de ${LIVE_ENTRY_FEE} RC remboursé.`,
+        });
+        return;
       }
+      if (now >= s.registeredSlot) get().startNow(now);
     },
 
     resetForTests: () => {

@@ -24,7 +24,9 @@ import {
   EVENTS_41 as DEFS,
   eventCalendar,
   eventFogFor,
+  applyEventXpMultiplier,
   eventPrizeMultiplier,
+  eventScheduleText,
   eventXpMultiplier,
   formatEventRange,
   nextEventOccurrence,
@@ -501,6 +503,110 @@ describe('Phase 41 — zoom caméra, tactile, événements & boutique de suivi',
     expect(live().phase).toBe('idle');
     expect(live().notice).toBe('insufficient');
     useWallet.setState({ balance: prev });
+    live().resetForTests();
+  });
+});
+
+describe('Phase 41 — corrections d’audit (cycle de vie, titres, XP, horaires)', () => {
+  it('affiche le bon jour de fin pour le Week-end Machines (vendredi 18 h → lundi 2 h)', () => {
+    const sw = DEFS.find((e) => e.id === 'slots-weekend')!;
+    const hr = DEFS.find((e) => e.id === 'high-roller')!;
+    expect(eventScheduleText(sw, 'fr')).toContain('vendredi 18 h → lundi 2 h');
+    expect(eventScheduleText(sw, 'en')).toContain('Friday 18:00 → Monday 2:00');
+    expect(eventScheduleText(hr, 'fr')).toContain('jeudi 20 h → 23 h');
+    expect(eventScheduleText(hr, 'en')).toContain('Thursday 20:00 → 23:00');
+    expect(eventScheduleText(DEFS[0]!, 'fr')).toContain('Chaque année');
+  });
+
+  it('applique réellement le multiplicateur d’XP des événements (plafonné ×2)', () => {
+    const newYear = new Date(2026, 11, 30, 12, 0, 0).getTime();
+    const quiet = new Date(2026, 11, 22, 12, 0, 0).getTime();
+    expect(applyEventXpMultiplier(100, newYear)).toBe(150);
+    expect(applyEventXpMultiplier(100, quiet)).toBe(100);
+    const greedy: SeasonalEventDef = { ...DEFS[0]!, id: 'greedy-xp', xpMultiplier: 8, schedule: { kind: 'range', start: '2026-12-29T00:00', end: '2026-12-31T00:00' } };
+    expect(applyEventXpMultiplier(100, newYear, [greedy])).toBe(200);
+    expect(applyEventXpMultiplier(0, newYear)).toBe(0);
+  });
+
+  it('débloque un vrai titre équipable en réclamant la récompense exclusive', async () => {
+    const { useEvents41Store } = await import('../phase41/events41Store');
+    const { useProfile } = await import('../../progression/profileStore');
+    const { buyItem } = await import('../../progression/engine');
+    const { shopItem, STARTER_ITEMS, titleLabel } = await import('../../progression/catalog');
+    const night = new Date(2026, 11, 30, 20, 30, 0).getTime();
+    useEvents41Store.getState().resetForTests();
+    useEvents41Store.getState().recordActivity('hand', 5, night);
+    const res = useEvents41Store.getState().claimExclusive(night);
+    expect(res.ok).toBe(true);
+    const titleId = 'title-couronne-minuit';
+    expect(STARTER_ITEMS).not.toContain(titleId);
+    expect(shopItem(titleId)?.eventOnly).toBe(true);
+    expect(titleLabel(titleId)).toBe('Couronne de Minuit');
+    expect(useProfile.getState().profile.inventory).toContain(titleId);
+    expect(useEvents41Store.getState().badges.some((b) => b.titleId === titleId)).toBe(true);
+    const prof = useProfile.getState().profile;
+    expect(buyItem(prof, titleId, 999999).ok).toBe(false);
+    const prevTitle = prof.equipped.title;
+    useProfile.getState().setEquippedTitle(titleId);
+    expect(useProfile.getState().profile.equipped.title).toBe(titleId);
+    useProfile.getState().setEquippedTitle(prevTitle);
+    useEvents41Store.getState().resetForTests();
+  });
+
+  it('fige le multiplicateur de prix sur le créneau visé (et non l’heure d’inscription)', async () => {
+    const { useLiveTournamentStore } = await import('../phase41/tournamentLiveStore');
+    const live = () => useLiveTournamentStore.getState();
+    live().resetForTests();
+    // Jeudi 24 déc. 2026 20 h 05 : Nuit High-Roller active (×2), créneau 20:15 encore dans l'événement.
+    const during = new Date(2026, 11, 24, 20, 5, 0).getTime();
+    const r1 = live().register(during);
+    expect(r1.ok).toBe(true);
+    expect(live().registeredSlot).toBe(new Date(2026, 11, 24, 20, 15, 0).getTime());
+    expect(live().prizeMultiplier).toBe(2);
+    live().cancelRegistration();
+    // Jeudi 22 h 50 : l'événement est actif ×2 mais le créneau 23:00 tombe après sa fin → ×1.
+    const late = new Date(2026, 11, 24, 22, 50, 0).getTime();
+    const r2 = live().register(late);
+    expect(r2.ok).toBe(true);
+    expect(live().registeredSlot).toBe(new Date(2026, 11, 24, 23, 0, 0).getTime());
+    expect(live().prizeMultiplier).toBe(1);
+    live().cancelRegistration();
+    live().resetForTests();
+  });
+
+  it('rembourse le buy-in quand une inscription chargée ou un créneau manqué a expiré', async () => {
+    const { loadTournament41, useLiveTournamentStore, LIVE_REGISTRATION_GRACE_MS, TOURNAMENT41_STORAGE_KEY } = await import('../phase41/tournamentLiveStore');
+    const { bank } = await import('../../economy/bank');
+    const now = new Date(2026, 11, 22, 14, 20, 0).getTime();
+    const slot = new Date(2026, 11, 22, 14, 15, 0).getTime();
+    const store = new Map<string, string>();
+    const mem = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+    };
+    mem.setItem(TOURNAMENT41_STORAGE_KEY, JSON.stringify({ version: 1, registeredSlot: slot, prizeMultiplier: 2, history: [] }));
+    // Dans le délai de grâce (2 min) : inscription conservée avec son multiplicateur.
+    const kept = loadTournament41(mem, slot + 30_000);
+    expect(kept.registeredSlot).toBe(slot);
+    expect(kept.prizeMultiplier).toBe(2);
+    expect(kept.refundDue).toBe(0);
+    // Au-delà : expirée, buy-in remboursé.
+    const expired = loadTournament41(mem, slot + LIVE_REGISTRATION_GRACE_MS + 1);
+    expect(expired.registeredSlot).toBeNull();
+    expect(expired.refundDue).toBe(LIVE_ENTRY_FEE);
+
+    // Tick réel : un créneau manqué (onglet en veille) rembourse au lieu de démarrer en retard.
+    const live = () => useLiveTournamentStore.getState();
+    live().resetForTests();
+    const before = bank().balance;
+    const reg = live().register(now);
+    expect(reg.ok).toBe(true);
+    expect(bank().balance).toBe(before - LIVE_ENTRY_FEE);
+    live().tick((reg.slot as number) + LIVE_REGISTRATION_GRACE_MS + 1);
+    expect(live().phase).toBe('idle');
+    expect(live().notice).toBe('expired-refunded');
+    expect(bank().balance).toBe(before);
     live().resetForTests();
   });
 });

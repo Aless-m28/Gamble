@@ -35,7 +35,7 @@ export interface SeasonalEventDef {
   /** Multiplicateur des prix du Tournoi Royal en direct (plafonné). */
   prizeMultiplier: number;
   goal: { metric: EventGoalMetric; target: number; fr: string; en: string };
-  reward: { badge: string; titleFr: string; titleEn: string; rc: number };
+  reward: { badge: string; titleFr: string; titleEn: string; titleId: string; rc: number };
   fog: { color: number; densityBoost: number };
 }
 
@@ -60,7 +60,7 @@ export const EVENTS_41: readonly SeasonalEventDef[] = [
     xpMultiplier: 1.5,
     prizeMultiplier: 1.5,
     goal: { metric: 'hand', target: 5, fr: 'Jouer 5 mains de tournoi en direct', en: 'Play 5 live tournament hands' },
-    reward: { badge: '🎆', titleFr: 'Couronne de Minuit', titleEn: 'Midnight Crown', rc: 1000 },
+    reward: { badge: '🎆', titleFr: 'Couronne de Minuit', titleEn: 'Midnight Crown', titleId: 'title-couronne-minuit', rc: 1000 },
     fog: { color: 0x3a2410, densityBoost: 0.0015 },
   },
   {
@@ -80,7 +80,7 @@ export const EVENTS_41: readonly SeasonalEventDef[] = [
     xpMultiplier: 1.25,
     prizeMultiplier: 2,
     goal: { metric: 'tournament', target: 1, fr: 'Terminer un tournoi en direct', en: 'Finish a live tournament' },
-    reward: { badge: '🎩', titleFr: 'Étoile du High-Roller', titleEn: 'High-Roller Star', rc: 800 },
+    reward: { badge: '🎩', titleFr: 'Étoile du High-Roller', titleEn: 'High-Roller Star', titleId: 'title-highroller-star', rc: 800 },
     fog: { color: 0x241238, densityBoost: 0.002 },
   },
   {
@@ -100,7 +100,7 @@ export const EVENTS_41: readonly SeasonalEventDef[] = [
     xpMultiplier: 1.25,
     prizeMultiplier: 1.25,
     goal: { metric: 'spin', target: 10, fr: 'Lancer 10 tours de machine à sous', en: 'Spin the slots 10 times' },
-    reward: { badge: '🎰', titleFr: 'As des Rouleaux', titleEn: 'Reels Ace', rc: 600 },
+    reward: { badge: '🎰', titleFr: 'As des Rouleaux', titleEn: 'Reels Ace', titleId: 'title-as-rouleaux', rc: 600 },
     fog: { color: 0x3a1a12, densityBoost: 0.001 },
   },
 ];
@@ -277,6 +277,13 @@ export function eventXpMultiplier(now: number = Date.now(), defs: readonly Seaso
   return Math.min(EVENT_MAX_MULTIPLIER, Math.max(1, Number.isFinite(mult) ? mult : 1));
 }
 
+/** XP effectivement gagnée avec le multiplicateur d'événement actif (plafonné ×2). */
+export function applyEventXpMultiplier(baseXp: number, now: number = Date.now(), defs: readonly SeasonalEventDef[] = EVENTS_41): number {
+  const base = Math.max(0, Math.round(Number.isFinite(baseXp) ? baseXp : 0));
+  if (base === 0) return 0;
+  return Math.round(base * eventXpMultiplier(now, defs));
+}
+
 /** Thème d'ambiance actif (pour le décor CSS et la brume 3D), ou null. */
 export function eventThemeAt(now: number = Date.now(), defs: readonly SeasonalEventDef[] = EVENTS_41): SeasonalEventDef['theme'] | null {
   return primaryActive(now, defs)?.def.theme ?? null;
@@ -317,6 +324,36 @@ function formatDate(ts: number, lang: 'fr' | 'en', withTime: boolean): string {
     ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }
     : { day: 'numeric', month: 'short', year: 'numeric' };
   return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-FR', opts).format(new Date(ts));
+}
+
+/** Horaires hebdomadaires lisibles d'un événement (jours de fin calculés sur la durée réelle). */
+export function eventScheduleText(def: SeasonalEventDef, lang: 'fr' | 'en' = 'fr'): string {
+  const s = def.schedule;
+  if (s.kind === 'annual') {
+    const start = new Date(2026, s.month - 1, s.day);
+    const end = new Date(2026, s.month - 1, s.day + s.durationDays - 1);
+    const fmt = (d: Date, l: 'fr' | 'en') => new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(d);
+    return lang === 'en'
+      ? `Every year, ${fmt(start, 'en')} to ${fmt(end, 'en')} (${s.durationDays} days)`
+      : `Chaque année du ${fmt(start, 'fr')} au ${fmt(end, 'fr')} (${s.durationDays} jours)`;
+  }
+  if (s.kind === 'weekly') {
+    const daysFr = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+    const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const endTotal = s.startHour + s.durationHours;
+    const endDayOffset = Math.floor(endTotal / 24);
+    const endHour = ((endTotal % 24) + 24) % 24;
+    const spansDays = s.durationHours >= 24;
+    if (lang === 'en') {
+      return spansDays
+        ? `Every week: ${daysEn[s.weekday]} ${s.startHour}:00 → ${daysEn[(s.weekday + endDayOffset) % 7]} ${endHour}:00`
+        : `Every week: ${daysEn[s.weekday]} ${s.startHour}:00 → ${endHour}:00`;
+    }
+    return spansDays
+      ? `Chaque semaine : ${daysFr[s.weekday]} ${s.startHour} h → ${daysFr[(s.weekday + endDayOffset) % 7]} ${endHour} h`
+      : `Chaque semaine : ${daysFr[s.weekday]} ${s.startHour} h → ${endHour} h`;
+  }
+  return lang === 'en' ? 'Special dates' : 'Dates spéciales';
 }
 
 /** Dates lisibles d'une occurrence (« 28 déc. 2026 → 4 janv. 2027 »). */

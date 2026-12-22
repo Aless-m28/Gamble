@@ -6,6 +6,7 @@ import {
   EVENTS_41,
   eventCalendar,
   formatEventCountdown,
+  eventScheduleText,
   formatEventRange,
   formatEventStart,
   nextEventOccurrence,
@@ -13,6 +14,7 @@ import {
   type SeasonalEventDef,
 } from '../../games/phase41/events41';
 import { useEvents41Store } from '../../games/phase41/events41Store';
+import { useActiveProfile, useProfile } from '../../progression/profileStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { useNow } from './useNow';
@@ -43,30 +45,6 @@ function errorText(lang: 'fr' | 'en', code: string | null): string | null {
   }
 }
 
-function scheduleText(lang: 'fr' | 'en', def: SeasonalEventDef): string {
-  const s = def.schedule;
-  if (s.kind === 'annual') {
-    const start = new Date(2026, s.month - 1, s.day);
-    const end = new Date(2026, s.month - 1, s.day + s.durationDays - 1);
-    const fmt = (d: Date, l: 'fr' | 'en') => new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short' }).format(d);
-    return L(lang, `Chaque année du ${fmt(start, 'fr')} au ${fmt(end, 'fr')} (${s.durationDays} jours)`, `Every year, ${fmt(start, 'en')} to ${fmt(end, 'en')} (${s.durationDays} days)`);
-  }
-  if (s.kind === 'weekly') {
-    const daysFr = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-    const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const endHour = (s.startHour + s.durationHours) % 24;
-    const days = s.durationHours >= 24 ? Math.round(s.durationHours / 24) : 0;
-    const fr = days > 0
-      ? `Chaque semaine : ${daysFr[s.weekday]} ${s.startHour} h → ${daysFr[(s.weekday + days) % 7]} ${endHour} h`
-      : `Chaque semaine : ${daysFr[s.weekday]} ${s.startHour} h → ${endHour} h`;
-    const en = days > 0
-      ? `Every week: ${daysEn[s.weekday]} ${s.startHour}:00 → ${daysEn[(s.weekday + days) % 7]} ${endHour}:00`
-      : `Every week: ${daysEn[s.weekday]} ${s.startHour}:00 → ${endHour}:00`;
-    return L(lang, fr, en);
-  }
-  return L(lang, 'Dates spéciales', 'Special dates');
-}
-
 function NextCard({ occ, now, lang }: { occ: EventOccurrence | null; now: number; lang: 'fr' | 'en' }) {
   if (!occ) return null;
   return (
@@ -90,7 +68,7 @@ function NextCard({ occ, now, lang }: { occ: EventOccurrence | null; now: number
         <span className="p41-badge">🏆 {L(lang, `Prix tournoi ×${occ.def.prizeMultiplier}`, `Tournament prizes ×${occ.def.prizeMultiplier}`)}</span>
         <span className="p41-badge">{occ.def.reward.badge} {L(lang, `Exclusif : ${occ.def.reward.titleFr} + ${formatChips(occ.def.reward.rc)} RC`, `Exclusive: ${occ.def.reward.titleEn} + ${formatChips(occ.def.reward.rc)} RC`)}</span>
       </div>
-      <p className="p41-hint">{scheduleText(lang, occ.def)} · {L(lang, 'Début', 'Starts')} {formatEventStart(occ.start, lang)}</p>
+      <p className="p41-hint">{eventScheduleText(occ.def, lang)} · {L(lang, 'Début', 'Starts')} {formatEventStart(occ.start, lang)}</p>
     </section>
   );
 }
@@ -105,6 +83,7 @@ export default function EventsView() {
   const bonusClaims = useEvents41Store((s) => s.bonusClaims);
   const bonusRcTotal = useEvents41Store((s) => s.bonusRcTotal);
   const notice = useEvents41Store((s) => s.notice);
+  const profile = useActiveProfile();
   const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
@@ -169,12 +148,12 @@ export default function EventsView() {
             <div className="p41-bonus">
               <span className="p41-bonus__label">⚡ {L(lang, 'Multiplicateur XP', 'XP multiplier')}</span>
               <strong>×{active.xpMultiplier}</strong>
-              <span className="p41-hint">{L(lang, 'Pendant l’événement (plafonné ×2)', 'During the event (capped at ×2)')}</span>
+              <span className="p41-hint">{L(lang, 'Parties et missions d’XP majorées pendant l’événement (plafonné ×2)', 'Game and mission XP boosted during the event (capped at ×2)')}</span>
             </div>
             <div className="p41-bonus">
               <span className="p41-bonus__label">🏆 {L(lang, 'Prix du tournoi en direct', 'Live tournament prizes')}</span>
               <strong>×{active.prizeMultiplier}</strong>
-              <span className="p41-hint">{L(lang, 'Appliqué à la dotation du prochain tournoi', 'Applied to the next tournament prize pool')}</span>
+              <span className="p41-hint">{L(lang, 'Appliqué aux tournois dont le départ tombe pendant l’événement (figé à l’inscription)', 'Applied to tournaments starting during the event (locked at entry)')}</span>
             </div>
           </div>
 
@@ -241,7 +220,7 @@ export default function EventsView() {
                 <div className="p41-calendar__info">
                   <strong>{eventName(lang, def)} {isActive && <em className="p41-badge p41-badge--live">{L(lang, 'En cours', 'Live')}</em>}</strong>
                   <span>{current ? formatEventRange(current, lang) : L(lang, 'Prochainement', 'Coming soon')}</span>
-                  <small>{scheduleText(lang, def)}</small>
+                  <small>{eventScheduleText(def, lang)}</small>
                 </div>
                 <div className="p41-calendar__meta">
                   <span>🎁 {formatChips(def.bonusRc)} RC/{L(lang, 'jour', 'day')}</span>
@@ -265,8 +244,25 @@ export default function EventsView() {
                 <span aria-hidden="true">{b.badge}</span>
                 <div>
                   <strong>{L(lang, b.titleFr, b.titleEn)}</strong>
-                  <small>{L(lang, 'Récompense exclusive · ', 'Exclusive reward · ')}{formatEventRange({ start: b.at, end: b.at + 1 }, lang)}</small>
+                  <small>{L(lang, 'Titre débloqué · ', 'Title unlocked · ')}{formatEventRange({ start: b.at, end: b.at + 1 }, lang)}</small>
                 </div>
+                {b.titleId && (
+                  profile.equipped.title === b.titleId ? (
+                    <span className="p41-mission__done">✓ {L(lang, 'Titre équipé', 'Title equipped')}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn--gold p41-action"
+                      data-testid={`p41-equip-${b.titleId}`}
+                      onClick={() => {
+                        useProfile.getState().setEquippedTitle(b.titleId as string);
+                        useProfile.getState().pushToast({ kind: 'info', icon: '🏷️', text: `Titre équipé : « ${b.titleFr} »` });
+                      }}
+                    >
+                      {L(lang, 'Équiper', 'Equip')}
+                    </button>
+                  )
+                )}
               </li>
             ))}
           </ul>

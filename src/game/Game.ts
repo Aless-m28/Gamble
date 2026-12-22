@@ -155,6 +155,7 @@ export class Game {
   private lastTarget: Interactable | null = null;
   private promptFrame = 0;
   private lastCompass = '';
+  private lastFogKey = '';
 
   private rafId = 0;
   private lastTime = 0;
@@ -474,6 +475,7 @@ export class Game {
     // Phase 28 — cycle jour/nuit et affluence de la foule, recalculés une fois par seconde.
     if (time - this.lastLifeCheck > 1000) {
       this.lastLifeCheck = time;
+      if (this.lastZone) this.applyEventFog(this.lastZone);
       const moment = dayMomentAt(Date.now());
       this.hall.setDayNight(moment.darkness);
       this.hall.setGrandSoir(isGrandSoir());
@@ -618,6 +620,20 @@ export class Game {
     }
   }
 
+  /** Applique la brume / le fond de la salle, teintés par l'événement saisonnier actif (Phase 41). */
+  private applyEventFog(zone: string | null): void {
+    const baseFog = zone && zone !== 'corridor' ? roomFog(zone as Parameters<typeof roomFog>[0]) : { color: 0x060508, density: 0.008 };
+    const fog = eventFogFor(zone ?? 'corridor', baseFog.color, baseFog.density, Date.now());
+    const key = `${zone ?? 'corridor'}:${fog.color}:${fog.density}`;
+    if (key === this.lastFogKey) return;
+    this.lastFogKey = key;
+    this.scene.background = new THREE.Color(fog.color);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(fog.color);
+      this.scene.fog.density = fog.density;
+    }
+  }
+
   /** Met à jour le nom de la salle affiché dans le HUD et l'aiguille de la boussole. */
   private updateRoomIndicator(): void {
     let zone = getZoneAt(this.player.position.x, this.player.position.y);
@@ -676,17 +692,11 @@ export class Game {
       useGameStore.getState().setRoom(zone);
       // Ambiance sonore propre à la salle (hall, machines, tables, bar, VIP…).
       audio.setAmbience(zone ?? 'corridor');
-      // Brume et fond propres aux salles thématiques (Phase 13 : Astral, Taverne).
-      // Phase 22 : une brume légère propre à chaque salle (palette unifiée).
-      const baseFog = zone && zone !== 'corridor' ? roomFog(zone) : { color: 0x060508, density: 0.008 };
-      // Phase 41 — la brume et le fond prennent la teinte de l'événement saisonnier actif.
-      const fog = eventFogFor(zone ?? 'corridor', baseFog.color, baseFog.density, Date.now());
-      this.scene.background = new THREE.Color(fog.color);
-      if (this.scene.fog instanceof THREE.FogExp2) {
-        this.scene.fog.color.setHex(fog.color);
-        this.scene.fog.density = fog.density;
-      }
     }
+    // Phase 22 : une brume légère propre à chaque salle (palette unifiée).
+    // Phase 41 : la brume et le fond prennent la teinte de l'événement saisonnier actif
+    // (réévaluée chaque seconde pour suivre le début / la fin d'un événement sans changer de salle).
+    this.applyEventFog(zone);
     // Présence en ligne : envoie la position (au plus 8 fois par seconde) à la salle courante.
     useOnlineStore.getState().syncPresence(zone, this.player.position.x, this.player.position.y, this.player.yaw);
     // La boussole CSS n'est mise à jour que quand l'angle change réellement (0,1°).

@@ -16,7 +16,7 @@ import DayNightBadge from './phase28/DayNightBadge';
 import GrandSoirBanner from './phase29/GrandSoirBanner';
 import CasinoLifeTicker from './phase19/CasinoLifeTicker';
 import EventAmbiance from './phase41/EventAmbiance';
-import LiveTournamentTicker from './phase41/LiveTournamentTicker';
+import LiveTournamentTicker, { LiveTournamentClock } from './phase41/LiveTournamentTicker';
 import { useLoyaltyStore } from '../games/phase19/loyaltyStore';
 import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
@@ -351,6 +351,7 @@ export default function App() {
       <div key={`${screen}-${room ?? 'none'}`} className="room-veil" aria-hidden="true" />
 
       <EventAmbiance />
+      <LiveTournamentClock />
       <CasinoLifeTicker visible={!error && screen === 'playing' && !specialOpen && (room === 'hall' || room === 'bar')} />
       <LiveTournamentTicker visible={!error && screen === 'playing' && !specialOpen && (room === 'hall' || room === 'tournaments')} />
 

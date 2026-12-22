@@ -73,10 +73,11 @@ export default function LiveTournamentView() {
     useLiveTournamentStore.getState().tick(now);
   }, [now]);
 
-  const activeEvent = primaryActive(now);
   const nextSlot = nextLiveSlot(now);
-  const upcomingMultiplier = eventPrizeMultiplier(now);
-  const upcomingPrizes = useMemo(() => livePrizes(upcomingMultiplier), [upcomingMultiplier]);
+  // Le multiplicateur affiché est celui du créneau visé (figé à l'inscription).
+  const slotEvent = primaryActive(nextSlot);
+  const slotMultiplier = eventPrizeMultiplier(nextSlot);
+  const upcomingPrizes = useMemo(() => livePrizes(slotMultiplier), [slotMultiplier]);
   const blinds = liveBlinds(tournament?.handNumber ?? 1);
   const standings = useMemo(() => (tournament ? liveStandings(tournament) : []), [tournament]);
   const humanRow = standings.find((r) => r.isHuman);
@@ -121,9 +122,9 @@ export default function LiveTournamentView() {
         <section className="p41-prizes" aria-label={L(lang, 'Dotation', 'Prize pool')}>
           <div className="p41-prizes__head">
             <h4>{L(lang, 'Dotation — top 3', 'Prize pool — top 3')}</h4>
-            {upcomingMultiplier > 1 && activeEvent && (
+            {slotMultiplier > 1 && slotEvent && (
               <span className="p41-badge p41-badge--event" data-testid="p41-event-multiplier">
-                {activeEvent.def.icon} {L(lang, `${activeEvent.def.name.fr} · prix ×${upcomingMultiplier}`, `${activeEvent.def.name.en} · prizes ×${upcomingMultiplier}`)}
+                {slotEvent.def.icon} {L(lang, `${slotEvent.def.name.fr} · prix ×${slotMultiplier}`, `${slotEvent.def.name.en} · prizes ×${slotMultiplier}`)}
               </span>
             )}
           </div>
@@ -150,6 +151,11 @@ export default function LiveTournamentView() {
         )}
         {notice === 'forfait' && (
           <p className="p41-notice" role="status">{L(lang, 'Tournoi précédent abandonné. Vous pouvez vous réinscrire.', 'Previous tournament forfeited. You can enter again.')}</p>
+        )}
+        {notice === 'expired-refunded' && (
+          <p className="p41-notice" role="status" data-testid="p41-expired-refunded">
+            {L(lang, `Tournoi manqué : le buy-in de ${formatChips(LIVE_ENTRY_FEE)} RC vous a été remboursé. Vous pouvez vous réinscrire.`, `Tournament missed: your ${formatChips(LIVE_ENTRY_FEE)} RC buy-in was refunded. You can enter again.`)}
+          </p>
         )}
 
         <section className="p41-rules">
@@ -184,7 +190,7 @@ export default function LiveTournamentView() {
   // ------------------------------------------------------------------ SALLE D'ATTENTE
   if (phase === 'registered' && registeredSlot !== null) {
     const msLeft = Math.max(0, registeredSlot - now);
-    const multiplier = eventPrizeMultiplier(now);
+    const multiplier = prizeMultiplier;
     const prizes = livePrizes(multiplier);
     const bots = LIVE_BOTS.slice(0, 11);
     return (
@@ -221,6 +227,7 @@ export default function LiveTournamentView() {
             </ul>
             <p className="p41-hint">
               {L(lang, `Dotation : ${prizes.map((p) => `${liveRankLabel(p.rank)} ${formatChips(p.rc)} RC`).join(' · ')}`, `Prizes: ${prizes.map((p) => `${liveRankLabel(p.rank)} ${formatChips(p.rc)} RC`).join(' · ')}`)}
+              {multiplier > 1 ? L(lang, ` · multiplicateur d’événement ×${multiplier} verrouillé à l’inscription`, ` · ×${multiplier} event multiplier locked at entry`) : ''}
             </p>
           </section>
         </div>

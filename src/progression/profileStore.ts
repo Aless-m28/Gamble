@@ -25,6 +25,7 @@ import type { MissionMetric } from './catalog';
 import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catalog';
 import { useLeagueStore } from '../games/phase21/leagueStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
+import { applyEventXpMultiplier, eventXpMultiplier } from '../games/phase41/events41';
 
 export const PROFILE_STORAGE_KEY = 'royale-casino:v2:profile';
 /** Profil du mode démo : stats, XP, succès et historique séparés du compte réel. */
@@ -177,12 +178,19 @@ export const useProfile = create<ProfileState>((set, get) => ({
       at: now,
     });
     const res = applyGame(base, { ...input, balance: demo ? bankBalance() : bank().balance }, now);
+    // Phase 41 — multiplicateur d'XP des événements saisonniers actifs (plafonné ×2).
+    const xpWithEvent = applyEventXpMultiplier(res.xpGained, now);
+    const eventXp = Math.max(0, xpWithEvent - res.xpGained);
     // Phase 39 — boost d'XP de carrière (boutique) : la partie rapporte le double d'XP.
     // Jamais consommé en mode démo (le boost acheté reste pour la partie réelle).
     const bonusXp = !demo && res.xpGained > 0 ? useShop39Store.getState().consumeXpBoost(res.xpGained) : 0;
-    const nextProfile = bonusXp > 0 ? { ...res.profile, xp: res.profile.xp + bonusXp } : res.profile;
+    const extraXp = eventXp + bonusXp;
+    const nextProfile = extraXp > 0 ? { ...res.profile, xp: res.profile.xp + extraXp } : res.profile;
     set(profilePatch(nextProfile));
     persist(nextProfile, demo);
+    if (eventXp > 0) {
+      get().pushToast({ kind: 'info', icon: '⚡', text: `Événement : +${eventXp} XP bonus (XP ×${eventXpMultiplier(now)})` });
+    }
     if (res.reward > 0) {
       const label = res.unlocked.length === 1 ? achieveRewardLabel(res.unlocked[0]?.name ?? 'Succès') : 'Récompenses de succès';
       bank().creditChips(res.reward, label, 'reward');
@@ -190,7 +198,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
     for (const ach of res.unlocked) {
       get().pushToast({ kind: 'achievement', icon: ach.icon, text: `Succès débloqué : ${ach.name} (+${ach.xp} XP${ach.reward ? `, +${ach.reward} RC` : ''})` });
     }
-    const levelAfterXp = bonusXp > 0 ? Math.max(res.levelAfter, levelFromXp(nextProfile.xp)) : res.levelAfter;
+    const levelAfterXp = extraXp > 0 ? Math.max(res.levelAfter, levelFromXp(nextProfile.xp)) : res.levelAfter;
     if (levelAfterXp > res.levelBefore) {
       get().pushToast({ kind: 'level', icon: '⭐', text: `Niveau ${levelAfterXp} atteint !` });
     }
@@ -248,8 +256,12 @@ export const useProfile = create<ProfileState>((set, get) => ({
     const state = get();
     const res = claimMission(currentProfile(state), id);
     if (!res.ok) return { ok: false, error: res.error };
-    set(profilePatch(res.profile));
-    persist(res.profile);
+    // Phase 41 — l'XP de mission profite aussi du multiplicateur d'événement actif.
+    const now = Date.now();
+    const eventXp = Math.max(0, applyEventXpMultiplier(res.xp, now) - res.xp);
+    const nextProfile = eventXp > 0 ? { ...res.profile, xp: res.profile.xp + eventXp } : res.profile;
+    set(profilePatch(nextProfile));
+    persist(nextProfile);
     bank().creditChips(res.reward, 'Récompense de mission', 'reward');
     get().pushToast({ kind: 'reward', icon: '📜', text: `Mission réclamée : +${res.reward} RC` });
     return { ok: true, rc: res.reward };

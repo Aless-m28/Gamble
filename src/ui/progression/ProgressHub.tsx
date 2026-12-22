@@ -723,7 +723,10 @@ function ShopView() {
         id: t.id, category: 'title' as const, name: t.label, value: t.id, price: 0,
         description: t.unlock?.kind === 'level' ? L(lang, `Débloqué au niveau ${t.unlock.level}.`, `Unlocked at level ${t.unlock.level}.`) : L(lang, 'Débloqué par un succès.', 'Unlocked by an achievement.'),
       }));
-      return [...SHOP_ITEMS.filter((i) => i.category === 'title'), ...extra];
+      return [
+        ...SHOP_ITEMS.filter((i) => i.category === 'title' && (!i.eventOnly || profile.inventory.includes(i.id))),
+        ...extra,
+      ];
     }
     return SHOP_ITEMS.filter((i) => i.category === cat);
   }, [cat, lang]);
