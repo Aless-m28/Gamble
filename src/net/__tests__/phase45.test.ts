@@ -6,6 +6,7 @@ import {
   decodeInvite,
   encodeInvite,
   generateRoomCode,
+  isTableState,
   isValidRoomCode,
   normalizeRoomCode,
   parseMessage,
@@ -338,6 +339,13 @@ describe('Phase 45 — protocole pair à pair', () => {
     expect(parseMessage({ t: 3 })).toBeNull();
     expect(parseMessage({ t: 'chat', text: 'coucou' })).toEqual({ t: 'chat', text: 'coucou' });
   });
+
+  it('valide la forme d’un état de table reçu (anti-crash sur message malformé)', () => {
+    expect(isTableState(null)).toBe(false);
+    expect(isTableState({ game: 'poker' })).toBe(false);
+    expect(isTableState({ game: 'roulette', seats: [], phase: 'lobby', code: null })).toBe(false);
+    expect(isTableState({ game: 'poker', seats: [], phase: 'lobby', code: 'ABC234' })).toBe(true);
+  });
 });
 
 // ================================================================== NÉGOCIATION
@@ -389,8 +397,8 @@ describe('Phase 45 — négociation pair à pair', () => {
     expect(live.phase).toBe('hand');
     expect(live.seats.filter((s) => s?.isBot).length).toBe(4);
     const guestView = live.poker!;
-    const guestSeat = guestView.seats.find((s) => s?.id === GUEST.id)!;
-    const hostSeat = guestView.seats.find((s) => s?.id === HOST.id)!;
+    const guestSeat = guestView.seats.find((s) => s?.id === live.you)!;
+    const hostSeat = guestView.seats.find((s) => s?.id === live.hostId)!;
     expect(guestSeat.hole).toHaveLength(2);
     expect(hostSeat.hole).toHaveLength(0);
     expect(guestView.seats.filter((s) => s.isBot).every((s) => s.hole.length === 0)).toBe(true);
@@ -399,9 +407,44 @@ describe('Phase 45 — négociation pair à pair', () => {
     hostSession.closeAll('L’hôte ferme la table.');
     await flush(8, 25);
     expect(leftReason).toContain('L’hôte');
-    expect(guestSession.connected).toBe(true); // déjà accueilli ; la session ne se reconnecte pas toute seule
+    expect(guestSession.connected).toBe(false); // la session ne se reconnecte pas toute seule
     guestSession.leave();
     expect(hostSession.guestCount).toBe(0);
+  });
+
+  it('repli par code long : deux invités successifs rejoignent la même salle avec deux offres', async () => {
+    let now = 12_000;
+    const engine = new HostEngine({ roomCode: 'DEF567', game: 'poker', host: HOST, rng: createRng(77), clock: () => now });
+    const hostSession = new HostSession({ engine });
+    const guest2: P2PIdentity = { id: 'guest-player-03', name: 'Marco', avatar: 'owl' };
+
+    const [hpc1, gpc1] = fakeRtcPair();
+    const handle1 = await createManualHost(() => hpc1 as unknown as RTCPeerConnection);
+    const join1 = await joinManualOffer(handle1.offerCode, () => gpc1 as unknown as RTCPeerConnection);
+    const hostLink1 = await handle1.acceptAnswer(join1.answerCode);
+    const guestLink1 = await join1.link;
+    hostSession.attach(hostLink1);
+    const gs1 = new GuestSession({ me: GUEST, onState: () => {}, onHostLeft: () => {} });
+    gs1.attach(guestLink1);
+    await flush();
+    expect(hostSession.guestCount).toBe(1);
+
+    // Deuxième invité : nouvelle offre longue, même session hôte (les liens précédents restent ouverts).
+    const [hpc2, gpc2] = fakeRtcPair();
+    const handle2 = await createManualHost(() => hpc2 as unknown as RTCPeerConnection);
+    const join2 = await joinManualOffer(handle2.offerCode, () => gpc2 as unknown as RTCPeerConnection);
+    const hostLink2 = await handle2.acceptAnswer(join2.answerCode);
+    const guestLink2 = await join2.link;
+    hostSession.attach(hostLink2);
+    const gs2 = new GuestSession({ me: guest2, onState: () => {}, onHostLeft: () => {} });
+    gs2.attach(guestLink2);
+    await flush();
+    expect(hostSession.guestCount).toBe(2);
+    const humans = engine.stateFor(HOST.id).seats.filter((s): s is NonNullable<typeof s> => !!s && !s.isBot);
+    expect(humans).toHaveLength(3);
+    expect(humans.map((h) => h.name)).toEqual(expect.arrayContaining(['Alessio', 'Lucas', 'Marco']));
+    gs1.leave();
+    gs2.leave();
   });
 
   it('code court PeerJS : l’hôte ouvre la salle, l’invité la rejoint, un code inconnu échoue proprement', async () => {
@@ -491,15 +534,20 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     expect(started.bots).toBe(4);
 
     const hostView = engine.stateFor(HOST.id).poker!;
+    const hostId = engine.stateFor(HOST.id).you!;
+    const guestId = engine.stateFor(GUEST.id).you!;
+    expect(hostId).not.toBe(HOST.id);
+    expect(guestId).not.toBe(GUEST.id);
     expect(hostView.seats).toHaveLength(6);
-    expect(hostView.seats.find((s) => s?.id === HOST.id)!.hole).toHaveLength(2);
-    expect(hostView.seats.find((s) => s?.id === GUEST.id)!.hole).toHaveLength(0);
-    expect(engine.stateFor(GUEST.id).poker!.seats.find((s) => s?.id === HOST.id)!.hole).toHaveLength(0);
+    expect(hostView.seats.find((s) => s?.id === hostId)!.hole).toHaveLength(2);
+    expect(hostView.seats.find((s) => s?.id === guestId)!.hole).toHaveLength(0);
+    expect(engine.stateFor(GUEST.id).poker!.seats.find((s) => s?.id === hostId)!.hole).toHaveLength(0);
 
-    // Action hors tour refusée.
+    // Action hors tour refusée (jeton privé du joueur qui n'est pas de tour).
     const actor0 = hostView.actor!;
-    const wrong = hostView.seats.find((s) => s.id !== hostView.seats[actor0]!.id && (s.id === HOST.id || s.id === GUEST.id))!;
-    expect(engine.handleIntent(wrong.id, 'poker:fold').ok).toBe(false);
+    const wrongToken = hostView.seats[actor0]!.id === hostId ? GUEST.id : HOST.id;
+    expect(engine.handleIntent(wrongToken, 'poker:fold').ok).toBe(false);
+    expect(engine.handleIntent(hostId, 'poker:fold').ok).toBe(false); // un id public n'est pas un jeton
     expect(engine.handleIntent(HOST.id, 'inconnue').ok).toBe(false);
 
     let guard = 0;
@@ -517,7 +565,7 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
         engine.tick(now);
         continue;
       }
-      const target = seat.id === HOST.id ? HOST : GUEST;
+      const target = seat.id === hostId ? HOST : GUEST;
       now += 5;
       expect(engine.handleIntent(target.id, 'poker:fold').ok).toBe(true);
     }
@@ -527,7 +575,7 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     expect(over.lastResult!.winners.length).toBeGreaterThan(0);
     expect(over.lastResult!.pot).toBeGreaterThan(0);
     // Tant que la main n'est pas terminée, l'adversaire humain ne voit jamais nos cartes.
-    expect(over.seats.find((s) => s?.id === HOST.id)!.hole).toHaveLength(2);
+    expect(over.seats.find((s) => s?.id === hostId)!.hole).toHaveLength(2);
 
     // Main suivante : le numéro de main change et les cartes sont redistribuées.
     const prevHand = over.handNo;
@@ -547,18 +595,19 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     expect(engine.tablePhase).toBe('hand');
 
     // Déconnexion de l'invité en pleine main : siège conservé, action auto à son tour.
+    const guestId = engine.stateFor(GUEST.id).you!;
     engine.disconnectHuman(GUEST.id, now);
     const afterDrop = engine.stateFor(HOST.id);
-    expect(afterDrop.seats.find((s) => s?.id === GUEST.id)?.connected).toBe(false);
+    expect(afterDrop.seats.find((s) => s?.id === guestId)?.connected).toBe(false);
     now += 3000; // au-delà du délai de grâce : le siège reste tant que la main court
     engine.tick(now);
-    expect(engine.stateFor(HOST.id).seats.find((s) => s?.id === GUEST.id)).not.toBeNull();
+    expect(engine.stateFor(HOST.id).seats.find((s) => s?.id === guestId)).not.toBeNull();
 
     const res = engine.joinOrReconnect({ ...GUEST, name: 'Lucas R.' });
     expect(res.ok).toBe(true);
     expect(res.reconnected).toBe(true);
     expect(res.seat).toBe(1);
-    const seat = engine.stateFor(HOST.id).seats.find((s) => s?.id === GUEST.id)!;
+    const seat = engine.stateFor(HOST.id).seats.find((s) => s?.id === guestId)!;
     expect(seat.connected).toBe(true);
     expect(seat.name).toBe('Lucas R.');
 
@@ -572,6 +621,37 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     const again = lobby.joinOrReconnect(GUEST);
     expect(again.reconnected).toBe(false);
     expect(again.seat).toBe(1);
+  });
+
+  it('protège les sièges : l’id public ne permet ni usurpation ni reprise d’un siège connecté', () => {
+    const engine = new HostEngine({ roomCode: 'SEC234', game: 'poker', host: HOST, rng: createRng(3), clock: () => 1000 });
+    expect(engine.joinOrReconnect(GUEST).ok).toBe(true);
+    const hostPublic = engine.stateFor(HOST.id).you!;
+    const guestPublic = engine.stateFor(GUEST.id).you!;
+    expect(hostPublic).not.toBe(HOST.id);
+    expect(guestPublic).not.toBe(GUEST.id);
+    // Aucun jeton privé ne fuit dans l'état diffusé.
+    const guestView = JSON.stringify(engine.stateFor(GUEST.id));
+    expect(guestView).not.toContain(HOST.id);
+    expect(guestView).not.toContain(GUEST.id);
+    // Reprendre un siège encore connecté est refusé (même avec le bon jeton).
+    const dup = engine.joinOrReconnect({ ...GUEST, name: 'Pirate' });
+    expect(dup.ok).toBe(false);
+    expect(dup.error).toMatch(/déjà connecté/i);
+    expect(engine.stateFor(HOST.id).seats.find((s) => s?.name === 'Pirate')).toBeUndefined();
+    // L'id public de l'hôte n'ouvre aucun droit : ni lancement, ni siège d'hôte.
+    expect(engine.start(hostPublic, { fillBots: false }).ok).toBe(false);
+    expect(engine.handleIntent(hostPublic, 'poker:fold').ok).toBe(false);
+    // Un inconnu qui connaît l'id public de l'invité ne reprend pas son siège après déconnexion.
+    engine.disconnectHuman(GUEST.id, 1000);
+    const spoof = engine.joinOrReconnect({ id: guestPublic, name: 'Spoof', avatar: 'fox' });
+    expect(spoof.reconnected).toBe(false);
+    expect(engine.stateFor(HOST.id).seats.find((s) => s?.name === 'Lucas')?.connected).toBe(false);
+    // Le vrai invité, lui, retrouve son siège avec son jeton privé.
+    const back = engine.joinOrReconnect(GUEST);
+    expect(back.ok).toBe(true);
+    expect(back.reconnected).toBe(true);
+    expect(engine.stateFor(HOST.id).seats.find((s) => s?.id === guestPublic)?.connected).toBe(true);
   });
 
   it('joue une manche de blackjack entre deux humains et équilibre les jetons d’entraînement', () => {
@@ -595,13 +675,15 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     expect(engine.handleIntent(GUEST.id, 'bj:bet', { amount: 100 }).ok).toBe(true);
     expect(engine.tablePhase).toBe('player');
 
+    const hostId = engine.stateFor(HOST.id).you!;
+    const guestId = engine.stateFor(GUEST.id).you!;
     const dealt = engine.stateFor(HOST.id).blackjack!;
-    expect(dealt.hands[HOST.id]!.cards).toHaveLength(2);
-    expect(dealt.hands[GUEST.id]!.cards).toHaveLength(2);
+    expect(dealt.hands[hostId]!.cards).toHaveLength(2);
+    expect(dealt.hands[guestId]!.cards).toHaveLength(2);
     expect(dealt.dealer).toHaveLength(1);
     const stBefore = engine.stateFor(HOST.id);
-    expect(stBefore.seats.find((s) => s?.id === HOST.id)!.stack).toBe(950);
-    expect(stBefore.seats.find((s) => s?.id === GUEST.id)!.stack).toBe(900);
+    expect(stBefore.seats.find((s) => s?.id === hostId)!.stack).toBe(950);
+    expect(stBefore.seats.find((s) => s?.id === guestId)!.stack).toBe(900);
 
     let guard = 0;
     while (engine.tablePhase === 'player' && guard++ < 20) {
@@ -609,7 +691,7 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
       const actor = st.blackjack!.actor!;
       const hand = st.blackjack!.hands[actor]!;
       now += 10;
-      if (actor === HOST.id) {
+      if (actor === hostId) {
         expect(engine.handleIntent(HOST.id, 'bj:stand').ok).toBe(true);
       } else if (hand.cards.length === 2 && handTotalFor(hand.cards) < 12) {
         expect(engine.handleIntent(GUEST.id, 'bj:hit').ok).toBe(true);
@@ -623,13 +705,13 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     expect(engine.tablePhase).toBe('result');
     const result = engine.stateFor(HOST.id).blackjack!;
     expect(result.dealer.length).toBeGreaterThanOrEqual(2);
-    for (const id of [HOST.id, GUEST.id]) {
+    for (const id of [hostId, guestId]) {
       expect(['blackjack', 'win', 'push', 'lose']).toContain(result.hands[id]!.outcome);
       expect(result.hands[id]!.done).toBe(true);
     }
     const seats = engine.stateFor(HOST.id).seats;
     const total = seats.reduce((sum, s) => sum + (s?.stack ?? 0), 0);
-    const returnedSum = result.hands[HOST.id]!.returned + result.hands[GUEST.id]!.returned;
+    const returnedSum = result.hands[hostId]!.returned + result.hands[guestId]!.returned;
     // Les jetons d'entraînement ne sont pas à somme nulle : la banque paie les gains (blackjack 3:2…).
     expect(total).toBe(2000 - 150 + returnedSum);
     expect(total).toBeGreaterThanOrEqual(1850);
@@ -704,6 +786,7 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     guestSession.attach(gb);
     await flush();
     expect(states.at(-1)?.seats.filter((s): s is NonNullable<typeof s> => !!s && !s.isBot)).toHaveLength(2);
+    const guestPublicId = engine.stateFor(GUEST.id).you!;
 
     guestSession.sendChat('  Bonne chance !  ');
     hostSession.broadcastChat({ id: 'h1', from: { id: HOST.id, pseudo: HOST.name, avatar: HOST.avatar }, text: 'À toi de miser', kind: 'text', at: 1 });
@@ -717,7 +800,7 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     guestSession.leave();
     await flush();
     expect(left).toBe(0);
-    expect(engine.stateFor(HOST.id).seats.find((s) => s?.id === GUEST.id)?.connected).toBe(false);
+    expect(engine.stateFor(HOST.id).seats.find((s) => s?.id === guestPublicId)?.connected).toBe(false);
     expect(hostSession.guestCount).toBe(0);
 
     // Reconnexion du même invité : même siège.
@@ -734,7 +817,7 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     });
     guestSession2.attach(gb2);
     await flush();
-    expect(states2.at(-1)?.seats.find((s) => s?.id === GUEST.id)?.connected).toBe(true);
+    expect(states2.at(-1)?.seats.find((s) => s?.id === guestPublicId)?.connected).toBe(true);
     expect(states2.at(-1)?.seats.filter((s): s is NonNullable<typeof s> => !!s && !s.isBot)).toHaveLength(2);
 
     // L'hôte part : l'invité est prévenu avec la raison.
@@ -853,6 +936,18 @@ describe('Phase 45 — interface publique sans serveur ni compte, solo isolé', 
     expect(lobby).toContain('data-testid="p2p-create-poker"');
     expect(lobby).toContain('data-testid="p2p-create-blackjack"');
     expect(lobby).toContain('data-testid="p2p-join-code"');
+    // Le menu Pause donne accès au multi (y compris sur mobile) et la barre en jeu n'est plus masquée par la barre de session.
+    const pause = src('src/ui/PauseMenu.tsx');
+    expect(pause).toMatch(/Multi entre amis/i);
+    expect(pause).not.toContain('joueurs en ligne');
+    expect(src('src/styles/online.css')).toContain('.app--playing .online-bar');
+    // Accès au multi depuis l'accueil (y compris mobile) et repli long réutilisable / état connecté.
+    expect(src('src/ui/MainMenu.tsx')).toContain('menu-p45-online');
+    expect(src('src/ui/MainMenu.tsx')).toContain("openPanel('online')");
+    expect(src('src/ui/online/OnlineLobby.tsx')).toContain('p2p-manual-connected');
+    expect(src('src/ui/online/OnlineLobby.tsx')).toContain('Générer un nouveau code long');
+    expect(src('src/net/onlineStore.ts')).toContain('waitLinkOpen');
+    expect(table).toContain('table.you');
     // Les clés React exigées par la phase 44 restent présentes.
     expect(table).toContain('key={`${handNo}-h-${i}`}');
     expect(table).toContain('key={`${poker.handNo ?? 0}-b-${i}`}');

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   useOnlineStore,
   type BjHand,
@@ -11,7 +11,7 @@ import {
 import { jt } from '../../net/onlineLogic';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, CardView, ChatBox, levelLabel } from './parts';
+import { AvatarBadge, CardView, ChatBox, hostLeftText, levelLabel } from './parts';
 
 function useRemaining(table: TableState): number {
   const anchor = useRef({ at: Date.now(), table });
@@ -285,6 +285,7 @@ function BlackjackHandView({
   avatar,
   active,
   me,
+  meId,
   hostId,
   id,
   lang,
@@ -294,11 +295,11 @@ function BlackjackHandView({
   avatar: string;
   active: boolean;
   me: boolean;
+  meId: string;
   hostId?: string | null;
   id?: string;
   lang: Lang;
 }) {
-  const meId = useOnlineStore((s) => s.me.id);
   const cards = hand?.cards ?? [];
   const total = handTotal(cards);
   const tags = { id, connected: true as const };
@@ -392,6 +393,7 @@ function BlackjackTable({ table, meId }: { table: TableState; meId: string; host
             hand={h.id ? bj.hands[h.id] : undefined}
             active={bj.phase === 'player' && bj.actor === h.id}
             me={h.id === meId}
+            meId={meId}
             hostId={table.hostId}
             lang={lang}
           />
@@ -523,7 +525,6 @@ function tableStatusText(lang: Lang, table: TableState): string {
 export default function OnlineTable() {
   const lang = usePolish((s) => s.lang);
   const table = useOnlineStore((s) => s.table);
-  const me = useOnlineStore((s) => s.me);
   const mode = useOnlineStore((s) => s.mode);
   const hostLeft = useOnlineStore((s) => s.hostLeft);
   const hostLeftReason = useOnlineStore((s) => s.hostLeftReason);
@@ -532,9 +533,8 @@ export default function OnlineTable() {
   const leaveTable = useOnlineStore((s) => s.leaveTable);
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
-  const mySeat = useMemo(() => table?.seats.find((s) => s?.id === me.id) ?? null, [table, me.id]);
-
   if (!table) return null;
+  const mySeat = table.seats.find((s) => s?.id === table.you) ?? null;
   const game: P2PGame = table.game;
   const disconnected = mode === 'guest' && p2pStatus !== 'connected';
   const finished = table.phase === 'finished';
@@ -574,9 +574,9 @@ export default function OnlineTable() {
         <div className="online-table__body">
           <div className="online-table__game">
             {game === 'poker' && table.poker ? (
-              <PokerTable table={table} poker={table.poker} meId={me.id} />
+              <PokerTable table={table} poker={table.poker} meId={table.you ?? ''} />
             ) : game === 'blackjack' ? (
-              <BlackjackTable table={table} meId={me.id} hostId={table.hostId} />
+              <BlackjackTable table={table} meId={table.you ?? ''} hostId={table.hostId} />
             ) : (
               <p className="online-muted">{L(lang, 'En attente de la partie…', 'Waiting for the game…')}</p>
             )}
@@ -586,14 +586,14 @@ export default function OnlineTable() {
               title={L(lang, 'Chat de la table', 'Table chat')}
               messages={tableChat}
               disabled={disconnected}
-              meId={me.id}
+              meId={table.you ?? ''}
               onSend={sendTableChat}
             />
             <div className="p2p-table-players">
               {table.seats.filter((s): s is NonNullable<typeof s> => !!s).map((s) => (
                 <span key={s.id ?? s.index} className={`online-seat${s.connected ? '' : ' online-seat--off'}`}>
                   <AvatarBadge avatar={s.avatar} size={20} /> {s.name}
-                  <PlayerTags seat={s} meId={me.id} hostId={table.hostId} lang={lang} />
+                  <PlayerTags seat={s} meId={table.you ?? ''} hostId={table.hostId} lang={lang} />
                 </span>
               ))}
             </div>
@@ -605,7 +605,7 @@ export default function OnlineTable() {
         <div className="p2p-overlay" role="alertdialog" aria-modal="true" aria-label={L(lang, 'L’hôte a quitté la table', 'The host left the table')}>
           <div className="p2p-overlay__card">
             <h2 className="online-title">{L(lang, 'L’hôte a quitté la table', 'The host left the table')}</h2>
-            <p className="online-text">{msg(lang, hostLeftReason || 'La session d’entraînement est terminée.')}</p>
+            <p className="online-text">{hostLeftText(lang, hostLeftReason || 'L’hôte a quitté la table.')}</p>
             <p className="online-muted">
               {L(lang, 'Sans serveur, la table vit dans le navigateur de l’hôte : quand il part ou ferme l’onglet, la partie s’arrête. Aucun solde solo n’a été touché.', 'With no server, the table lives in the host’s browser: when they leave or close the tab, the game stops. No solo balance was touched.')}
             </p>

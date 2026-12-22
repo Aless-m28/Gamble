@@ -317,3 +317,18 @@
   color: #f2ead6; display: flex; flex-direction: column; gap: 10px;
 }
 .p2p-overlay__card .online-title { margin: 0; }
+
+/* En jeu, la barre d'accès au multi se place en bas à droite pour ne pas être recouverte par la barre de session (centrée en bas). */
+.app--playing .online-bar {
+  left: auto;
+  right: calc(1rem + var(--safe-right));
+  bottom: calc(1rem + var(--safe-bottom));
+  transform: none;
+  z-index: 61;
+}
+.online-status {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #9be59b;
+}

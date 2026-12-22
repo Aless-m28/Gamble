@@ -43,8 +43,8 @@ Décision d’Alessio : « je veux pas de serveur », « l’idée de relier les
 | `src/net/p2p/types.ts` | Types partagés (`TableState` avec `training: true`, `PokerState`, `BjHand`, `P2PIdentity`, `ChatMessage`…). |
 | `src/net/p2p/protocol.ts` | Code de salle court (6 caractères, alphabet sans `I/O/0/1`), identifiant PeerJS `royale45-<CODE>`, serveurs STUN publics gratuits (`stun.l.google.com:19302`, `stun1.l.google.com:19302`, `global.stun.twilio.com:3478`), encodage/décodage des codes longs `ROYALE45-OFFER:` / `ROYALE45-ANSWER:` (SDP + JSON en base64url), nettoyage des pseudos, avatars et messages. |
 | `src/net/p2p/transport.ts` | `DataLink` commun ; `BufferedLink` (tampon avant pose des callbacks) ; `startPeerHost` / `connectPeerGuest` (PeerJS public, délais 7 s / 9 s, erreurs lisibles) ; `createManualHost` / `joinManualOffer` (WebRTC manuel, offre/réponse SDP, `RTCPeerConnection` injectable pour les tests). |
-| `src/net/p2p/hostEngine.ts` | Moteur **autoritaire** de l’hôte : poker Hold’em (moteur pur `src/games/poker.ts`, bots `src/games/pokerBots.ts`), blackjack multi-joueurs (`src/games/blackjack.ts`), jetons d’entraînement, sièges, tours chronométrés (20 s poker/blackjack, 15 s mises blackjack), bots (délai 0,8 s), déconnexion/reconnexion. `stateFor(viewerId)` filtre les cartes fermées : un invité ne reçoit jamais les cartes des adversaires avant l’abattage. |
-| `src/net/p2p/session.ts` | `HostSession` (accueil `hello`/`welcome`, diffusion d’états filtrés, actions, chat, `host-left`) et `GuestSession` (envoi d’intentions, réception des états, détection de fermeture du lien). |
+| `src/net/p2p/hostEngine.ts` | Moteur **autoritaire** de l’hôte : poker Hold’em (moteur pur `src/games/poker.ts`, bots `src/games/pokerBots.ts`), blackjack multi-joueurs (`src/games/blackjack.ts`), jetons d’entraînement, sièges, tours chronométrés (20 s poker/blackjack, 15 s mises blackjack), bots (délai 0,8 s, double sur 11 permis), déconnexion/reconnexion. **Identité de siège** : chaque siège a un identifiant **public** (`s1-xxxx`, diffusé, utilisé par l’UI et le chat) et un **jeton privé** (l’identifiant d’onglet envoyé dans `hello`, jamais diffusé). Seul le porteur du jeton privé peut reprendre un siège déconnecté ; un siège encore connecté ne peut jamais être pris par un autre lien, et un identifiant public ne donne aucun droit d’action ni de lancement. `stateFor(jeton)` indique le siège public du destinataire dans `you`, et filtre les cartes fermées : un invité ne reçoit jamais les cartes des adversaires avant l’abattage. |
+| `src/net/p2p/session.ts` | `HostSession` (accueil `hello`/`welcome`, refus d’un siège déjà connecté, diffusion d’états filtrés, actions, chat, `host-left`) et `GuestSession` (un seul `hello` par lien, validation de forme des états reçus via `isTableState`, envoi d’intentions, réception des états, détection de fermeture du lien ; `connected` repasse à faux quand l’hôte part). |
 | `src/net/onlineStore.ts` | Magasin zustand du multi P2P (`hostGame`, `joinByCode`, `useManualHost`, `acceptManualAnswer`, `submitManualOffer`, `startTable`, `action`, `sendTableChat`, `leaveTable`, `clearHostLeft`…). Identité de table (pseudo + avatar) stockée dans `sessionStorage`, **propre à chaque onglet** : deux onglets du même navigateur ont deux identités distinctes et peuvent jouer l’un contre l’autre. Les exports historiques (`status`, `configured`, `profile`, `register`, `login`, `leaderboard`, `emitAck`…) restent présents en **stubs inertes** pour les modules solo (`bonusStore`, `progression/actions.ts`, `ProgressHub`, `Game`) : `status` vaut toujours `'solo'` à l’exécution. |
 | `src/ui/online/OnlineLobby.tsx` | Salon : identité de table, création de salle Poker/Blackjack, code court, salle d’attente avec joueurs présents, cases à cocher « Compléter avec des bots », bouton « Lancer la partie (+N bots) », repli par code long (hôte et invité), aide et rappel « jetons d’entraînement uniquement ». |
 | `src/ui/online/OnlineTable.tsx` | Table de jeu P2P : poker (cartes communes, sièges, pot, actions Se coucher / Parole / Suivre / Relancer / Tapis, résultat d’abattage) et blackjack (mise, Tirer / Rester / Doubler, banque, résultats), chat, overlay « L’hôte a quitté la table ». |
@@ -55,8 +55,9 @@ Décision d’Alessio : « je veux pas de serveur », « l’idée de relier les
 
 ### 2.2 Protocole applicatif (sur le canal WebRTC)
 
-- Invité → hôte : `hello` (identité), `action` (`poker:fold|check|call|raise|allin`, `bj:bet|hit|stand|double`), `guest-chat`, `ping`.
+- Invité → hôte : `hello` (identité avec jeton privé d’onglet), `action` (`poker:fold|check|call|raise|allin`, `bj:bet|hit|stand|double`), `guest-chat`, `ping`.
 - Hôte → invité : `welcome` (identité + état filtré), `state` (état filtré pour ce spectateur), `chat`, `notice`, `host-left`, `pong`.
+- Dans tout état diffusé, les sièges portent uniquement leur identifiant public (`you` = ton propre siège, `hostId` = siège de l’hôte) ; le jeton privé d’un joueur n’apparaît jamais dans `seats`, le poker, le blackjack ou le chat.
 - Toute action est validée côté hôte (siège, phase, tour, montant, mise min 10 / max 500 JT, tapis, règles) ; une action hors tour ou hors phase est refusée avec un message. Le client n’envoie que des **intentions**, jamais un résultat.
 - Bots : profils nommés/avatars du catalogue, décisions via `decideBotAction` au poker et stratégie de base simplifiée au blackjack.
 
@@ -91,8 +92,13 @@ bascule automatiquement sur le repli manuel, également accessible à la main de
    code de réponse : colle-le ci-dessous. »
 2. **Invité** : colle ce code d’invitation long dans « Code d’invitation long de l’hôte », obtient un code de
    réponse `ROYALE45-ANSWER:…` et le renvoie à l’hôte (Discord, SMS, etc.).
-3. **Hôte** : colle le code de réponse et valide. Le canal WebRTC s’ouvre directement entre les deux navigateurs.
-   L’invité voit alors la salle, et la partie se joue exactement comme avec le code court.
+3. **Hôte** : colle le code de réponse et valide. L’hôte attend l’ouverture **réelle** du canal de données WebRTC
+   (12 s maximum, message d’erreur clair sinon ; 15 s côté invité), puis l’invité voit la salle et la partie se
+   joue exactement comme avec le code court. Pendant l’attente, l’ancien code d’offre et le champ de réponse sont
+   masqués.
+4. **Invités suivants** : une fois l’invité connecté, l’hôte voit « Invité connecté ✓ » et peut cliquer sur
+   « Générer un nouveau code long (autre invité) » pour ouvrir une nouvelle offre ; les liens déjà ouverts restent
+   actifs. Chaque invité en repli long a donc sa propre offre/réponse, jusqu’à 6 joueurs.
 
 Les codes longs tolèrent espaces et retours à la ligne du copier-coller ; un code corrompu, tronqué, ou du mauvais
 type (offre collée comme réponse, réponse collée comme offre) est refusé avec un message clair.
@@ -113,7 +119,9 @@ supprimé** : il reste dans le dépôt pour l’historique et ses tests propres 
 
 ## 5. Limites connues
 
-- **Le navigateur de l’hôte doit rester ouvert** pendant toute la partie : la table vit dans son navigateur.
+- **Le navigateur de l’hôte doit rester ouvert** pendant toute la partie : la table vit dans son navigateur. Sur
+  mobile, le multi est accessible depuis l’accueil (bouton « Entre amis · entraînement ») et depuis le menu Pause
+  en jeu.
 - **Pas de partie si l’hôte ferme** son onglet, recharge la page ou perd sa connexion : les invités voient
   « L’hôte a quitté la table » et la session s’arrête. (Une reconnexion à la même salle n’est possible que si
   l’hôte a rouvert une salle et communiqué le nouveau code ; le siège et la cave sont alors recréés à 1 000 JT.)
@@ -139,15 +147,70 @@ supprimé** : il reste dans le dépôt pour l’historique et ses tests propres 
 
 ## 6. Tests et vérifications
 
-- Tests unitaires et d’intégration : `src/net/__tests__/phase45.test.ts` (protocole, codes courts/longs, négociation
-  PeerJS simulée, négociation WebRTC manuelle simulée, moteur poker main complète + cartes cachées, blackjack 2
-  humains + bots, déconnexion/reconnexion, départ de l’hôte, magasin P2P, interface sans serveur/compte, isolation
-  du solo, documentation) et `src/net/__tests__/onlineLogic.test.ts` mis à jour.
-- `npm run typecheck`, `npx vitest run`, `npm run build` : à reporter dans la section 7 après exécution.
-- Vérification en ligne sur https://aless-m28.github.io/Gamble/ : deux onglets cloud (hôte + invité) rejoignent la
-  même table par le code court, jouent une main de poker et une main de blackjack ; capture du solde solo avant et
-  après la session multi (inchangé) ; absence de champ d’URL serveur et d’inscription de compte.
+- **Tests automatisés** : `src/net/__tests__/phase45.test.ts` (22 tests : protocole et validation d’état, codes
+  courts/longs, négociation PeerJS simulée, négociation WebRTC manuelle simulée, **deux invités successifs en repli
+  long**, moteur poker main complète + cartes cachées, **protection des sièges : id public ≠ jeton privé, aucune
+  fuite de jeton, reprise d’un siège connecté refusée**, blackjack 2 humains + bots, déconnexion/reconnexion,
+  départ de l’hôte, chat, magasin P2P, interface sans serveur/compte, accès accueil mobile, isolation du solo,
+  documentation) et `src/net/__tests__/onlineLogic.test.ts` (5 tests). Suite complète : **71 fichiers, 807 tests
+  passés** ; `npm run typecheck` vert ; `npm run build` vert. Le build local produit `dist/version.json` et un JS
+  initial d’environ 819 kB (253 kB gzip), PeerJS étant chargé à la demande seulement à l’ouverture du multi.
+- **Déployé sur https://aless-m28.github.io/Gamble/** : workflow `deploy.yml` vert, `version.json` et
+  `index.html` vérifiés en ligne ; le JS initial livré ne contient plus Socket.IO ni « Connect the multiplayer
+  server ». Le build de référence vérifié en ligne est `mxyq26ha-b8vkwd` (`builtAt 2026-12-22T13:10:49.371Z`,
+  `assets/index-BXswhpyx.js`, `assets/index-32SpDCIs.css`). Le correctif final (barre d’accès au multi en bas à
+  droite en jeu pour ne plus être recouverte par la barre de session, libellés du menu Pause, accès « Entre amis »
+  depuis l’accueil, traduction des raisons de fin de session, repli long multi-invités et identité de siège
+  protégée) est inclus dans le déploiement final ; ses vérifications en ligne sont décrites ci-dessous.
+- **Vérification en ligne dans le navigateur cloud (deux onglets du même navigateur, build déployé)** :
+  - salon public sans champ d’URL serveur, sans champ mot de passe ni inscription (0 champ `password`, 0 mention
+    « server url »), avec le badge « Practice chips only — no real RC at stake », le repli « long invite code » et
+    le texte « copy it into Discord » ;
+  - **poker** : l’hôte crée la salle (code court `A2HHBV`), l’invité la rejoint via le service PeerJS public réel
+    (« Connected to the host »), l’hôte voit 2 joueurs puis lance avec 4 bots ; main n°1 jouée jusqu’à l’abattage
+    (« Showdown · Pot 1 725 JT », gagnant +1 725 JT, « Three of a kind, aces »), visible sur les deux pages ;
+    captures `shots/p45/live_poker_start_*.png` et `live_poker_result_*.png` ;
+  - **départ de l’hôte** : l’invité voit l’écran « The host left the table » (capture
+    `shots/p45/live_host_left_guest.png`) ;
+  - **blackjack** : nouvelle salle `6CP4ZY` rejointe par code court, manche jouée avec les deux humains (mises de
+    50 JT, hôte 2♦ 9♦ = 11, invité 5♦ 9♦ puis J♥ = 24, banque 19 → « Joueur : 11 — Lost », « Joueur : 24 — Lost »),
+    résultats et jetons d’entraînement (1 025 JT / 950 JT) visibles sur les deux pages ; captures
+    `shots/p45/live_bj_room_*.png` et `live_bj_result_*.png` ;
+  - **repli par code long en conditions réelles** : l’hôte clique « Use a long code instead » (offre
+    `ROYALE45-OFFER:…`, 1 061 caractères), l’invité la colle et obtient une réponse `ROYALE45-ANSWER:…` (1 062
+    caractères), l’hôte valide et l’invité est connecté (2 joueurs dans la salle) ; captures
+    `shots/p45/live_manual_answer_guest.png`, `live_manual_connected_host.png` ;
+  - **solde solo inchangé** : avant la session, solde 10 610 RC (`shots/p45/live_solo_before.png`) ; après les
+    sessions poker + blackjack et retour à l’accueil, solde 10 610 RC (`shots/p45/live_solo_after.png`), portefeuille
+    et profil identiques (totalGagné 0, totalPerdu 30, 1 entrée d’historique, 2 entrées de tables, XP 347,
+    3 parties jouées, 5 succès) ; l’historique et les statistiques du multi n’apparaissent nulle part dans le solo.
+- **Vérifications du build final** (voir `version.json` en ligne et captures `shots/p45/final_*.png`) : détail des
+  contrôles effectués après le dernier déploiement dans la section 6.1 ci-dessous.
 
-## 7. Résultats de vérification (à compléter après déploiement)
+### 6.1 Contrôles du build final
 
-_(section mise à jour à la fin de la phase avec les hashs de build, les nombres de tests et les captures)_
+_(à compléter avec les résultats observés sur le site publié après le déploiement final)_
+
+## 7. Ce qui n’a pas pu être testé
+
+- **Vraie connexion entre deux ordinateurs sur Internet** : la VM cloud ne dispose que d’un seul navigateur et d’un
+  seul réseau. Les deux pages vérifiées sont deux onglets du même navigateur cloud, qui passent bien par le service
+  PeerJS public réel et par WebRTC (le repli manuel a aussi ouvert un vrai `RTCPeerConnection` entre les deux
+  onglets), mais rien ne prouve une traversée de NAT entre deux boxes différentes. À confirmer par Alessio avec un
+  ami sur un autre réseau.
+- **Réseaux restrictifs sans TURN** : un NAT symétrique ou un pare-feu bloquant l’UDP peut empêcher la connexion
+  directe ; aucun serveur TURN n’est configuré (choix « aucun service payant, aucune clé »).
+- **Durée de vie réelle du service public PeerJS** : dépend d’un service gratuit sans garantie ; le repli long est
+  prévu pour cela.
+- **Fermeture brutale de l’onglet hôte** : le cas « bouton Quitter » est vérifié en ligne ; la fermeture sauvage de
+  l’onglet repose sur l’événement de fermeture du canal WebRTC (couvert par les tests de session, non rejoué à la
+  main en ligne).
+- **Reconnexion en pleine partie** : couverte par les tests du moteur (siège conservé, même cave d’entraînement) ;
+  non rejouée en ligne avec une coupure réseau réelle.
+- **Mobile réel, FPS, son** : non mesurés ; le multi est accessible depuis le bouton « Entre amis · entraînement »
+  de l’accueil et depuis le menu Pause en jeu, mais le confort de jeu sur petit écran (taille des cartes, zoom,
+  clavier virtuel du chat) n’a pas été évalué sur téléphone physique.
+- **Repli long à deux invités en conditions réelles** : couvert par les tests (deux offres/réponses successives
+  ouvrent deux liens et trois joueurs humains) et le nouvel écran « Invité connecté ✓ / Générer un nouveau code
+  long » est vérifié ; le second invité n’a pas été rejoué en ligne avec de vrais copier-coller Discord.
+

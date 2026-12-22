@@ -43,6 +43,20 @@ export function AvatarBadge({ avatar, size = 34 }: { avatar: string; size?: numb
   );
 }
 
+/** Traduit les raisons de fin de session (message d'hôte, fermeture, coupure). */
+export function hostLeftText(lang: Lang, reason: string): string {
+  switch (reason) {
+    case 'L’hôte a quitté la table.':
+      return L(lang, 'L’hôte a quitté la table.', 'The host left the table.');
+    case 'Session fermée.':
+      return L(lang, 'Session fermée.', 'Session closed.');
+    case 'La connexion avec l’hôte a été interrompue.':
+      return L(lang, 'La connexion avec l’hôte a été interrompue.', 'The connection to the host was interrupted.');
+    default:
+      return msg(lang, reason);
+  }
+}
+
 export function CardView({ card, hidden }: { card?: Card; hidden?: boolean }) {
   if (hidden || !card) return <span className="online-card online-card--back">🂠</span>;
   const red = card.s === '♥' || card.s === '♦';

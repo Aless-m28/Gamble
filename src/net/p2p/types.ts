@@ -91,6 +91,8 @@ export interface TableState {
   isPrivate: boolean;
   code: string | null;
   hostId: string | null;
+  /** Identifiant public de ton propre siège (jamais ton jeton privé). */
+  you: string | null;
   waitForHost: boolean;
   mode: string | null;
   minBet: number;

@@ -376,6 +376,45 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     hostSession.attach(link);
   }
 
+  const LINK_OPEN_TIMEOUT_MS = 12000;
+
+  /** Attend l'ouverture réelle du canal WebRTC (ou échoue avec un message clair). */
+  function waitLinkOpen(link: DataLink, timeoutMs = LINK_OPEN_TIMEOUT_MS): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (link.open) {
+        resolve();
+        return;
+      }
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try {
+          link.close();
+        } catch {
+          // rien
+        }
+        reject(new Error('Le canal WebRTC ne s’est pas ouvert à temps (réseau trop restrictif ?). Réessaie ou essaie un autre réseau.'));
+      }, timeoutMs);
+      const prevOpen = link.onOpen;
+      link.onOpen = () => {
+        prevOpen?.();
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const prevClose = link.onClose;
+      link.onClose = () => {
+        prevClose?.();
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        reject(new Error('Le canal WebRTC s’est fermé avant son ouverture.'));
+      };
+    });
+  }
+
   async function startManualHostFallback(): Promise<{ ok: boolean; error?: string }> {
     if (!hostEngine || get().mode !== 'host') return { ok: false, error: 'Aucune salle à héberger.' };
     try {
@@ -564,7 +603,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         signaling: 'peerjs',
         transportMode: 'peerjs',
         table: hostEngine.stateFor(me.id),
-        hostId: me.id,
+        hostId: hostEngine.hostId,
       });
       hostTicker = window.setInterval(hostTick, 250);
       const engineAtStart = hostEngine;
@@ -625,19 +664,47 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     acceptManualAnswer: async (raw) => {
       if (get().mode !== 'host' || !hostEngine) return { ok: false, error: 'Aucune salle hébergée.' };
-      if (!hostManual) return { ok: false, error: 'Génère d’abord un code d’invitation long.' };
+      const pending = hostManual;
+      if (!pending) return { ok: false, error: 'Génère d’abord un code d’invitation long.' };
+      let link: DataLink;
       try {
-        const link = await hostManual.acceptAnswer(raw);
+        link = await pending.acceptAnswer(raw);
         hostManual = null;
-        set((s) => ({ manual: { ...s.manual, phase: 'connecting', remoteCode: raw, error: null } }));
-        attachHostLink(link);
-        set((s) => ({ manual: { ...s.manual, phase: 'done' }, transportMode: 'manual', signaling: 'manual', p2pStatus: 'waiting' }));
-        return { ok: true };
       } catch (err) {
+        // Réponse invalide : l'offre reste valable, on peut réessayer avec la bonne réponse.
         const error = errorText(err, 'Réponse invalide.');
         set((s) => ({ manual: { ...s.manual, error } }));
         return { ok: false, error };
       }
+      // L'offre est consommée : on masque l'ancien code et on attend l'ouverture réelle du canal.
+      set((s) => ({ manual: { ...s.manual, phase: 'connecting', localCode: '', remoteCode: raw, error: null } }));
+      attachHostLink(link);
+      try {
+        await waitLinkOpen(link);
+      } catch (err) {
+        const error = errorText(err, 'Le canal WebRTC ne s’est pas ouvert.');
+        set((s) => ({
+          p2pStatus: 'waiting',
+          p2pError: error,
+          manual: { ...s.manual, phase: 'idle', localCode: '', remoteCode: '', error },
+        }));
+        return { ok: false, error };
+      }
+      if (get().mode !== 'host' || !hostEngine) {
+        try {
+          link.close();
+        } catch {
+          // rien
+        }
+        return { ok: false, error: 'Salon fermé.' };
+      }
+      set((s) => ({
+        manual: { ...s.manual, phase: 'done', localCode: '', remoteCode: '', error: null },
+        transportMode: 'manual',
+        signaling: 'manual',
+        p2pStatus: 'waiting',
+      }));
+      return { ok: true };
     },
 
     submitManualOffer: async (raw) => {
@@ -669,7 +736,22 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         }
         manualGuest = handle;
         set((s) => ({ manual: { ...s.manual, phase: 'answer-ready', localCode: handle.answerCode, error: null } }));
-        void handle.link
+        const linkPromise = new Promise<DataLink>((resolve, reject) => {
+          const timer = window.setTimeout(() => {
+            reject(new Error('L’hôte n’a pas validé la réponse à temps (ou le canal WebRTC ne s’est pas ouvert). Réessaie ou utilise le code court.'));
+          }, 15000);
+          handle.link.then(
+            (link) => {
+              window.clearTimeout(timer);
+              resolve(link);
+            },
+            (err: unknown) => {
+              window.clearTimeout(timer);
+              reject(err);
+            },
+          );
+        });
+        void linkPromise
           .then((link) => {
             if (manualGuest !== handle || get().mode !== 'guest') {
               link.close();
@@ -679,10 +761,19 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           })
           .catch((err: unknown) => {
             if (manualGuest !== handle) return;
+            try {
+              handle.close();
+            } catch {
+              // rien
+            }
+            manualGuest = null;
             const error = errorText(err, 'Connexion manuelle impossible.');
             set((s) => ({
               p2pStatus: 'idle',
-              manual: { ...s.manual, phase: 'idle', localCode: '', error },
+              transportMode: 'manual',
+              signaling: 'manual',
+              p2pError: error,
+              manual: { ...s.manual, phase: 'idle', localCode: '', remoteCode: '', error },
             }));
           });
         return { ok: true };
@@ -695,7 +786,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     startTable: async () => {
       if (get().mode !== 'host' || !hostEngine) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
-      const res = hostEngine.start(hostEngine.hostId, { fillBots: get().fillBots });
+      const res = hostEngine.start(get().me.id, { fillBots: get().fillBots });
       if (res.ok) {
         hostSession?.broadcastState();
         syncHostState();

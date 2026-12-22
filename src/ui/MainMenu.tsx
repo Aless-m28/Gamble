@@ -209,6 +209,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
             <button type="button" className="btn btn--gold p41-menu-btn p32-chip" data-testid="menu-p41-events" onClick={() => useGameStore.getState().openP41('events')}>
               {L(lang, '🎆 Événements', '🎆 Events')}
             </button>
+            <button type="button" className="btn btn--gold p45-menu-btn p32-chip" data-testid="menu-p45-online" onClick={() => useGameStore.getState().openPanel('online')}>
+              {L(lang, '👥 Entre amis · entraînement', '👥 Play with friends · practice')}
+            </button>
             <button type="button" className="btn btn--ghost p41-menu-btn p32-chip" data-testid="menu-p41-tracking" onClick={() => useGameStore.getState().openP41('tracking')}>
               {L(lang, '🎯 Suivi P41', '🎯 P41 tracking')}
             </button>

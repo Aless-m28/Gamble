@@ -3,7 +3,7 @@ import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame } from '../../net/onlineStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, gameLabel } from './parts';
+import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, gameLabel, hostLeftText } from './parts';
 
 function copyText(text: string): void {
   try {
@@ -116,7 +116,9 @@ function ManualPanel({ role }: { role: 'host' | 'guest' }) {
   };
 
   const error = localError ?? manual.error;
-  const showHostOffer = role === 'host' && (manual.localCode || manual.phase === 'offer-ready' || manual.phase === 'connecting');
+  const showHostOffer = role === 'host' && !!manual.localCode && manual.phase !== 'done' && manual.phase !== 'idle';
+  const hostConnecting = role === 'host' && manual.phase === 'connecting' && !manual.localCode;
+  const hostDone = role === 'host' && manual.phase === 'done' && !manual.localCode;
 
   return (
     <div className="p2p-manual" data-p2p-manual={role}>
@@ -127,10 +129,22 @@ function ManualPanel({ role }: { role: 'host' | 'guest' }) {
           : L(lang, 'Si le service de code court est injoignable : colle ici le code d’invitation long envoyé par l’hôte. Tu obtiens un code de réponse à lui renvoyer (Discord, SMS…).', 'If the short-code service is unreachable: paste the host’s long invite code here. You get an answer code to send back (Discord, SMS…).')}
       </p>
 
-      {role === 'host' && !showHostOffer && (
+      {hostConnecting && (
+        <p className="online-muted" role="status">{L(lang, 'Connexion WebRTC en cours…', 'WebRTC connection in progress…')}</p>
+      )}
+
+      {hostDone && (
+        <p className="online-status" role="status" data-testid="p2p-manual-connected">
+          {L(lang, 'Invité connecté ✓. Pour un autre pote, génère un nouveau code long.', 'Guest connected ✓. For another friend, generate a new long code.')}
+        </p>
+      )}
+
+      {role === 'host' && !showHostOffer && !hostConnecting && (
         <div className="online-actions">
           <button type="button" className="btn btn--ghost btn--compact" disabled={busy} onClick={() => void startHost()}>
-            {L(lang, 'Utiliser un code long à la place', 'Use a long code instead')}
+            {hostDone
+              ? L(lang, 'Générer un nouveau code long (autre invité)', 'Generate a new long code (another friend)')
+              : L(lang, 'Utiliser un code long à la place', 'Use a long code instead')}
           </button>
         </div>
       )}
@@ -155,10 +169,7 @@ function ManualPanel({ role }: { role: 'host' | 'guest' }) {
               copiedLabel={L(lang, 'Code copié ✓', 'Code copied ✓')}
             />
           </div>
-          {manual.phase === 'connecting' && (
-            <p className="online-muted" role="status">{L(lang, 'Connexion en cours…', 'Connecting…')}</p>
-          )}
-          {manual.phase !== 'connecting' && (
+          {(
             <>
               <label className="online-field">
                 <span>{L(lang, 'Code de réponse de ton pote (à coller ici)', 'Friend’s answer code (paste it here)')}</span>
@@ -246,7 +257,6 @@ function ManualPanel({ role }: { role: 'host' | 'guest' }) {
 function RoomPanel() {
   const lang = usePolish((s) => s.lang);
   const table = useOnlineStore((s) => s.table);
-  const me = useOnlineStore((s) => s.me);
   const mode = useOnlineStore((s) => s.mode);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const p2pError = useOnlineStore((s) => s.p2pError);
@@ -257,7 +267,7 @@ function RoomPanel() {
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   if (!table) return null;
-  const isHost = mode === 'host' && table.hostId === me.id;
+  const isHost = mode === 'host';
   const humans = table.seats.filter((s): s is NonNullable<typeof s> => !!s && !s.isBot);
   const free = Math.max(0, table.maxSeats - table.seats.filter(Boolean).length);
   const botsPlanned = fillBots ? free : 0;
@@ -303,7 +313,7 @@ function RoomPanel() {
             <AvatarBadge avatar={h.avatar} size={26} />
             <span>{h.name}</span>
             {h.id === table.hostId && <span className="online-seat__tag">{L(lang, 'hôte', 'host')}</span>}
-            {h.id === me.id && <span className="online-seat__tag">{L(lang, 'vous', 'you')}</span>}
+            {h.id === table.you && <span className="online-seat__tag">{L(lang, 'vous', 'you')}</span>}
             {!h.connected && <small className="online-muted">{L(lang, 'hors ligne', 'offline')}</small>}
           </li>
         ))}
@@ -497,7 +507,7 @@ export default function OnlineLobby() {
 
         {hostLeft && (
           <div className="p2p-alert" role="alert">
-            <p><strong>{L(lang, 'L’hôte a quitté la table.', 'The host left the table.')}</strong> {msg(lang, hostLeftReason || 'La session d’entraînement est terminée.')}</p>
+            <p><strong>{L(lang, 'L’hôte a quitté la table.', 'The host left the table.')}</strong> {hostLeftText(lang, hostLeftReason || 'L’hôte a quitté la table.')}</p>
             <button type="button" className="btn btn--gold btn--compact" onClick={() => clearHostLeft()}>
               {L(lang, 'Fermer', 'Close')}
             </button>

@@ -11,6 +11,7 @@ import {
   sanitizeIdentity,
   sanitizePlayerName,
   serializeMessage,
+  isTableState,
   type HostToGuestMessage,
 } from './protocol';
 import type { ChatMessage, P2PIdentity, TableState } from './types';
@@ -199,8 +200,10 @@ export class GuestSession {
       if (this.welcomed && !this.hostLeftReceived) this.opts.onHostLeft('La connexion avec l’hôte a été interrompue.');
       else if (!this.welcomed) this.opts.onConnectFailed?.('Connexion interrompue avant la réponse de l’hôte.');
     };
+    let helloSent = false;
     const hello = () => {
-      if (this.closedByMe) return;
+      if (this.closedByMe || helloSent) return;
+      helloSent = true;
       link.send(serializeMessage({ t: 'hello', player: this.me }));
     };
     link.onOpen = hello;
@@ -211,12 +214,14 @@ export class GuestSession {
     const msg = parseMessage(raw);
     if (!msg) return;
     if (msg.t === 'welcome') {
+      if (!isTableState(msg.state)) return;
       this.welcomed = true;
       this.me = { ...this.me, ...sanitizeIdentity(msg.you, this.me.id, this.me.name) };
       this.opts.onState(msg.state);
       return;
     }
     if (msg.t === 'state') {
+      if (!isTableState(msg.state)) return;
       this.opts.onState(msg.state);
       return;
     }
@@ -230,6 +235,7 @@ export class GuestSession {
     }
     if (msg.t === 'host-left') {
       this.hostLeftReceived = true;
+      this.welcomed = false;
       this.opts.onHostLeft(msg.reason ?? 'L’hôte a quitté la table.');
     }
   }
