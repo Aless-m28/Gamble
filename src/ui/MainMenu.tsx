@@ -203,6 +203,15 @@ export default function MainMenu({ ready }: MainMenuProps) {
             <button type="button" className="btn btn--gold p26-menu-grand-btn p32-chip" onClick={() => setShowGrand(true)}>
               {L(lang, '🏟️ Grand Tournoi', '🏟️ Grand Tournament')}
             </button>
+            <button type="button" className="btn btn--gold p41-menu-btn p32-chip" data-testid="menu-p41-tournament" onClick={() => useGameStore.getState().openP41('tournament')}>
+              {L(lang, '🏆 Tournoi en direct', '🏆 Live tournament')}
+            </button>
+            <button type="button" className="btn btn--gold p41-menu-btn p32-chip" data-testid="menu-p41-events" onClick={() => useGameStore.getState().openP41('events')}>
+              {L(lang, '🎆 Événements', '🎆 Events')}
+            </button>
+            <button type="button" className="btn btn--ghost p41-menu-btn p32-chip" data-testid="menu-p41-tracking" onClick={() => useGameStore.getState().openP41('tracking')}>
+              {L(lang, '🎯 Suivi P41', '🎯 P41 tracking')}
+            </button>
             <button type="button" className="btn btn--gold p39-menu-boutique-btn p32-chip" onClick={() => setShowBoutique(true)}>
               {L(lang, '🛍️ Boutique du Royale', '🛍️ Royale Shop')}
             </button>

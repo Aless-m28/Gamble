@@ -31,6 +31,8 @@ export const BAR_LINES: readonly string[] = [
 ];
 
 export type Screen = 'menu' | 'playing';
+/** Phase 41 — onglets du hub Tournoi en direct / Événements / Suivi. */
+export type Phase41Tab = 'tournament' | 'events' | 'tracking';
 export type PanelId =
   | 'credits' | 'pause' | 'map' | 'online'
   | 'profile' | 'wallet' | 'leaderboard' | 'missions' | 'achievements' | 'shop'
@@ -82,6 +84,8 @@ export interface GameUiState {
   auction: boolean;
   cascades: boolean;
   baccaratRoyal: boolean;
+  /** Phase 41 — hub Tournoi Royal en direct / Événements saisonniers / Suivi (ouvert par-dessus la scène). */
+  p41: Phase41Tab | null;
   /** Phase 25 — fondu de passage de salle (jeton incrémenté à chaque changement). */
   roomFadeToken: number;
   lastRoomPrepMs: number;
@@ -138,6 +142,8 @@ export interface GameUiState {
   closeCascades: () => void;
   openBaccaratRoyal: () => void;
   closeBaccaratRoyal: () => void;
+  openP41: (tab: Phase41Tab) => void;
+  closeP41: () => void;
   notifyRoomSwitch: (prepMs: number) => void;
   /** Phase 38 — s'asseoir au bar sur un tabouret (0..2). */
   sitAtBar: (spot: number) => void;
@@ -183,6 +189,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   auction: false,
   cascades: false,
   baccaratRoyal: false,
+  p41: null as Phase41Tab | null,
   roomFadeToken: 0,
   lastRoomPrepMs: 0,
   seat: null,
@@ -194,7 +201,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false, seat: null, poolRelax: false, seatMessage: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false, p41: null, seat: null, poolRelax: false, seatMessage: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -211,7 +218,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   toggleFastTravel: () => {
     const s = get();
     // Un jeu ou un panneau plein écran (banque, quiz, table Phase 12, roue…) garde la priorité : T n'ouvre pas le plan par-dessus.
-    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal) return;
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set(s.panel === 'map' ? { panel: null, paused: false } : { panel: 'map', paused: true, mapOrigin: 'direct' });
   },
   setPrompt: (prompt) => {
@@ -247,6 +254,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   closeCascades: () => set({ cascades: false, paused: false }),
   openBaccaratRoyal: () => set({ baccaratRoyal: true, paused: true, panel: null }),
   closeBaccaratRoyal: () => set({ baccaratRoyal: false, paused: false }),
+  openP41: (p41) => set({ p41, paused: true, panel: null }),
+  closeP41: () => set({ p41: null, paused: false }),
   closePhase4: () => set({ phase4: null, paused: false }),
   openP12: (game, tableId) => set({ p12: { game, tableId }, astral: null, paused: true }),
   closeP12: () => set({ p12: null, paused: false }),
@@ -259,12 +268,12 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   notifyRoomSwitch: (prepMs) => set((st) => ({ roomFadeToken: st.roomFadeToken + 1, lastRoomPrepMs: Math.max(0, prepMs) })),
   sitAtBar: (spot) => {
     const s = get();
-    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal) return;
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set({ seat: 'bar', seatSpot: Math.max(0, Math.min(2, Math.round(spot))), poolRelax: false, seatMessage: null, paused: false, panel: null });
   },
   enterPool: () => {
     const s = get();
-    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal) return;
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set({ seat: 'pool', poolRelax: false, seatMessage: null, paused: false, panel: null });
   },
   leaveSeat: () => set({ seat: null, poolRelax: false, seatMessage: null }),

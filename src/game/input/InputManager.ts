@@ -1,4 +1,5 @@
 import { PLAYER } from '../../config/settings';
+import { wheelZoomDelta } from './zoom';
 
 /**
  * Gestion unifiée des entrées PC (clavier + souris avec verrouillage du pointeur)
@@ -10,6 +11,8 @@ export class InputManager {
   private joystickZ = 0;
   private lookX = 0;
   private lookY = 0;
+  /** Phase 41 — accumulation de zoom (molette souris / pincement tactile). */
+  private zoomDelta = 0;
   private interactRequested = false;
   private enabled = false;
   private locked = false;
@@ -25,6 +28,7 @@ export class InputManager {
     window.addEventListener('blur', this.handleBlur);
     document.addEventListener('pointerlockchange', this.handlePointerLockChange);
     document.addEventListener('mousemove', this.handleMouseMove);
+    canvas.addEventListener('wheel', this.handleWheel, { passive: false });
     canvas.addEventListener('click', this.handleCanvasClick);
     canvas.addEventListener('contextmenu', this.preventContextMenu);
   }
@@ -37,6 +41,7 @@ export class InputManager {
       this.joystickZ = 0;
       this.lookX = 0;
       this.lookY = 0;
+      this.zoomDelta = 0;
       this.interactRequested = false;
     }
   }
@@ -83,6 +88,13 @@ export class InputManager {
     this.lookY += e.movementY * PLAYER.mouseSensitivity;
   };
 
+  /** Phase 41 — la molette zoome la vue (deltaY > 0 = dézoomer, deltaY < 0 = zoomer). */
+  private handleWheel = (e: WheelEvent): void => {
+    if (!this.enabled) return;
+    e.preventDefault();
+    this.zoomDelta += wheelZoomDelta(e.deltaY);
+  };
+
   private handlePointerLockChange = (): void => {
     const nowLocked = document.pointerLockElement === this.canvas;
     const wasLocked = this.locked;
@@ -123,6 +135,18 @@ export class InputManager {
     if (!this.enabled) return;
     this.lookX += dx * PLAYER.touchLookSensitivity;
     this.lookY += dy * PLAYER.touchLookSensitivity;
+  }
+
+  /** Phase 41 — zoom tactile (pincement) ou molette, en delta de FOV. */
+  addZoom(delta: number): void {
+    if (!this.enabled || !Number.isFinite(delta)) return;
+    this.zoomDelta += delta;
+  }
+
+  consumeZoom(): number {
+    const z = this.zoomDelta;
+    this.zoomDelta = 0;
+    return z;
   }
 
   triggerInteract(): void {
@@ -166,6 +190,7 @@ export class InputManager {
     window.removeEventListener('blur', this.handleBlur);
     document.removeEventListener('pointerlockchange', this.handlePointerLockChange);
     document.removeEventListener('mousemove', this.handleMouseMove);
+    this.canvas.removeEventListener('wheel', this.handleWheel);
     this.canvas.removeEventListener('click', this.handleCanvasClick);
     this.canvas.removeEventListener('contextmenu', this.preventContextMenu);
   }

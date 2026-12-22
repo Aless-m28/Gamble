@@ -367,6 +367,14 @@ export interface AchievementContext extends AchievementStats {
   cascadeWins?: number;
   cascadeFreeSpins?: number;
   cascadeBonusTriggers?: number;
+  /** Phase 41 — Tournoi Royal en direct et événements saisonniers. */
+  liveTournamentsPlayed?: number;
+  liveTournamentsWon?: number;
+  liveTournamentsTop3?: number;
+  liveTournamentHands?: number;
+  liveTournamentWinnings?: number;
+  eventBonusesClaimed?: number;
+  eventExclusivesClaimed?: number;
 }
 export interface AchievementDef {
   id: string;
@@ -503,7 +511,20 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'ach-p35-royal-pair', name: 'Paire Royale', description: 'Gagner le pari Paire Royale au Baccarat Royal.', icon: '🃏', xp: 120, reward: 260, progress: (c) => p(c.royalPairWins ?? 0, 1) },
   { id: 'ach-p35-cascade-first', name: 'Première cascade', description: 'Jouer un tour à la machine à sous Cascades.', icon: '💧', xp: 60, reward: 120, progress: (c) => p(c.cascadeSpins ?? 0, 1) },
   { id: 'ach-p35-cascade-free', name: 'Tours gratuits', description: 'Déclencher les tours gratuits de Cascades.', icon: '🎁', xp: 140, reward: 300, progress: (c) => p(c.cascadeBonusTriggers ?? 0, 1) },
+  // Phase 41 — Tournoi Royal en direct et événements saisonniers.
+  { id: 'ach-p41-tournament-first', name: 'Premier tournoi en direct', description: 'Terminer un tournoi en direct.', icon: '🏆', xp: 70, reward: 150, progress: (c) => p(c.liveTournamentsPlayed ?? 0, 1) },
+  { id: 'ach-p41-tournament-hands', name: 'Blindes montantes', description: 'Jouer 25 mains de tournoi en direct.', icon: '♠️', xp: 100, reward: 200, progress: (c) => p(c.liveTournamentHands ?? 0, 25) },
+  { id: 'ach-p41-tournament-top3', name: 'Sur le podium', description: 'Terminer un tournoi en direct dans le top 3.', icon: '🥉', xp: 120, reward: 300, progress: (c) => p(c.liveTournamentsTop3 ?? 0, 1) },
+  { id: 'ach-p41-tournament-win', name: 'Roi du tournoi en direct', description: 'Remporter un tournoi en direct.', icon: '👑', xp: 200, reward: 600, progress: (c) => p(c.liveTournamentsWon ?? 0, 1) },
+  { id: 'ach-p41-tournament-3', name: 'Habitué des tournois', description: 'Terminer 3 tournois en direct.', icon: '🎖️', xp: 150, reward: 350, progress: (c) => p(c.liveTournamentsPlayed ?? 0, 3) },
+  { id: 'ach-p41-tournament-cash', name: 'Encaissement royal', description: 'Gagner 1 000 RC de prix en tournois en direct.', icon: '💰', xp: 140, reward: 250, progress: (c) => p(c.liveTournamentWinnings ?? 0, 1000) },
+  { id: 'ach-p41-event-bonus', name: 'Bonus de saison', description: 'Réclamer le bonus d’un événement saisonnier.', icon: '🎁', xp: 70, reward: 150, progress: (c) => p(c.eventBonusesClaimed ?? 0, 1) },
+  { id: 'ach-p41-event-3', name: 'Trois événements', description: 'Réclamer 3 bonus d’événements saisonniers.', icon: '🎆', xp: 120, reward: 250, progress: (c) => p(c.eventBonusesClaimed ?? 0, 3) },
+  { id: 'ach-p41-event-exclusive', name: 'Récompense exclusive', description: 'Décrocher la récompense exclusive d’un événement.', icon: '💎', xp: 180, reward: 500, progress: (c) => p(c.eventExclusivesClaimed ?? 0, 1) },
 ];
+
+/** Succès et missions de la Phase 41 (écran de suivi dédié). */
+export const PHASE41_ACHIEVEMENTS: AchievementDef[] = ACHIEVEMENTS.filter((a) => a.id.startsWith('ach-p41-'));
 
 
 export function achievementDef(id: string): AchievementDef | undefined {
@@ -511,7 +532,7 @@ export function achievementDef(id: string): AchievementDef | undefined {
 }
 
 // ------------------------------------------------------------------ MISSIONS
-export type MissionMetric = 'games' | 'wins' | 'netWin' | 'slotsSpins' | 'astralPlays' | 'staked' | 'distinctGames' | 'playedDays' | 'grandSoirPlays';
+export type MissionMetric = 'games' | 'wins' | 'netWin' | 'slotsSpins' | 'astralPlays' | 'staked' | 'distinctGames' | 'playedDays' | 'grandSoirPlays' | 'liveTournamentsPlayed' | 'liveTournamentHands' | 'eventBonusesClaimed' | 'eventExclusivesClaimed';
 export interface MissionDef {
   id: string;
   kind: 'daily' | 'weekly';
@@ -532,6 +553,9 @@ export const DAILY_MISSIONS: MissionDef[] = [
   { id: 'd-slots-10', kind: 'daily', name: 'Tours de rouleaux', description: 'Lancer 10 tours de machine à sous.', metric: 'slotsSpins', target: 10, reward: 120, xp: 25, icon: '🎰' },
   { id: 'd-astral-3', kind: 'daily', name: 'Croisière astrale', description: 'Jouer 3 tours à Cascade Astrale 243 ou au Tour de bonus Astral.', metric: 'astralPlays', target: 3, reward: 180, xp: 35, icon: '🌌' },
   { id: 'd-grand-soir-1', kind: 'daily', name: 'Le Grand Soir', description: 'Lancer la Roue du Grand Soir pendant Le Grand Soir.', metric: 'grandSoirPlays', target: 1, reward: 220, xp: 45, icon: '🎉' },
+  { id: 'd-p41-tournoi-1', kind: 'daily', name: 'Sur la ligne de départ', description: 'Terminer un tournoi en direct aujourd’hui.', metric: 'liveTournamentsPlayed', target: 1, reward: 250, xp: 45, icon: '🏆' },
+  { id: 'd-p41-mains-5', kind: 'daily', name: 'Mains de tournoi', description: 'Jouer 5 mains de tournoi en direct aujourd’hui.', metric: 'liveTournamentHands', target: 5, reward: 180, xp: 35, icon: '♠️' },
+  { id: 'd-p41-event-bonus', kind: 'daily', name: 'Bonus d’événement', description: 'Réclamer le bonus d’un événement saisonnier actif.', metric: 'eventBonusesClaimed', target: 1, reward: 150, xp: 30, icon: '🎆' },
 ];
 
 export const WEEKLY_MISSIONS: MissionDef[] = [
@@ -539,7 +563,14 @@ export const WEEKLY_MISSIONS: MissionDef[] = [
   { id: 'w-wins-8', kind: 'weekly', name: 'Série de gagnant', description: 'Gagner 8 parties cette semaine.', metric: 'wins', target: 8, reward: 700, xp: 120, icon: '🏆' },
   { id: 'w-net-3000', kind: 'weekly', name: 'Gros bénéfice', description: 'Gagner 3 000 RC nets cette semaine.', metric: 'netWin', target: 3000, reward: 900, xp: 160, icon: '💎' },
   { id: 'w-days-3', kind: 'weekly', name: 'Fidèle de la semaine', description: 'Jouer 3 jours différents cette semaine.', metric: 'playedDays', target: 3, reward: 600, xp: 100, icon: '📅' },
+  { id: 'w-p41-tournoi-3', kind: 'weekly', name: 'Triple tournoi', description: 'Terminer 3 tournois en direct cette semaine.', metric: 'liveTournamentsPlayed', target: 3, reward: 900, xp: 160, icon: '🏆' },
+  { id: 'w-p41-mains-30', kind: 'weekly', name: 'Marathon de tournois', description: 'Jouer 30 mains de tournoi en direct cette semaine.', metric: 'liveTournamentHands', target: 30, reward: 800, xp: 140, icon: '♠️' },
+  { id: 'w-p41-event-exclusive', kind: 'weekly', name: 'Chasse aux exclusivités', description: 'Décrocher une récompense exclusive d’événement cette semaine.', metric: 'eventExclusivesClaimed', target: 1, reward: 700, xp: 120, icon: '💎' },
 ];
+
+/** Missions quotidiennes / hebdomadaires de la Phase 41 (écran de suivi dédié). */
+export const PHASE41_DAILY_MISSIONS: MissionDef[] = DAILY_MISSIONS.filter((m) => m.id.startsWith('d-p41-'));
+export const PHASE41_WEEKLY_MISSIONS: MissionDef[] = WEEKLY_MISSIONS.filter((m) => m.id.startsWith('w-p41-'));
 
 export function missionDef(id: string): MissionDef | undefined {
   return [...DAILY_MISSIONS, ...WEEKLY_MISSIONS].find((m) => m.id === id);

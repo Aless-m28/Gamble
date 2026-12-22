@@ -79,6 +79,14 @@ export interface CareerSnapshot {
   cascadeWins: number;
   cascadeFreeSpins: number;
   cascadeBonusTriggers: number;
+  // Phase 41 — Tournoi Royal en direct et événements saisonniers.
+  liveTournamentsPlayed: number;
+  liveTournamentsWon: number;
+  liveTournamentsTop3: number;
+  liveTournamentHands: number;
+  liveTournamentWinnings: number;
+  eventBonusesClaimed: number;
+  eventExclusivesClaimed: number;
 }
 
 const initial: CareerSnapshot = {
@@ -152,6 +160,13 @@ const initial: CareerSnapshot = {
   cascadeWins: 0,
   cascadeFreeSpins: 0,
   cascadeBonusTriggers: 0,
+  liveTournamentsPlayed: 0,
+  liveTournamentsWon: 0,
+  liveTournamentsTop3: 0,
+  liveTournamentHands: 0,
+  liveTournamentWinnings: 0,
+  eventBonusesClaimed: 0,
+  eventExclusivesClaimed: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

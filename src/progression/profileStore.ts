@@ -9,6 +9,7 @@ import { browserStorage, type StorageLike } from '../economy/walletPersistence';
 import { achieveRewardLabel } from './labels';
 import {
   applyGame,
+  bumpMissions,
   checkAchievements,
   buyItem,
   claimDaily,
@@ -20,6 +21,7 @@ import {
   type GameInput,
   type ProfileData,
 } from './engine';
+import type { MissionMetric } from './catalog';
 import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catalog';
 import { useLeagueStore } from '../games/phase21/leagueStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
@@ -67,6 +69,8 @@ export interface ProfileState {
   server: ServerProgress | null;
   toasts: Toast[];
   recordGame: (input: GameInput) => void;
+  /** Phase 41 — alimente les compteurs de missions (tournoi en direct, événements). */
+  recordMissionMetrics: (bumps: Partial<Record<MissionMetric, number>>, now?: number) => void;
   /** Revérifie les succès (carrière, Prestige) sans nouvelle partie. */
   refreshAchievements: () => void;
   claimDaily: () => { ok: boolean; error?: string; rc?: number; xp?: number; day?: number; streak?: number };
@@ -191,6 +195,18 @@ export const useProfile = create<ProfileState>((set, get) => ({
       get().pushToast({ kind: 'level', icon: '⭐', text: `Niveau ${levelAfterXp} atteint !` });
     }
     for (const m of res.completedMissions) {
+      get().pushToast({ kind: 'mission', icon: m.icon, text: `Mission terminée : ${m.name} — à réclamer dans Missions` });
+    }
+  },
+
+  recordMissionMetrics: (bumps, now = Date.now()) => {
+    const state = get();
+    const demo = isDemoActive();
+    const base = demo ? state.demoProfile : state.profile;
+    const res = bumpMissions(base, bumps, now);
+    set(profilePatch(res.profile));
+    persist(res.profile, demo);
+    for (const m of res.completed) {
       get().pushToast({ kind: 'mission', icon: m.icon, text: `Mission terminée : ${m.name} — à réclamer dans Missions` });
     }
   },

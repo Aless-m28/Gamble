@@ -17,6 +17,8 @@ import { roomFog } from '../three/scenes/rooms/artDirection';
 import { TableCameraRig, isTopCameraKind, tableCameraKindFor } from './camera/tableCamera';
 import { setCurrentGame } from './engineBridge';
 import { InputManager, isCoarsePointer } from './input/InputManager';
+import { clampZoomOffset, zoomFov } from './input/zoom';
+import { eventFogFor } from '../games/phase41/events41';
 import { OnlineAvatars } from '../net/OnlineAvatars';
 import { useOnlineStore } from '../net/onlineStore';
 import { perf } from './perf/perfMonitor';
@@ -175,6 +177,8 @@ export class Game {
   private readonly tableCamera = new TableCameraRig();
   private winnerTimer: number | null = null;
   private lastFov = HALL_FOV;
+  /** Phase 41 — décalage de zoom caméra (molette / pincement), borné. */
+  private zoomOffset = 0;
   private readonly hallPos = new THREE.Vector3();
   private readonly hallQuat = new THREE.Quaternion();
   private readonly machineQuat = new THREE.Quaternion();
@@ -446,6 +450,11 @@ export class Game {
     // PlayerController remet toujours la caméra sur la tête du joueur ; le mélange
     // vers la caméra de la machine est appliqué ensuite.
     this.player.update(dt, this.inputManager, this.collision, controlsActive);
+    // Phase 41 — zoom caméra (molette souris ou pincement tactile).
+    if (controlsActive) {
+      const zoom = this.inputManager.consumeZoom();
+      if (zoom !== 0) this.zoomOffset = clampZoomOffset(this.zoomOffset + zoom);
+    }
     // Phase 38 — bruits de pas discrets, selon le revêtement de la salle.
     if (controlsActive) {
       const dxs = this.player.position.x - this.prevPlayerX;
@@ -531,6 +540,12 @@ export class Game {
     if (target.poolEntry) {
       this.inputManager.exitPointerLock();
       useGameStore.getState().enterPool();
+      return;
+    }
+    // Phase 41 — borne du Tournoi Royal en direct (salle des Tournois).
+    if (target.p41Action) {
+      useGameStore.getState().openP41(target.p41Action);
+      this.inputManager.exitPointerLock();
       return;
     }
     // Phase 39 — interactions propres aux nouvelles salles (jukebox, télescope, concierge).
@@ -663,7 +678,9 @@ export class Game {
       audio.setAmbience(zone ?? 'corridor');
       // Brume et fond propres aux salles thématiques (Phase 13 : Astral, Taverne).
       // Phase 22 : une brume légère propre à chaque salle (palette unifiée).
-      const fog = zone && zone !== 'corridor' ? roomFog(zone) : { color: 0x060508, density: 0.008 };
+      const baseFog = zone && zone !== 'corridor' ? roomFog(zone) : { color: 0x060508, density: 0.008 };
+      // Phase 41 — la brume et le fond prennent la teinte de l'événement saisonnier actif.
+      const fog = eventFogFor(zone ?? 'corridor', baseFog.color, baseFog.density, Date.now());
       this.scene.background = new THREE.Color(fog.color);
       if (this.scene.fog instanceof THREE.FogExp2) {
         this.scene.fog.color.setHex(fog.color);
@@ -721,7 +738,7 @@ export class Game {
   /** Rend la vue normale quand plus aucune interface de table / machine n'est ouverte. */
   private syncFocusRelease(): void {
     const s = useGameStore.getState();
-    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null || s.bank || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal;
+    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null || s.bank || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41 !== null;
     if (this.slotMachineId === null && this.activeTableId === null && !uiOpen) this.tableCamera.release();
   }
 
@@ -953,9 +970,10 @@ export class Game {
   private updateCameraBlend(dt: number): void {
     const step = this.tableCamera.update(dt);
     if (!step) {
-      if (this.lastFov !== HALL_FOV) {
-        this.lastFov = HALL_FOV;
-        this.camera.fov = HALL_FOV;
+      const fov = zoomFov(HALL_FOV, this.zoomOffset);
+      if (Math.abs(fov - this.lastFov) > 0.01) {
+        this.lastFov = fov;
+        this.camera.fov = fov;
         this.camera.updateProjectionMatrix();
       }
       return;
@@ -975,7 +993,7 @@ export class Game {
     tempMatrix.lookAt(pose.eye, pose.look, pose.up);
     this.machineQuat.setFromRotationMatrix(tempMatrix);
     this.camera.quaternion.slerpQuaternions(this.hallQuat, this.machineQuat, s);
-    const fov = HALL_FOV + (pose.fov - HALL_FOV) * s;
+    const fov = zoomFov(HALL_FOV + (pose.fov - HALL_FOV) * s, this.zoomOffset);
     if (Math.abs(fov - this.lastFov) > 0.01) {
       this.lastFov = fov;
       this.camera.fov = fov;
@@ -1001,6 +1019,7 @@ export class Game {
       !s.auction &&
       !s.cascades &&
       !s.baccaratRoyal &&
+      s.p41 === null &&
       s.seat === null &&
       this.slotMachineId === null &&
       this.activeTableId === null;
@@ -1015,6 +1034,10 @@ export class Game {
 
   private handleEscape(): void {
     const store = useGameStore.getState();
+    if (store.p41) {
+      store.closeP41();
+      return;
+    }
     if (store.phase4) {
       this.closePhase4();
       return;

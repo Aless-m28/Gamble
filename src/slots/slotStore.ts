@@ -8,6 +8,7 @@ import { useSessionStore } from '../economy/session';
 import { HALL_JACKPOT_MACHINE } from '../games/phase19/casinoLife';
 import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useCareerStore } from '../games/phase20/careerStore';
+import { useEvents41Store } from '../games/phase41/events41Store';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import type { SlotMachineConfig } from './types';
@@ -160,6 +161,8 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       useSessionStore.getState().record(0, hallBonus);
     }
     useCareerStore.getState().recordSlots({ win: outcome.totalWin + hallBonus, bet: outcome.bet, jackpot: outcome.jackpotHit || hallBonus > 0 });
+    // Phase 41 — chaque tour compte pour l'objectif « Week-end Machines ».
+    useEvents41Store.getState().recordActivity('spin', 1);
     // Phase 34 — chaque mise alimente le jackpot personnel ; il tombe au hasard (1/300).
     usePersonalJackpot.getState().registerSpin(outcome.bet);
     set({ stoppedReels: stopped, phase: 'result' });

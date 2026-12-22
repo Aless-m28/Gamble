@@ -1,0 +1,315 @@
+import { create } from 'zustand';
+import { audio } from '../../audio';
+import { bank } from '../../economy/bank';
+import { useSessionStore } from '../../economy/session';
+import type { StorageLike } from '../../economy/walletPersistence';
+import { useProfile } from '../../progression/profileStore';
+import { useCareerStore } from '../phase20/careerStore';
+import type { PokerAction, PokerHand } from '../poker';
+import { createRng, randomSeed, type Rng } from '../../slots/rng';
+import { eventPrizeMultiplier } from './events41';
+import { useEvents41Store } from './events41Store';
+import {
+  LIVE_ENTRANTS,
+  LIVE_ENTRY_FEE,
+  formatLiveCountdown,
+  humanAct,
+  liveHumanResult,
+  liveRankLabel,
+  liveStandings,
+  newLiveTournament,
+  nextLiveSlot,
+  openNextHand,
+  type LiveHumanResult,
+  type LiveTournament,
+} from './tournamentLive';
+
+/**
+ * Phase 41 — Session du Tournoi Royal en direct.
+ * Inscription (buy-in RC) → salle d'attente jusqu'au créneau réel (ou départ
+ * immédiat avec les bots) → mains Hold'em jouées de bout en bout → prix top 3
+ * crédités automatiquement en Royal Chips, historique et succès mis à jour.
+ * La partie en cours n'est pas persistée (reprise hors-ligne immédiate) ;
+ * l'inscription au prochain créneau et l'historique le sont.
+ */
+export const TOURNAMENT41_STORAGE_KEY = 'royale-casino:v2:tournament41';
+
+export interface LiveHistoryEntry {
+  at: number;
+  rank: number;
+  rc: number;
+  entrants: number;
+  handsPlayed: number;
+  multiplier: number;
+}
+
+export interface LiveTournamentState {
+  phase: 'idle' | 'registered' | 'playing' | 'finished';
+  registeredSlot: number | null;
+  notice: string | null;
+  history: LiveHistoryEntry[];
+  tournament: LiveTournament | null;
+  hand: PokerHand | null;
+  prizeMultiplier: number;
+  paid: number;
+  lastResult: LiveHumanResult | null;
+
+  register: (now?: number) => { ok: boolean; error?: string; slot?: number };
+  cancelRegistration: (now?: number) => { ok: boolean; refunded?: number };
+  startNow: (now?: number) => boolean;
+  act: (action: PokerAction) => void;
+  nextHand: () => void;
+  forfeit: () => void;
+  dismissFinished: () => void;
+  /** À appeler chaque seconde : démarre automatiquement le tournoi au créneau réel. */
+  tick: (now?: number) => void;
+  resetForTests: () => void;
+}
+
+function defaultStorage(): StorageLike | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadTournament41(storage: StorageLike | null = defaultStorage(), now: number = Date.now()): { registeredSlot: number | null; history: LiveHistoryEntry[] } {
+  try {
+    const raw = storage?.getItem(TOURNAMENT41_STORAGE_KEY);
+    if (!raw) return { registeredSlot: null, history: [] };
+    const d = JSON.parse(raw) as Record<string, unknown>;
+    const history: LiveHistoryEntry[] = Array.isArray(d.history)
+      ? (d.history as unknown[])
+          .filter((h): h is Record<string, unknown> => !!h && typeof h === 'object')
+          .map((h) => ({
+            at: typeof h.at === 'number' && Number.isFinite(h.at) ? h.at : 0,
+            rank: typeof h.rank === 'number' && Number.isFinite(h.rank) ? Math.max(1, Math.round(h.rank)) : 0,
+            rc: typeof h.rc === 'number' && Number.isFinite(h.rc) ? Math.max(0, Math.round(h.rc)) : 0,
+            entrants: typeof h.entrants === 'number' && Number.isFinite(h.entrants) ? Math.max(2, Math.round(h.entrants)) : LIVE_ENTRANTS,
+            handsPlayed: typeof h.handsPlayed === 'number' && Number.isFinite(h.handsPlayed) ? Math.max(0, Math.round(h.handsPlayed)) : 0,
+            multiplier: typeof h.multiplier === 'number' && Number.isFinite(h.multiplier) ? h.multiplier : 1,
+          }))
+          .filter((h) => h.at > 0)
+          .slice(0, 12)
+      : [];
+    const slot = typeof d.registeredSlot === 'number' && Number.isFinite(d.registeredSlot) ? d.registeredSlot : null;
+    // Une inscription vieille de plus de 24 h est considérée comme expirée.
+    const registeredSlot = slot !== null && slot > now - 86_400_000 ? slot : null;
+    return { registeredSlot, history };
+  } catch {
+    return { registeredSlot: null, history: [] };
+  }
+}
+
+function persist(slot: number | null, history: LiveHistoryEntry[]): void {
+  try {
+    defaultStorage()?.setItem(TOURNAMENT41_STORAGE_KEY, JSON.stringify({ version: 1, registeredSlot: slot, history }));
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+/** Enregistre les mains jouées (carrière + missions + objectifs d'événement). */
+function recordHands(oldHands: number, newHands: number, now: number): void {
+  const delta = Math.max(0, newHands - oldHands);
+  if (delta <= 0) return;
+  for (let i = 0; i < delta; i += 1) useCareerStore.getState().recordLiveHand();
+  useProfile.getState().recordMissionMetrics({ liveTournamentHands: delta }, now);
+  useEvents41Store.getState().recordActivity('hand', delta, now);
+}
+
+const initial = loadTournament41();
+
+export const useLiveTournamentStore = create<LiveTournamentState>((set, get) => {
+  let rng: Rng = createRng(randomSeed());
+
+  const finalize = (t: LiveTournament, now: number): void => {
+    const s = get();
+    if (s.phase === 'finished') return;
+    const result = liveHumanResult(t, s.prizeMultiplier);
+    const handPlayedDelta = 0;
+    void handPlayedDelta;
+    const rc = result.rc;
+    if (rc > 0) {
+      bank().creditChips(rc, `Tournoi Royal en direct — ${liveRankLabel(result.rank)}`, 'reward');
+      useSessionStore.getState().record(0, rc);
+    }
+    const history: LiveHistoryEntry[] = [
+      { at: now, rank: result.rank, rc, entrants: LIVE_ENTRANTS, handsPlayed: t.handsPlayed, multiplier: s.prizeMultiplier },
+      ...s.history,
+    ].slice(0, 12);
+    set({
+      phase: 'finished',
+      tournament: t,
+      history,
+      paid: rc,
+      lastResult: result,
+      notice: null,
+      registeredSlot: null,
+    });
+    persist(null, history);
+    useCareerStore.getState().recordLiveTournament({ rank: result.rank, prize: rc });
+    useProfile.getState().recordMissionMetrics({ liveTournamentsPlayed: 1 }, now);
+    useEvents41Store.getState().recordActivity('tournament', 1, now);
+    useProfile.getState().pushToast({
+      kind: rc > 0 ? 'reward' : 'info',
+      icon: result.won ? '👑' : result.top3 ? '🏅' : '🏆',
+      text: rc > 0
+        ? `Tournoi Royal en direct : ${liveRankLabel(result.rank)} — ${rc} RC crédités !`
+        : `Tournoi Royal en direct : ${liveRankLabel(result.rank)} sur ${LIVE_ENTRANTS}.`,
+    });
+    audio[rc > 0 ? 'winBig' : 'lose']();
+    void formatLiveCountdown;
+  };
+
+  return {
+    phase: initial.registeredSlot !== null ? 'registered' : 'idle',
+    registeredSlot: initial.registeredSlot,
+    notice: null,
+    history: initial.history,
+    tournament: null,
+    hand: null,
+    prizeMultiplier: 1,
+    paid: 0,
+    lastResult: null,
+
+    register: (now = Date.now()) => {
+      const s = get();
+      if (s.phase === 'playing') return { ok: false, error: 'busy' };
+      if (s.phase === 'registered' && s.registeredSlot !== null) {
+        return { ok: false, error: 'registered', slot: s.registeredSlot };
+      }
+      const wallet = bank();
+      if (wallet.balance < LIVE_ENTRY_FEE || !wallet.spendChips(LIVE_ENTRY_FEE, 'Inscription Tournoi Royal en direct', 'purchase')) {
+        set({ notice: 'insufficient' });
+        return { ok: false, error: 'insufficient' };
+      }
+      useSessionStore.getState().record(LIVE_ENTRY_FEE, 0);
+      const slot = nextLiveSlot(now);
+      set({ phase: 'registered', registeredSlot: slot, notice: null, tournament: null, hand: null, paid: 0, lastResult: null });
+      persist(slot, s.history);
+      audio.click();
+      return { ok: true, slot };
+    },
+
+    cancelRegistration: () => {
+      const s = get();
+      if (s.phase !== 'registered') return { ok: false };
+      bank().creditChips(LIVE_ENTRY_FEE, 'Remboursement inscription Tournoi Royal en direct', 'bonus');
+      set({ phase: 'idle', registeredSlot: null, notice: null });
+      persist(null, s.history);
+      return { ok: true, refunded: LIVE_ENTRY_FEE };
+    },
+
+    startNow: (now = Date.now()) => {
+      const s = get();
+      if (s.phase !== 'registered') return false;
+      const t0 = newLiveTournament(createRng(randomSeed()), now);
+      rng = createRng(randomSeed());
+      const multiplier = eventPrizeMultiplier(now);
+      const opened = openNextHand(t0, rng);
+      let t = opened.t;
+      let hand = opened.hand;
+      if (t.handsPlayed > 0) recordHands(0, t.handsPlayed, now);
+      if (t.status === 'finished') {
+        set({ phase: 'playing', registeredSlot: null, tournament: t, hand, prizeMultiplier: multiplier, paid: 0, lastResult: null, notice: opened.notice });
+        finalize(t, now);
+        return true;
+      }
+      set({
+        phase: 'playing',
+        registeredSlot: null,
+        tournament: t,
+        hand,
+        prizeMultiplier: multiplier,
+        paid: 0,
+        lastResult: null,
+        notice: opened.notice,
+      });
+      audio.click();
+      void hand;
+      void t;
+      return true;
+    },
+
+    act: (action) => {
+      const s = get();
+      if (s.phase !== 'playing' || !s.tournament || !s.hand) return;
+      if (s.tournament.status !== 'running') return;
+      if (s.hand.phase !== 'betting' || s.hand.toAct !== 0) return;
+      const now = Date.now();
+      const res = humanAct(s.tournament, s.hand, action, rng);
+      if (res.t === s.tournament && res.hand === s.hand) return;
+      audio.click();
+      recordHands(s.tournament.handsPlayed, res.t.handsPlayed, now);
+      if (res.t.status === 'finished') {
+        set({ tournament: res.t, hand: res.hand, notice: res.notice });
+        finalize(res.t, now);
+        return;
+      }
+      const human = res.hand.players[0];
+      const winnings = res.hand.phase === 'complete' ? res.hand.outcome?.winnings[0] ?? 0 : 0;
+      if (res.hand.phase === 'complete' && winnings > 0) audio.winSmall();
+      void human;
+      set({ tournament: res.t, hand: res.hand, notice: res.notice });
+    },
+
+    nextHand: () => {
+      const s = get();
+      if (s.phase !== 'playing' || !s.tournament || !s.hand) return;
+      if (s.hand.phase !== 'complete') return;
+      if (s.tournament.status !== 'running') return;
+      const now = Date.now();
+      const opened = openNextHand(s.tournament, rng);
+      recordHands(s.tournament.handsPlayed, opened.t.handsPlayed, now);
+      if (opened.t.status === 'finished') {
+        set({ tournament: opened.t, hand: opened.hand, notice: opened.notice });
+        finalize(opened.t, now);
+        return;
+      }
+      set({ tournament: opened.t, hand: opened.hand, notice: opened.notice });
+    },
+
+    forfeit: () => {
+      const s = get();
+      if (s.phase !== 'playing') return;
+      set({ phase: 'idle', tournament: null, hand: null, paid: 0, lastResult: null, registeredSlot: null, notice: 'forfait' });
+      persist(null, s.history);
+    },
+
+    dismissFinished: () => {
+      const s = get();
+      if (s.phase !== 'finished' && s.phase !== 'idle') return;
+      set({ phase: 'idle', tournament: null, hand: null, paid: 0, lastResult: null, notice: null, registeredSlot: null });
+      persist(null, s.history);
+    },
+
+    tick: (now = Date.now()) => {
+      const s = get();
+      if (s.phase === 'registered' && s.registeredSlot !== null && now >= s.registeredSlot) {
+        get().startNow(now);
+      }
+    },
+
+    resetForTests: () => {
+      set({
+        phase: 'idle',
+        registeredSlot: null,
+        notice: null,
+        history: [],
+        tournament: null,
+        hand: null,
+        prizeMultiplier: 1,
+        paid: 0,
+        lastResult: null,
+      });
+    },
+  };
+});
+
+/** Nombre de joueurs encore en course (hors joueur éliminé). */
+export function liveAliveCount(t: LiveTournament | null): number {
+  if (!t) return 0;
+  return liveStandings(t).filter((r) => !r.out).length;
+}

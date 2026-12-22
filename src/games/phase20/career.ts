@@ -112,7 +112,16 @@ export type CareerMetricKey =
   | 'cascadeSpins'
   | 'cascadeWins'
   | 'cascadeFreeSpins'
-  | 'cascadeBonusTriggers';
+  | 'cascadeBonusTriggers'
+  // Phase 41 — Tournoi Royal en direct et événements saisonniers.
+  | 'liveTournamentsPlayed'
+  | 'liveTournamentsWon'
+  | 'liveTournamentsTop3'
+  | 'liveTournamentHands'
+  | 'liveTournamentWinnings'
+  | 'eventBonusesClaimed'
+  | 'eventExclusivesClaimed'
+  | 'eventBonusRc';
 
 export interface CareerMetrics {
   level: number;
@@ -210,6 +219,15 @@ export interface CareerMetrics {
   cascadeWins: number;
   cascadeFreeSpins: number;
   cascadeBonusTriggers: number;
+  // Phase 41 — Tournoi Royal en direct et événements saisonniers.
+  liveTournamentsPlayed: number;
+  liveTournamentsWon: number;
+  liveTournamentsTop3: number;
+  liveTournamentHands: number;
+  liveTournamentWinnings: number;
+  eventBonusesClaimed: number;
+  eventExclusivesClaimed: number;
+  eventBonusRc: number;
 }
 
 export function emptyCareerMetrics(): CareerMetrics {
@@ -303,6 +321,14 @@ export function emptyCareerMetrics(): CareerMetrics {
     cascadeWins: 0,
     cascadeFreeSpins: 0,
     cascadeBonusTriggers: 0,
+    liveTournamentsPlayed: 0,
+    liveTournamentsWon: 0,
+    liveTournamentsTop3: 0,
+    liveTournamentHands: 0,
+    liveTournamentWinnings: 0,
+    eventBonusesClaimed: 0,
+    eventExclusivesClaimed: 0,
+    eventBonusRc: 0,
   };
 }
 

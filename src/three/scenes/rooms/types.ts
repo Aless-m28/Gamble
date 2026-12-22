@@ -36,6 +36,8 @@ export interface Interactable {
   poolEntry?: boolean;
   /** Phase 39 — interaction propre aux nouvelles salles (jukebox Néon 80, télescope Vista, concierge High-Roller). */
   p39Action?: 'juke' | 'telescope' | 'concierge';
+  /** Phase 41 — borne du Tournoi Royal en direct (salle des Tournois). */
+  p41Action?: 'tournament' | 'events';
   /** Phase 30 — table 3D utilisée (pour le compteur de succès). */
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;

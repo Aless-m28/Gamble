@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { getCurrentGame } from '../game/engineBridge';
+import { pinchZoomDelta } from '../game/input/zoom';
 import { useGameStore } from '../game/store';
 import { L } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
@@ -19,6 +20,9 @@ export default function TouchControls() {
   const joyOrigin = useRef({ x: 0, y: 0 });
   const lookPointer = useRef<number | null>(null);
   const lookLast = useRef({ x: 0, y: 0 });
+  /** Phase 41 — doigts actifs sur la zone de regard (1 doigt = rotation, 2 doigts = pincement/zoom). */
+  const lookPointers = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchLast = useRef<number | null>(null);
 
   const onJoyDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (joyPointer.current !== null) return;
@@ -53,13 +57,34 @@ export default function TouchControls() {
   };
 
   const onLookDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (lookPointer.current !== null) return;
-    lookPointer.current = e.pointerId;
     e.currentTarget.setPointerCapture(e.pointerId);
+    lookPointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (lookPointers.current.size >= 2) {
+      // Deux doigts posés : on passe en mode pincement (plus de rotation).
+      const pts = [...lookPointers.current.values()];
+      pinchLast.current = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+      lookPointer.current = null;
+      return;
+    }
+    lookPointer.current = e.pointerId;
     lookLast.current = { x: e.clientX, y: e.clientY };
   };
 
   const onLookMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const tracked = lookPointers.current.get(e.pointerId);
+    if (!tracked) return;
+    tracked.x = e.clientX;
+    tracked.y = e.clientY;
+    if (lookPointers.current.size >= 2) {
+      const pts = [...lookPointers.current.values()];
+      const distance = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+      if (pinchLast.current !== null) {
+        const delta = pinchZoomDelta(pinchLast.current, distance);
+        if (delta !== 0) input?.addZoom(delta);
+      }
+      pinchLast.current = distance;
+      return;
+    }
     if (e.pointerId !== lookPointer.current) return;
     const dx = e.clientX - lookLast.current.x;
     const dy = e.clientY - lookLast.current.y;
@@ -68,8 +93,17 @@ export default function TouchControls() {
   };
 
   const onLookUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerId !== lookPointer.current) return;
-    lookPointer.current = null;
+    lookPointers.current.delete(e.pointerId);
+    if (lookPointers.current.size < 2) pinchLast.current = null;
+    if (e.pointerId === lookPointer.current) {
+      lookPointer.current = null;
+      // S'il reste un doigt posé, la rotation reprend sans saut de caméra.
+      const rest = [...lookPointers.current.entries()][0];
+      if (rest) {
+        lookPointer.current = rest[0];
+        lookLast.current = { x: rest[1].x, y: rest[1].y };
+      }
+    }
   };
 
   return (

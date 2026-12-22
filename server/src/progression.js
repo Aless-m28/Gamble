@@ -192,6 +192,16 @@ const ACH_RAW = [
   ['ach-p35-royal-pair', 'Paire Royale', '🃏', 120, 260, 'gameWins', 1, 'baccarat-royal'],
   ['ach-p35-cascade-first', 'Première cascade', '💧', 60, 120, 'gamePlayed', 1, 'cascades'],
   ['ach-p35-cascade-free', 'Tours gratuits', '🎁', 140, 300, 'gameWins', 1, 'cascades'],
+  // Phase 41 — Tournoi Royal en direct et événements saisonniers.
+  ['ach-p41-tournament-first', 'Premier tournoi en direct', '🏆', 70, 150, 'liveTournamentsPlayed', 1],
+  ['ach-p41-tournament-hands', 'Blindes montantes', '♠️', 100, 200, 'liveTournamentHands', 25],
+  ['ach-p41-tournament-top3', 'Sur le podium', '🥉', 120, 300, 'liveTournamentsTop3', 1],
+  ['ach-p41-tournament-win', 'Roi du tournoi en direct', '👑', 200, 600, 'liveTournamentsWon', 1],
+  ['ach-p41-tournament-3', 'Habitué des tournois', '🎖️', 150, 350, 'liveTournamentsPlayed', 3],
+  ['ach-p41-tournament-cash', 'Encaissement royal', '💰', 140, 250, 'liveTournamentWinnings', 1000],
+  ['ach-p41-event-bonus', 'Bonus de saison', '🎁', 70, 150, 'eventBonusesClaimed', 1],
+  ['ach-p41-event-3', 'Trois événements', '🎆', 120, 250, 'eventBonusesClaimed', 3],
+  ['ach-p41-event-exclusive', 'Récompense exclusive', '💎', 180, 500, 'eventExclusivesClaimed', 1],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
@@ -202,12 +212,18 @@ export const DAILY_MISSIONS = [
   { id: 'd-new-game', kind: 'daily', name: 'Nouveau jeu', metric: 'distinctGames', target: 2, reward: 180, xp: 35 },
   { id: 'd-slots-10', kind: 'daily', name: 'Tours de rouleaux', metric: 'slotsSpins', target: 10, reward: 120, xp: 25 },
   { id: 'd-astral-3', kind: 'daily', name: 'Croisière astrale', metric: 'astralPlays', target: 3, reward: 180, xp: 35 },
+  { id: 'd-p41-tournoi-1', kind: 'daily', name: 'Sur la ligne de départ', metric: 'liveTournamentsPlayed', target: 1, reward: 250, xp: 45 },
+  { id: 'd-p41-mains-5', kind: 'daily', name: 'Mains de tournoi', metric: 'liveTournamentHands', target: 5, reward: 180, xp: 35 },
+  { id: 'd-p41-event-bonus', kind: 'daily', name: 'Bonus d’événement', metric: 'eventBonusesClaimed', target: 1, reward: 150, xp: 30 },
 ];
 export const WEEKLY_MISSIONS = [
   { id: 'w-games-25', kind: 'weekly', name: 'Marathon hebdo', metric: 'games', target: 25, reward: 800, xp: 150 },
   { id: 'w-wins-8', kind: 'weekly', name: 'Série de gagnant', metric: 'wins', target: 8, reward: 700, xp: 120 },
   { id: 'w-net-3000', kind: 'weekly', name: 'Gros bénéfice', metric: 'netWin', target: 3000, reward: 900, xp: 160 },
   { id: 'w-days-3', kind: 'weekly', name: 'Fidèle de la semaine', metric: 'playedDays', target: 3, reward: 600, xp: 100 },
+  { id: 'w-p41-tournoi-3', kind: 'weekly', name: 'Triple tournoi', metric: 'liveTournamentsPlayed', target: 3, reward: 900, xp: 160 },
+  { id: 'w-p41-mains-30', kind: 'weekly', name: 'Marathon de tournois', metric: 'liveTournamentHands', target: 30, reward: 800, xp: 140 },
+  { id: 'w-p41-event-exclusive', kind: 'weekly', name: 'Chasse aux exclusivités', metric: 'eventExclusivesClaimed', target: 1, reward: 700, xp: 120 },
 ];
 export function missionDef(id) { return [...DAILY_MISSIONS, ...WEEKLY_MISSIONS].find((m) => m.id === id); }
 
@@ -301,6 +317,13 @@ function metricValue(prog, ach, user, now) {
     case 'distinctRooms': return Array.isArray(prog.roomsSeen) ? prog.roomsSeen.length : 0;
     case 'cabaretShows': return s.cabaretShows ?? 0;
     case 'kenoBestHits': return s.kenoBestHits ?? 0;
+    case 'liveTournamentsPlayed': return s.liveTournamentsPlayed ?? 0;
+    case 'liveTournamentsWon': return s.liveTournamentsWon ?? 0;
+    case 'liveTournamentsTop3': return s.liveTournamentsTop3 ?? 0;
+    case 'liveTournamentHands': return s.liveTournamentHands ?? 0;
+    case 'liveTournamentWinnings': return s.liveTournamentWinnings ?? 0;
+    case 'eventBonusesClaimed': return s.eventBonusesClaimed ?? 0;
+    case 'eventExclusivesClaimed': return s.eventExclusivesClaimed ?? 0;
     default: return 0;
   }
 }
@@ -375,6 +398,16 @@ export function recordGame(user, input, now = Date.now()) {
   const xpGained = xpForGame(bet, net);
   prog.xp += xpGained;
   const bump = (map, metric, amount) => { map[metric] = Math.max(0, (map[metric] ?? 0) + amount); };
+  // Phase 41 — tournois en direct & événements saisonniers (miroir des compteurs hors partie classique).
+  if (input.p41 && typeof input.p41 === 'object') {
+    for (const key of ['liveTournamentsPlayed', 'liveTournamentsWon', 'liveTournamentsTop3', 'liveTournamentHands', 'liveTournamentWinnings', 'eventBonusesClaimed', 'eventExclusivesClaimed']) {
+      const amount = Math.max(0, Math.round(Number(input.p41[key]) || 0));
+      if (!amount) continue;
+      s[key] = (s[key] ?? 0) + amount;
+      bump(prog.counters.daily, key, amount);
+      bump(prog.counters.weekly, key, amount);
+    }
+  }
   const netWin = Math.max(0, net);
   for (const map of [prog.counters.daily, prog.counters.weekly]) {
     bump(map, 'games', 1);

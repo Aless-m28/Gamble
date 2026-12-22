@@ -73,6 +73,11 @@ export interface CareerState extends CareerPersisted {
   recordAuction: (info: { bids: number; won: boolean; price: number; exclusive: boolean; completed: boolean }) => void;
   recordBaccaratRoyal: (info: { won: boolean; pairWon: boolean }) => void;
   recordCascade: (info: { bet: number; win: number; freeSpins: number; bonusTriggered: boolean }) => void;
+  /** Phase 41 — Tournoi Royal en direct et événements saisonniers. */
+  recordLiveHand: () => void;
+  recordLiveTournament: (info: { rank: number; prize: number }) => void;
+  recordEventBonus: (rc: number) => void;
+  recordEventExclusive: () => void;
   /** Phase 24 — fréquentation du casino (salles et couloir). */
   recordVisit: (room: string) => void;
   recordAstral: () => void;
@@ -207,6 +212,14 @@ export function sanitizeMetrics(raw: unknown): CareerMetrics {
     cascadeWins: int(d.cascadeWins),
     cascadeFreeSpins: int(d.cascadeFreeSpins),
     cascadeBonusTriggers: int(d.cascadeBonusTriggers),
+    liveTournamentsPlayed: int(d.liveTournamentsPlayed),
+    liveTournamentsWon: int(d.liveTournamentsWon),
+    liveTournamentsTop3: int(d.liveTournamentsTop3),
+    liveTournamentHands: int(d.liveTournamentHands),
+    liveTournamentWinnings: int(d.liveTournamentWinnings),
+    eventBonusesClaimed: int(d.eventBonusesClaimed),
+    eventExclusivesClaimed: int(d.eventExclusivesClaimed),
+    eventBonusRc: int(d.eventBonusRc),
   };
 }
 
@@ -338,6 +351,13 @@ function syncSnapshot(s: CareerPersisted): void {
     cascadeWins: s.metrics.cascadeWins,
     cascadeFreeSpins: s.metrics.cascadeFreeSpins,
     cascadeBonusTriggers: s.metrics.cascadeBonusTriggers,
+    liveTournamentsPlayed: s.metrics.liveTournamentsPlayed,
+    liveTournamentsWon: s.metrics.liveTournamentsWon,
+    liveTournamentsTop3: s.metrics.liveTournamentsTop3,
+    liveTournamentHands: s.metrics.liveTournamentHands,
+    liveTournamentWinnings: s.metrics.liveTournamentWinnings,
+    eventBonusesClaimed: s.metrics.eventBonusesClaimed,
+    eventExclusivesClaimed: s.metrics.eventExclusivesClaimed,
   });
 }
 
@@ -721,6 +741,42 @@ export const useCareerStore = create<CareerState>((set, get) => {
         if (win > 0) s.metrics.cascadeWins += 1;
         s.metrics.slotsSpins += 1;
         s.metrics.slotsNetWon += Math.round(win - bet);
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordLiveHand: () => {
+      commit((s) => {
+        s.metrics.liveTournamentHands += 1;
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordLiveTournament: ({ rank, prize }) => {
+      commit((s) => {
+        s.metrics.liveTournamentsPlayed += 1;
+        if (rank === 1) s.metrics.liveTournamentsWon += 1;
+        if (rank >= 1 && rank <= 3) s.metrics.liveTournamentsTop3 += 1;
+        s.metrics.liveTournamentWinnings += Math.max(0, Math.round(prize));
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordEventBonus: (rc) => {
+      commit((s) => {
+        s.metrics.eventBonusesClaimed += 1;
+        s.metrics.eventBonusRc += Math.max(0, Math.round(rc));
+        return s;
+      });
+      useProfile.getState().refreshAchievements();
+    },
+
+    recordEventExclusive: () => {
+      commit((s) => {
+        s.metrics.eventExclusivesClaimed += 1;
         return s;
       });
       useProfile.getState().refreshAchievements();

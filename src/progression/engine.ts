@@ -32,6 +32,7 @@ import {
   type Equipped,
   type GameKey,
   type MissionDef,
+  type MissionMetric,
   type ShopItem,
 } from './catalog';
 import { getCareerSnapshot } from '../games/phase20/careerSnapshot';
@@ -314,6 +315,13 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     cascadeWins: getCareerSnapshot().cascadeWins,
     cascadeFreeSpins: getCareerSnapshot().cascadeFreeSpins,
     cascadeBonusTriggers: getCareerSnapshot().cascadeBonusTriggers,
+    liveTournamentsPlayed: getCareerSnapshot().liveTournamentsPlayed,
+    liveTournamentsWon: getCareerSnapshot().liveTournamentsWon,
+    liveTournamentsTop3: getCareerSnapshot().liveTournamentsTop3,
+    liveTournamentHands: getCareerSnapshot().liveTournamentHands,
+    liveTournamentWinnings: getCareerSnapshot().liveTournamentWinnings,
+    eventBonusesClaimed: getCareerSnapshot().eventBonusesClaimed,
+    eventExclusivesClaimed: getCareerSnapshot().eventExclusivesClaimed,
   };
 }
 
@@ -428,6 +436,36 @@ export function missionProgress(profile: ProfileData, def: MissionDef): number {
 
 export function missionClaimed(profile: ProfileData, def: MissionDef): boolean {
   return (def.kind === 'daily' ? profile.counters.claimedDaily : profile.counters.claimedWeekly).includes(def.id);
+}
+
+/**
+ * Phase 41 — alimente les compteurs de missions quotidiennes / hebdomadaires
+ * (tournoi en direct, événements) sans passer par une partie classique.
+ * Renvoie les missions nouvellement terminées (à réclamer dans Missions).
+ */
+export function bumpMissions(
+  profileIn: ProfileData,
+  bumps: Partial<Record<MissionMetric, number>>,
+  now: number = Date.now(),
+): { profile: ProfileData; completed: MissionDef[] } {
+  const profile = rollover(profileIn, now);
+  const counters: ProfileCounters = {
+    ...profile.counters,
+    daily: { ...profile.counters.daily },
+    weekly: { ...profile.counters.weekly },
+  };
+  for (const [metric, amount] of Object.entries(bumps)) {
+    const inc = Math.max(0, Math.round(Number(amount) || 0));
+    if (inc <= 0) continue;
+    counters.daily[metric] = Math.max(0, (counters.daily[metric] ?? 0) + inc);
+    counters.weekly[metric] = Math.max(0, (counters.weekly[metric] ?? 0) + inc);
+  }
+  const next: ProfileData = { ...profile, counters };
+  const completed = [...DAILY_MISSIONS, ...WEEKLY_MISSIONS].filter((m) => {
+    const key = m.kind === 'daily' ? 'claimedDaily' : 'claimedWeekly';
+    return !next.counters[key].includes(m.id) && missionProgress(next, m) >= m.target;
+  });
+  return { profile: next, completed };
 }
 
 export function claimMission(profileIn: ProfileData, id: string, now: number = Date.now()): { ok: boolean; error?: string; profile: ProfileData; reward: number; xp: number } {

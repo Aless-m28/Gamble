@@ -35,10 +35,10 @@ describe('Phase 6 : catalogue', () => {
     expect(xpForGame(100000, 1000000)).toBeLessThanOrEqual(88);
   });
 
-  it('au moins 20 succès variés, 7 missions quotidiennes et 4 hebdomadaires', () => {
+  it('au moins 20 succès variés, 10 missions quotidiennes et 7 hebdomadaires', () => {
     expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(20);
-    expect(DAILY_MISSIONS.length).toBe(7);
-    expect(WEEKLY_MISSIONS.length).toBe(4);
+    expect(DAILY_MISSIONS.length).toBe(10);
+    expect(WEEKLY_MISSIONS.length).toBe(7);
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length);
     const ids = ACHIEVEMENTS.map((a) => a.id);
     for (const must of ['ach-first-game', 'ach-win-1000', 'ach-jackpot', 'ach-games-10', 'ach-level-10', 'ach-poker-win', 'ach-roulette-lucky']) {

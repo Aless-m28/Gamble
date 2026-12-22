@@ -130,6 +130,34 @@ export default function PauseMenu() {
         </section>
 
         <section className="pause-section">
+          <h3>{L(lang, 'Nouveautés Phase 41', 'Phase 41 highlights')}</h3>
+          <button
+            type="button"
+            className="btn btn--gold pause-map-btn p41-pause-tournament"
+            data-testid="pause-p41-tournament"
+            onClick={() => useGameStore.getState().openP41('tournament')}
+          >
+            {L(lang, '🏆 Tournoi Royal en direct · buy-in 300 RC', '🏆 Royal Live Tournament · 300 RC buy-in')}
+          </button>
+          <button
+            type="button"
+            className="btn btn--gold pause-map-btn p41-pause-events"
+            data-testid="pause-p41-events"
+            onClick={() => useGameStore.getState().openP41('events')}
+          >
+            {L(lang, '🎆 Événements saisonniers · bonus & récompenses exclusives', '🎆 Seasonal events · bonuses & exclusive rewards')}
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost pause-map-btn"
+            data-testid="pause-p41-tracking"
+            onClick={() => useGameStore.getState().openP41('tracking')}
+          >
+            {L(lang, '🎯 Suivi des succès & missions Phase 41', '🎯 Phase 41 achievements & missions tracking')}
+          </button>
+        </section>
+
+        <section className="pause-section">
           <h3>{L(lang, 'Défis du jour', 'Daily challenges')}</h3>
           <button type="button" className="btn btn--ghost pause-map-btn" onClick={() => setShowChallenges(true)}>
             {L(lang, 'Voir le défi du jour', 'View today’s challenge')}
@@ -149,6 +177,9 @@ export default function PauseMenu() {
                   <kbd>{L(lang, 'Glisser à droite', 'Drag right')}</kbd> {L(lang, 'regarder autour', 'look around')}
                 </li>
                 <li>
+                  <kbd>{L(lang, 'Pincer', 'Pinch')}</kbd> {L(lang, 'zoomer (écarter les doigts)', 'zoom (spread your fingers)')}
+                </li>
+                <li>
                   <kbd>{L(lang, 'Interagir', 'Interact')}</kbd> {L(lang, 'machine, table ou objet', 'machine, table or object')}
                 </li>
               </>
@@ -162,6 +193,9 @@ export default function PauseMenu() {
                 </li>
                 <li>
                   <kbd>E</kbd> {L(lang, 'interagir (machine, table, objet)', 'interact (machine, table, object)')}
+                </li>
+                <li>
+                  <kbd>{L(lang, 'Molette', 'Wheel')}</kbd> {L(lang, 'zoomer la caméra', 'zoom the camera')}
                 </li>
                 <li>
                   <kbd>{L(lang, 'Échap', 'Esc')}</kbd> {L(lang, 'pause', 'pause')}

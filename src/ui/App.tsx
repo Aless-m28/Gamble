@@ -15,6 +15,8 @@ import SessionBar from './SessionBar';
 import DayNightBadge from './phase28/DayNightBadge';
 import GrandSoirBanner from './phase29/GrandSoirBanner';
 import CasinoLifeTicker from './phase19/CasinoLifeTicker';
+import EventAmbiance from './phase41/EventAmbiance';
+import LiveTournamentTicker from './phase41/LiveTournamentTicker';
 import { useLoyaltyStore } from '../games/phase19/loyaltyStore';
 import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
@@ -32,6 +34,7 @@ import '../styles/phase37.css';
 import '../styles/phase38.css';
 import '../styles/phase39.css';
 import '../styles/phase40.css';
+import '../styles/phase41.css';
 import SeatOverlay from './seat/SeatOverlay';
 import UpdateBanner from './UpdateBanner';
 
@@ -67,6 +70,8 @@ const Phase4Modal = lazy(() => import('./Phase4Modal'));
 const SlotGame = lazy(() => import('./slot/SlotGame'));
 const TableGame = lazy(() => import('./table/TableGame'));
 const HelpOverlay = lazy(() => import('./help/HelpOverlay'));
+// Phase 41 — hub Tournoi Royal en direct / Événements saisonniers / Suivi, chargé au clic.
+const Phase41Hub = lazy(() => import('./phase41/Phase41Hub'));
 
 // StrictMode (développement) monte/démonte l'effet deux fois. Sans ce partage,
 // deux moteurs WebGL complets étaient créés en parallèle sur le même canvas et
@@ -97,9 +102,10 @@ export default function App() {
   const auctionOpen = useGameStore((s) => s.auction);
   const cascadesOpen = useGameStore((s) => s.cascades);
   const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
+  const p41Open = useGameStore((s) => s.p41 !== null);
   // Phase 40 : en vue 3D d'une table spéciale, le HUD de la salle s'efface pour laisser
   // toute la place au tapis et au HUD transparent de la table.
-  const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen;
+  const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || p41Open;
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const seat = useGameStore((s) => s.seat);
@@ -344,7 +350,9 @@ export default function App() {
 
       <div key={`${screen}-${room ?? 'none'}`} className="room-veil" aria-hidden="true" />
 
-      <CasinoLifeTicker visible={!error && screen === 'playing' && (room === 'hall' || room === 'bar')} />
+      <EventAmbiance />
+      <CasinoLifeTicker visible={!error && screen === 'playing' && !specialOpen && (room === 'hall' || room === 'bar')} />
+      <LiveTournamentTicker visible={!error && screen === 'playing' && !specialOpen && (room === 'hall' || room === 'tournaments')} />
 
       {error && (
         <div className="fatal-error" role="alert">
@@ -460,6 +468,7 @@ export default function App() {
       {roomFadeToken > 0 && <div key={`room-fade-${roomFadeToken}`} className="room-fade" aria-hidden="true" />}
       <Suspense fallback={null}>
         <HelpOverlay />
+        {p41Open && <Phase41Hub />}
       </Suspense>
     </div>
   );

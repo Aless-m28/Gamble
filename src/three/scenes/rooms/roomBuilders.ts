@@ -688,6 +688,24 @@ function buildTournamentsRoom(kit: SceneKit, room: RoomDef): void {
   addMinimalSofa(kit, cx - 2.9, b.minZ + 14, 0, mats.velvet, 3.6);
   addMinimalSofa(kit, cx + 2.9, b.minZ + 14, 0, mats.velvet, 3.6);
   addConePendant(kit, cx, b.minZ + 6.5, 0.62, 0x201633);
+  // Phase 41 — borne « Tournoi Royal en direct » près de l'entrée : inscription détaillée
+  // et visuel live (écran violet, socle laiton) ; interaction E / tactile via p41Action.
+  const kx = cx + 3.6;
+  const kz = b.maxZ - 4.1;
+  kit.cylinder(0.34, 0.42, 0.12, mats.blackMarble, kx, 0.06, kz, { seg: 18 });
+  kit.box(0.62, 1.02, 0.34, mats.blackMarble, kx, 0.62, kz);
+  kit.box(0.68, 0.05, 0.4, mats.gold, kx, 1.15, kz, { cast: false });
+  const p41glow = kit.glow('#c08cff', 1.9);
+  kit.box(0.54, 0.34, 0.04, p41glow, kx, 0.86, kz + 0.185, { cast: false });
+  kit.box(0.64, 0.05, 0.4, mats.gold, kx, 1.4, kz + 0.02, { cast: false });
+  kit.torus(0.22, 0.035, mats.goldBright, kx, 1.62, kz, { seg: 20, cast: false });
+  kit.obstacleAt(kx, kz, 0.45, 0.45);
+  kit.interactable(
+    { id: 'tournoi-direct-borne', label: '🏆 Tournoi Royal en direct — s’inscrire (buy-in 300 RC)', p41Action: 'tournament' },
+    kx - 0.75,
+    1.45,
+    kz + 0.45,
+  );
   // Phase 32 : tapis d'allée, lustres et cadres dorés dans la salle de tournoi.
   dressP32Lounge(kit, room, {
     chandeliers: [
