@@ -39,7 +39,9 @@ Résumé chiffré de la phase 40 (site déployé : https://aless-m28.github.io/G
 
 ## 6. Vérifié sur le site déployé
 
-Build initial phase 40 : **`index-UBOZalEh.js`** + **`index-Dd6EAxPq.css`** (commit `8e4ecc2`, `version.json` `mxxzb4w7-clpsy7`, `sw.js` `royale-casino-v15-0`). Build final après correctifs d'ergonomie et documentation : voir section « Build final » ci-dessous.
+Build initial phase 40 : **`index-UBOZalEh.js`** + **`index-Dd6EAxPq.css`** (commit `8e4ecc2`, `version.json` `mxxzb4w7-clpsy7`, `sw.js` `royale-casino-v15-0`). Build après correctifs d'ergonomie (commit `d85d326`) : **`index-qCL5HzYM.js`** + **`index-CktS69YA.css`** (`version.json` `mxy1w4yk-t48lm9`, feuille de style encore servie depuis). Le build final garde la feuille de style **`index-BqaMY24N.css`** ; le nom du bundle `index-*.js` et l'identifiant de `version.json` changent à chaque build, car l'identifiant de build est intégré au bundle.
+
+Sauf mention contraire, les vérifications de jeu ci-dessous ont été faites sur le build initial ; les points revérifiés après correctifs sont dans « Mise à jour d'un onglet resté sur l'ancienne version » et « Finitions du build final ».
 
 - **Studio — Grand Quiz du Royal (3D)** : ouvert depuis la salle after voyage rapide, `E` sur le pupitre → `studio-quiz-overlay` en 3D (`t40-hud`, boutons `Vue au siège`, `Vue 2D`, `? Aide`, `← Hall`, `Quitter`, bandeau de raccourcis). `Espace` lance la partie, `1` répond à la question 1 (Blackjack : « À quel total le croupier s'arrête-t-il ? », réponse 17) → « Bonnes réponses : 1 », jauge et cagnotte mises à jour ; capture `p40-quiz-3d.png`.
 - **Bascule 2D** : bouton `Vue 2D` → fenêtre `p34-overlay` d'origine (`quiz-close`, `quiz-choice-*`, `quiz-next`) sans fond 3D ; capture `p40-quiz-2d.png`. Sur une machine : `slot-view-btn` → `slot slot--2d` puis retour `slot slot--3d` (`Vue 3D`).
@@ -49,4 +51,31 @@ Build initial phase 40 : **`index-UBOZalEh.js`** + **`index-Dd6EAxPq.css`** (com
 - **Machine à sous (3D)** : machine « Las Vegas Retro » ouverte (`E`), `slot slot--3d`, `Espace` → tour joué, « Pas de gain », solde −10 RC, jackpot 300 → 302 ; capture `p40-machine-3d.png`. Aide rapide `? Aide` : 3 règles machine + raccourcis `Espace`, `T`, `Échap` + bouton Hall, `Échap` referme l'aide sans quitter la machine (`p40-help.png`). `Vue 2D` → `slot--2d` (`p40-machine-2d.png`), retour 3D, `← Hall` → « Hall Principal ».
 - **Blackjack Switch (3D)** : ouvert (`switch-overlay`), `Espace` distribue les deux mains (main 1 : 7♦ 4♣, main 2 : J♠ A♥ blackjack 21 souple), `S` deux fois pour rester, le croupier tire jusqu'à 26 et saute : les deux mains gagnent, « Manche gagnée : +50 RC nets (retour 100 RC) », solde 5 051 277 → 5 051 327 ; capture `p40-switch-3d.png`.
 - **Poker (3D) — clic sur ses cartes** : table de poker n°1, « S'asseoir et distribuer » → main #1, Q♣ 3♣, pot 80 RC, bouton `Suivre 50 C`. Clic sur la zone `poker-cards-self` (cartes du joueur) → « Suivre 50 » joué : solde 5 051 327 → 5 051 277, pot 270, « vous · mise 50 · Au tour de Marco « Lux »… » ; capture `p40-poker-3d.png`.
-- (à compléter : scénario nouvelle version en cache, manque CSS/JS, build final)
+
+### Mise à jour d'un onglet resté sur l'ancienne version (X → Y)
+
+- Un onglet est resté ouvert sur le build X (`index-UBOZalEh.js`, service worker v15 actif), puis le build Y a été déployé (`index-qCL5HzYM.js` + `index-CktS69YA.css`, `version.json` `mxy1w4yk-t48lm9`, commit `d85d326`).
+- Événements `focus` et `visibilitychange` déclenchés par script (pas de vraie bascule d'onglet) : la bannière `update-banner` « Une nouvelle version est disponible. » avec le bouton `Recharger` (`update-reload`) apparaît alors que l'ancien script est toujours en cours ; capture `p40-update-banner.png`.
+- Clic sur `update-reload` : rechargement, URL débarrassée du paramètre `_v`, nouveau bundle `index-qCL5HzYM.js` et nouvelle feuille `index-CktS69YA.css` chargés, bannière disparue, application prête, service worker actif.
+- Cache HTTP mesuré le 22/12/2026 : GitHub Pages envoie `cache-control: max-age=600` sur `index.html`, `sw.js`, `version.json` et les assets. La fraîcheur vient donc du service worker (navigation HTML en `no-store`), de `updateViaCache: 'none'` et des requêtes `version.json?t=…` uniques.
+
+### Fichier CSS ou JS manquant
+
+- Requêtes `assets/index-*.js` avortées (route Playwright + contournement du service worker via CDP `Network.setBypassServiceWorker`) : panneau lisible `#boot-error` « Royale Casino n'a pas pu se charger — Le fichier JavaScript du casino n'a pas pu être chargé (index-qCL5HzYM.js). Vérifiez votre connexion internet, puis rechargez la page… » avec le bouton « Recharger la page » ; capture `p40-boot-error.png`.
+- Même test sur `assets/index-*.css` : « La feuille de style du casino n'a pas pu être chargée (index-CktS69YA.css)… » ; capture `p40-boot-error-css.png`.
+
+### Finitions du build final
+
+- **Machine à sous 3D** : le panneau jackpot HTML est masqué (le jackpot reste affiché sur l'écran de la machine 3D), le titre prend toute la largeur et le bouton voyage rapide est replacé sous le titre, hors du dock et du jackpot ; captures `p40-machine-3d.png`.
+- **Poker** : les cartes du joueur dans la zone cliquable sont de nouveau lisibles sur fond clair (sélecteur `.t3d__cards-label .t3d__hole` renforcé contre le fond rouge générique `.is-red` de `tables.css`).
+- **Bannières** : la bannière du Grand Soir et le badge jour/nuit sont masqués dès qu'une table ou une machine (2D ou 3D) est ouverte ; les fenêtres 2D spéciales affichent `Vue 3D`, `? Aide`, `← Hall`, `Quitter` (vérifié en live sur le Quiz : `view-3d-btn` ramène en 3D, `hall-2d-btn`/`p40-hall-btn` ramènent au Hall).
+- 12 tests phase 40 verts, typecheck vert, build local vert (`index-BqaMY24N.css`).
+
+### Limites
+
+- Navigateur : Chromium desktop en machine virtuelle, fenêtre 1030×660 seulement ; aucun téléphone réel, aucun test tactile.
+- Machine virtuelle lente (1–9 images/s) : la fluidité réelle des animations et de la 3D n'a pas été jugée.
+- Son non écouté.
+- Mise à jour testée avec des événements `focus` / `visibilitychange` simulés, pas avec une vraie bascule d'onglet ni l'attente du minuteur de 120 s ; bannière affichée quelques secondes avant le clic.
+- Manque CSS/JS simulé par requêtes avortées avec contournement du service worker, pas par un vrai déploiement cassé.
+- Non testé : installation PWA, mode hors-ligne réel, Firefox, Safari, iOS, Android.

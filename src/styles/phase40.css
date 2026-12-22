@@ -755,7 +755,8 @@
   margin: 0.05rem 0;
 }
 
-.t3d__hole {
+/* Sélecteur renforcé : tables.css définit un fond rouge générique pour .is-red. */
+.t3d__cards-label .t3d__hole {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -771,7 +772,8 @@
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
 }
 
-.t3d__hole.is-red {
+.t3d__cards-label .t3d__hole.is-red {
+  background: #fdf8ee;
   color: #c81e2c;
 }
 
@@ -812,6 +814,11 @@
 .slot--3d .slot__last {
   background: rgba(8, 7, 12, 0.56);
   backdrop-filter: blur(6px);
+}
+
+/* Le jackpot est déjà affiché sur l'écran de la machine 3D : on libère la place du titre. */
+.slot--3d .slot__jackpot {
+  display: none;
 }
 
 .slot--3d .slot__dock {
@@ -867,10 +874,18 @@ body:has(.slot--3d) .p29-soir {
   display: none;
 }
 
+/* Dans une table ou une machine (2D comme 3D), la bannière et l'indicateur ne recouvrent pas l'en-tête. */
+body:has(.table) .p28-daynight-badge,
+body:has(.table) .p29-soir,
+body:has(.slot) .p28-daynight-badge,
+body:has(.slot) .p29-soir {
+  display: none;
+}
+
 /* Le bouton de voyage rapide flottant ne recouvre plus le titre de la machine. */
 body:has(.slot--3d) .fast-travel-fab {
-  top: auto;
-  bottom: calc(15rem + var(--safe-bottom, 0px));
+  top: calc(7.4rem + var(--safe-top, 0px));
+  bottom: auto;
   left: calc(0.6rem + var(--safe-left, 0px));
 }
 
