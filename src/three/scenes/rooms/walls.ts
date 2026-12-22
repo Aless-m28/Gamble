@@ -39,8 +39,9 @@ export function decorateWalls(kit: SceneKit, room: RoomDef, _scheme: WallScheme 
     art.wainscot === 'marble' ? mats.whiteMarble : art.wainscot === 'wood' ? mats.wood : mats.lacquer;
   const wainMat = kit.track(base.clone());
   wainMat.color.set(art.wainscotTint);
-  wainMat.roughness = Math.min(1, (wainMat.roughness ?? 0.6) + 0.12);
-  wainMat.envMapIntensity = 0.35;
+  // Phase 47 (lot 11) : lambris plus affirmé (marbre/bois verni ou laque), reflet d'environnement visible.
+  wainMat.roughness = Math.min(0.92, (wainMat.roughness ?? 0.6) + 0.08);
+  wainMat.envMapIntensity = 0.55;
 
   const upperMat = kit.mat({
     color: art.upper,

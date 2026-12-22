@@ -137,11 +137,11 @@ export class MaterialLibrary {
       normalScale: new THREE.Vector2(0.3, 0.3),
       color: 0xa6a4b4,
       roughnessMap: roughness,
-      roughness: 0.72,
+      roughness: 0.56,
       metalness: 0.08,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.16,
-      envMapIntensity: 0.65,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.95,
     });
 
     this.whiteMarble = new THREE.MeshPhysicalMaterial({
@@ -150,25 +150,26 @@ export class MaterialLibrary {
       normalScale: new THREE.Vector2(0.3, 0.3),
       color: 0xc9c0b2,
       roughnessMap: roughness,
-      roughness: 0.68,
+      roughness: 0.58,
       metalness: 0.03,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 0.55,
+      clearcoat: 0.68,
+      clearcoatRoughness: 0.1,
+      envMapIntensity: 0.85,
     });
 
+    // Phase 47 (lot 11) : laiton poli, reflets d'environnement nets.
     this.gold = new THREE.MeshStandardMaterial({
       color: 0xc9982f,
       metalness: 1,
-      roughness: 0.27,
-      envMapIntensity: 1.05,
+      roughness: 0.22,
+      envMapIntensity: 1.35,
     });
 
     this.goldBright = new THREE.MeshStandardMaterial({
       color: 0xf0c65a,
       metalness: 1,
-      roughness: 0.2,
-      envMapIntensity: 1.0,
+      roughness: 0.15,
+      envMapIntensity: 1.3,
       emissive: 0x2a1a04,
       emissiveIntensity: 0.06,
     });
@@ -176,66 +177,69 @@ export class MaterialLibrary {
     this.darkMetal = new THREE.MeshStandardMaterial({
       color: 0x1b1b20,
       metalness: 0.85,
-      roughness: 0.38,
-      envMapIntensity: 1.1,
+      roughness: 0.32,
+      envMapIntensity: 1.25,
     });
 
     this.chrome = new THREE.MeshStandardMaterial({
       color: 0xd9dbe0,
       metalness: 1,
-      roughness: 0.12,
-      envMapIntensity: 1.6,
+      roughness: 0.09,
+      envMapIntensity: 1.8,
     });
 
     this.lacquer = new THREE.MeshPhysicalMaterial({
       color: 0x0d0b0f,
       metalness: 0.25,
-      roughness: 0.14,
+      roughness: 0.1,
       clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.3,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.55,
     });
 
+    // Bois : satiné (ni brillant comme le marbre, ni mat comme le velours).
     this.wood = new THREE.MeshStandardMaterial({
       map: woodMap,
       normalMap: woodNormal,
       normalScale: new THREE.Vector2(0.55, 0.55),
-      metalness: 0.06,
-      roughness: 0.46,
-      envMapIntensity: 1.0,
+      metalness: 0.04,
+      roughness: 0.52,
+      envMapIntensity: 0.85,
     });
 
     this.velvet = new THREE.MeshPhysicalMaterial({
       color: 0x8a1128,
       normalMap: fabricNormal,
       normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.88,
+      // Velours : très mat, large halo de sheen, presque pas de reflet net.
+      roughness: 0.96,
       metalness: 0,
-      sheen: 1,
+      sheen: 1.15,
       sheenColor: new THREE.Color(0xff6a80),
-      sheenRoughness: 0.42,
-      envMapIntensity: 0.85,
+      sheenRoughness: 0.58,
+      envMapIntensity: 0.35,
     });
 
     this.carpet = new THREE.MeshStandardMaterial({
       map: carpetMap,
       normalMap: carpetNormalTex,
       normalScale: new THREE.Vector2(0.9, 0.9),
-      roughness: 0.93,
-      metalness: 0.04,
-      envMapIntensity: 0.5,
+      roughness: 0.95,
+      metalness: 0.02,
+      envMapIntensity: 0.3,
     });
 
+    // Verre : surface lisse, transmissive, reflet d'environnement marqué.
     this.glass = new THREE.MeshPhysicalMaterial({
       color: 0xdfeaf5,
       metalness: 0,
-      roughness: 0.03,
-      transmission: 0.92,
+      roughness: 0.02,
+      transmission: 0.94,
       thickness: 0.05,
-      ior: 1.5,
+      ior: 1.52,
       transparent: true,
       opacity: 0.35,
-      envMapIntensity: 1.5,
+      envMapIntensity: 1.85,
       depthWrite: false,
     });
 
@@ -279,22 +283,26 @@ export class MaterialLibrary {
       color: 0x1d151c,
       normalMap: leatherNormal,
       normalScale: new THREE.Vector2(0.5, 0.5),
-      roughness: 0.42,
-      metalness: 0.06,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.3,
+      roughness: 0.4,
+      metalness: 0.04,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.28,
       sheen: 0.5,
       sheenColor: new THREE.Color(0x6b4a55),
-      envMapIntensity: 1.0,
+      envMapIntensity: 0.95,
     });
 
-    this.emeraldFelt = new THREE.MeshStandardMaterial({
+    // Feutre de table : mat, avec une fine couche de reflet (clearcoat) alimentée
+    // par l'environnement : reflet du tapis sans passe de rendu supplémentaire.
+    this.emeraldFelt = new THREE.MeshPhysicalMaterial({
       color: 0x0d6a45,
       normalMap: fabricNormal,
       normalScale: new THREE.Vector2(0.35, 0.35),
       roughness: 0.92,
-      metalness: 0.02,
-      envMapIntensity: 0.35,
+      metalness: 0,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.42,
+      envMapIntensity: 0.55,
     });
 
     this.disposables.push(

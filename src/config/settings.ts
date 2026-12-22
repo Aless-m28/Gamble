@@ -41,7 +41,7 @@ export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
     floorReflection: false,
     reflectionSize: 256,
     reflectionInterval: 8,
-    envIntensity: 0.8,
+    envIntensity: 0.72,
     maxTouchLookSpeed: 1,
   },
   medium: {
@@ -56,7 +56,7 @@ export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
     floorReflection: false,
     reflectionSize: 256,
     reflectionInterval: 4,
-    envIntensity: 0.84,
+    envIntensity: 0.88,
     maxTouchLookSpeed: 1,
   },
   high: {
@@ -71,7 +71,7 @@ export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
     floorReflection: false,
     reflectionSize: 512,
     reflectionInterval: 2,
-    envIntensity: 0.9,
+    envIntensity: 0.98,
     maxTouchLookSpeed: 1,
   },
   ultra: {
@@ -86,7 +86,7 @@ export const QUALITY_PRESETS: Record<QualityLevel, QualityPreset> = {
     floorReflection: false,
     reflectionSize: 512,
     reflectionInterval: 1,
-    envIntensity: 0.96,
+    envIntensity: 1.06,
     maxTouchLookSpeed: 1,
   },
 };

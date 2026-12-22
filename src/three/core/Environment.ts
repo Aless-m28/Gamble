@@ -70,6 +70,15 @@ export function createCasinoEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
     const a = (i / 36) * Math.PI * 2;
     addPanel(0.24, 0.24, [18, 14, 9], [Math.cos(a) * 6.5, 3.6 + Math.sin(i * 2.3) * 1.6, Math.sin(a) * 6.5]);
   }
+  // Phase 47 (lot 11) : longs tubes or et bleu nuit pour des reflets lisibles sur le
+  // laiton, le verre et le marbre (art déco : lignes droites, or chaud et bleu froid).
+  for (let i = 0; i < 4; i++) {
+    const y = 1.4 + i * 1.25;
+    addPanel(14, 0.16, [15, 11, 5.5], [0, y, -11.4]);
+    addPanel(14, 0.12, [9, 7.5, 4.2], [0, y + 0.5, 11.4], [0, Math.PI, 0]);
+    addPanel(0.14, 7, [2.4, 5.2, 12], [-11.4, y + 0.6, 0], [0, Math.PI / 2, 0]);
+    addPanel(0.14, 7, [12, 8.5, 3.6], [11.4, y + 0.6, 0], [0, -Math.PI / 2, 0]);
+  }
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
