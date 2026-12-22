@@ -214,7 +214,11 @@ emissiveIntensity: 0.08,
 }),
 );
 }
+private keepAnimFields(): void {
+void [this.dealT, this.collectT, this.lastHandKey, this.pushT, this.lastBjSettled, this.botClock, this.shuffleT, this.lastPokerComplete, this.lastSeatBets, this.frontMat];
+}
 refreshBoutiqueLook(): void {
+this.keepAnimFields();
 const nextBack = createCardTexture('back', shop39CardBack() ?? undefined);
 const oldBack = this.backMat.map;
 this.backMat.map = nextBack;
