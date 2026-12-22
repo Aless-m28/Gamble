@@ -278,3 +278,126 @@ règles de la feuille `phase46c.css`.
 - **Tournois** : Grand Tournoi, tournoi en direct, événements et suivi.
 - **Autres hubs** : bonus, pass, social, P12, arcade, casino vivant (panneaux internes), table en ligne,
   inventaire et décorations.
+
+## 10. Lot 4 — carrière, ligue, tournois et hubs restants
+
+Date : 22 décembre 2026. Un seul fichier de style nouveau : `src/styles/phase46d.css`, importé dans
+`src/main.tsx` juste après `phase46c.css`. Aucune règle, aucun prix, aucun solde, aucune fonction retiré ;
+les classes existantes sont gardées et les règles s’ajoutent.
+
+### Ce qui est appliqué
+
+- **Carrière (`.p20-*`)** : 80 chapitres en grille de cartes verre nuit, numéro en pastille or, état
+  Terminé / En cours / Verrouillé, barre de progression or, récompense en pastille or, fiche terminée à
+  bordure verte. Le **chapitre en cours** (`.p20-chapter.is-active`) est mis en avant : liseré or, fond
+  éclairci, halo doré. Une **seule action principale** : le bouton or « Continuer · chapitre N : titre »
+  (`.p20-continue`, `data-testid="career-continue"`, ajouté dans `CareerPanel.tsx`) fait défiler jusqu’au
+  chapitre en cours ; « Ouvrir la Ligue », « Ouvrir le plan » et « Fermer » passent en verre (`.p46d-secondary`,
+  la classe `btn--gold` est conservée). Barre d’actions collante en bas.
+- **Ligue (`.p21-*`)** : stats en cartes verre, bandeau de saison en or avec le compte à rebours
+  (« Fin de la semaine dans X j Y h »), paliers en cartes verre (débloqué = liseré or, réclamé = vert),
+  classement en tableau verre à en-tête or et chiffres tabulaires, listes par jeu et semaines précédentes.
+- **Tournois (`.p26-*`)** : Grand Tournoi en panneau verre + or, jeu du jour en tête, **compte à rebours**
+  en pastille or (« Next tournament in … »), 5 récompenses et 15 IA en listes verre, bouton unique or
+  « S’inscrire gratuitement » (48 px), déroulé de manche (curseur de mise 44 px, choix Rouge / Noir 44 px),
+  classement défilant avec la ligne « Vous » en or ; Décorations (`.p26-card--decor`) : catégories et
+  pièces 44 px, aperçu en verre, prix en or.
+- **Tournoi en direct, événements, suivi (`.p41-*`)** : onglets 44 px, héros de tournoi en verre (état
+  inscrit = liseré or + halo), **compte à rebours** en or, bouton or unique « S’inscrire au tournoi de … »
+  (48 px), relances et récompense exclusive en verre, cartes, classements et calendrier en verre, barres
+  de progression or.
+- **Bonus (`.bonus-*`)** : fenêtre verre nuit + or, onglets 44 px, cartes de jeux et d’inventaire en verre,
+  mises du poker vidéo à 44 px, bandeau d’événement à liseré or, bouton or unique par jeu.
+- **Pass / profil / boutique cosmétique (`.meta-*`)** : cartes verre, élément sélectionné ou premium en or,
+  barres de progression or, champs et listes 44 px, titre « Pass » et un bouton or par action.
+- **Social (`.social-*`)** : cartes et panneaux verre, champs 44 px, code ami en or, émotes et actions 44 px.
+- **P12 (`.p12-*`)** : fenêtre verre, onglets 44 px, salles en cartes verre (salle prête = liseré or),
+  tableaux verre à en-tête or, barre de saison or, boutons 44 px.
+- **Arcade (`.arcade`)** : bornes et jeux en verre nuit + or, cases (numéros keno, loto, paris sports,
+  roue, dés) à 44 px, cases cochées en or, tableaux d’historique verre, alertes en rouge.
+- **Table en ligne d’entraînement (`.online-table`, `.p2p-*`)** : carte verre, minuteur en pastille or,
+  jetons et champs 44 px, sièges et mains en verre, siège actif en or.
+- **Progression / inventaire (`.prog-*`)** : héros et portefeuille en verre + or, onglets et jetons 44 px,
+  objets équipés en or, barres XP / missions / succès or, tableau d’historique défilant, champs 44 px.
+- **Casino vivant (`.p19-*`)** : sections, cartes de tournoi, événements, jackpot, fidélité, paliers et
+  boutique en verre, tournoi inscrit en or, tableaux verre à en-tête or.
+- **Fenêtres des hubs** : toutes en `position: fixed` ancrées à l’écran, carte centrée avec 8 px de marge
+  en 390 × 844, en-tête collant, onglets qui passent à la ligne, actions en pleine largeur sur mobile.
+  L’animation d’entrée du menu (`.p46-menu`, `menu-in`) est coupée : son `transform` piégeait les fenêtres
+  en position fixe et les décalait de la hauteur de défilement du menu.
+- **Responsive** : `≤ 640 px` fenêtres plein écran avec marges de 8 px, grilles sur une colonne, onglets
+  sur deux colonnes, boutons pleine largeur ; `≤ 420 px` stats sur une colonne ; paysage téléphone :
+  marges réduites, hauteur de fenêtre à 100 dvh − 0,8 rem ; `prefers-reduced-motion` : transitions coupées.
+
+### Modifications de code (ajouts uniquement)
+
+- `src/ui/phase20/CareerPanel.tsx` : bouton « Continuer » (`.p20-continue-row`, `.p20-continue`,
+  `data-testid="career-continue"`), attribut `data-p20-active` sur le chapitre en cours, classes
+  `p46d-secondary` sur les deux boutons d’action du bas. Aucun chapitre, objectif ni récompense modifié.
+- `src/main.tsx` : `import './styles/phase46d.css';` après `phase46c.css`.
+- `src/styles/phase46d.css` : nouveau fichier (règles ajoutées uniquement).
+
+### Vérifications
+
+- Contrôles locaux : `npm run typecheck` OK (code 0), `npm run test` **71 fichiers, 807 tests** réussis,
+  `npm run build` OK (code 0).
+- Commits en ligne : `33f0a23` (Carrière + import), `7888131` (feuille lot 4), `d6d15fc` (fenêtres centrées,
+  boutique classique 44 px), `f284dcd` (fenêtres ancrées à l’écran).
+- Workflow « Déployer le frontend sur GitHub Pages » : run sur `f284dcd` → **success**.
+- `version.json` en ligne : `mxyz5qw1-deeuih` (construit le 2026-12-22T17:25:32.273Z).
+- Build en ligne : `assets/index-Ci2yDbxb.css` contient `.p46-menu.p32-menu`, `animation:none!important`,
+  `position:fixed;inset:0`, `.p20-continue`, `.p46d-secondary`, `.p26-standings tr.is-me`,
+  `.online-table__timer`, `.meta-premium`, `.kn__num.is-picked`.
+
+### Captures (site déployé, navigateur cloud en anglais, 8 au total)
+
+- `shots/phase46d-carriere-1440.png` — Carrière, 1440 × 900 : fenêtre `[160 → 1280]`, 80 chapitres,
+  chapitre 1 en cours à liseré or, bouton or « Continue · chapter 1: The first step » (44 px), actions du bas
+  en verre, aucun débordement horizontal.
+- `shots/phase46d-carriere-390.png` — Carrière, 390 × 844 : carte `[8 → 382]`, une colonne, boutons ≥ 44 px,
+  aucun bouton coupé.
+- `shots/phase46d-ligue-1440.png` — Ligue, 1440 × 900 : bandeau de saison or avec « Week ends in 5d 11h »,
+  4 paliers verre, classement en tableau verre, aucun débordement.
+- `shots/phase46d-grand-tournoi-1440.png` — Grand Tournoi, 1440 × 900 : jeu du jour, « Next tournament in
+  11:55:31 » en pastille or, 5 récompenses, bouton or « Enter for free », boutons ≥ 44 px.
+- `shots/phase46d-tournoi-direct-1440.png` — Tournoi en direct (Phase 41), 1440 × 900 : onglet actif en or,
+  compte à rebours « 12:15 », bouton or unique « Enter the 12:15 tournament · 300 RC », boutons ≥ 44 px.
+- `shots/phase46d-boutique-classique-1440.png` — Boutique classique (hub Progression, onglet Shop),
+  1440 × 900 : 6 fiches visibles en cartes verre, prix en or. **Défaut relevé ici** : les boutons d’achat
+  mesuraient 32 px (`.prog-btn-sm` forçait `min-height: 0 !important`) ; corrigé ensuite par
+  `.prog-modal .prog-btn-sm { min-height: 44px !important }` (vérifié après déploiement : 6 boutons à 44 px).
+- `shots/phase46d-aide-bulle-1440.png` — Bulle d’aide `.help-tip` ouverte depuis le Grand Tournoi :
+  bulle verre nuit `rgba(8, 17, 36, 0.97)` à liseré or, entièrement dans l’écran, fermeture 44 px,
+  boutons ≥ 44 px.
+- `shots/phase46d-erreur-fatale-390.png` — Écran d’erreur `.fatal-error` en 390 × 844 : carte 342 px
+  centrée `[24 → 366]`, fond nuit `rgb(5, 9, 20)`, titre or, bouton or 44 px visible. Cet écran n’est pas
+  déclenchable sur le site déployé : le balisage exact de `BootBoundary` a été réinjecté dans la page
+  avec la CSS en ligne pour la capture.
+
+Mesures navigateur (site déployé) :
+
+- Carrière 390 × 844 : carte `[8 → 382]`, une colonne, boutons ≥ 44 px, 0 coupé, aucun débordement.
+- Ligue : 4 paliers, compte à rebours présent, 0 bouton coupé (`minBtnH` 43 px sur un bouton de petite taille).
+- Grand Tournoi et Tournoi en direct : compteur visible, bouton principal or unique, 0 coupé.
+- Hubs en 390 × 844 après correction : Bonus, Pass, Social, Décorations — fenêtres ancrées en haut `[0 → 844]`,
+  cartes `[8 → 382]`, boutons ≥ 44 px (mises vidéo 44 px), 0 coupé, aucun débordement horizontal.
+- Relevé avant correction : les fenêtres Bonus, Pass, Social et Décorations étaient décalées de −55 px
+  (hauteur de défilement du menu) ; corrigé par `position: fixed` + coupure de l’animation du menu.
+  Vérifié après déploiement : fenêtre Bonus `[0 → 844]`, carte `[8 → 836]` en 390 × 844.
+
+Non vérifié visuellement : Casino vivant (clic refusé par la modale de tutoriel lors de la dernière mesure ;
+styles `.p19-*` couverts par les mêmes sélecteurs que les autres hubs), Arcade et table en ligne
+(accès uniquement par la scène 3D, non ouvertes), onglet Suivi P41 (mesuré : boutons ≥ 44 px, aucun
+bouton coupé) et Événements, vue mobile de la Ligue et du Grand Tournoi (mesures seulement, pas de capture).
+
+## 11. Reste à regarder
+
+- **Casino vivant** : ouvrir le panneau en 390 × 844 et 1440 × 900 pour confirmer l’habillage `.p19-*`.
+- **Arcade et table en ligne** : ouvrir une borne et une table d’entraînement à partir de la scène 3D
+  pour voir les styles `.arcade` et `.online-table` en situation.
+- **Onglet Événements (Phase 41)** et **onglet Suivi** : contrôle visuel rapide des cartes et du calendrier.
+- **Ligue** : un bouton mesuré à 43 px ; à passer à 44 px si on le repère.
+- **P12** : fenêtre non ouverte pendant les captures (typographie et largeurs déjà traitées par les
+  règles `.p12-*`).
+- **Écran d’erreur `fatal-error`** : à déclencher une vraie fois (chunk manquant) pour confirmer le rendu
+  réel hors reconstitution.
