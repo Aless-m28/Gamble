@@ -1,0 +1,32 @@
+name: Appliquer la phase 40 (6)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Télécharger et appliquer le paquet phase 40 (cartes + captures)
+        run: |
+          set -euo pipefail
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/page.html "https://tmpfiles.org/w4Axkd0TZdip/p40e.tgz"
+          url=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
+          echo "lien: $url"
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/p40e.tgz "$url"
+          ls -la /tmp/p40e.tgz
+          tar xzf /tmp/p40e.tgz -C .
+          git rm -q .github/workflows/p40-apply6.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: phase 40 - cartes a jouer lisibles (Switch, Baccara Royal, Poker) et captures"
+          git push origin main
