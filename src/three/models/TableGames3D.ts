@@ -365,7 +365,9 @@ const len = Math.hypot(p.x, p.z) || 1;
 const rx = (p.x / len) * 1.66;
 const rz = (p.z / len) * 1.66;
 const look: SegmentedLook = BOT_LOOKS[(seat - 1) % BOT_LOOKS.length]!;
-const rig = buildSegmentedCharacter('bot-sit', { palette: 1 + ((seat * 2 + 1) % 7), variant: seat + 1, low, look });
+// Phase 47 (lot 8) : en vue de dessus les bots sont petits à l'écran → version allégée
+// (~11 000 triangles économisés par bot) pour rester sous le budget de 150 000 triangles.
+const rig = buildSegmentedCharacter('bot-sit', { palette: 1 + ((seat * 2 + 1) % 7), variant: seat + 1, low: true, look });
 rig.group.position.set(rx, 0.02, rz);
 rig.group.rotation.y = Math.atan2(-rx, -rz);
 const parts = rig.parts;
