@@ -13,6 +13,7 @@ import { buildSegmentedCharacter, type SegmentedCharacter, type SegmentedLook } 
 import { animateDealer, animatePokerBots, animateRoulettePunter, type TableAnimHost } from './tableCharacterAnim';
 import { syncBlackjack, syncBaccarat, syncPoker, type CardSlot, type TableSyncHost } from './tableSync';
 import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z } from './tableSync';
+import { animCounters } from '../../game/perf/animCounters';
 export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z };
 const BOT_LOOKS: readonly SegmentedLook[] = ['navy', 'dress', 'burgundy', 'shirt'];
 export interface RouletteRef extends RouletteSpin {
@@ -345,7 +346,8 @@ this.activeGroup.add(dealer);
 this.dealerRig = rig;
 // Invitation à miser à l'entrée dans la table (tous les jeux).
 this.greetT = 1.6;
-if (kind === 'roulette' && !low) {
+if (kind === 'roulette') {
+// Phase 47 (lot 8) : joueur présent aussi en qualité faible (version allégée).
 const punter = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2, low, look: 'shirt' });
 punter.group.position.set(-1.72, 0.02, 0.62);
 punter.group.rotation.y = Math.atan2(1.72, -0.62);
@@ -637,6 +639,11 @@ this.flying.splice(i, 1);
 }
 }
 this.tableClock += dt;
+// Phase 47 (lot 8) : nombre de personnages de table animés à cette image (0 après la sortie).
+{
+const botsVisible = useTableStore.getState().cameraView === 'top' ? this.pokerBots.length : 0;
+animCounters.tableChars = (this.dealerRig ? 1 : 0) + (this.punterRig ? 1 : 0) + botsVisible;
+}
 if (this.dealerRig) animateDealer(this as unknown as TableAnimHost, dt);
 if (this.punterRig) animateRoulettePunter(this as unknown as TableAnimHost, dt);
 if (this.pokerBots.length > 0) animatePokerBots(this as unknown as TableAnimHost, dt);
