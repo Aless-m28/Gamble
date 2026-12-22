@@ -1,0 +1,49 @@
+/* Phase 46 — lot 5 « Finitions » : compléments ciblés, ajoutés après phase46d.css.
+   Style seulement : aucune règle, aucun prix, aucun solde, aucune fonction touchée. */
+
+/* ---------- Ligue : bouton de réclamation (44 px comme les autres) ---------- */
+.p21-modal .btn.p20-replay-btn{min-height:var(--g-control-h)!important;padding:.5rem .85rem;line-height:1.1}
+
+/* ---------- P12 : boutons, onglets et aide à 44 px ---------- */
+.p12-card .help-btn,.modal--p12 .help-btn{min-height:var(--g-control-h)!important;min-width:var(--g-control-h)!important;padding:.35rem .7rem}
+.p12-card .bonus-tab,.modal--p12 .bonus-tab{min-height:var(--g-control-h)!important;display:inline-flex;align-items:center;justify-content:center;line-height:1.15;padding:.4rem .8rem}
+.p12-card .btn.btn--small,.modal--p12 .btn.btn--small{min-height:var(--g-control-h)!important;padding:.45rem .85rem;line-height:1.15}
+
+/* ---------- Phase 41 : fermeture et onglets à 44 px ---------- */
+.p41-modal .prog-close.p41-close{width:var(--g-control-h)!important;height:var(--g-control-h)!important;min-width:var(--g-control-h)!important;min-height:var(--g-control-h)!important}
+.p41-modal .p41-tab{min-height:var(--g-control-h)!important;display:inline-flex;align-items:center;justify-content:center;line-height:1.15;padding:.4rem .8rem}
+
+/* ---------- Table en ligne : lien « Messages rapides » cliquable à 44 px ---------- */
+.online-table .online-link{display:inline-flex;align-items:center;min-height:var(--g-control-h);padding:0 .4rem;border-radius:var(--g-radius-sm)}
+
+/* ---------- Arcade : même barre du haut et même dock que les tables ---------- */
+.arcade .slot__top{
+  grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'title actions';align-items:center;
+  gap:.5rem .75rem;position:relative;z-index:2;flex:none;
+}
+.arcade .slot__title{min-width:0}
+.arcade .slot__eyebrow,.arcade .slot__name{overflow-wrap:anywhere;line-height:1.15}
+.arcade .slot__actions{flex-wrap:wrap;justify-content:flex-end;gap:.4rem;min-width:0}
+.arcade .slot-icon-btn,.arcade .help-btn{min-height:var(--g-control-h)!important;height:auto;padding:.4rem .75rem;border-radius:var(--g-radius-pill);line-height:1.15;white-space:nowrap}
+.arcade .slot__actions .wallet-pill--slot{min-height:var(--g-control-h)}
+.arcade .table-dock{position:relative;z-index:2}
+
+@media (min-width:721px){
+  /* Laisse la place à la barre de session (fixe en bas) sous le dock de l'arcade. */
+  .arcade{padding-bottom:calc(3.1rem + var(--safe-bottom))}
+}
+
+@media (max-width:900px){
+  .arcade .slot__top{grid-template-columns:minmax(0,1fr);grid-template-areas:'title' 'actions'}
+  .arcade .slot__actions{justify-content:flex-start}
+}
+
+@media (max-width:720px){
+  .arcade{padding-left:calc(.55rem + var(--safe-left));padding-right:calc(.55rem + var(--safe-right))}
+  .arcade .slot__name{font-size:clamp(1.1rem,5.2vw,1.45rem)}
+  .arcade .slot-icon-btn,.arcade .help-btn{padding:.35rem .65rem;font-size:.72rem}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .arcade .slot-icon-btn,.arcade .help-btn,.arcade .p41-tab,.online-table .online-link{transition:none}
+}
