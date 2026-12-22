@@ -825,44 +825,58 @@
   background: linear-gradient(170deg, rgba(22, 19, 30, 0.76), rgba(8, 7, 12, 0.82));
 }
 
-/* En-tête 3D d'une machine : une seule rangée d'actions à droite, sans doublon d'aide. */
+/* En-tête d'une machine (3D comme 2D) : une seule rangée d'actions à droite, sans doublon d'aide. */
 .slot--3d .slot__top {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: 'title actions';
   gap: 0.4rem 0.6rem;
 }
 
-.slot--3d .slot__title {
+/* En 2D le jackpot reste affiché au centre, entre le titre et les actions. */
+.slot--2d .slot__top {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'title jackpot actions';
+  gap: 0.4rem 0.6rem;
+}
+
+.slot--3d .slot__title,
+.slot--2d .slot__title {
   max-width: 460px;
 }
 
-.slot--3d .slot__name {
+.slot--3d .slot__name,
+.slot--2d .slot__name {
   font-size: clamp(1.4rem, 2.6vw, 2.1rem);
 }
 
-.slot--3d .slot__actions {
+.slot--3d .slot__actions,
+.slot--2d .slot__actions {
   flex-wrap: nowrap;
   align-items: center;
   gap: 0.3rem;
 }
 
-.slot--3d .slot__actions .slot-icon-btn {
+.slot--3d .slot__actions .slot-icon-btn,
+.slot--2d .slot__actions .slot-icon-btn {
   min-height: 34px;
   padding: 0.32rem 0.6rem;
   font-size: 0.68rem;
   white-space: nowrap;
 }
 
-.slot--3d .slot__actions .wallet-pill--slot {
+.slot--3d .slot__actions .wallet-pill--slot,
+.slot--2d .slot__actions .wallet-pill--slot {
   padding: 0.24rem 0.55rem 0.24rem 0.4rem;
 }
 
-.slot--3d .slot__actions .wallet-pill__unit {
+.slot--3d .slot__actions .wallet-pill__unit,
+.slot--2d .slot__actions .wallet-pill__unit {
   display: none;
 }
 
 /* L'ancien bouton « Aide » complet fait doublon avec « ? Aide » (règles + raccourcis). */
-.slot--3d .slot__actions .help-btn {
+.slot--3d .slot__actions .help-btn,
+.slot--2d .slot__actions .help-btn {
   display: none;
 }
 
@@ -883,7 +897,8 @@ body:has(.slot) .p29-soir {
 }
 
 /* Le bouton de voyage rapide flottant ne recouvre plus le titre de la machine. */
-body:has(.slot--3d) .fast-travel-fab {
+body:has(.slot--3d) .fast-travel-fab,
+body:has(.slot--2d) .fast-travel-fab {
   top: calc(7.4rem + var(--safe-top, 0px));
   bottom: auto;
   left: calc(0.6rem + var(--safe-left, 0px));
@@ -952,7 +967,13 @@ body:has(.slot--3d) .fast-travel-fab {
     grid-template-areas: 'title' 'actions';
   }
 
-  .slot--3d .slot__actions {
+  .slot--2d .slot__top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'actions' 'jackpot';
+  }
+
+  .slot--3d .slot__actions,
+  .slot--2d .slot__actions {
     flex-wrap: wrap;
     justify-content: flex-start;
   }

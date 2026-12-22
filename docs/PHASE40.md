@@ -39,7 +39,7 @@ Résumé chiffré de la phase 40 (site déployé : https://aless-m28.github.io/G
 
 ## 6. Vérifié sur le site déployé
 
-Build initial phase 40 : **`index-UBOZalEh.js`** + **`index-Dd6EAxPq.css`** (commit `8e4ecc2`, `version.json` `mxxzb4w7-clpsy7`, `sw.js` `royale-casino-v15-0`). Build après correctifs d'ergonomie (commit `d85d326`) : **`index-qCL5HzYM.js`** + **`index-CktS69YA.css`** (`version.json` `mxy1w4yk-t48lm9`, feuille de style encore servie depuis). Le build final garde la feuille de style **`index-BqaMY24N.css`** ; le nom du bundle `index-*.js` et l'identifiant de `version.json` changent à chaque build, car l'identifiant de build est intégré au bundle.
+Build initial phase 40 : **`index-UBOZalEh.js`** + **`index-Dd6EAxPq.css`** (commit `8e4ecc2`, `version.json` `mxxzb4w7-clpsy7`, `sw.js` `royale-casino-v15-0`). Build après correctifs d'ergonomie (commit `d85d326`) : **`index-qCL5HzYM.js`** + **`index-CktS69YA.css`** (`version.json` `mxy1w4yk-t48lm9`, feuille de style encore servie depuis). Le build final garde la feuille de style **`index-B2so0LJi.css`** ; le nom du bundle `index-*.js` et l'identifiant de `version.json` changent à chaque build, car l'identifiant de build est intégré au bundle.
 
 Sauf mention contraire, les vérifications de jeu ci-dessous ont été faites sur le build initial ; les points revérifiés après correctifs sont dans « Mise à jour d'un onglet resté sur l'ancienne version » et « Finitions du build final ».
 
@@ -66,10 +66,11 @@ Sauf mention contraire, les vérifications de jeu ci-dessous ont été faites su
 
 ### Finitions du build final
 
-- **Machine à sous 3D** : le panneau jackpot HTML est masqué (le jackpot reste affiché sur l'écran de la machine 3D), le titre prend toute la largeur et le bouton voyage rapide est replacé sous le titre, hors du dock et du jackpot ; captures `p40-machine-3d.png`.
+- **Machine à sous 3D** : le panneau jackpot HTML est masqué (le jackpot reste affiché sur l'écran de la machine 3D), le titre prend toute la largeur et le bouton voyage rapide est replacé sous le titre, hors du dock et du jackpot ; capture `p40-machine-3d.png`.
+- **Machine à sous 2D** : en-tête compacté sur une rangée (`Vue 3D`, `? Aide`, `← Hall`, `Son`, `GLB`, `Quitter`), doublon d'aide retiré, jackpot conservé au centre, voyage rapide sous le titre ; capture `p40-machine-2d.png`.
 - **Poker** : les cartes du joueur dans la zone cliquable sont de nouveau lisibles sur fond clair (sélecteur `.t3d__cards-label .t3d__hole` renforcé contre le fond rouge générique `.is-red` de `tables.css`).
 - **Bannières** : la bannière du Grand Soir et le badge jour/nuit sont masqués dès qu'une table ou une machine (2D ou 3D) est ouverte ; les fenêtres 2D spéciales affichent `Vue 3D`, `? Aide`, `← Hall`, `Quitter` (vérifié en live sur le Quiz : `view-3d-btn` ramène en 3D, `hall-2d-btn`/`p40-hall-btn` ramènent au Hall).
-- 12 tests phase 40 verts, typecheck vert, build local vert (`index-BqaMY24N.css`).
+- 12 tests phase 40 verts, typecheck vert, build local vert (`index-B2so0LJi.css`).
 
 ### Limites
 
