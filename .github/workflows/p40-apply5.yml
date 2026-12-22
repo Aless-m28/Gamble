@@ -1,0 +1,32 @@
+name: Appliquer la phase 40 (5)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Télécharger et appliquer le paquet phase 40 (en-tete 2D + docs)
+        run: |
+          set -euo pipefail
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/page.html "https://tmpfiles.org/wVAfkhWrnPxQ/p40d.tgz"
+          url=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
+          echo "lien: $url"
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/p40d.tgz "$url"
+          ls -la /tmp/p40d.tgz
+          tar xzf /tmp/p40d.tgz -C .
+          git rm -q .github/workflows/p40-apply5.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: phase 40 - en-tete machine 2D compact et documentation"
+          git push origin main
