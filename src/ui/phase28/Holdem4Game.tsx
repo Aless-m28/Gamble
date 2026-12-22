@@ -250,8 +250,8 @@ export default function Holdem4Game() {
           {legal && hand.toAct === 0 && (
             <div className="p28-holdem__actions p19-holdem__actions">
               <button type="button" className="table-btn" onClick={() => act({ type: 'fold' })}>{L(lang, 'Se coucher', 'Fold')}</button>
-              <button type="button" className="table-btn" disabled={!legal.canCheck} onClick={() => act({ type: 'check' })}>{L(lang, 'Parole', 'Check')}</button>
-              <button type="button" className="table-btn table-btn--primary" disabled={!legal.canCall} onClick={() => act({ type: 'call' })}>
+              <button type="button" className={`table-btn${legal.canCheck ? ' table-btn--primary' : ''}`} disabled={!legal.canCheck} onClick={() => act({ type: 'check' })}>{L(lang, 'Parole', 'Check')}</button>
+              <button type="button" className={`table-btn${!legal.canCheck ? ' table-btn--primary' : ''}`} disabled={!legal.canCall} onClick={() => act({ type: 'call' })}>
                 {L(lang, `Suivre ${formatChips(legal.callAmount)}`, `Call ${formatChips(legal.callAmount)}`)}
               </button>
               <button type="button" className="table-btn" disabled={!legal.canAllIn} onClick={() => act({ type: 'allin' })}>{L(lang, 'Tapis', 'All-in')}</button>
@@ -266,7 +266,7 @@ export default function Holdem4Game() {
                     onChange={(e) => setRaiseTo(Number(e.target.value))}
                     aria-label={L(lang, 'Montant de la relance', 'Raise amount')}
                   />
-                  <button type="button" className="table-btn table-btn--primary" onClick={() => act({ type: 'raise', to: currentRaise })}>
+                  <button type="button" className="table-btn" onClick={() => act({ type: 'raise', to: currentRaise })}>
                     {L(lang, `Relancer à ${formatChips(currentRaise)}`, `Raise to ${formatChips(currentRaise)}`)}
                   </button>
                 </span>
