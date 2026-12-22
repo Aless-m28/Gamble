@@ -81,6 +81,8 @@ export interface TableSyncHost {
   dealT: number;
   collectT: number;
   pushT: number;
+  /** Geste de paiement des jetons (optionnel : les hôtes sans ce champ restent compatibles). */
+  payT?: number;
   cardGeo: THREE.PlaneGeometry;
   chipGeo: THREE.CylinderGeometry;
   backMat: THREE.MeshBasicMaterial;
@@ -100,7 +102,10 @@ h.lastBjSettled = false;
 return;
 }
 if (round.phase !== 'settled' && h.lastBjSettled) h.collectT = Math.max(h.collectT, COLLECT_TIME);
-if (round.phase === 'settled' && !h.lastBjSettled) h.pushT = Math.max(h.pushT, 0.95);
+if (round.phase === 'settled' && !h.lastBjSettled) {
+h.pushT = Math.max(h.pushT, 0.95);
+if (round.totalReturned > round.totalStaked && h.payT !== undefined) h.payT = Math.max(h.payT, 0.9);
+}
 h.lastBjSettled = round.phase === 'settled';
 const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();
 round.dealer.forEach((card, i) => {
@@ -219,6 +224,7 @@ h.chips.push(chip);
 if (complete && !h.lastPokerComplete && hand.outcome) {
 h.pushT = Math.max(h.pushT, 1.0);
 const entries = Object.entries(hand.outcome.winnings).filter(([, amount]) => amount > 0);
+if (entries.length > 0 && h.payT !== undefined) h.payT = Math.max(h.payT, 0.9);
 entries.forEach(([idx], w) => {
 const winner = hand.players[Number(idx)];
 const seat = POKER_SEAT_POS[winner ? winner.index : 0] ?? POKER_SEAT_POS[0]!;
