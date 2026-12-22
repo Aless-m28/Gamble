@@ -4,6 +4,8 @@ import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { createCurvedTileGeometry, createSymbolStripAtlas } from '../materials/symbolTextures';
 import { SlotPaylineOverlay, type PaylineLayout } from './SlotPaylines';
+import { SlotPunter } from './slotPunter';
+import { useSlotStore } from '../../slots/slotStore';
 
 export interface SlotPlacement {
   position: [number, number];
@@ -217,6 +219,9 @@ export class SlotMachine {
 
   private onReelStopped: ((reel: number) => void) | null = null;
   private onAllStopped: (() => void) | null = null;
+  /** Phase 47 (lot 2) : joueur devant la machine quand elle est jouée (tire le bras, réagit). */
+  private punter: SlotPunter | null = null;
+  private lastSlotPhase: string = 'idle';
 
   constructor(config: SlotMachineConfig, placement: SlotPlacement, mats: MaterialLibrary) {
     this.config = config;
@@ -485,6 +490,19 @@ export class SlotMachine {
   private readonly finishedReels: number[] = [];
 
   update(dt: number, _elapsed?: number): void {
+    // Phase 47 (lot 2) : un seul joueur animé, devant la machine active uniquement.
+    const slot = useSlotStore.getState();
+    if (slot.machineId === this.id) {
+      const elapsed = _elapsed ?? 0;
+      if (!this.punter) this.punter = new SlotPunter(this, false);
+      if (slot.phase === 'spinning' && this.lastSlotPhase !== 'spinning') this.punter.pull();
+      else if (slot.phase === 'result' && this.lastSlotPhase !== 'result' && slot.outcome) this.punter.react(slot.outcome.totalWin > 0);
+      this.punter.update(dt, elapsed);
+    } else if (this.punter) {
+      this.punter.dispose();
+      this.punter = null;
+    }
+    this.lastSlotPhase = slot.phase;
     this.paylines?.update(dt);
     const finished = this.finishedReels;
     finished.length = 0;
@@ -525,6 +543,10 @@ export class SlotMachine {
   }
 
   dispose(): void {
+    if (this.punter) {
+      this.punter.dispose();
+      this.punter = null;
+    }
     this.releasePaylines();
     for (const item of this.disposables) item.dispose();
     for (const reel of this.reels) {
