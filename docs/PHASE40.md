@@ -72,6 +72,15 @@ Sauf mention contraire, les vérifications de jeu ci-dessous ont été faites su
 - **Bannières** : la bannière du Grand Soir et le badge jour/nuit sont masqués dès qu'une table ou une machine (2D ou 3D) est ouverte ; les fenêtres 2D spéciales affichent `Vue 3D`, `? Aide`, `← Hall`, `Quitter` (vérifié en live sur le Quiz : `view-3d-btn` ramène en 3D, `hall-2d-btn`/`p40-hall-btn` ramènent au Hall).
 - 12 tests phase 40 verts, typecheck vert, build local vert (`index-DTGmWDLf.css`).
 
+### Vérifié en live sur le build final
+
+- **Machine à sous** : en-tête 3D sur une rangée (titre 460 px, actions 506 px, jackpot HTML masqué, voyage rapide sous le titre), `? Aide` (3 règles + raccourcis, `Échap` referme), bascule 2D avec en-tête compact (titre 229 px, jackpot 245 px au centre, actions 506 px sur une rangée), retour 3D, `← Hall` → « Hall Principal » ; captures `p40-machine-3d.png`, `p40-help.png`, `p40-machine-2d.png`.
+- **Poker** : table n°1, main 8♠ 6♣, cartes du joueur sur fond clair dans la zone cliquable ; clic sur `poker-cards-self` → « Suivre 20 » joué, solde 5 051 257 → 5 051 237, pot 60 ; bannière et badge masqués ; capture `p40-poker-3d.png`.
+- **Baccara Royal** : `Espace` distribue, Joueur 9 points (2♠ 7♠) contre Banque 8 points (J♣ 8♣), « Joueur gagne · Retour : 50 RC · Net : +25 RC », solde 5 051 237 → 5 051 262 ; capture `p40-royal-3d.png`.
+- **Blackjack Switch** : `Espace` distribue, cartes rouges lisibles sur fond clair (2♦, A♥), croupier 2♦ + carte cachée, mains 17 (6♠ A♥) et 12 (2♣ Q♣), bouton `X` Échanger actif ; capture `p40-switch-3d.png`.
+- **Cascades** : `Espace` lance un tour, rouleaux en cascade, 10 tours gratuits ×2 (6 restants), RTP 0.0 % sur le tour en cours ; capture `p40-cascades-3d.png`.
+- **Enchères** : `Espace` ouvre la vente (lot 1/5 « Tapis du Marteau », mise à prix 600 RC, chrono 19,0 s, 3 enchérisseurs IA, journal vide) ; capture `p40-auction-3d.png`.
+
 ### Limites
 
 - Navigateur : Chromium desktop en machine virtuelle, fenêtre 1030×660 seulement ; aucun téléphone réel, aucun test tactile.
