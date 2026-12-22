@@ -1,0 +1,32 @@
+name: Appliquer la phase 41 (3 - correctifs audit)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Télécharger et appliquer les correctifs phase 41
+        run: |
+          set -euo pipefail
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/page.html "https://tmpfiles.org/wsACkhjssWIP/p41c.tgz"
+          url=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
+          echo "lien: $url"
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/p41c.tgz "$url"
+          ls -la /tmp/p41c.tgz
+          tar xzf /tmp/p41c.tgz -C .
+          git rm -q .github/workflows/p41-apply3.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: phase 41 - audit (XP et titres evenements, depart auto global, remboursement inscription, multiplicateur verrouille, horaires)"
+          git push origin main
