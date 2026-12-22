@@ -491,7 +491,7 @@ const startRotor = rotor.rotation.y;
 const base = roulettePocketAngle(index) - ROULETTE_MARKER_ANGLE;
 const targetRotor = base + ROULETTE_TWO_PI * (Math.floor((startRotor - base) / ROULETTE_TWO_PI) - 8);
 const bp = ref.ball.position;
-const ballStart = Math.abs(bp.x) + Math.abs(bp.z) > 1e-4 ? Math.atan2(bp.z, bp.x) : -Math.PI / 2;
+const ballStart = Math.abs(bp.x) + Math.abs(bp.z) > 10 - 6 ? Math.atan2(bp.z, bp.x) : -Math.PI / 2;
 this.rouletteWatching = true;
 if (this.punterRig) {
 this.punterMood = 'watch';
@@ -717,10 +717,22 @@ const rres = useTableStore.getState().rouletteResult;
 this.rouletteWon = !!rres && rres.totalReturned > 0;
 if (this.punterRig) {
 this.punterMood = this.rouletteWon ? 'win' : 'lose';
-this.punterT = this.rouletteWon ? 1.1 : 1.0;
+// Lot 9 : le geste de gain dure 2,9 s (redressement, mains vers les jetons, pause, ramassage).
+this.punterT = this.rouletteWon ? 2.9 : 1.0;
 }
-if (this.rouletteWon) this.payT = Math.max(this.payT, 0.9);
-else this.greetT = Math.max(this.greetT, 1.1);
+if (this.rouletteWon) {
+this.payT = Math.max(this.payT, 0.9);
+// Lot 9 : quelques jetons poussés de la table vers le joueur assis (après une courte pause).
+for (let k = 0; k < 4; k++) {
+const mesh = new THREE.Mesh(this.chipGeo, this.chipMat(chipColorFor(20)));
+const from = new THREE.Vector3(0.05 + (k % 2) * 0.05, 0.95 + k * 0.02, 0.18 - k * 0.03);
+const to = new THREE.Vector3(-1.42, 1.02 + (k % 2) * 0.02, 0.5 + (k % 2) * 0.04);
+mesh.position.copy(from);
+mesh.castShadow = false;
+this.activeGroup?.add(mesh);
+this.flying.push({ mesh, from, to, t: 0, delay: 0.35 + k * 0.12, duration: 0.9, lift: 0.2 });
+}
+} else this.greetT = Math.max(this.greetT, 1.1);
 const cb = anim.onDone;
 anim.onDone = null;
 cb?.();
