@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import type { RoomZone } from '../../data/rooms';
 import { instantiateModel, tintCharacter, type ModelName } from '../assets/ModelLibrary';
 import type { SceneKit } from '../scenes/rooms/kit';
+import {
+  buildSegmentedCharacter, SEGMENTED_HIP_Y, SEGMENTED_LOOKS,
+  type SegmentedCharacter, type SegmentedParts,
+} from './SegmentedCharacter';
 
 /**
  * PNJ décoratifs (Phase 3, enrichis Phase 24) : les gens du casino.
@@ -59,6 +63,7 @@ const DEALER_IDS = new Set([
 ]);
 
 interface CharacterParts {
+  torso: THREE.Object3D | null;
   head: THREE.Object3D | null;
   armL: THREE.Object3D | null;
   armR: THREE.Object3D | null;
@@ -68,6 +73,7 @@ interface CharacterParts {
 
 function findParts(root: THREE.Object3D): CharacterParts {
   return {
+    torso: root.getObjectByName('Torso') ?? null,
     head: root.getObjectByName('Head') ?? null,
     armL: root.getObjectByName('ArmL') ?? null,
     armR: root.getObjectByName('ArmR') ?? null,
@@ -171,6 +177,7 @@ function buildBody(
       glb.userData.sitDrop = -0.4;
       if (pose === 'drink') {
         // Verre dans la main droite et bras droit animé (il lève son verre).
+        if (parts.torso) markDynamic(parts.torso, glb);
         if (parts.armR) {
           const glass = new THREE.Mesh(res.glassGeo, res.glassMat);
           glass.position.set(0, -0.68, 0.03);
@@ -180,14 +187,14 @@ function buildBody(
           parts.armR.rotation.z = 0.22;
           markDynamic(parts.armR, glb);
         }
-        glb.userData.parts = { head: null, armL: null, armR: parts.armR, legL: null, legR: null };
+        glb.userData.parts = { torso: parts.torso, head: parts.head, armL: null, armR: parts.armR, legL: null, legR: null };
       } else {
         glb.userData.parts = null;
       }
     } else {
-      // Debout qui regarde : seule la tête tourne (le corps reste fusionné).
-      if (parts.head) markDynamic(parts.head, glb);
-      glb.userData.parts = { head: parts.head, armL: null, armR: null, legL: null, legR: null };
+      // Debout : buste, tête et bras restent séparés pour les gestes (attente, discussion, appui au bar).
+      for (const part of [parts.torso, parts.head, parts.armL, parts.armR]) markDynamic(part, glb);
+      glb.userData.parts = parts;
     }
     return glb;
   }
@@ -257,9 +264,12 @@ interface Walker {
   dir: 1 | -1;
   speed: number;
   phase: number;
-  parts: CharacterParts | null;
+  /** Personnage segmenté (genoux et coudes articulés) ; null pour un simple repli. */
+  rig: SegmentedCharacter | null;
   crowd: boolean;
   room: RoomZone;
+  /** Temps d'arrêt restant au point de passage (secondes). */
+  pause: number;
 }
 
 interface Swayer {
@@ -272,6 +282,53 @@ interface Swayer {
   dealer: boolean;
   nodKind: 'win' | 'lose' | null;
   nodStart: number;
+  room: RoomZone;
+  /** Index du partenaire de discussion (personnages debout proches), -1 sinon. */
+  chatPartner: number;
+  /** Orientation locale de la tête vers le partenaire. */
+  chatYaw: number;
+  /** Appui au bar (personnage debout dans la salle du bar). */
+  barLean: boolean;
+}
+
+/** Cycle de marche du personnage segmenté : hanches, genoux qui se plient, coudes, tête. */
+function animateWalkerRig(p: SegmentedParts, elapsed: number, phase: number, speed: number): void {
+  const t = elapsed * (6.4 * (speed / 1.1)) + phase;
+  const swing = Math.sin(t);
+  const liftL = Math.max(0, Math.sin(t + 0.7));
+  const liftR = Math.max(0, Math.sin(t + Math.PI + 0.7));
+  p.torso.position.y = SEGMENTED_HIP_Y + Math.abs(Math.sin(t)) * 0.012;
+  p.torso.rotation.set(0.045, swing * 0.05, Math.sin(t * 0.5) * 0.02);
+  if (p.legL) p.legL.rotation.x = -swing * 0.5;
+  if (p.legR) p.legR.rotation.x = swing * 0.5;
+  if (p.shinL) p.shinL.rotation.x = 0.06 + liftL * 0.85;
+  if (p.shinR) p.shinR.rotation.x = 0.06 + liftR * 0.85;
+  if (p.armL) p.armL.rotation.set(swing * 0.42, 0, -0.06);
+  if (p.armR) p.armR.rotation.set(-swing * 0.42, 0, 0.06);
+  if (p.foreL) p.foreL.rotation.x = -0.28 - Math.max(0, -swing) * 0.25;
+  if (p.foreR) p.foreR.rotation.x = -0.28 - Math.max(0, swing) * 0.25;
+  if (p.handL) p.handL.rotation.set(0, 0, 0);
+  if (p.handR) p.handR.rotation.set(0, 0, 0);
+  if (p.head) p.head.rotation.set(0.04 + Math.sin(t * 2) * 0.015, Math.sin(elapsed * 0.6 + phase) * 0.16, 0);
+}
+
+/** Arrêt debout : jambes tendues, respiration et regard qui balaye la salle. */
+function poseWalkerIdle(p: SegmentedParts | null, elapsed: number, phase: number): void {
+  if (!p) return;
+  const breath = Math.sin(elapsed * 1.7 + phase);
+  p.torso.position.y = SEGMENTED_HIP_Y + breath * 0.004;
+  p.torso.rotation.set(0.02, 0, Math.sin(elapsed * 0.45 + phase) * 0.035);
+  if (p.legL) p.legL.rotation.x = 0.02;
+  if (p.legR) p.legR.rotation.x = -0.02;
+  if (p.shinL) p.shinL.rotation.x = 0.04;
+  if (p.shinR) p.shinR.rotation.x = 0.04;
+  if (p.armL) p.armL.rotation.set(0.02 + breath * 0.02, 0, -0.06);
+  if (p.armR) p.armR.rotation.set(0.02 + breath * 0.02, 0, 0.06);
+  if (p.foreL) p.foreL.rotation.x = -0.14;
+  if (p.foreR) p.foreR.rotation.x = -0.14;
+  if (p.handL) p.handL.rotation.set(0, 0, 0);
+  if (p.handR) p.handR.rotation.set(0, 0, 0);
+  if (p.head) p.head.rotation.set(0.03, Math.sin(elapsed * 0.8 + phase) * 0.42, Math.sin(elapsed * 0.5 + phase) * 0.025);
 }
 
 /** Système de PNJ : construit les personnages et les anime à chaque image. */
@@ -291,13 +348,26 @@ export class NpcSystem {
     for (const def of defs) {
       const dealer = def.role === 'dealer' || DEALER_IDS.has(def.id);
       const variant = def.variant ?? ((def.palette % 6) + 1);
-      const group = buildBody(res, def.pose, def.palette, dealer, variant, this.tintCache);
       const groundY = def.groundY ?? 0;
+      const isWalker = def.pose === 'walk' && !!def.path && def.path.length >= 2;
+      let group: THREE.Group;
+      let parts: CharacterParts | null;
+      let rig: SegmentedCharacter | null = null;
+      if (isWalker) {
+        // Phase 47 (lot 2) : les marcheurs utilisent le personnage segmenté (genoux, coudes, cou)
+        // pour que les jambes se plient réellement pendant la marche.
+        const li = (((def.palette + variant) % SEGMENTED_LOOKS.length) + SEGMENTED_LOOKS.length) % SEGMENTED_LOOKS.length;
+        rig = buildSegmentedCharacter('walker', { palette: def.palette, variant, look: SEGMENTED_LOOKS[li] });
+        group = rig.group;
+        parts = null;
+      } else {
+        group = buildBody(res, def.pose, def.palette, dealer, variant, this.tintCache);
+        parts = getParts(group);
+      }
       group.name = `Npc_${def.id}`;
-      const parts = getParts(group);
       const sitDrop = (group.userData.sitDrop as number | undefined) ?? 0;
-      if (def.pose === 'walk' && def.path && def.path.length >= 2) {
-        const waypoints = def.path.map(([x, z]) => new THREE.Vector3(x, groundY, z));
+      if (isWalker) {
+        const waypoints = def.path!.map(([x, z]) => new THREE.Vector3(x, groundY, z));
         group.position.copy(waypoints[0]!);
         group.visible = false;
         kit.add(group);
@@ -309,9 +379,10 @@ export class NpcSystem {
           dir: 1,
           speed: def.speed ?? 1.15,
           phase: def.phase ?? 0,
-          parts,
+          rig,
           crowd: !!def.crowd,
           room: def.room,
+          pause: (def.phase ?? 0) % 0.9,
         });
       } else {
         // Personnages fixes : regroupés dans un conteneur par salle, fusionné
@@ -331,7 +402,32 @@ export class NpcSystem {
         group.rotation.y = yaw;
         container.add(group);
         const amp = def.pose === 'sit' ? 0.07 : def.pose === 'drink' ? 0.05 : def.pose === 'stand' ? 0.12 : 0.1;
-        this.swayers.push({ group, baseYaw: yaw, phase: def.phase ?? 0, amp, pose: def.pose, parts, dealer, nodKind: null, nodStart: 0 });
+        this.swayers.push({
+          group, baseYaw: yaw, phase: def.phase ?? 0, amp, pose: def.pose, parts, dealer,
+          nodKind: null, nodStart: 0, room: def.room, chatPartner: -1, chatYaw: 0,
+          barLean: def.room === 'bar' && def.pose === 'stand',
+        });
+      }
+    }
+    // Paires de discussion : deux personnages debout proches (même salle) se tournent l'un vers l'autre.
+    const standIdx: number[] = [];
+    this.swayers.forEach((s, i) => { if (s.pose === 'stand') standIdx.push(i); });
+    for (const i of standIdx) {
+      const a = this.swayers[i]!;
+      let best = -1;
+      let bestD = 2.4;
+      for (const j of standIdx) {
+        if (j === i) continue;
+        const b = this.swayers[j]!;
+        if (b.room !== a.room) continue;
+        const d = Math.hypot(a.group.position.x - b.group.position.x, a.group.position.z - b.group.position.z);
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      if (best >= 0) {
+        const b = this.swayers[best]!;
+        a.chatPartner = best;
+        const raw = Math.atan2(b.group.position.x - a.group.position.x, b.group.position.z - a.group.position.z) - a.baseYaw;
+        a.chatYaw = Math.atan2(Math.sin(raw), Math.cos(raw));
       }
     }
     // Matériaux teintés partagés : libérés avec la scène.
@@ -379,12 +475,20 @@ export class NpcSystem {
   update(dt: number, elapsed: number): void {
     this.elapsed = elapsed;
     for (const w of this.walkers) {
+      // Phase 47 (lot 2) : aucun calcul d'animation pour les personnages hors de la salle affichée.
+      if (w.room !== this.visibleZone || !w.group.visible) continue;
+      const rigParts = w.rig?.parts ?? null;
       const target = w.waypoints[w.index]!;
       const pos = w.group.position;
+      const groundY = w.waypoints[0]?.y ?? 0;
+      if (w.pause > 0) {
+        w.pause -= dt;
+        poseWalkerIdle(rigParts, elapsed, w.phase);
+        continue;
+      }
       const dx = target.x - pos.x;
       const dz = target.z - pos.z;
       const dist = Math.hypot(dx, dz);
-      const parts = w.parts;
       if (dist < 0.05) {
         let next = w.index + w.dir;
         if (next >= w.waypoints.length || next < 0) {
@@ -392,6 +496,9 @@ export class NpcSystem {
           next = w.index + w.dir;
         }
         w.index = next;
+        // Arrêt court au point de passage : il regarde autour de lui avant de repartir.
+        w.pause = 1.0 + ((w.phase * 0.37 + w.index * 0.61) % 1.4);
+        if (w.rig) w.group.position.y = groundY;
         continue;
       }
       const step = Math.min(dist, w.speed * dt);
@@ -403,51 +510,99 @@ export class NpcSystem {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       w.group.rotation.y += diff * Math.min(1, dt * 6);
-      if (parts) {
-        const t = elapsed * 7.2 + w.phase;
-        const swing = Math.sin(t);
-        if (parts.legL) parts.legL.rotation.x = swing * 0.55;
-        if (parts.legR) parts.legR.rotation.x = -swing * 0.55;
-        if (parts.armL) parts.armL.rotation.x = -swing * 0.42;
-        if (parts.armR) parts.armR.rotation.x = swing * 0.42;
-        if (parts.head) {
-          parts.head.rotation.y = Math.sin(t * 0.5) * 0.12;
-          parts.head.rotation.z = Math.sin(t) * 0.025;
-        }
-        w.group.position.y = (w.waypoints[0]?.y ?? 0) + Math.abs(swing) * 0.025;
+      if (rigParts) {
+        animateWalkerRig(rigParts, elapsed, w.phase, w.speed);
       } else {
-        w.group.position.y = (w.waypoints[0]?.y ?? 0) + Math.abs(Math.sin(elapsed * 6.5 + w.phase)) * 0.035;
+        w.group.position.y = groundY + Math.abs(Math.sin(elapsed * 6.5 + w.phase)) * 0.035;
       }
     }
     for (const s of this.swayers) {
+      // Phase 47 (lot 2) : les personnages des salles masquées sont mis en pause (zéro calcul).
+      if (s.room !== this.visibleZone) continue;
       const parts = s.parts;
+      const ph = s.phase;
       if (s.dealer && s.nodKind && parts?.head) {
         const t = elapsed - s.nodStart;
         if (t < 0.9) {
-          const p = t / 0.9;
+          const p0 = t / 0.9;
           const waves = s.nodKind === 'win' ? 2 : 1;
-          const env = Math.sin(Math.PI * p);
-          parts.head.rotation.x = Math.sin(p * Math.PI * 2 * waves) * 0.22 * env;
-          parts.head.rotation.y = s.nodKind === 'win' ? Math.sin(p * Math.PI * 2) * 0.1 : 0;
+          const env = Math.sin(Math.PI * p0);
+          parts.head.rotation.x = Math.sin(p0 * Math.PI * 2 * waves) * 0.22 * env;
+          parts.head.rotation.y = s.nodKind === 'win' ? Math.sin(p0 * Math.PI * 2) * 0.1 : 0;
           continue;
         }
         s.nodKind = null;
         parts.head.rotation.x = 0;
       }
       if (s.pose === 'stand') {
-        // Debout qui regarde : la tête tourne autour du cou (le corps est fusionné).
+        // Attente debout : appui sur une jambe, tête qui balaye, bras qui respirent.
+        if (parts?.torso) {
+          parts.torso.rotation.z = Math.sin(elapsed * 0.5 + ph) * 0.035;
+          parts.torso.rotation.x = 0.015 + Math.sin(elapsed * 1.5 + ph) * 0.012;
+          parts.torso.rotation.y = Math.sin(elapsed * 0.33 + ph) * 0.04;
+        }
+        if (parts?.armL) {
+          parts.armL.rotation.x = 0.03 + Math.sin(elapsed * 1.2 + ph) * 0.05;
+          parts.armL.rotation.z = -0.06 - Math.sin(elapsed * 0.5 + ph) * 0.02;
+        }
+        if (parts?.armR) {
+          parts.armR.rotation.x = 0.03 + Math.sin(elapsed * 1.2 + ph + 1.1) * 0.05;
+          parts.armR.rotation.z = 0.06 + Math.sin(elapsed * 0.5 + ph + 1.1) * 0.02;
+        }
         if (parts?.head) {
-          parts.head.rotation.y = Math.sin(elapsed * 0.55 + s.phase * 1.7) * 0.38;
-          parts.head.rotation.x = Math.sin(elapsed * 0.4 + s.phase) * 0.06;
+          parts.head.rotation.x = 0.02 + Math.sin(elapsed * 0.4 + ph) * 0.05;
+          parts.head.rotation.z = Math.sin(elapsed * 0.35 + ph) * 0.04;
+          parts.head.rotation.y = Math.sin(elapsed * 0.55 + ph * 1.7) * 0.36;
+        }
+        if (s.chatPartner >= 0) {
+          // Discussion en petit groupe : celui qui parle gestuelle de la main, l'autre écoute et hoche.
+          const style = Math.sin(elapsed * 0.6 + ph * 2.1 + (s.chatPartner > 0 ? 0.4 : 0));
+          if (parts?.head) {
+            parts.head.rotation.y = s.chatYaw * 0.7 + style * 0.08;
+            parts.head.rotation.x = 0.02 + (style > 0 ? Math.abs(Math.sin(elapsed * 2.1 + ph)) * 0.06 : 0);
+          }
+          if (style > 0.05) {
+            if (parts?.armR) {
+              parts.armR.rotation.x = -0.5 - Math.sin(elapsed * 3.0 + ph) * 0.3;
+              parts.armR.rotation.z = 0.22;
+            }
+            if (parts?.armL) parts.armL.rotation.x = 0.04;
+          } else {
+            if (parts?.armR) parts.armR.rotation.x = 0.04 + Math.sin(elapsed * 1.4 + ph) * 0.04;
+            if (parts?.armL) parts.armL.rotation.x = -0.22 + Math.sin(elapsed * 2.0 + ph) * 0.08;
+          }
+        } else if (s.barLean) {
+          // Appui au bar : buste penché, avant-bras posés sur le comptoir.
+          if (parts?.torso) {
+            parts.torso.rotation.x = 0.24 + Math.sin(elapsed * 1.3 + ph) * 0.02;
+            parts.torso.rotation.z = Math.sin(elapsed * 0.4 + ph) * 0.025;
+          }
+          if (parts?.armL) {
+            parts.armL.rotation.x = -0.92 + Math.sin(elapsed * 0.8 + ph) * 0.04;
+            parts.armL.rotation.z = -0.26;
+          }
+          if (parts?.armR) {
+            parts.armR.rotation.x = -0.92 + Math.sin(elapsed * 0.8 + ph + 0.6) * 0.04;
+            parts.armR.rotation.z = 0.26;
+          }
+          if (parts?.head) {
+            parts.head.rotation.x = 0.08 + Math.sin(elapsed * 0.5 + ph) * 0.04;
+            parts.head.rotation.y = Math.sin(elapsed * 0.45 + ph) * 0.28;
+          }
         }
         continue;
       }
       // Assis : léger balancement du buste (le maillage statique reste en place).
-      s.group.rotation.y = s.baseYaw + Math.sin(elapsed * 0.65 + s.phase) * s.amp;
+      s.group.rotation.y = s.baseYaw + Math.sin(elapsed * 0.65 + ph) * s.amp;
+      if (parts?.torso) {
+        parts.torso.rotation.x = 0.05 + Math.sin(elapsed * 1.25 + ph) * 0.018;
+      }
       if (s.pose === 'drink' && parts?.armR) {
         // Assis au bar : lève son verre par intermittence.
-        parts.armR.rotation.x = -1.22 + Math.sin(elapsed * 0.85 + s.phase) * 0.32;
+        const sip = Math.sin(elapsed * 0.85 + ph);
+        parts.armR.rotation.x = -1.22 + sip * 0.32;
         parts.armR.rotation.z = 0.22;
+        if (parts.head) parts.head.rotation.x = 0.05 + Math.max(0, sip) * 0.08;
       }
     }
   }
