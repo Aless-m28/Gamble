@@ -194,7 +194,7 @@ disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
   - troisième page (stockage vierge) : onglet « Se connecter », `CamilleTest` / mot de passe → même compte
     retrouvé (niveau 4, 11 350 RC, 9 succès, pas de bandeau de liaison) : profil, solde et succès synchronisés
     depuis un autre appareil.
-- **Vérification live finale** : voir section 4.
+- **Vérification live finale** : voir section 4 (déployée et vérifiée sur le site public).
 
 ---
 
@@ -233,12 +233,54 @@ les comptes durables exigent un disque persistant.
 
 ## 4. Bilan final et vérification live
 
-- Correctif salle noire : déployé sur `main` (`f66430c`) et déjà en ligne ; inclus dans le déploiement final
-  de la Phase 43.
+### Déploiement
+
+- Correctif salle noire : commit `f66430c` sur `main` (workflow *Déployer le frontend sur GitHub Pages*
+  run `51011301754` vert), déjà en ligne avant le multi.
+- Phase 43 complète : commit **`b60ce1970541f8a3f05763da2005aafa5bbd85f4`** sur `main` (« feat: phase 43 - multi
+  par code de salle, comptes avec mot de passe, salle noire corrigée »), déployé par le workflow
+  *Déployer le frontend sur GitHub Pages* run `51018825023` (build + deploy verts).
+- Live vérifié après ce déploiement : `version.json` `mxyhknn1-d398fu` (`builtAt`
+  `2026-12-22T09:13:14.776Z`), JS `assets/index-Cmey88vo.js` (829 035 o), CSS `assets/index-86EJbo8X.css`
+  (324 398 o). Le CSS live contient `.room-veil{...opacity:0...}` et
+  `html[data-tab-hidden=true] .room-veil{animation:none!important;display:none!important}` ; le JS live
+  contient `session:replaced` et `wallet:link-solo`.
+- Un commit de documentation ultérieur peut relancer le déploiement avec les mêmes assets ; `version.json`
+  change à chaque build (identifiant et date), les hashs de bundles peuvent varier selon l’environnement.
+
+### Vérification live Playwright (Chromium, 500×659, rendu logiciel ~5 i/s)
+
+- Parcours réel menu → PLAY → Main Hall → voyage rapide : **17 salles accessibles visitées une par une**
+  sur le site public — Slots (SLOT MACHINE HALL), Blackjack (BLACKJACK HALL), Poker (POKER ROOM), Roulette
+  (ROULETTE HALL), Craps, Tournaments, VIP (VIP LOUNGE), Astral (ASTRAL LOUNGE), Tavern (PIRATE’S TAVERN),
+  Néon 80, Terrasse Vista (LA TERRASSE VISTA), Social (SOCIAL HUB), Bar (THE ROYALE BAR), Cabaret
+  (LE CABARET D’OR), Lagon (LE LAGON), High-Roller (LE CLUB HIGH-ROLLER) et retour Hall (MAIN HALL). Toutes
+  restent visibles, voiles `.room-veil` et `.room-fade` à `opacity: 0` au repos, aucun écran noir.
+- Les **4 salles verrouillées par la progression** (Belvédère, Enchères, Studio, Prestige) ont été vérifiées
+  en local avec un profil déverrouillé : **21/21 salles visibles** après correctif (captures `shots/p43scan/*`).
+- **Qualité faible** (palier par défaut du navigateur de test, `Faible`) : tout le parcours ci-dessus.
+  **Qualité élevée** (bouton pause *High*, snapshot `Élevée`, 143 draw calls) : Roulette visible, voiles
+  à 0 (`shots/live-p43-scan/live_high_roulette.jpg`, luminance moyenne 57,4/255).
+- **Scénario du bug** (`data-tab-hidden="true"` puis voyage rapide vers Blackjack) : voiles `display: none`,
+  salle BLACKJACK HALL visible (`shots/live-p43-scan/live_tabhidden_blackjack.jpg`, luminance moyenne
+  55,9/255, 22,7 % de pixels sombres) ; après remise à `false`, le voile réapparaît en transition puis
+  revient à 0.
+- **Animations réduites + perf faible** (`data-motion="reduce"`, `data-perf="low"`) : voyage rapide vers
+  Poker, voiles `display: none`, POKER ROOM visible (`live_motion_reduce_poker.jpg`, moyenne 53,0/255).
+  Allers-retours salle → hall → salle et voyages rapides enchaînés (17 salles puis retour hall) sans blocage.
+- **Salon multijoueur live** : le panneau affiche « Connect the multiplayer server — The site runs solo until
+  a server address is set » avec le champ *Server address* ; le site reste en solo et n’annonce pas de multi
+  en ligne.
+- Captures de travail : `shots/live-p43-scan/*`, `shots/repro-p43-*`, `shots/p43scan/*` (non versionnées).
+
+### État du multi et reste à faire
+
 - Multijoueur : **testé et validé en local uniquement** ; le site public reste en solo tant que l’étape 3
   ci-dessus (déploiement Render) n’a pas été faite par Alessio. Ne pas considérer le multi comme en ligne avant
   que `/health` réponde et que l’URL soit saisie / `VITE_SERVER_URL` défini.
 - Limites connues : pas de réinitialisation de mot de passe par e-mail ; stockage JSON mono-instance ; les gains
   solo hors ligne ne sont plus reportés automatiquement après la liaison unique du solde solo ; blackjack sans
-  split ni assurance ; pas de spectateur dédié pour les nouvelles salles par code au-delà du comportement existant.
-- Fichiers de travail temporaires (`shots/repro-p43-*`, `shots/p43scan/*`, sauvegardes) non inclus dans le commit.
+  split ni assurance ; pas de spectateur dédié pour les nouvelles salles par code au-delà du comportement existant ;
+  4 salles restent verrouillées par la progression (comportement voulu).
+- Fichiers de travail temporaires (`shots/repro-p43-*`, `shots/p43scan/*`, `shots/live-p43-scan/*`, sauvegardes)
+  non inclus dans le commit.
