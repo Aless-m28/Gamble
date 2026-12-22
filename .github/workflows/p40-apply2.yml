@@ -1,0 +1,32 @@
+name: Appliquer la phase 40 (2)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Télécharger et appliquer le paquet phase 40
+        run: |
+          set -euo pipefail
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/page.html "https://tmpfiles.org/wXATksdFRpbh/p40.tgz"
+          url=$(grep -o 'https://tmpfiles.org/dl/[^"]*' /tmp/page.html | head -1)
+          echo "lien: $url"
+          curl -fsSL -c /tmp/cj -b /tmp/cj -o /tmp/p40.tgz "$url"
+          ls -la /tmp/p40.tgz
+          tar xzf /tmp/p40.tgz -C .
+          git rm -q .github/workflows/p40-apply.yml .github/workflows/p40-apply2.yml
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: phase 40 - tables 3D partout, cache maitrise et aide rapide"
+          git push origin main
