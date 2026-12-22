@@ -25,7 +25,7 @@ import {
   slotBodyParts,
 } from '../../three/models/SlotMachine';
 import { SlotPaylineOverlay, paylinePoints, type PaylineLayout } from '../../three/models/SlotPaylines';
-import { POKER_TOP_MIN_HALF_WIDTH, computeTablePose, tableScreenPoint } from '../../game/camera/tableCamera';
+import { POKER_TOP_MIN_HALF_WIDTH, TableCameraRig, computeTablePose, tableScreenPoint } from '../../game/camera/tableCamera';
 import { buildGrid, evaluateLines, visibleRows } from '../../slots/engine';
 import { resolveSpin, winningCells, type SpinOutcome } from '../../slots/resolveSpin';
 import type { SlotMachineConfig } from '../../slots/types';
@@ -105,6 +105,22 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     expect(selfLeft).toBeLessThan(-0.3);
     expect(selfRight).toBeGreaterThan(0.3);
     expect(POKER_SEAT_POS[0]!.x).toBe(0);
+  });
+
+  it('la caméra de table se recadre quand l’écran change de ratio (rotation mobile)', () => {
+    const rig = new TableCameraRig(0.01);
+    rig.focus({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 500 / 659 });
+    rig.update(0.05);
+    const before = rig.update(0.016)!.pose.eye.y;
+    // Passage du panneau 500×659 au mobile 390×844 : la caméra doit reculer comme au premier cadrage.
+    rig.setAspect(390 / 844);
+    const after = rig.update(0.016)!.pose.eye.y;
+    const expected = computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 390 / 844 }).eye.y;
+    expect(after).toBeGreaterThan(before + 1);
+    expect(after).toBeCloseTo(expected, 5);
+    // Un retour en paysage retrouve le cadrage de bureau.
+    rig.setAspect(16 / 9);
+    expect(rig.update(0.016)!.pose.eye.y).toBeCloseTo(computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 16 / 9 }).eye.y, 5);
   });
 
   it('en 390×844, la caméra recule et toutes les cartes tiennent dans le cadre', () => {
@@ -359,7 +375,11 @@ describe('Phase 44 — machine à sous : les 3 rangées restent visibles', () =>
     expect(machine).toContain('this.ensurePaylines().setActive(this.activeLines)');
     expect(machine).toContain('this.ensurePaylines().flash(lineIds, jackpot)');
     expect(machine).toContain('this.paylines?.update(dt)');
-    expect(machine).toContain('this.paylines?.dispose()');
+    expect(machine).toContain('releasePaylines(): void');
+    expect(machine).toContain('this.group.remove(this.paylines.group)');
+    expect(machine).toContain('this.releasePaylines();');
+    const game = src('src/game/Game.ts');
+    expect(game).toContain('previous?.releasePaylines();');
     // Les barres ne sont créées qu'à l'entrée dans la machine (budget de la salle inchangé).
     expect(machine).toContain('private ensurePaylines(): SlotPaylineOverlay');
     expect(machine).toMatch(/constructor\(config: SlotMachineConfig[\s\S]*this\.paylineLayout = /);
@@ -507,6 +527,11 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
     expect(game).toContain('data-testid="slot-result-grid"');
     expect(game).toContain('slot__grid-win');
     expect(game).toContain('Aucune ligne gagnante');
+    expect(game).toContain('const shownLines = settledOutcome?.activeLines ?? activeLines;');
+    expect(game).toContain('${shownLines} ligne');
+    const mainGame = src('src/game/Game.ts');
+    expect(mainGame).toContain('state.outcome.activeLines');
+    expect(mainGame).toContain('slot.outcome.activeLines');
     expect(game).toContain('showGrid');
     expect(game).toContain('buildGrid(config, config.strips.map(() => 0))');
     expect(game).toContain('key={`${spinToken}-${config.id}`}');
@@ -557,6 +582,8 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
     expect(p41).toMatch(/body:has\(\.table\) \.p41-ticker/);
     expect(p41).toMatch(/\.table \.table__top\s*\{[^}]*grid-template-areas:\s*'title' 'actions'/);
     expect(p41).toContain('display: none;');
+    // Mobile : le voyage rapide ne recouvre plus les actions de l'en-tête de machine.
+    expect(p41).toMatch(/body:has\(\.slot\)[^{]*\.hud__fast-travel\s*\{[^}]*display:\s*none/);
   });
 
   it('toutes les variantes de hold’em re-montent les cartes à chaque main (clés handNumber)', () => {
@@ -584,6 +611,8 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
     const game = src('src/game/Game.ts');
     const matches = game.match(/aspect: this\.camera\.aspect/g)?.length ?? 0;
     expect(matches).toBeGreaterThanOrEqual(3);
+    expect(game).toContain('this.tableCamera.setAspect(this.camera.aspect)');
+    expect(src('src/game/camera/tableCamera.ts')).toContain('setAspect(aspect: number): void');
     const t3d = src('src/ui/table/Table3DView.tsx');
     expect(t3d).toContain("cameraView === 'top' && aspect < 0.68");
     expect(t3d).toContain('is-${cameraView}');

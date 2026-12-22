@@ -364,6 +364,14 @@ export class SlotMachine {
     return this.paylines;
   }
 
+  /** Libère les barres lumineuses quand le joueur quitte la machine (aucune fuite de maillages). */
+  releasePaylines(): void {
+    if (!this.paylines) return;
+    this.group.remove(this.paylines.group);
+    this.paylines.dispose();
+    this.paylines = null;
+  }
+
   /** Mémorise les lignes actives et les met en évidence devant les rouleaux. */
   setPaylines(activeCount: number): void {
     this.activeLines = Math.max(0, Math.min(this.config.paylines.length, activeCount));
@@ -517,8 +525,7 @@ export class SlotMachine {
   }
 
   dispose(): void {
-    this.paylines?.dispose();
-    this.paylines = null;
+    this.releasePaylines();
     for (const item of this.disposables) item.dispose();
     for (const reel of this.reels) {
       for (const child of [...reel.spinner.children]) reel.spinner.remove(child);

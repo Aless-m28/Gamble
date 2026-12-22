@@ -245,7 +245,14 @@ export class Game {
     this.unsubscribeSlot = useSlotStore.subscribe((state, prev) => {
       if (state.machineId !== prev.machineId) this.handleMachineChange(state.machineId);
       if (state.spinToken !== prev.spinToken) this.beginSpinAnimation();
-      if (state.phase !== prev.phase) this.refreshLcd();
+      if (state.phase !== prev.phase) {
+        this.refreshLcd();
+        // Les barres lumineuses suivent les lignes du tour affiché, pas celles du tour suivant.
+        if (this.slotMachineId && state.machineId === prev.machineId) {
+          const lines = state.phase === 'result' && state.outcome ? state.outcome.activeLines : useWallet.getState().activeLines;
+          this.currentMachine()?.setPaylines(lines);
+        }
+      }
     });
 
     this.unsubscribeTable = useTableStore.subscribe((state, prev) => {
@@ -342,7 +349,9 @@ export class Game {
 
     this.unsubscribeWallet = useWallet.subscribe((state, prev) => {
       if (state.activeLines !== prev.activeLines && this.slotMachineId) {
-        this.currentMachine()?.setPaylines(state.activeLines);
+        const slot = useSlotStore.getState();
+        const settled = slot.phase === 'result' && slot.outcome && slot.machineId === this.slotMachineId;
+        this.currentMachine()?.setPaylines(settled && slot.outcome ? slot.outcome.activeLines : state.activeLines);
       }
       if (
         state.balance !== prev.balance ||
@@ -789,7 +798,12 @@ export class Game {
 
   private handleMachineChange(id: string | null): void {
     const wasInMachine = this.slotMachineId !== null;
+    const previousId = this.slotMachineId;
     this.slotMachineId = id;
+    if (previousId && previousId !== id) {
+      const previous = this.hall.machines.find((m) => m.id === previousId);
+      previous?.releasePaylines();
+    }
     if (id) {
       const machine = this.currentMachine();
       if (machine) {
@@ -1496,6 +1510,7 @@ export class Game {
       this.renderer.setSize(width, height, false);
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
+      this.tableCamera.setAspect(this.camera.aspect);
       this.postfx.setSize(width, height);
     });
   };

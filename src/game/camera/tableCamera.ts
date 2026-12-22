@@ -357,6 +357,15 @@ export class TableCameraRig {
     this.director.setSpec(this.spec);
   }
 
+  /** Met à jour le ratio de l'écran (rotation, redimensionnement) sans quitter la table. */
+  setAspect(aspect: number): void {
+    if (!this.spec || !Number.isFinite(aspect) || aspect <= 0) return;
+    if (this.spec.aspect === aspect) return;
+    this.spec = { ...this.spec, aspect };
+    this.pose = computeTablePose(this.spec);
+    this.director.setSpec(this.spec);
+  }
+
   /** Cadrage courant (`seat` par défaut tant qu'aucune table n'est visée). */
   get view(): TableCameraView {
     return this.spec?.view ?? 'seat';

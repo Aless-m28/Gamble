@@ -1042,3 +1042,9 @@ body:has(.slot) .p41-ticker {
   .p41-grid--stats { grid-template-columns: 1fr; }
   .p41-seats { grid-template-columns: 1fr; }
 }
+
+/* Mobile — machine à sous : le bouton de voyage rapide recouvrait les actions de l'en-tête.
+   La machine a déjà « ← Hall » et « Quitter » ; on masque ce bouton global dans la machine. */
+@media (max-width: 860px) {
+  body:has(.slot) .hud .hud__fast-travel { display: none !important; }
+}

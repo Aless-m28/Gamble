@@ -58,6 +58,9 @@ export default function SlotGame() {
 
   const config = getSlotConfig(machineId);
   const settledOutcome = phase === 'result' && outcome ? outcome : null;
+  // Nombre de lignes du tour affiché : après un tour, on garde celles du résultat même si
+  // le joueur règle déjà les lignes du tour suivant.
+  const shownLines = settledOutcome?.activeLines ?? activeLines;
   // Grille lisible des 3 rangées : résultat du tour, ou aperçu au repos en vue 2D.
   const previewGrid = !settledOutcome && config ? buildGrid(config, config.strips.map(() => 0)) : undefined;
   const showGrid = Boolean(settledOutcome) || viewMode === '2d';
@@ -261,7 +264,7 @@ export default function SlotGame() {
                   );
                 })
               ) : (
-                <p className="slot__grid-hint">{L(lang, `Aucune ligne gagnante · ${activeLines} ligne${activeLines > 1 ? 's' : ''} active${activeLines > 1 ? 's' : ''}`, `No winning line · ${activeLines} active line${activeLines > 1 ? 's' : ''}`)}</p>
+                <p className="slot__grid-hint">{L(lang, `Aucune ligne gagnante · ${shownLines} ligne${shownLines > 1 ? 's' : ''} active${shownLines > 1 ? 's' : ''}`, `No winning line · ${shownLines} active line${shownLines > 1 ? 's' : ''}`)}</p>
               )
             ) : (
               <p className="slot__grid-hint">
