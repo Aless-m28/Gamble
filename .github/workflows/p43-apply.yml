@@ -1,0 +1,37 @@
+name: p43 apply multi
+on:
+  push:
+    paths:
+      - '.github/workflows/p43-apply.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply Phase 43 overlay on bug-fix base
+        run: |
+          set -e
+          mkdir -p /tmp/base
+          curl -sL https://codeload.github.com/Aless-m28/Gamble/tar.gz/f66430c7426079e7a82af00553c827e061dbf808 | tar xz --strip-components=1 -C /tmp/base
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/base/. .
+          curl -fsSL -o /tmp/p43.tgz "https://tmpfiles.org/dl/1797930846.f7fb2be4927b2cc3/w5Ayk7ikuZn5/p43-overlay.tar.gz"
+          tar xzf /tmp/p43.tgz -C .
+          rm -f .github/workflows/p43-apply.yml
+          test -f docs/PHASE43.md
+          test -f server/test/phase43.test.js
+          test -f render.yaml
+          grep -q "startByHost" server/src/table.js
+          grep -q "session:replaced" src/net/onlineStore.ts
+      - name: Commit and push
+        run: |
+          set -e
+          git config user.name "p43-bot"
+          git config user.email "p43-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: phase 43 - multi par code de salle, comptes avec mot de passe, salle noire corrigée"
+          git push origin HEAD:main
