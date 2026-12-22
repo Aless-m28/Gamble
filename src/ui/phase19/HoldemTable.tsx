@@ -201,8 +201,8 @@ export default function HoldemTable() {
       {hand.phase === 'betting' && hand.toAct === 0 && legal && (
         <div className="p19-holdem__actions">
           <button type="button" className="table-btn" onClick={() => act({ type: 'fold' })}>{L(lang, 'Se coucher', 'Fold')}</button>
-          <button type="button" className="table-btn" disabled={!legal.canCheck} onClick={() => act({ type: 'check' })}>{L(lang, 'Parole', 'Check')}</button>
-          <button type="button" className="table-btn table-btn--primary" disabled={!legal.canCall} onClick={() => act({ type: 'call' })}>
+          <button type="button" className={`table-btn${legal.canCheck ? ' table-btn--primary' : ''}`} disabled={!legal.canCheck} onClick={() => act({ type: 'check' })}>{L(lang, 'Parole', 'Check')}</button>
+          <button type="button" className={`table-btn${!legal.canCheck ? ' table-btn--primary' : ''}`} disabled={!legal.canCall} onClick={() => act({ type: 'call' })}>
             {L(lang, `Suivre ${formatChips(legal.callAmount)}`, `Call ${formatChips(legal.callAmount)}`)}
           </button>
           <button type="button" className="table-btn" disabled={!legal.canAllIn} onClick={() => act({ type: 'allin' })}>{L(lang, 'Tapis', 'All-in')}</button>
@@ -220,7 +220,7 @@ export default function HoldemTable() {
               <button type="button" className="table-btn table-btn--small" onClick={() => setRaiseTo(legal.minRaiseTo)}>{L(lang, 'Min', 'Min')}</button>
               <button type="button" className="table-btn table-btn--small" onClick={() => quickRaise(0.5)}>{L(lang, '½ pot', '½ pot')}</button>
               <button type="button" className="table-btn table-btn--small" onClick={() => quickRaise(1)}>{L(lang, 'Pot', 'Pot')}</button>
-              <button type="button" className="table-btn table-btn--primary" onClick={() => act({ type: 'raise', to: currentRaise })}>
+              <button type="button" className="table-btn" onClick={() => act({ type: 'raise', to: currentRaise })}>
                 {L(lang, `Relancer à ${formatChips(currentRaise)}`, `Raise to ${formatChips(currentRaise)}`)}
               </button>
             </span>
