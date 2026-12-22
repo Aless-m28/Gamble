@@ -2,7 +2,11 @@
    Jetons --g-* de tokens.css. Règles ajoutées, aucune classe retirée. */
 
 /* ---------- Socle des hubs ---------- */
+/* Le menu porte une animation de transform : elle piège les fenêtres en position fixe.
+   On la coupe pour que les fenêtres des hubs soient toujours alignées sur l'écran. */
+.p46-menu.p32-menu,.p46-menu.menu{animation:none!important;transform:none!important}
 .p20-modal,.p21-modal,.p26-modal,.p19-modal,.prog-modal,.bonus-modal,.meta-modal,.social-modal,.p41-modal,.modal--p12{
+  position:fixed;
   inset:0;
   padding:calc(0.75rem + var(--safe-top)) calc(0.75rem + var(--safe-right)) calc(0.75rem + var(--safe-bottom)) calc(0.75rem + var(--safe-left));
   place-items:center;
