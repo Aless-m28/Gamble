@@ -274,6 +274,8 @@ class HallAssemblerImpl implements HallAssembler {
       }
       lastX = x;
       lastZ = z;
+      // Phase 47 (lot 11) : la shadow map statique de la salle est recalculée à l'entrée.
+      if (visZone !== zone && this.preset.shadows) this.renderer.shadowMap.needsUpdate = true;
       visZone = zone;
       visX = x;
       visZ = z;
