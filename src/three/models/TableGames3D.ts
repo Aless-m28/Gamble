@@ -491,7 +491,7 @@ const startRotor = rotor.rotation.y;
 const base = roulettePocketAngle(index) - ROULETTE_MARKER_ANGLE;
 const targetRotor = base + ROULETTE_TWO_PI * (Math.floor((startRotor - base) / ROULETTE_TWO_PI) - 8);
 const bp = ref.ball.position;
-const ballStart = Math.abs(bp.x) + Math.abs(bp.z) > 10 - 6 ? Math.atan2(bp.z, bp.x) : -Math.PI / 2;
+const ballStart = Math.abs(bp.x) + Math.abs(bp.z) > 1e-4 ? Math.atan2(bp.z, bp.x) : -Math.PI / 2;
 this.rouletteWatching = true;
 if (this.punterRig) {
 this.punterMood = 'watch';
