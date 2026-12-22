@@ -135,6 +135,26 @@ class HallAssemblerImpl implements HallAssembler {
       this.root.add(group);
       const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' || room.id === 'cabaret' || room.id === 'hall' ? 3 : 2 });
       buildRoom(kit, room);
+      // Phase 47 (lot 14) : LOD sans ré-export — on retire les GLB décoratifs les plus lourds
+      // (colonnes/palmiers craps, second lustre craps, 2 colonnes roulette, une statue du hall).
+      if (room.id === 'craps' || room.id === 'roulette' || room.id === 'hall') {
+        const doomed: THREE.Object3D[] = [];
+        let lustres = 0;
+        let colonnes = 0;
+        let statues = 0;
+        group.traverse((o) => {
+          const n = o.name;
+          if (room.id === 'craps') {
+            if (n === 'p33_colonne' || n === 'p33_palmier' || n === 'planter' || n === 'planter_b') doomed.push(o);
+            else if (n === 'p33_lustre') { if (lustres >= 1) doomed.push(o); else lustres += 1; }
+          } else if (room.id === 'roulette') {
+            if (n === 'p33_colonne') { if (colonnes >= 2) doomed.push(o); else colonnes += 1; }
+          } else if (room.id === 'hall') {
+            if (n === 'statue' || n === 'statue_b') { if (statues >= 1) doomed.push(o); else statues += 1; }
+          }
+        });
+        for (const o of doomed) o.parent?.remove(o);
+      }
       // Phase 38 — poussière fine et étincelles en suspension (hors fusion, masquées en faible).
       const dust = createDustMotes(room);
       group.add(dust.points);
