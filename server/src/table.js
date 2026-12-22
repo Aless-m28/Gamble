@@ -105,6 +105,7 @@ export class Table {
       this.seats[existing].connected = true;
       this.seats[existing].disconnectedAt = null;
       this.emptySince = null;
+      if (!this.hostId && !this.seats[existing].isBot && this.phase === 'lobby') this.hostId = user.id;
       return { ok: true, seat: existing };
     }
     const free = this.seats.findIndex((s) => s === null);
@@ -206,6 +207,13 @@ export class Table {
     if (!seat || seat.isBot) return;
     seat.connected = false;
     seat.disconnectedAt = now;
+    // Salle d'attente : l'hôte qui ferme son onglet transmet immédiatement l'hôte à un autre joueur
+    // présent (sinon au prochain joueur à rejoindre) pour ne pas bloquer la salle pendant le délai de grâce.
+    if (this.phase === 'lobby' && this.hostId === playerId) {
+      const others = this.seats.filter((s) => s && !s.isBot && s.id !== playerId);
+      const next = others.find((s) => s.connected) ?? others[0] ?? null;
+      this.hostId = next?.id ?? null;
+    }
   }
 
   markReconnected(playerId) {
@@ -213,6 +221,7 @@ export class Table {
     if (!seat || seat.isBot) return false;
     seat.connected = true;
     seat.disconnectedAt = null;
+    if (!this.hostId && this.phase === 'lobby') this.hostId = playerId;
     return true;
   }
 

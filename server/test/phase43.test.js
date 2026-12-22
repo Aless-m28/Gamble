@@ -80,6 +80,8 @@ test('liaison du solde solo : une seule fois, plafonnée, puis le serveur fait f
   assert.equal(ensureProg(user).soloLinked, false);
   assert.equal(linkSolo(user, { balance: -5 }).ok, false);
   assert.equal(linkSolo(user, { balance: 1e12 }).ok, false);
+  assert.equal(linkSolo(user, { balance: 1000001 }).ok, false, 'plafond de liaison réaliste (1 000 000 RC)');
+  assert.equal(ensureProg(user).soloLinked, false, 'un solde refusé ne verrouille pas la liaison');
   const linked = linkSolo(user, { balance: 54321.4 });
   assert.equal(linked.ok, true);
   assert.equal(linked.balance, 54321.4);
@@ -155,6 +157,18 @@ test('salle par code : attente de l’hôte, bots de complément au lancement, t
   manager.tick(tickNow);
   assert.ok(['player', 'dealer', 'result'].includes(bj.table.phase), 'la manche de blackjack suit son cours');
   assert.ok(bj.table.dealer.length >= 1, 'le croupier est servi');
+
+  // Hôte qui ferme son onglet en salle d'attente : transfert immédiat, sans attendre le délai de grâce.
+  const dc = manager.createTable({ game: 'poker', mode: 'cash', waitForHost: true, owner: who(a) });
+  assert.equal(dc.ok, true);
+  assert.equal(dc.table.phase, 'lobby');
+  assert.equal(manager.joinTable(who(b), { code: dc.code }).ok, true);
+  dc.table.markDisconnected(a.id, tickNow);
+  assert.equal(dc.table.hostId, b.id, 'l’hôte est transféré dès la déconnexion en salle d’attente');
+  tickNow += 500;
+  assert.equal(dc.table.startByHost(b.id, tickNow).ok, true, 'le nouvel hôte peut lancer sans attendre 45 s');
+  assert.equal(dc.table.phase, 'hand');
+  assert.equal(dc.table.playerCount, 6, 'places libres complétées par des bots');
 });
 
 test('intégration : comptes mot de passe, liaison solde solo, reconnexion multi-appareils', { timeout: 30000 }, async () => {
@@ -203,6 +217,23 @@ test('intégration : comptes mot de passe, liaison solde solo, reconnexion multi
     assert.equal(upd.profile.avatar, 'owl');
     await sleep(80);
 
+    // Profil complet (miroir solo + équipement) enregistré côté serveur.
+    const mirror1 = await emitAck(s2, 'prog:mirror', {
+      inventory: ['frame-gold', 'color-ruby', 'title-roulette'],
+      equipped: { title: 'title-roulette', frame: 'gold', color: '#ef5a6f', avatar: 'owl', emote: '', victory: '', table: 'classic' },
+      achievements: ['ach-first-game'], xp: 250, equipChange: true,
+    });
+    assert.equal(mirror1.ok, true);
+    await sleep(120);
+    const progBefore = await emitAck(s2, 'prog:get', {});
+    assert.equal(progBefore.profile.titleId, 'title-roulette');
+    assert.equal(progBefore.profile.frame, 'gold');
+    assert.equal(progBefore.profile.color, '#ef5a6f');
+    assert.equal(progBefore.profile.mirrorSynced, true);
+    assert.equal(progBefore.profile.mirror.xp, 250);
+    assert.ok(progBefore.profile.inventory.includes('frame-gold'));
+    assert.ok(progBefore.profile.achievements.includes('ach-first-game'));
+
     // Reconnexion avec l'ancien jeton (autre onglet/appareil) : même compte, même solde, même avatar.
     s1.disconnect();
     await sleep(100);
@@ -215,6 +246,33 @@ test('intégration : comptes mot de passe, liaison solde solo, reconnexion multi
     assert.equal(again.profile.avatar, 'owl');
     assert.equal(again.profile.soloLinked, true);
     await sleep(80);
+    // Un client neuf qui renvoie ses valeurs par défaut (inventaire vide, équipement de départ, xp 0)
+    // n'écrase ni l'équipement, ni l'inventaire, ni l'XP, ni les succès déjà enregistrés sur le compte.
+    const defaults = await emitAck(s3, 'prog:mirror', {
+      inventory: [],
+      equipped: { title: 'title-new', frame: 'classic', color: '#e7b64a', avatar: 'owl', emote: '', victory: '', table: 'classic' },
+      achievements: [], xp: 0,
+    });
+    assert.equal(defaults.ok, true);
+    await sleep(120);
+    const progAfter = await emitAck(s3, 'prog:get', {});
+    assert.equal(progAfter.profile.titleId, 'title-roulette', 'titre conservé malgré un client neuf');
+    assert.equal(progAfter.profile.frame, 'gold', 'cadre conservé');
+    assert.equal(progAfter.profile.color, '#ef5a6f', 'couleur conservée');
+    assert.equal(progAfter.profile.mirror.xp, 250, 'XP miroir conservée');
+    assert.ok(progAfter.profile.inventory.includes('frame-gold'), 'inventaire conservé');
+    assert.ok(progAfter.profile.inventory.includes('title-roulette'), 'titre possédé conservé');
+    assert.ok(progAfter.profile.achievements.includes('ach-first-game'), 'succès conservé');
+    // Un changement explicite d'équipement par le joueur reste accepté.
+    const equip2 = await emitAck(s3, 'prog:mirror', {
+      equipped: { title: 'title-new', frame: 'classic', color: '#e7b64a', avatar: 'owl', emote: '', victory: '', table: 'classic' }, equipChange: true,
+    });
+    assert.equal(equip2.ok, true);
+    await sleep(100);
+    const progEquip = await emitAck(s3, 'prog:get', {});
+    assert.equal(progEquip.profile.titleId, 'title-new');
+    assert.equal(progEquip.profile.frame, 'classic');
+    assert.equal(progEquip.profile.mirror.xp, 250, 'changer d’équipement ne touche pas l’XP');
     const claimAfterLink = await emitAck(s3, 'wallet:claim-offline', { syncId: 'offline-sync-0001', delta: 500 });
     assert.equal(claimAfterLink.ok, false, 'après liaison, le serveur refuse tout crédit hors ligne');
 
@@ -396,4 +454,69 @@ test('intégration : salle blackjack par code, mises et manche synchronisées', 
     for (const c of clients) c.disconnect();
     await server.close();
   }
+});
+
+test('robustesse serveur : payloads null sans crash, avatar premium refusé, jetons révoqués/expirés, limiteur', { timeout: 30000 }, async () => {
+  const server = createCasinoServer({ storeFile: tmpFile(), timings: { reconnectGraceMs: 1000, emptyMs: 500 } });
+  const port = await server.listen(0, '127.0.0.1');
+  const url = `http://127.0.0.1:${port}`;
+  const mk = () => ioClient(url, { transports: ['websocket'], forceNew: true, reconnection: false });
+  const clients = [];
+  try {
+    const s1 = mk(); clients.push(s1);
+    await waitFor(s1, 'connect');
+    // Payload null avant authentification : aucune exception non capturée, le serveur répond encore.
+    s1.emit('room:join', null);
+    s1.emit('auth', null, () => {});
+    await sleep(60);
+    const reg = await emitAck(s1, 'auth', { mode: 'register', pseudo: 'Robuste', password: 'secret123', avatar: 'dragon', room: 'hall' });
+    assert.equal(reg.ok, true);
+    assert.equal(reg.profile.avatar === 'dragon', false, 'avatar premium refusé à l’inscription');
+    assert.ok(['fox', 'wolf', 'owl', 'tiger', 'panda', 'falcon', 'shark', 'viper'].includes(reg.profile.avatar));
+    const token = reg.token;
+    const id = reg.profile.id;
+    // Payloads null / primitifs sur les handlers authentifiés : réponses propres, process vivant.
+    s1.emit('chat:table', null);
+    s1.emit('chat:room', null);
+    s1.emit('room:join', null);
+    s1.emit('prog:mirror', null);
+    s1.emit('move', null);
+    s1.emit('auth:logout', null);
+    for (const [event, payload] of [['table:join', null], ['table:create', null], ['table:quick', null], ['table:start', null], ['table:action', null], ['table:leave', null]]) {
+      const res = await emitAck(s1, event, payload);
+      assert.ok(res && typeof res === 'object', `${event} null : réponse sans crash`);
+      if (event !== 'table:leave') assert.equal(res.ok, false, `${event} null refusé proprement`);
+    }
+    await sleep(80);
+    const alive = await emitAck(s1, 'prog:get', {});
+    assert.equal(alive.ok, true, 'le serveur est toujours vivant après les payloads invalides');
+    assert.equal(alive.profile.id, id);
+    // Déconnexion explicite : le jeton de cet appareil est révoqué.
+    const out = await emitAck(s1, 'auth:logout', { token });
+    assert.equal(out.ok, true);
+    const s2 = mk(); clients.push(s2);
+    await waitFor(s2, 'connect');
+    const withRevoked = await emitAck(s2, 'auth', { token, room: 'hall' });
+    assert.equal(withRevoked.ok, false, 'jeton révoqué refusé');
+    // Limiteur : après 30 tentatives depuis la même IP, la suivante est bloquée.
+    let limited = null;
+    for (let i = 0; i < 32; i += 1) {
+      const res = await emitAck(s2, 'auth', { mode: 'login', pseudo: 'Robuste', password: 'mauvais', room: 'hall' });
+      if (res && /Trop de tentatives/.test(res.error ?? '')) { limited = res; break; }
+    }
+    assert.ok(limited, 'limiteur de tentatives actif');
+  } finally {
+    for (const c of clients) c.disconnect();
+    await server.close();
+  }
+  // Jetons : expiration et purge (unité, sans serveur).
+  const st = new Store(tmpFile());
+  const u = st.createUser('Jeton', 'fox', Date.now(), 'secret123').user;
+  const t1 = u.token;
+  st.revokeToken(t1);
+  assert.equal(st.findByToken(t1), null, 'jeton révoqué');
+  const t2 = st.authenticate('Jeton', 'secret123').token;
+  st.data.tokenExpiry[t2] = Date.now() - 1;
+  assert.equal(st.findByToken(t2), null, 'jeton expiré refusé');
+  assert.equal(Object.hasOwn(st.data.tokens, t2), false, 'jeton expiré purgé');
 });

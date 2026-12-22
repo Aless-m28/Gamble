@@ -3,6 +3,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { ensureProg, publicProg, AVATARS, FREE_AVATARS, PSEUDO_RE, START_BALANCE as PROG_START } from './progression.js';
 
+export const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const START_BALANCE = PROG_START;
 export { AVATARS };
 export const PASSWORD_MIN = 6;
@@ -29,7 +31,7 @@ export function verifyPassword(user, password) {
 export class Store {
   constructor(file) {
     this.file = file;
-    this.data = { version: 1, users: {}, tokens: {} };
+    this.data = { version: 1, users: {}, tokens: {}, tokenExpiry: {} };
     this.load();
   }
 
@@ -37,7 +39,11 @@ export class Store {
     try {
       if (fs.existsSync(this.file)) {
         const parsed = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-        if (parsed && parsed.users && parsed.tokens) this.data = parsed;
+        if (parsed && parsed.users && parsed.tokens) {
+          this.data = parsed;
+          if (!this.data.tokenExpiry || typeof this.data.tokenExpiry !== 'object') this.data.tokenExpiry = {};
+          this.pruneTokens();
+        }
       }
     } catch (err) {
       console.error('Base illisible, sauvegarde de secours et réinitialisation', err);
@@ -46,8 +52,33 @@ export class Store {
       } catch {
         // fichier absent : rien à sauvegarder
       }
-      this.data = { version: 1, users: {}, tokens: {} };
+      this.data = { version: 1, users: {}, tokens: {}, tokenExpiry: {} };
     }
+  }
+
+  /** Supprime les jetons expirés (et leurs métadonnées) pour borner la base. */
+  pruneTokens(now = Date.now()) {
+    const expiry = this.data.tokenExpiry ?? {};
+    for (const [token, exp] of Object.entries(expiry)) {
+      if (Number.isFinite(exp) && exp <= now) {
+        delete expiry[token];
+        delete this.data.tokens[token];
+      }
+    }
+    for (const token of Object.keys(this.data.tokens)) {
+      if (!Object.hasOwn(expiry, token)) continue;
+      if (!Number.isFinite(expiry[token])) delete expiry[token];
+    }
+  }
+
+  /** Révoque un jeton (déconnexion explicite de cet appareil). */
+  revokeToken(token) {
+    if (typeof token !== 'string') return false;
+    let found = false;
+    if (Object.hasOwn(this.data.tokens, token)) { delete this.data.tokens[token]; found = true; }
+    if (this.data.tokenExpiry && Object.hasOwn(this.data.tokenExpiry, token)) { delete this.data.tokenExpiry[token]; found = true; }
+    if (found) this.save();
+    return found;
   }
 
   save() {
@@ -58,10 +89,14 @@ export class Store {
     fs.renameSync(tmp, this.file);
   }
 
-  /** Émet un nouveau jeton de session sans invalider les autres appareils. */
+  /** Émet un nouveau jeton de session (valable 30 jours) sans invalider les autres appareils. */
   issueToken(user) {
+    const now = Date.now();
+    this.pruneTokens(now);
     const token = crypto.randomBytes(24).toString('hex');
     this.data.tokens[token] = user.id;
+    if (!this.data.tokenExpiry) this.data.tokenExpiry = {};
+    this.data.tokenExpiry[token] = now + TOKEN_TTL_MS;
     user.token = token;
     return token;
   }
@@ -83,7 +118,10 @@ export class Store {
     for (const u of Object.values(this.data.users)) {
       if (u.pseudo.toLowerCase() === lower) return { ok: false, error: 'Ce pseudo est déjà utilisé. Choisissez-en un autre.' };
     }
-    const avatar = AVATARS.includes(avatarRaw) ? avatarRaw : AVATARS[Object.keys(this.data.users).length % AVATARS.length];
+    // À l'inscription, seuls les avatars gratuits sont proposés (les avatars premium s'achètent en boutique).
+    const avatar = typeof avatarRaw === 'string' && AVATARS.includes(avatarRaw) && FREE_AVATARS.includes(avatarRaw)
+      ? avatarRaw
+      : FREE_AVATARS[Object.keys(this.data.users).length % FREE_AVATARS.length];
     const id = `u_${crypto.randomBytes(6).toString('hex')}`;
     const user = { id, pseudo, avatar, level: 1, balance: START_BALANCE, createdAt: now, lastSeen: now };
     if (hasPassword) {
@@ -119,9 +157,15 @@ export class Store {
     return { ok: true, user, token };
   }
 
-  /** Retrouve un compte par jeton de session. */
+  /** Retrouve un compte par jeton de session (les jetons expirés sont refusés et purgés). */
   findByToken(token) {
     if (typeof token !== 'string' || token.length < 16) return null;
+    const exp = this.data.tokenExpiry?.[token];
+    if (Number.isFinite(exp) && exp <= Date.now()) {
+      delete this.data.tokenExpiry[token];
+      delete this.data.tokens[token];
+      return null;
+    }
     const id = Object.hasOwn(this.data.tokens, token) ? this.data.tokens[token] : null;
     return id ? this.data.users[id] ?? null : null;
   }
@@ -181,6 +225,7 @@ export class Store {
       xp: pp.xp, serverXp: pp.serverXp, title: pp.title, titleId: pp.titleId, frame: pp.frame, color: pp.color,
       badges: pp.badges, achievements: pp.achievements, history: pp.history, victory: pp.victory, table: pp.table,
       soloLinked: !!ensureProg(user).soloLinked,
+      mirror: pp.mirror, mirrorSynced: pp.mirrorSynced, inventory: pp.inventory, equipped: pp.equipped,
     };
   }
 }

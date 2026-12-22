@@ -99,7 +99,9 @@ disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
   « Salle blackjack » ; dans `OnlineTable.tsx`, écran de salle (`RoomLobby`) avec code en grand, bouton
   « Copier le code », liste des joueurs présents, badge hôte, nombre de places libres, bouton hôte
   « Lancer la partie (+N bots) » ou attente côté invités. Le champ « Rejoindre par code » mène directement à la
-  salle d’attente ou à la table.
+  salle d’attente ou à la table. Si l’hôte ferme son onglet pendant la salle d’attente, l’hôte est transféré
+  **immédiatement** au joueur humain présent suivant (sans attendre le délai de grâce de 45 s, réservé aux
+  parties en cours) ; sans autre joueur, le prochain arrivant devient hôte.
 - Correctif d’interface associé : `goOnline()` ferme désormais toujours le panneau salon (même s’il a été ouvert
   en jeu), pour que l’overlay de table soit visible immédiatement après création/quick match/rejoint.
 
@@ -109,18 +111,33 @@ disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
   `{token, room}`. Mot de passe **6 à 128 caractères**, stocké **haché avec scrypt + sel aléatoire de 16 octets**
   (`hashPassword` / `verifyPassword`, comparaison à temps constant) ; le fichier JSON ne contient jamais le mot
   de passe en clair. Erreur générique « Pseudo ou mot de passe incorrect. » (pas d’énumération de comptes).
+  À l’inscription, seuls les avatars gratuits (`FREE_AVATARS`) sont acceptés ; un avatar premium envoyé
+  directement par l’API retombe sur un avatar gratuit (pas de contournement de la boutique). Limiteur :
+  **30 tentatives d’authentification par IP et par 30 s** (`authLog`), au-delà « Trop de tentatives de connexion ».
 - **Sessions multi-appareils** : chaque connexion réussie émet un **nouveau jeton** (24 octets aléatoires) ajouté
-  à la table `tokens` sans invalider les anciens. Une seule session active à la fois par compte : si le même
-  compte se connecte ailleurs, l’ancien onglet reçoit `session:replaced`, efface sa session locale et est
-  déconnecté proprement **sans se reconnecter en boucle** (pas de double table, pas de ping-pong entre appareils).
-- **Profil / avatar / succès / solde** : tout est persisté sur le compte serveur (progression, inventaire,
-  équipement, historique, succès, XP, solde). À la connexion, le client reçoit `profile` + `prog:update` et
-  reflète pseudo, avatar équipé, inventaire, succès, XP et historique dans le profil local
-  (`syncAccountIdentity`, `mergeServerProg`, `applyProgUpdate`). Un autre appareil retrouve donc le même compte.
+  à la table `tokens` sans invalider les anciens, **valable 30 jours** (`TOKEN_TTL_MS`, purge automatique des
+  jetons expirés au chargement et à chaque émission). `auth:logout` révoque le jeton de l’appareil qui se
+  déconnecte (`revokeToken`). Une seule session active à la fois par compte : si le même compte se connecte
+  ailleurs, l’ancien onglet reçoit `session:replaced`, efface sa session locale et est déconnecté proprement
+  **sans se reconnecter en boucle** (pas de double table, pas de ping-pong entre appareils).
+- **Profil / avatar / succès / solde partagés (miroir non destructif)** : le serveur persiste la progression
+  en ligne (`xp`, succès, inventaire, équipement, historique, solde) **et** un miroir du profil solo
+  (`prog.mirror` : XP, inventaire, succès). `prog:update` et `profile` renvoient `mirror`, `mirrorSynced`,
+  `inventory`, `equipped`. À la connexion, le client **hydrate d’abord** le profil local depuis le serveur
+  (`applyProgUpdate` → `hydrateAccountMirror`), puis envoie son miroir. Côté serveur, `mirrorCosmetics` fait
+  une **fusion additive** : union de l’inventaire et des succès, `max` pour l’XP ; un nouvel appareil ne peut
+  jamais retirer un objet, un succès ou de l’XP. L’équipement (titre, cadre, couleur, avatar, victoire, tapis)
+  n’est modifié qu’au **premier instantané** du compte (le profil solo existant est importé) ou sur un
+  **changement explicite** (`equipChange: true`, envoyé quand le joueur équipe un objet) : un client neuf qui
+  renvoie ses valeurs par défaut n’écrase plus le profil du compte. Un changement local (XP, inventaire,
+  équipement) est répercuté en direct par `useProfile.subscribe` → `prog:mirror`. Vérifié en navigateur
+  (deux appareils) : profil solo XP 250 + titre `title-roulette`, cadre `gold`, couleur `#ef5a6f`,
+  inventaire `frame-gold`, `color-ruby`, `title-roulette` → créés sur l’appareil A, retrouvés à l’identique
+  sur l’appareil B après connexion, y compris après renvoi des valeurs par défaut par un client neuf.
 - **Liaison du solde solo au premier login** : `publicProfile.soloLinked` vaut `false` à la création du compte.
   Le salon affiche un bandeau « Première connexion » avec le solde solo local et le solde du compte :
   - « Relier mon solde solo (X RC) » → `wallet:link-solo {balance: X}` : le serveur fixe le solde du compte à X
-    (plafond 100 000 000 RC), marque `soloLinked = true` et enregistre ;
+    (**plafond 1 000 000 RC**, `SOLO_LINK_MAX`), marque `soloLinked = true` et enregistre ;
   - « Garder le solde du compte (Y RC) » → `wallet:link-solo {balance: null}` : le solde serveur reste Y et est
     verrouillé.
   La liaison est **unique** : toute nouvelle tentative est refusée. Le portefeuille local adopte alors
@@ -129,27 +146,38 @@ disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
   au compte : le serveur fait foi. »). Pour les anciens clients, ce mécanisme est désormais plafonné à
   **20 000 RC cumulés par compte** (et non plus par réclamation) avant liaison. Les soldes et résultats des
   parties multi (mises, gains, remboursements, récompenses) sont débités/crédités uniquement par le serveur ;
-  le client n’envoie que des intentions.
+  le client n’envoie que des intentions. **Limite assumée** : la liaison initiale reprend un solde solo stocké
+  dans le navigateur ; c’est le seul moment où le serveur fait confiance au client, une seule fois et dans la
+  limite du plafond. Un joueur pourrait gonfler ce solde local avant de le relier ; le plafond limite l’impact,
+  et une preuve cryptographique du solo demanderait de déplacer toute l’économie solo côté serveur.
 - **Jeu solo sans connexion** : inchangé. Sans serveur configuré ou hors ligne, le casino fonctionne avec le
   portefeuille local. Après liaison, les gains solo hors ligne ne sont plus crédités automatiquement au compte
   (choix assumé pour que le serveur reste seul maître du solde en ligne).
 - **Adresse du serveur sans rebuild** : le salon propose un champ « Adresse du serveur » (https ou
   `http://localhost:8787`, validation `normalizeServerUrl`, stockage `localStorage`
-  `royale_online_server_url_v1`). `VITE_SERVER_URL` au build reste prioritaire par défaut ; une adresse saisie
-  à l’exécution la remplace. En local, le proxy Vite (dev et preview) relaie `/socket.io` vers
-  `http://127.0.0.1:8787` pour l’adresse `same-origin`.
+  `royale_online_server_url_v1`). L’adresse enregistrée dans le navigateur est prioritaire ; à défaut,
+  `VITE_SERVER_URL` (variable de build / GitHub Actions) sert de valeur par défaut. En local, le proxy Vite
+  (dev et preview) relaie `/socket.io` vers `http://127.0.0.1:8787` pour l’adresse `same-origin`.
+- **Robustesse des handlers** : chaque payload socket est normalisé (`objet` ou `{}`) sur `auth`, `room:join`,
+  `chat:history`, `chat:table` et les actions de table ; un filet `try/catch` autour de chaque handler
+  (`socket.on` enveloppé) répond `{ok:false,error:'Requête invalide.'}` et journalise l’erreur. Un client
+  malveillant qui envoie `null` ou un type primitif ne peut plus faire tomber le processus Node.
 
 ### Fichiers principaux
 
-- Serveur : `server/src/store.js` (scrypt, `authenticate`, jetons multiples, `publicProfile.soloLinked`),
-  `server/src/progression.js` (`linkSolo`, `claimOffline` plafonné/verrouillé, `publicProg.soloLinked`),
-  `server/src/table.js` (`waitForHost`, `hostId`, phase `lobby`, `startByHost`, transfert d’hôte, remboursement
-  SNG en attente, code dans `publicState`), `server/src/manager.js` (`ROOM_CODE_ALPHABET`,
-  `generateRoomCode`, `makeUniqueCode`, `waitForHost`), `server/src/index.js` (auth register/login/token,
+- Serveur : `server/src/store.js` (scrypt, `authenticate`, jetons multiples expirant en 30 jours,
+  `revokeToken`, `pruneTokens`, avatars gratuits seuls à l’inscription, `publicProfile` avec miroir),
+  `server/src/progression.js` (`linkSolo`, `claimOffline` plafonné/verrouillé, `mirrorCosmetics` additif,
+  `publicProg` avec `mirror`/`mirrorSynced`/`inventory`/`equipped`),
+  `server/src/table.js` (`waitForHost`, `hostId`, phase `lobby`, `startByHost`, transfert d’hôte immédiat en
+  salle d’attente à la déconnexion, remboursement SNG en attente, code dans `publicState`),
+  `server/src/manager.js` (`ROOM_CODE_ALPHABET`, `generateRoomCode`, `makeUniqueCode`, `waitForHost`),
+  `server/src/index.js` (auth register/login/token/logout, limiteur `authLog`, filet `try/catch` des handlers,
   `table:start`, `wallet:link-solo`, `waitForHost`).
 - Client : `src/net/onlineLogic.ts` (`normalizeServerUrl`), `src/net/onlineStore.ts` (register/login,
-  setServerUrl, startTable, linkSolo, solde adopté), `src/economy/walletStore.ts` (`adoptServerBalance`),
-  `src/progression/profileStore.ts` (`syncAccountIdentity`), `src/ui/online/OnlineLobby.tsx` (onglets
+  setServerUrl, startTable, linkSolo, solde adopté, hydratation `prog:update` puis `prog:mirror` additif,
+  `session:replaced`, `auth:logout`), `src/economy/walletStore.ts` (`adoptServerBalance`),
+  `src/progression/profileStore.ts` (`syncAccountIdentity`, `hydrateAccountMirror`), `src/ui/online/OnlineLobby.tsx` (onglets
   Créer un compte / Se connecter, mot de passe, configuration serveur, bandeau de liaison, salles par code),
   `src/ui/online/OnlineTable.tsx` (`RoomLobby`), `src/styles/online.css`, `vite.config.ts` (proxy preview).
 - Déploiement / doc : `render.yaml` (racine, Blueprint Render durable), `server/render.yaml` (copie de
@@ -157,8 +185,8 @@ disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
 
 ### Tests et vérifications
 
-- **Serveur** : `cd server && npm test` → **103 tests verts** (96 existants adaptés aux comptes avec mot de
-  passe + 7 nouveaux dans `server/test/phase43.test.js`) :
+- **Serveur** : `cd server && npm test` → **104 tests verts** (96 existants adaptés aux comptes avec mot de
+  passe + 8 nouveaux dans `server/test/phase43.test.js`) :
   - codes 6 caractères sans caractères ambigus + unicité (collision régénérée) ;
   - mot de passe haché scrypt + sel, mauvais mot de passe refusé, jetons multi-appareils tous valides,
     persistance disque ;
@@ -170,11 +198,18 @@ disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
   - intégration poker : création de salle, rejoindre par code en minuscules, hôte, lancement (+4 bots),
     cartes privées, main jouée jusqu’au résultat diffusé aux deux, soldes/tapis serveur ;
   - intégration blackjack : salle par code, +3 bots, mises des deux joueurs débitées, croupier et mains
-    identiques chez les deux, résultats enregistrés au compte et dans l’historique.
+    identiques chez les deux, résultats enregistrés au compte et dans l’historique ;
+  - profil inter-appareils : après `prog:mirror` (titre `title-roulette`, cadre `gold`, couleur `#ef5a6f`,
+    XP 250, objets et succès), un client neuf qui renvoie les valeurs par défaut ne perd rien ; un
+    `equipChange: true` reste accepté ;
+  - robustesse : payloads `null` avant et après authentification sans crash (serveur toujours vivant),
+    avatar premium refusé à l’inscription, jeton révoqué par `auth:logout`, jeton expiré purgé, limiteur de
+    tentatives (30/30 s/IP) actif.
 - **Front** : `npx tsc -p tsconfig.app.json --noEmit` et `npm run typecheck` verts ; tests ciblés
-  `onlineLogic.test.ts`, `progression.test.ts`, `phase43-render.test.ts` = **30 tests verts** ; suite complète
-  vitest = **69 fichiers, 768 tests verts**. Nouveaux tests : validation d’URL de serveur à l’exécution,
-  méthodes register/login/linkSolo sans serveur, adoption du solde serveur sans report hors ligne.
+  `onlineLogic.test.ts`, `progression.test.ts`, `phase43-render.test.ts` = **31 tests verts** ; suite complète
+  vitest = **69 fichiers, 769 tests verts**. Nouveaux tests : validation d’URL de serveur à l’exécution,
+  méthodes register/login/linkSolo sans serveur, adoption du solde serveur sans report hors ligne,
+  hydratation du miroir (XP, inventaire, succès, équipement) sans jamais rien retirer.
 - **Build** : `npm run build` vert (`vite build`).
 - **Test multi réel en local** (serveur `node server/src/index.js` sur 8787 + `vite preview` sur 3001 + proxy
   `/socket.io` + deux pages Chromium dans des contextes de stockage séparés) :
@@ -194,7 +229,38 @@ disparaisse, ce qu’un problème de caméra ou de brume ne ferait pas.
   - troisième page (stockage vierge) : onglet « Se connecter », `CamilleTest` / mot de passe → même compte
     retrouvé (niveau 4, 11 350 RC, 9 succès, pas de bandeau de liaison) : profil, solde et succès synchronisés
     depuis un autre appareil.
+- **Profil inter-appareils après correctif d’audit (navigateur réel, serveur local)** : appareil A avec profil
+  solo seedé (XP 250, titre `title-roulette`, cadre `gold`, couleur `#ef5a6f`, objets `frame-gold`,
+  `color-ruby`, `title-roulette`), inscription `ProfilTest` → profil local intact (XP 250, mêmes objets et
+  équipement), serveur : `equipped {title:'title-roulette', frame:'gold', color:'#ef5a6f'}`, `mirror.xp 250`.
+  Appareil B (stockage vierge), onglet *Sign in* → `ProfilTest` / mot de passe : profil local retrouvé à
+  l’identique (XP 250, inventaire complet, titre/cadre/couleur conservés). `Sign out` sur B → jeton révoqué
+  côté serveur (`tokens` : 2 → 1).
 - **Vérification live finale** : voir section 4 (déployée et vérifiée sur le site public).
+
+### Correctifs d’audit (relecture unique de la Phase 43)
+
+L’audit a confirmé le correctif salle noire, les codes, l’hôte/bots, la synchronisation poker/blackjack et les
+soldes serveur, et relevé des écarts corrigés ici :
+
+1. **Profil écrasé par un nouvel appareil** (miroir remplacé par les valeurs par défaut du client neuf) →
+   hydratation serveur avant écho, `mirrorCosmetics` additif, équipement serveur faisant foi après le premier
+   instantané, tests serveur + navigateur ci-dessus.
+2. **Plafond de liaison du solde solo trop élevé (100 000 000 RC)** → ramené à **1 000 000 RC**, limite de
+   confiance unique documentée.
+3. **Hôte bloquant la salle d’attente 45 s après fermeture de l’onglet** → transfert immédiat en phase `lobby`
+   (`markDisconnected`), test unitaire ajouté.
+4. **Crash serveur sur payload `null`** → normalisation des payloads + filet `try/catch` sur chaque handler,
+   test d’intégration ajouté.
+5. **Comptes** → limiteur 30 tentatives/30 s/IP, jetons valables 30 jours et purgés, `auth:logout` révoque le
+   jeton, avatars premium refusés à l’inscription.
+6. **Documentation** → priorité réelle de l’URL de serveur (`localStorage` puis `VITE_SERVER_URL`), limites
+   assumées, nombres de tests à jour.
+
+Reste non traité (qualité, sans impact fonctionnel bloquant) : le fichier `server/src/index.js` reste un
+monolithe (handlers non découpés), `manager.onTableState` garde une première affectation redondante, et le test
+« salle noire » reste un test statique de sources/CSS doublé par la campagne live Playwright (pas de test
+d’intégration navigateur automatisé dans la CI).
 
 ---
 

@@ -355,4 +355,32 @@ describe('Phase 6 : store de profil local (solo)', () => {
     expect(totalLevel(p, { xp: 1000, achievements: [], receivedAt: 0 })).toBeGreaterThanOrEqual(5);
     expect(PROFILE_STORAGE_KEY).toContain('profile');
   });
+
+  it('hydratation du miroir serveur : ajoute XP, inventaire, succès et équipement sans jamais rien retirer', () => {
+    const before = useProfile.getState().profile;
+    const targetXp = before.xp + 300;
+    useProfile.getState().syncAccountIdentity({ pseudo: 'Alessio', avatar: 'fox' });
+    useProfile.getState().hydrateAccountMirror({
+      xp: targetXp,
+      inventory: ['frame-gold', 'color-ruby', 'frame-gold'],
+      achievements: ['ach-first-game', 'ach-inconnu'],
+      equipped: { frame: 'gold', color: '#ef5a6f', title: 'title-roulette' },
+    });
+    const p = useProfile.getState().profile;
+    expect(p.xp).toBe(targetXp);
+    expect(p.inventory).toContain('frame-gold');
+    expect(p.inventory).toContain('color-ruby');
+    expect(new Set(p.inventory).size).toBe(p.inventory.length);
+    expect(p.achievements['ach-first-game']).toBeDefined();
+    expect(p.equipped.frame).toBe('gold');
+    expect(p.equipped.color).toBe('#ef5a6f');
+    expect(p.equipped.title).toBe('title-roulette');
+    // Un second passage avec un miroir plus pauvre ne retire ni XP, ni objet, ni succès.
+    useProfile.getState().hydrateAccountMirror({ xp: 0, inventory: [], achievements: [], equipped: { frame: 'classic' } });
+    const p2 = useProfile.getState().profile;
+    expect(p2.xp).toBe(targetXp);
+    expect(p2.inventory).toContain('frame-gold');
+    expect(p2.achievements['ach-first-game']).toBeDefined();
+    expect(p2.equipped.frame).toBe('classic');
+  });
 });

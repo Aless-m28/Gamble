@@ -28,6 +28,12 @@ export interface OnlineProfile {
   stats?: import('../progression/profileStore').ServerStatsLike;
   /** false au premier login tant que le joueur n'a pas relié (ou écarté) son solde solo. */
   soloLinked?: boolean;
+  /** Miroir du profil solo conservé par le serveur (XP, inventaire, succès) pour le retrouver partout. */
+  mirror?: { xp?: number; inventory?: string[]; achievements?: string[] };
+  /** true dès que le compte possède un instantané miroir (l'équipement serveur fait alors foi). */
+  mirrorSynced?: boolean;
+  inventory?: string[];
+  equipped?: Equipped;
 }
 
 interface ProgUpdate extends OnlineProfile {
@@ -282,6 +288,18 @@ let socket: Socket | null = null;
 let lastPresenceSent = 0;
 let pendingAuth: PendingAuth | null = null;
 let noticeSeq = 0;
+// Synchronisation du profil (miroir) : hydraté depuis le serveur avant tout écho, jamais écrasé par un appareil neuf.
+let mirrorReady = false;
+let lastEquippedSig = '';
+let lastMirrorSig = '';
+let applyingServer = false;
+let pushLocalMirror: () => void = () => {};
+
+function resetMirrorState(): void {
+  mirrorReady = false;
+  lastEquippedSig = '';
+  lastMirrorSig = '';
+}
 
 function loadServerUrl(): string {
   try {
@@ -327,26 +345,65 @@ function syncServerWallet(profile: Partial<OnlineProfile> | undefined): void {
   useWallet.getState().adoptServerBalance(profile.balance);
 }
 
+function mirrorSignature(local: { xp: number; inventory: string[]; achievements: Record<string, unknown> }, includeEquipped: boolean, equipped: Equipped): string {
+  const inv = [...(local.inventory ?? [])].sort();
+  const ach = Object.keys(local.achievements ?? {}).sort();
+  return JSON.stringify([inv, ach, Math.round(local.xp ?? 0), includeEquipped ? equipped : null]);
+}
+
 function applyProgUpdate(data: ProgUpdate): void {
-  const before = useProfile.getState().profile.achievements;
-  setProfileFields(data);
-  const fresh = (data.achievements ?? []).filter((id) => !before[id]);
-  if (fresh.length > 0) audio.notify('achievement');
-  const prof = useProfile.getState();
-  if (Array.isArray(data.inventory)) {
-    for (const id of data.inventory) prof.grantItem(id);
+  // Premier instantané du compte : l'équipement local (solo) est conservé puis envoyé au serveur.
+  // Ensuite le serveur fait foi pour l'équipement ; XP, inventaire et succès sont fusionnés sans perte.
+  const firstSync = data.mirrorSynced !== true;
+  applyingServer = true;
+  try {
+    const before = useProfile.getState().profile.achievements;
+    setProfileFields(data);
+    const fresh = (data.achievements ?? []).filter((id) => !before[id]);
+    if (fresh.length > 0) audio.notify('achievement');
+    const prof = useProfile.getState();
+    if (Array.isArray(data.inventory)) {
+      for (const id of data.inventory) prof.grantItem(id);
+    }
+    syncAccountIdentity(data);
+    mergeServerProg(data);
+    syncServerWallet(data);
+    useProfile.getState().hydrateAccountMirror({
+      xp: data.mirror?.xp,
+      inventory: data.mirror?.inventory,
+      achievements: data.mirror?.achievements,
+      equipped: firstSync ? undefined : data.equipped,
+    });
+    lastEquippedSig = JSON.stringify(useProfile.getState().profile.equipped);
+  } finally {
+    applyingServer = false;
   }
-  if (data.equipped) {
-    useProfile.setState((s) => ({
-      profile: {
-        ...s.profile,
-        equipped: { ...s.profile.equipped, ...data.equipped },
-      },
-    }));
+  if (!mirrorReady) {
+    mirrorReady = true;
+    pushMirror(true, firstSync);
   }
-  syncAccountIdentity(data);
-  mergeServerProg(data);
-  syncServerWallet(data);
+}
+
+/** Envoie le miroir local au serveur (fusion additive côté serveur). */
+function pushMirror(initial: boolean, firstSync: boolean): void {
+  if (!socket || !socket.connected || useOnlineStore.getState().status !== 'online') return;
+  const local = useProfile.getState().profile;
+  const eqSig = JSON.stringify(local.equipped);
+  const equipChanged = initial ? firstSync : eqSig !== lastEquippedSig;
+  const payload: Record<string, unknown> = {
+    inventory: local.inventory,
+    achievements: Object.keys(local.achievements),
+    xp: local.xp,
+  };
+  if (equipChanged) {
+    payload.equipped = local.equipped;
+    if (!firstSync) payload.equipChange = true;
+  }
+  const sig = mirrorSignature(local, equipChanged, local.equipped);
+  if (!initial && sig === lastMirrorSig) return;
+  lastMirrorSig = sig;
+  socket.emit('prog:mirror', payload);
+  if (equipChanged) lastEquippedSig = eqSig;
 }
 
 let setProfileFields: (profile: OnlineProfile) => void = () => {};
@@ -393,6 +450,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
   function emitAuth(): void {
     if (!socket) return;
+    resetMirrorState();
     const { token } = get();
     if (token) {
       socket.emit('auth', { token, room: currentRoom() }, onAuth);
@@ -426,9 +484,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       syncAccountIdentity(res.profile);
       mergeServerProg(res.profile);
       syncServerWallet(res.profile);
-      // Miroir cosmétique : les autres joueurs voient titre, cadre, couleur, badges et niveau.
-      const local = useProfile.getState().profile;
-      if (socket) socket.emit('prog:mirror', { inventory: local.inventory, equipped: local.equipped, achievements: Object.keys(local.achievements), xp: local.xp });
+      // Le miroir local est envoyé après réception de `prog:update` (hydratation serveur d'abord),
+      // pour qu'un nouvel appareil n'écrase jamais le profil du compte avec ses valeurs par défaut.
     }
     if (socket) {
       socket.emit('chat:history', { room: res.room ?? get().room });
@@ -440,19 +497,24 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     const url = get().serverUrl;
     if (!url) return null;
     if (socket) return socket;
-    socket = io(url, { transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 1500, reconnectionDelayMax: 8000, timeout: 6000 });
-    socket.on('connect', () => {
+    const s = io(url, { transports: ['websocket', 'polling'], reconnection: true, reconnectionDelay: 1500, reconnectionDelayMax: 8000, timeout: 6000 });
+    socket = s;
+    s.on('connect', () => {
+      if (socket !== s) return;
       set({ status: get().token || pendingAuth ? 'connecting' : get().status });
       emitAuth();
     });
-    socket.on('connect_error', () => {
+    s.on('connect_error', () => {
+      if (socket !== s) return;
       if (get().status !== 'online') set({ status: 'unreachable' });
     });
-    socket.on('disconnect', () => {
+    s.on('disconnect', () => {
+      if (socket !== s) return;
+      resetMirrorState();
       if (get().token || pendingAuth) set({ status: 'connecting', presence: [] });
       else set({ status: 'solo' });
     });
-    socket.on('lobby', (lobby: LobbyState) => set({ lobby }));
+    s.on('lobby', (lobby: LobbyState) => set({ lobby }));
     socket.on('profile', (profile: OnlineProfile) => {
       set({ profile });
       syncAccountIdentity(profile);
@@ -489,12 +551,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         notice: { text: win.jackpot ? `🎉 Jackpot ! ${win.player.pseudo} gagne ${Math.round(win.win)} RC sur ${win.machineId}` : `${win.player.pseudo} gagne ${Math.round(win.win)} RC`, at: ++noticeSeq, tone: 'win' },
       });
     });
-    socket.on('session:replaced', () => {
+    s.on('session:replaced', () => {
+      if (socket !== s) return;
       // Le compte vient de se connecter sur un autre appareil : on ne se reconnecte pas en boucle.
       pendingAuth = null;
+      resetMirrorState();
       clearSession();
-      socket?.disconnect();
       socket = null;
+      s.disconnect();
       set({
         status: 'solo', token: null, profile: null, presence: [], roomChat: [], lobby: emptyLobby,
         table: null, tableId: null, tableChat: [], authError: 'Session ouverte sur un autre appareil. Reconnectez-vous ici si besoin.',
@@ -502,8 +566,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     });
     socket.on('notice', (n: { text: string }) => set({ notice: { text: n.text, at: ++noticeSeq, tone: 'info' } }));
     socket.on('chat:error', (n: { error: string }) => set({ notice: { text: n.error, at: ++noticeSeq, tone: 'error' } }));
-    return socket;
+    return s;
   }
+
+  pushLocalMirror = () => {
+    if (applyingServer) return;
+    if (get().status !== 'online' || !mirrorReady) return;
+    pushMirror(false, false);
+  };
 
   function beginAuth(auth: PendingAuth): Promise<{ ok: boolean; error?: string }> {
     return new Promise((resolve) => {
@@ -594,6 +664,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       socket?.disconnect();
       socket = null;
       pendingAuth = null;
+      resetMirrorState();
       clearSession();
       set({
         serverUrl: url, configured: true, status: 'solo', token: null, profile: null, authError: null,
@@ -606,10 +677,21 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     login: (pseudo, password) => beginAuth({ mode: 'login', pseudo, password }),
 
     logout: () => {
-      socket?.disconnect();
+      const token = get().token;
+      const old = socket;
       socket = null;
       pendingAuth = null;
+      resetMirrorState();
       clearSession();
+      if (old) {
+        if (token && old.connected) {
+          // Révoque le jeton de cet appareil côté serveur, puis ferme la connexion.
+          old.emit('auth:logout', { token }, () => { try { old.disconnect(); } catch { /* rien */ } });
+          window.setTimeout(() => { try { old.disconnect(); } catch { /* rien */ } }, 250);
+        } else {
+          old.disconnect();
+        }
+      }
       set({ status: 'solo', token: null, profile: null, presence: [], table: null, tableId: null, tableChat: [], lobby: emptyLobby, roomChat: [] });
     },
 
@@ -790,4 +872,11 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         });
       }),
   };
+});
+
+// Toute modification locale du profil (XP, inventaire, cosmétiques, succès) est répercutée au compte
+// quand la session en ligne est hydratée : le profil reste identique sur les autres appareils.
+useProfile.subscribe((state, prev) => {
+  if (state.profile === prev.profile) return;
+  pushLocalMirror();
 });

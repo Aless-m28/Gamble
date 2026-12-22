@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 export const START_BALANCE = 10000;
 export const OFFLINE_SYNC_CAP = 20000;
 /** Plafond du solde solo relié au compte lors de la première liaison. */
-export const SOLO_LINK_MAX = 100000000;
+export const SOLO_LINK_MAX = 1000000;
 export const SAFETY_NET_THRESHOLD = 100;
 export const SAFETY_NET_CREDIT = 200;
 export const LOGIN_BONUS = 50;
@@ -274,6 +274,10 @@ export function ensureProg(user, now = Date.now()) {
   p.linkedAt = Number.isFinite(p.linkedAt) ? p.linkedAt : 0;
   p.offlineSyncTotal = Number.isFinite(p.offlineSyncTotal) && p.offlineSyncTotal >= 0 ? p.offlineSyncTotal : 0;
   p.mirror = { ...src.mirror, ...(p.mirror && typeof p.mirror === 'object' ? p.mirror : {}) };
+  p.mirror.inventory = Array.isArray(p.mirror.inventory) ? p.mirror.inventory : [];
+  p.mirror.achievements = Array.isArray(p.mirror.achievements) ? p.mirror.achievements : [];
+  p.mirror.xp = Number.isFinite(p.mirror.xp) ? p.mirror.xp : 0;
+  p.mirror.updatedAt = Number.isFinite(p.mirror.updatedAt) ? p.mirror.updatedAt : 0;
   if (p.equipped.avatar === 'fox' && user.avatar) p.equipped.avatar = user.avatar;
   return p;
 }
@@ -554,34 +558,50 @@ export function claimOffline(user, payload, now = Date.now()) {
   return { ok: true, duplicate: false, credited: amount, balance: user.balance };
 }
 
-/** Miroir cosmétique + XP locale (affichage et badges des autres joueurs uniquement). */
+/**
+ * Miroir cosmétique + XP locale (affichage, badges et profil partagé entre appareils).
+ * Fusion strictement additive : un nouvel appareil ne peut jamais effacer l'inventaire, les succès
+ * ou l'XP déjà connus. L'équipement n'est modifié qu'au premier instantané (première synchro du
+ * compte) ou sur un changement explicite (equipChange: true), jamais par les valeurs par défaut
+ * renvoyées par un client neuf.
+ */
 export function mirrorCosmetics(user, payload = {}, now = Date.now()) {
   const prog = ensureProg(user, now);
   const m = prog.mirror;
-  if (Array.isArray(payload.inventory)) {
-    m.inventory = Array.from(new Set(payload.inventory.filter((id) => typeof id === 'string' && (id === 'emote-default' || !!shopItem(id))))).slice(0, 200);
+  const p = payload && typeof payload === 'object' ? payload : {};
+  if (Array.isArray(p.inventory)) {
+    const cur = new Set(m.inventory ?? []);
+    for (const id of p.inventory) {
+      if (typeof id === 'string' && (id === 'emote-default' || !!shopItem(id))) cur.add(id);
+    }
+    m.inventory = Array.from(cur).slice(0, 200);
   }
-  if (Array.isArray(payload.achievements)) {
-    m.achievements = payload.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id)).slice(0, 60);
+  if (Array.isArray(p.achievements)) {
+    const cur = new Set(m.achievements ?? []);
+    for (const id of p.achievements) {
+      if (ACHIEVEMENTS.some((a) => a.id === id)) cur.add(id);
+    }
+    m.achievements = Array.from(cur).slice(0, 60);
   }
-  if (Number.isFinite(payload.xp)) m.xp = Math.max(0, Math.min(1000000, Math.round(payload.xp)));
-  if (payload.equipped && typeof payload.equipped === 'object') {
-    const e = payload.equipped;
+  if (Number.isFinite(p.xp)) m.xp = Math.max(m.xp ?? 0, Math.max(0, Math.min(1000000, Math.round(p.xp))));
+  const firstSnapshot = !m.updatedAt;
+  if (p.equipped && typeof p.equipped === 'object' && (firstSnapshot || p.equipChange === true)) {
+    const e = p.equipped;
+    const owned = (id) => prog.inventory.includes(id) || (m.inventory ?? []).includes(id);
     const next = { ...prog.equipped };
     const titleId = typeof e.title === 'string' ? e.title : '';
-    if (titleDef(titleId) && (titleUnlocked(prog, titleId) || m.inventory.includes(titleId))) next.title = titleId;
-    const mirrorInv = m.inventory ?? [];
+    if (titleDef(titleId) && (titleUnlocked(prog, titleId) || owned(titleId))) next.title = titleId;
     const colorItem = SHOP_ITEMS.find((i) => i.category === 'color' && (i.id === e.color || i.value === e.color));
-    if (colorItem && (colorItem.price === 0 || mirrorInv.includes(colorItem.id))) next.color = colorItem.value;
+    if (colorItem && (colorItem.price === 0 || owned(colorItem.id))) next.color = colorItem.value;
     const frameItem = SHOP_ITEMS.find((i) => i.category === 'frame' && (i.id === e.frame || i.value === e.frame || `frame-${e.frame}` === i.id));
-    if (frameItem && (frameItem.price === 0 || mirrorInv.includes(frameItem.id))) next.frame = frameItem.value;
+    if (frameItem && (frameItem.price === 0 || owned(frameItem.id))) next.frame = frameItem.value;
     const avatarItem = SHOP_ITEMS.find((i) => i.category === 'avatar' && i.value === e.avatar);
-    if ((FREE_AVATARS.includes(e.avatar) || (avatarItem && mirrorInv.includes(avatarItem.id))) && AVATARS.includes(e.avatar)) {
+    if ((FREE_AVATARS.includes(e.avatar) || (avatarItem && owned(avatarItem.id))) && AVATARS.includes(e.avatar)) {
       next.avatar = e.avatar;
       user.avatar = e.avatar;
     }
-    if (typeof e.victory === 'string' && (e.victory === '' || mirrorInv.includes(`victory-${e.victory}`) || mirrorInv.includes(`effect-${e.victory}`))) next.victory = e.victory;
-    if (typeof e.table === 'string' && (e.table === 'classic' || e.table === 'table-classic' || mirrorInv.includes(`table-${e.table}`))) next.table = e.table === 'table-classic' ? 'classic' : e.table;
+    if (typeof e.victory === 'string' && (e.victory === '' || owned(`victory-${e.victory}`) || owned(`effect-${e.victory}`))) next.victory = e.victory;
+    if (typeof e.table === 'string' && (e.table === 'classic' || e.table === 'table-classic' || owned(`table-${e.table}`))) next.table = e.table === 'table-classic' ? 'classic' : e.table;
     prog.equipped = next;
   }
   m.updatedAt = now;
@@ -606,6 +626,14 @@ export function publicProg(user) {
     victory: prog.equipped.victory ?? '',
     table: prog.equipped.table ?? 'classic',
     soloLinked: !!prog.soloLinked,
+    mirror: {
+      xp: m.xp ?? 0,
+      inventory: Array.isArray(m.inventory) ? m.inventory : [],
+      achievements: Array.isArray(m.achievements) ? m.achievements : [],
+    },
+    mirrorSynced: !!m.updatedAt,
+    inventory: Array.from(new Set([...prog.inventory, ...(Array.isArray(m.inventory) ? m.inventory : [])])),
+    equipped: prog.equipped,
     badges: ach.size,
     achievements: [...ach],
     history: prog.history.slice(0, 20).map((h) => ({ at: h.at, game: h.game, label: h.label, bet: h.bet, win: h.win, net: h.net, detail: h.detail })),

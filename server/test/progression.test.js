@@ -225,12 +225,21 @@ test('miroir cosmétique : identifiants validés, profil public enrichi', () => 
   assert.equal(p.equipped.color, '#e7b64a', 'couleur non possédée refusée');
   assert.equal(p.equipped.frame, 'classic');
   assert.equal(user.avatar, 'fox', 'avatar non possédé refusé');
-  // Avec l'inventaire possédé, l'équipement est accepté
-  mirrorCosmetics(user, { inventory: ['frame-royal', 'avatar-dragon', 'color-violet'], equipped: { frame: 'frame-royal', avatar: 'dragon', color: 'color-violet', title: 'title-jackpot' }, achievements: ['ach-jackpot'], xp: 500 }, T0 + 10);
+  // Avec l'inventaire possédé et un changement explicite, l'équipement est accepté
+  mirrorCosmetics(user, { inventory: ['frame-royal', 'avatar-dragon', 'color-violet'], equipped: { frame: 'frame-royal', avatar: 'dragon', color: 'color-violet', title: 'title-jackpot' }, equipChange: true, achievements: ['ach-jackpot'], xp: 500 }, T0 + 10);
   const pub = publicProg(user);
   assert.equal(pub.title, 'Élu du Jackpot');
   assert.equal(pub.level, levelFromXp(500 + p.xp));
   assert.ok(pub.badges >= 1);
+  // Un client neuf qui renvoie ses valeurs par défaut n'écrase ni l'équipement, ni l'XP, ni l'inventaire.
+  mirrorCosmetics(user, { equipped: { frame: 'classic', avatar: 'fox', color: '#e7b64a', title: 'title-new' }, inventory: [], achievements: [], xp: 0 }, T0 + 20);
+  const pub2 = publicProg(user);
+  assert.equal(pub2.title, 'Élu du Jackpot', 'équipement conservé');
+  assert.equal(pub2.frame, 'royal');
+  assert.equal(p.mirror.xp, 500, 'XP miroir jamais régressive');
+  assert.equal(p.mirror.inventory.includes('frame-royal'), true, 'inventaire jamais effacé');
+  assert.equal(p.mirror.achievements.includes('ach-jackpot'), true);
+  assert.equal(pub2.mirrorSynced, true);
 });
 
 test('classements serveur : fortune, gains, victoires, par jeu', () => {

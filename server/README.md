@@ -9,15 +9,20 @@ Fly.io ou tout hôte Docker/Node.
 ## Ce que fait le serveur
 
 - **Comptes (Phase 43)** : pseudo (2–16 caractères), **mot de passe** (6 à 128 caractères, haché avec
-  **scrypt + sel aléatoire**, jamais stocké en clair) et avatar. Chaque connexion réussie émet un **nouveau
-  jeton de session** pour l’appareil, sans invalider les autres jetons ; une seule session active à la fois
-  par compte (l’ancien onglet est déconnecté proprement). Stockage : fichier JSON (`DATA_FILE`) écrit de
-  façon atomique, sans dépendance native.
+  **scrypt + sel aléatoire**, jamais stocké en clair) et avatar gratuit (`FREE_AVATARS` uniquement à
+  l’inscription). Chaque connexion réussie émet un **nouveau jeton de session** valable 30 jours pour
+  l’appareil, sans invalider les autres jetons ; `auth:logout` révoque le jeton de l’appareil et les jetons
+  expirés sont purgés. Limiteur : 30 tentatives d’authentification par IP et par 30 s. Une seule session
+  active à la fois par compte (l’ancien onglet est déconnecté proprement). Stockage : fichier JSON
+  (`DATA_FILE`) écrit de façon atomique, sans dépendance native.
 - **Liaison du solde solo (première connexion)** : `wallet:link-solo` transfère une seule fois le solde
-  solo local (plafond 100 000 000 RC) ou conserve le solde du compte (`balance: null`). Ensuite le serveur
+  solo local (plafond 1 000 000 RC) ou conserve le solde du compte (`balance: null`). Ensuite le serveur
   est strictement autoritaire : `wallet:claim-offline` est refusé et l’ancien mécanisme de report hors ligne
-  est plafonné à 20 000 RC cumulés par compte avant liaison. Profil, avatar, XP, succès, inventaire et
-  historique sont persistés sur le compte et retrouvés depuis n’importe quel appareil.
+  est plafonné à 20 000 RC cumulés par compte avant liaison. Profil, avatar, XP, succès, inventaire,
+  équipement et historique sont persistés sur le compte et retrouvés depuis n’importe quel appareil :
+  `prog:mirror` est fusionné de façon additive (union inventaire/succès, `max` XP, équipement serveur
+  conservé après le premier instantané ; `equipChange: true` pour un changement explicite), et `prog:update`
+  renvoie `mirror`/`mirrorSynced` pour hydrater un client neuf avant tout écho.
 - **Présence et salons** : 11 salles. Positions validées (bornes du bâtiment) et limitées à
   10 messages/s côté serveur, diffusées à 10 Hz ; le client interpole.
 - **Tables** : publiques (liste, matchmaking : vrais joueurs d’abord, puis bots), privées et **salles par
@@ -25,7 +30,10 @@ Fly.io ou tout hôte Docker/Node.
   ambiguïté (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`, ni I, ni O, ni 0, ni 1), unique parmi les tables ouvertes.
   La salle reste en phase `lobby` : l’hôte voit les joueurs présents et lance la partie (`table:start`) ;
   les places libres sont alors complétées par des bots (jusqu’à 6 au poker, 5 au blackjack). Si l’hôte
-  quitte la salle d’attente, l’hôte est transféré au joueur humain suivant.
+  quitte la salle d’attente, l’hôte est transféré au joueur humain suivant ; s’il ferme son onglet en phase
+  `lobby`, le transfert est immédiat (sans attendre le délai de grâce de 45 s).
+- **Robustesse** : payloads socket normalisés et chaque handler enveloppé dans un `try/catch` (un payload
+  `null` ou primitif renvoie une erreur propre sans arrêter le processus).
 - **Autoritaire** : le client n’envoie que des intentions (`roulette:bet`, `bj:hit`, `poker:raise`…).
   Le serveur vérifie la phase, le tour, le montant, les limites de table et le solde, tire l’aléatoire
   (`crypto.randomInt`), applique les règles et diffuse l’état. Anti-triche : soldes verrouillés côté serveur,
@@ -49,8 +57,9 @@ Fly.io ou tout hôte Docker/Node.
 cd server
 npm install
 npm start            # http://localhost:8787  (santé : GET /health)
-npm test             # 103 tests (règles, hold’em, tables, anti-triche, bots, reconnexion, comptes,
-                     # salles par code, 2 clients réels, poker et blackjack multijoueurs)
+npm test             # 104 tests (règles, hold’em, tables, anti-triche, bots, reconnexion, comptes,
+                     # salles par code, 2 clients réels, poker et blackjack multijoueurs, profil miroir,
+                     # payloads null, limiteur, jetons révoqués/expirés)
 ```
 
 Puis côté frontend (deux possibilités) :

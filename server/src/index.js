@@ -42,6 +42,9 @@ export function createCasinoServer(options = {}) {
   const manager = new Manager({ store, timings: options.timings, now: options.now, rng: options.rng, codeGen: options.codeGen });
   const limiter = new ChatLimiter();
   const actionLog = new Map(); // socketId -> timestamps
+  const authLog = new Map(); // adresse IP -> timestamps des tentatives d'authentification
+  const AUTH_WINDOW_MS = 30000;
+  const AUTH_MAX_ATTEMPTS = 30;
   const roomSets = new Map(); // room -> Set<socketId>
   const chatHistory = new Map(); // room -> last messages
 
@@ -165,6 +168,18 @@ export function createCasinoServer(options = {}) {
     }
   }
 
+  function allowAuth(ip, now) {
+    const key = String(ip || 'unknown');
+    const list = (authLog.get(key) ?? []).filter((t) => now - t < AUTH_WINDOW_MS);
+    if (list.length >= AUTH_MAX_ATTEMPTS) {
+      authLog.set(key, list);
+      return false;
+    }
+    list.push(now);
+    authLog.set(key, list);
+    return true;
+  }
+
   function allowAction(socketId, now) {
     const list = (actionLog.get(socketId) ?? []).filter((t) => now - t < 2000);
     if (list.length >= 15) return false;
@@ -192,6 +207,21 @@ export function createCasinoServer(options = {}) {
     let playerId = null;
     let pseudo = null;
 
+    // Filet de sécurité : un payload malformé (null, type primitif…) ne doit jamais faire tomber le serveur.
+    const rawOn = socket.on.bind(socket);
+    socket.on = (event, handler) => rawOn(event, (...args) => {
+      try {
+        return handler(...args);
+      } catch (err) {
+        console.error(`socket ${event}`, err);
+        const ack = args.find((a) => typeof a === 'function');
+        if (ack) {
+          try { ack({ ok: false, error: 'Requête invalide.' }); } catch { /* rien */ }
+        }
+        return undefined;
+      }
+    });
+
     const requireAuth = () => {
       if (!playerId) {
         socket.emit('notice', { text: 'Authentifiez-vous pour jouer en ligne.' });
@@ -200,12 +230,18 @@ export function createCasinoServer(options = {}) {
       return true;
     };
 
-    socket.on('auth', (payload = {}, ack) => {
+    socket.on('auth', (payload, ack) => {
       try {
+        payload = payload && typeof payload === 'object' ? payload : {};
         const fail = (error) => {
           if (typeof ack === 'function') ack({ ok: false, error });
           else socket.emit('auth:error', { error });
         };
+        // Limiteur par IP : ralentit les attaques par force brute et l'usage abusif de scrypt.
+        if (!allowAuth(socket.handshake?.address, nowMs())) {
+          fail('Trop de tentatives de connexion. Réessayez dans quelques secondes.');
+          return;
+        }
         let user = null;
         let authToken = null;
         if (payload.token) {
@@ -291,7 +327,15 @@ export function createCasinoServer(options = {}) {
       removeFromRoom(sock.id, prev);
     }
 
-    socket.on('room:join', ({ room } = {}) => {
+    socket.on('auth:logout', (payload, ack) => {
+      const p = payload && typeof payload === 'object' ? payload : {};
+      if (typeof p.token === 'string') store.revokeToken(p.token);
+      if (typeof ack === 'function') ack({ ok: true });
+    });
+
+    socket.on('room:join', (payload, ack) => {
+      const p = payload && typeof payload === 'object' ? payload : {};
+      const { room } = p;
       if (!requireAuth()) return;
       const user = store.getUser(playerId);
       if (!user) return;
@@ -299,11 +343,13 @@ export function createCasinoServer(options = {}) {
       const res = manager.joinRoom(socket.id, whoOf(user), room);
       if (!res.ok) {
         socket.emit('notice', { text: res.error });
+        if (typeof ack === 'function') ack({ ok: false, error: res.error });
         return;
       }
       socket.join(`room:${room}`);
       if (!roomSets.has(room)) roomSets.set(room, new Set());
       roomSets.get(room).add(socket.id);
+      if (typeof ack === 'function') ack({ ok: true, room });
       emitLobby();
     });
 
@@ -346,13 +392,16 @@ export function createCasinoServer(options = {}) {
       emitToRoom(room, 'room:chat', msg);
     });
 
-    socket.on('chat:history', ({ room } = {}) => {
+    socket.on('chat:history', (payload, ack) => {
+      const { room } = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
-      if (!ROOMS.includes(room)) return;
+      if (!ROOMS.includes(room)) { if (typeof ack === 'function') ack({ ok: false }); return; }
       socket.emit('room:chat:history', { room, messages: chatHistory.get(room) ?? [] });
+      if (typeof ack === 'function') ack({ ok: true });
     });
 
-    socket.on('chat:table', ({ tableId, ...raw } = {}) => {
+    socket.on('chat:table', (payload, ack) => {
+      const { tableId, ...raw } = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
       const table = manager.getTable(tableId);
       if (!table || table.seatOf(playerId) < 0) {
@@ -365,7 +414,8 @@ export function createCasinoServer(options = {}) {
     });
 
     // ---- Tables
-    socket.on('table:create', (payload = {}, ack) => {
+    socket.on('table:create', (payload, ack) => {
+      payload = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
       const user = store.getUser(playerId);
       if (!user) return;
@@ -398,7 +448,8 @@ export function createCasinoServer(options = {}) {
       }
     }
 
-    socket.on('table:join', (payload = {}, ack) => {
+    socket.on('table:join', (payload, ack) => {
+      payload = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
       const user = store.getUser(playerId);
       if (!user) return;
@@ -408,7 +459,8 @@ export function createCasinoServer(options = {}) {
       afterJoin(res, ack);
     });
 
-    socket.on('table:quick', (payload = {}, ack) => {
+    socket.on('table:quick', (payload, ack) => {
+      payload = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
       if (!TABLE_GAMES.includes(payload.game)) {
         if (typeof ack === 'function') ack({ ok: false, error: 'Jeu inconnu.' });
@@ -419,7 +471,8 @@ export function createCasinoServer(options = {}) {
       afterJoin(res, ack);
     });
 
-    socket.on('table:leave', (payload = {}, ack) => {
+    socket.on('table:leave', (payload, ack) => {
+      payload = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
       const table = payload.tableId ? manager.getTable(payload.tableId) : manager.tableOf(playerId);
       if (table && table.seatOf(playerId) >= 0) {
@@ -431,7 +484,8 @@ export function createCasinoServer(options = {}) {
       emitLobby();
     });
 
-    socket.on('table:start', (payload = {}, ack) => {
+    socket.on('table:start', (payload, ack) => {
+      payload = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
       const table = payload.tableId ? manager.getTable(payload.tableId) : manager.tableOf(playerId);
       if (!table) {
@@ -455,7 +509,8 @@ export function createCasinoServer(options = {}) {
       emitLobby();
     });
 
-    socket.on('table:action', (payload = {}, ack) => {
+    socket.on('table:action', (payload, ack) => {
+      payload = payload && typeof payload === 'object' ? payload : {};
       if (!requireAuth()) return;
       const now = nowMs();
       if (!allowAction(socket.id, now)) {
@@ -660,7 +715,6 @@ export function createCasinoServer(options = {}) {
     socket.on('wallet:link-solo', progEvent('wallet:link-solo', (user, payload, now) => {
       const res = linkSolo(user, payload, now);
       if (!res.ok) return res;
-      store.save();
       const linked = payload && payload.balance !== null && payload.balance !== undefined;
       notice(user.id, linked ? `Solde solo relié au compte : ${Math.round(res.balance)} RC` : `Solde du compte conservé : ${Math.round(res.balance)} RC`);
       return res;

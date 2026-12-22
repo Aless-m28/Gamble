@@ -86,6 +86,8 @@ export interface ProfileState {
   applyServerProgress: (data: { xp: number; achievements?: string[]; history?: ServerProgress['history']; counters?: ServerCountersLike; stats?: ServerStatsLike }) => void;
   /** Identité du compte en ligne (pseudo, avatar équipé) reflétée dans le profil réel local. */
   syncAccountIdentity: (data: { pseudo?: string; avatar?: string }) => void;
+  /** Hydrate le profil local depuis le miroir serveur (XP, inventaire, succès, équipement) sans jamais retirer d'acquis. */
+  hydrateAccountMirror: (data: { xp?: number; inventory?: string[]; achievements?: string[]; equipped?: Partial<ProfileData['equipped']> }) => void;
   /** Miroir local d'une action validée par le serveur (sans re-créditer le portefeuille). */
   applyRemoteDaily: (streak: number, rc: number, day: number) => void;
   applyRemoteMission: (id: string, rc: number) => void;
@@ -395,6 +397,46 @@ export const useProfile = create<ProfileState>((set, get) => ({
       next = { ...next, equipped: { ...next.equipped, avatar } };
     }
     if (next === state.profile) return;
+    set({ profile: next });
+    saveProfile(browserStorage(), next);
+  },
+
+  hydrateAccountMirror: ({ xp, inventory, achievements, equipped }) => {
+    const state = get();
+    let next = state.profile;
+    let changed = false;
+    if (typeof xp === 'number' && Number.isFinite(xp) && xp > next.xp) {
+      next = { ...next, xp: Math.min(1000000, Math.round(xp)) };
+      changed = true;
+    }
+    if (Array.isArray(inventory) && inventory.length > 0) {
+      const known = new Set(next.inventory);
+      const fresh = inventory.filter((id): id is string => typeof id === 'string' && id.length > 0 && !known.has(id));
+      if (fresh.length > 0) {
+        next = { ...next, inventory: [...next.inventory, ...Array.from(new Set(fresh))].slice(0, 400) };
+        changed = true;
+      }
+    }
+    if (Array.isArray(achievements) && achievements.length > 0) {
+      const ach = { ...next.achievements };
+      let achChanged = false;
+      const now = Date.now();
+      for (const id of achievements) {
+        if (typeof id === 'string' && id && !ach[id]) { ach[id] = now; achChanged = true; }
+      }
+      if (achChanged) {
+        next = { ...next, achievements: ach };
+        changed = true;
+      }
+    }
+    if (equipped && typeof equipped === 'object') {
+      const merged = { ...next.equipped, ...equipped };
+      if (JSON.stringify(merged) !== JSON.stringify(next.equipped)) {
+        next = { ...next, equipped: merged };
+        changed = true;
+      }
+    }
+    if (!changed) return;
     set({ profile: next });
     saveProfile(browserStorage(), next);
   },
