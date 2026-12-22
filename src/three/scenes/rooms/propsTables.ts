@@ -108,7 +108,7 @@ export function addFeltsTable(
         const cx = Math.cos(a) * (radius + 0.62);
         const cz = Math.sin(a) * (radius + 0.62) + 0.1;
         const pal = POKER_NPC_PALETTES[k % POKER_NPC_PALETTES.length]!;
-        addSeatedNpc(kit, g, cx, cz, Math.atan2(-cx, -cz), pal);
+        addSeatedNpc(kit, g, cx, cz, Math.atan2(-cx, -cz), pal, k);
       });
     }
   } else {
