@@ -43,7 +43,7 @@ function IdentityFields() {
   return (
     <div className="p2p-identity">
       <label className="online-field">
-        <span>{L(lang, 'Pseudo de table (aucun compte, rien n’est envoyé à un serveur)', 'Table nickname (no account, nothing sent to a server)')}</span>
+        <span>{L(lang, 'Pseudo de table', 'Table nickname')}</span>
         <input
           className="online-input"
           value={name}
@@ -56,6 +56,7 @@ function IdentityFields() {
           }}
           onKeyDown={(e) => e.stopPropagation()}
         />
+        <small className="online-muted">{L(lang, 'Aucun compte, rien n’est envoyé à un serveur.', 'No account, nothing sent to a server.')}</small>
       </label>
       <div className="online-field">
         <span>{L(lang, 'Avatar', 'Avatar')}</span>
@@ -285,7 +286,7 @@ function RoomPanel() {
     if (!res.ok) setStartError(res.error ?? 'Lancement impossible.');
   };
   return (
-    <div className="p2p-room">
+    <div className="p2p-room p46-room">
       <div className="p2p-room__head">
         <div>
           <p className="online-eyebrow">{L(lang, 'Salle d’entraînement', 'Practice room')} · {gameLabel(lang, table.game)}</p>
@@ -308,7 +309,7 @@ function RoomPanel() {
         <CopyButton text={table.code ?? ''} label={L(lang, 'Copier le code', 'Copy code')} copiedLabel={L(lang, 'Code copié ✓', 'Code copied ✓')} />
       </div>
       <p className="online-muted">
-        {L(lang, 'Partage ce code à 6 caractères : tes potes le saisissent dans « Rejoindre la salle ». La connexion passe directement entre navigateurs (WebRTC).', 'Share this 6-character code: your friends enter it in “Join room”. The connection goes directly between browsers (WebRTC).')}
+        {L(lang, 'Partage ce code à 6 caractères : tes potes le saisissent dans « Rejoindre une salle ».', 'Share this 6-character code: your friends enter it in “Join a room”.')}
       </p>
 
       <h3 className="online-h3">{L(lang, 'Joueurs présents', 'Players here')} ({humans.length})</h3>
@@ -328,10 +329,10 @@ function RoomPanel() {
         <>
           <label className="online-check p2p-bots-toggle">
             <input type="checkbox" checked={fillBots} onChange={(e) => setFillBots(e.target.checked)} />
-            <span>{L(lang, 'Compléter les places libres avec des bots', 'Fill open seats with bots')}</span>
+            <span>{L(lang, 'Compléter avec des bots', 'Fill with bots')}</span>
           </label>
           <div className="online-actions">
-            <button type="button" className="btn btn--gold" data-testid="p2p-start" disabled={busy} onClick={() => void start()}>
+            <button type="button" className="btn btn--gold p46-start-btn" data-testid="p2p-start" disabled={busy} onClick={() => void start()}>
               {busy
                 ? L(lang, 'Lancement…', 'Starting…')
                 : botsPlanned > 0
@@ -362,6 +363,7 @@ function LobbyHome() {
   const hostGame = useOnlineStore((s) => s.hostGame);
   const joinByCode = useOnlineStore((s) => s.joinByCode);
   const [code, setCode] = useState('');
+  const [game, setGame] = useState<P2PGame>('poker');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -386,34 +388,51 @@ function LobbyHome() {
     <>
       <IdentityFields />
 
-      <div className="p2p-home-grid">
-        <section className="p2p-card">
-          <h3 className="online-h3">{L(lang, 'Créer une salle d’entraînement', 'Create a practice room')}</h3>
+      <div className="p2p-home-grid p46-lobby__grid">
+        <section className="p2p-card p46-card p46-card--create">
+          <h3 className="online-h3">{L(lang, 'Créer une salle', 'Create a room')}</h3>
           <p className="online-muted">
-            {L(lang, 'Tu héberges la table dans ton navigateur : tu vois qui arrive et tu lances la partie. De 2 à 6 joueurs ; les places libres peuvent être complétées par des bots.', 'You host the table in your browser: you see who joins and you start the game. 2 to 6 players; open seats can be filled with bots.')}
+            {L(lang, 'Tu héberges la table. De 2 à 6 joueurs, bots acceptés.', 'You host the table. 2 to 6 players, bots welcome.')}
           </p>
-          <div className="online-quick">
-            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-create-poker" disabled={busy} onClick={() => void create('poker')}>
-              {L(lang, 'Créer une salle Poker', 'Create a Poker room')}
+          <div className="p46-choice" role="group" aria-label={L(lang, 'Jeu de la salle', 'Room game')}>
+            <button
+              type="button"
+              className={`p46-choice__btn${game === 'poker' ? ' p46-choice__btn--on' : ''}`}
+              data-testid="p2p-create-poker"
+              aria-pressed={game === 'poker'}
+              disabled={busy}
+              onClick={() => setGame('poker')}
+            >
+              ♠ {L(lang, 'Poker', 'Poker')}
             </button>
-            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-create-blackjack" disabled={busy} onClick={() => void create('blackjack')}>
-              {L(lang, 'Créer une salle Blackjack', 'Create a Blackjack room')}
+            <button
+              type="button"
+              className={`p46-choice__btn${game === 'blackjack' ? ' p46-choice__btn--on' : ''}`}
+              data-testid="p2p-create-blackjack"
+              aria-pressed={game === 'blackjack'}
+              disabled={busy}
+              onClick={() => setGame('blackjack')}
+            >
+              ♣ {L(lang, 'Blackjack', 'Blackjack')}
             </button>
           </div>
+          <button type="button" className="btn btn--gold p46-cta" disabled={busy} onClick={() => void create(game)}>
+            {busy ? L(lang, 'Création…', 'Creating…') : L(lang, 'Créer la salle', 'Create the room')}
+          </button>
         </section>
 
-        <section className="p2p-card">
+        <section className="p2p-card p46-card">
           <h3 className="online-h3">{L(lang, 'Rejoindre une salle', 'Join a room')}</h3>
           <p className="online-muted">
-            {L(lang, 'Saisis le code à 6 caractères que ton pote t’a donné. Aucun compte, aucun mot de passe.', 'Enter the 6-character code your friend gave you. No account, no password.')}
+            {L(lang, 'Entre le code à 6 caractères reçu de ton pote.', 'Enter the 6-character code from your friend.')}
           </p>
-          <div className="online-row">
+          <div className="online-row p46-join">
             <input
               className="online-input online-input--code"
               value={code}
               maxLength={6}
               data-testid="p2p-join-code"
-              placeholder={L(lang, 'EX : ABC234', 'E.G. ABC234')}
+              placeholder={L(lang, 'ABC234', 'ABC234')}
               aria-label={L(lang, 'Code de la salle (6 caractères)', 'Room code (6 characters)')}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
               onKeyDown={(e) => {
@@ -421,36 +440,38 @@ function LobbyHome() {
                 e.stopPropagation();
               }}
             />
-            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-join" disabled={busy || code.trim().length !== 6} onClick={() => void join()}>
-              {L(lang, 'Rejoindre la salle', 'Join room')}
+            <button type="button" className="btn btn--ghost p46-join__btn" data-testid="p2p-join" disabled={busy || code.trim().length !== 6} onClick={() => void join()}>
+              {L(lang, 'Rejoindre', 'Join')}
             </button>
           </div>
+          <p className="online-muted">{L(lang, 'Aucun compte, aucun mot de passe.', 'No account, no password.')}</p>
         </section>
       </div>
 
       {error && <p className="online-error" role="alert">{msg(lang, error)}</p>}
 
       <details className="p2p-manual-details">
-        <summary>{L(lang, 'Le code court ne marche pas ? Utiliser un code d’invitation long', 'Short code not working? Use a long invite code')}</summary>
+        <summary>{L(lang, 'Code court indisponible ? Utiliser un code d’invitation long', 'Short code not working? Use a long invite code')}</summary>
         <ManualPanel role="guest" />
       </details>
 
-      <div className="p2p-help">
-        <h3 className="online-h3">{L(lang, 'Comment ça marche ?', 'How does it work?')}</h3>
-        <ol>
-          <li>{L(lang, 'L’hôte crée une salle : un code court à 6 caractères s’affiche.', 'The host creates a room: a 6-character short code appears.')}</li>
-          <li>{L(lang, 'Les potes saisissent ce code. La connexion se fait directement entre navigateurs (WebRTC, serveurs STUN publics gratuits).', 'Friends enter this code. The connection goes directly between browsers (WebRTC, free public STUN servers).')}</li>
-          <li>{L(lang, 'Si le service de code court (PeerJS public) est injoignable, l’écran bascule sur le code d’invitation long : copie-le dans Discord, ton pote le colle ici, puis il te renvoie un code de réponse à coller.', 'If the short-code service (public PeerJS) is unreachable, the screen switches to a long invite code: copy it into Discord, your friend pastes it here, then sends back an answer code to paste.')}</li>
-          <li>{L(lang, 'Le navigateur de l’hôte doit rester ouvert pendant toute la partie : sans lui, la table s’arrête.', 'The host’s browser must stay open during the whole game: without it, the table stops.')}</li>
-        </ol>
+      <div className="p2p-help p46-help">
         <p className="p2p-training-note">
           🎲 {L(lang, 'Jetons d’entraînement uniquement : aucun Royal Chip (RC) réel n’est gagné ni perdu. Ton solde, tes succès, ta carrière et ton inventaire solo restent intacts.', 'Practice chips only: no real Royal Chips (RC) are won or lost. Your solo balance, achievements, career and inventory stay untouched.')}
         </p>
+        <details>
+          <summary>{L(lang, 'Comment ça marche ?', 'How does it work?')}</summary>
+          <ol>
+            <li>{L(lang, 'L’hôte crée une salle : un code court à 6 caractères s’affiche.', 'The host creates a room: a 6-character short code appears.')}</li>
+            <li>{L(lang, 'Les potes saisissent ce code. La connexion se fait directement entre navigateurs (WebRTC, serveurs STUN publics gratuits).', 'Friends enter this code. The connection goes directly between browsers (WebRTC, free public STUN servers).')}</li>
+            <li>{L(lang, 'Si le service de code court (PeerJS public) est injoignable, l’écran bascule sur le code d’invitation long : copie-le dans Discord, ton pote le colle ici, puis il te renvoie un code de réponse à coller.', 'If the short-code service (public PeerJS) is unreachable, the screen switches to a long invite code: copy it into Discord, your friend pastes it here, then sends back an answer code to paste.')}</li>
+            <li>{L(lang, 'Le navigateur de l’hôte doit rester ouvert pendant toute la partie : sans lui, la table s’arrête.', 'The host’s browser must stay open during the whole game: without it, the table stops.')}</li>
+          </ol>
+          <p className="online-muted p2p-no-account">
+            {L(lang, 'Sans serveur à héberger, sans compte, sans clé : le multi ne fonctionne qu’entre navigateurs ouverts au même moment.', 'No server to host, no account, no key: multiplayer only works between browsers open at the same time.')}
+          </p>
+        </details>
       </div>
-
-      <p className="online-muted p2p-no-account">
-        {L(lang, 'Sans serveur à héberger, sans compte, sans clé : le multi ne fonctionne qu’entre navigateurs ouverts au même moment.', 'No server to host, no account, no key: multiplayer only works between browsers open at the same time.')}
-      </p>
     </>
   );
 }
@@ -502,11 +523,11 @@ export default function OnlineLobby() {
 
   return (
     <div className="modal online-modal" role="dialog" aria-modal="true" aria-label={L(lang, 'Multi entre amis', 'Play with friends')}>
-      <div className="modal__card online-modal__card p2p-modal">
+      <div className="modal__card online-modal__card p2p-modal p46-lobby">
         <button type="button" className="online-close" onClick={close} aria-label={L(lang, 'Fermer le salon', 'Close lobby')}>✕</button>
-        <div className="p2p-head">
-          <p className="online-eyebrow">{L(lang, 'Multijoueur entre amis', 'Play with friends')}</p>
-          <h2 className="online-title">{L(lang, 'Jouer entre potes, sans serveur', 'Play with friends, no server')}</h2>
+        <div className="p2p-head p46-lobby__head">
+          <p className="online-eyebrow">{L(lang, 'Entre amis', 'Play with friends')}</p>
+          <h2 className="online-title">{L(lang, 'Salon d’entraînement', 'Practice lobby')}</h2>
           <p className="p2p-training-badge">🎲 {L(lang, 'Jetons d’entraînement uniquement — aucun RC réel en jeu', 'Practice chips only — no real RC at stake')}</p>
         </div>
 
