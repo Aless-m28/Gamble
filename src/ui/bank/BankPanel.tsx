@@ -118,6 +118,14 @@ export function BankPanel({ onClose }: { onClose: () => void }) {
             aria-label={L(lang, 'Montant en Royal Chips', 'Amount in Royal Chips')}
           />
         </label>
+        {typed !== null && (
+          <p className="bank-preview" data-testid="bank-preview">
+            {L(lang, 'Montant de l’emprunt :', 'Loan amount:')} <strong>{formatChips(typed)} RC</strong> · {L(lang, 'remboursement facultatif, jamais bloquant.', 'optional repayment, never blocking.')}
+          </p>
+        )}
+        <p className="bank-warn" role="note">
+          ⚠️ {L(lang, 'Avant de confirmer : l’emprunt est crédité tout de suite sur votre solde. La dette reste affichée et ne bloque jamais une mise, un achat ou un jeu.', 'Before you confirm: the loan is credited at once to your balance. The debt stays visible and never blocks a bet, a purchase or a game.')}
+        </p>
         <div className="bank-actions">
           <button type="button" className="btn btn--gold btn--large" data-testid="bank-borrow" onClick={() => borrow(typed)}>
             {L(lang,
