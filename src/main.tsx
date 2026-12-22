@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './ui/App';
 import BootBoundary from './ui/BootBoundary';
+import './styles/tokens.css';
 import './styles/base.css';
 import './styles/menu.css';
 import './styles/hud.css';
@@ -27,6 +28,7 @@ import './styles/phase22.css';
 import './styles/phase23.css';
 import './styles/phase24.css';
 import './styles/phase32.css';
+import './styles/phase46.css';
 import { registerSW } from './pwa/registerSW';
 
 registerSW();
