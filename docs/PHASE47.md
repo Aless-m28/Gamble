@@ -331,3 +331,101 @@ Vérifiés à l'écran sans capture (budget de 8 captures atteint) :
   6 captures ont été prises au total, dont 3 ratées ou redondantes supprimées.
 - Baccara et craps n'ont pas reçu de geste de paiement du croupier (code différent,
   hors du périmètre de ce lot) ; `force` ne s'y applique pas.
+
+---
+
+## 10. Lot 10 — gestes de paiement au baccara et aux craps, jetons visibles
+
+### Ce qui a été fait
+
+- **Baccara — `?table=baccarat&force=payout`** (`forceOutcome.ts`, `App.tsx`) :
+  sans sabot imposé par l'appelant, la table distribue un sabot fixe
+  (`BACCARAT_PAYOUT_SHOE`) qui donne **Joueur 9 (9♠ K♥, naturel) contre Banque 6
+  (4♦ 2♣)**. Le joueur gagne donc sa mise Joueur, sans troisième carte.
+  Hors paramètre `force`, le sabot reste le sabot mélangé normal : les
+  probabilités ne changent pas.
+- **Craps — `?table=craps&force=payout`** : les dés sont choisis selon l'état du
+  point (`crapsForceDice`) : **3 + 4 = 7** au lancer d'ouverture (Natural 7,
+  Pass Line gagnant), ou la somme du point établi (4 → 2+2, 5 → 2+3, 6 → 3+3,
+  8 → 4+4, 9 → 4+5, 10 → 5+5) pour un point répété.
+- **Craps — `?table=craps&force=seven-out`** : **7 (3 + 4)** quand un point est
+  établi (seven-out, Pass Line perdant), et **3 (1 + 2)** au come-out (Craps 3,
+  Pass Line perdant) pour voir aussi une perte dès l'ouverture. Sans paramètre,
+  les dés restent aléatoires (`rollDice`).
+- **Paiement du croupier et geste de gain** (`TableGames3D.ts`) : au baccara et
+  aux craps, le joueur assis (`punterRig`) existe désormais aussi (comme à la
+  roulette). Quand la manche se termine en `result` avec `banner.net > 0`,
+  `payoutWin()` déclenche :
+  - le geste de paiement du croupier (`payT = 0.9`, même animation que le
+    blackjack : les deux mains poussent vers l'avant) ;
+  - le geste de gain du joueur (`punterMood = 'win'`, 2,9 s : se redresse, tend
+    les mains, pause, ramasse) ;
+  - quatre jetons poussés vers le joueur (`FlyingChip`).
+  Le déclenchement se fait une seule fois par manche via `roundToken`
+  (`lastPaidToken`). Une perte (`net ≤ 0`, égalité, seven-out) ne déclenche rien.
+- **Jetons poussés vraiment visibles** (`TableGames3D.ts`) :
+  - au baccara et aux craps, les jetons partent du tapis et arrivent côté joueur
+    **dans l'axe de la caméra de table (+z)**, au-dessus du tapis (y ≈ 1,0–1,1),
+    avec une cloche (`lift`) de 0,34 ;
+  - chaque jeton de paiement est **incliné vers la caméra** (`tilt = 1.05 rad`,
+    rotation croisée pendant le vol puis inclinaison conservée à l'arrivée) au
+    lieu de rester à plat ;
+  - correction du lot 9 à la roulette : `clearRouletteChips()` ne supprimait les
+    jetons de paiement en vol juste après leur création (`clearChips()` vidait
+    `flying`). Il ne retire plus que les mises posées sur le tapis ; les jetons
+    de paiement restent visibles pendant leur trajet.
+- **Paramètres réservés aux tests** : `force=win`, `force=payout`,
+  `force=seven-out` ne s'activent que via l'URL (`?table=…&force=…`), ne sont
+  pas exposés dans l'interface et ne modifient rien sans le paramètre. Aucune
+  règle, aucun montant, aucun solde, aucune probabilité ne sont modifiés : seuls
+  la carte tirée ou les dés lancés sont imposés, et les paiements suivent les
+  règles existantes.
+
+### Vérifications
+
+- `npm run typecheck` : 0 erreur ; `npm run test` : 73 fichiers, **817 tests verts**
+  (dont 6 tests `forceOutcome.test.ts` : 3 tests du lot 9, dont le test de parsing
+  étendu à `seven-out`, + 1 test baccara Joueur 9 / Banque 6, + 1 test craps
+  `force=payout` come-out et point répété, + 1 test craps `force=seven-out`).
+- `npm run build` : vert (même avertissement `INEFFECTIVE_DYNAMIC_IMPORT`
+  préexistant).
+- État poussé sur `main` : arbre distant identique à l'arbre local
+  (`f9faf19a408e10512611406abaffde2e8f39fb52`, commit local `9db7132`,
+  commits distants `91102f6`, `46de741`, `b92a11c`, `2daa5af`).
+- Déploiement : workflow « Déployer le frontend sur GitHub Pages » en succès
+  (run pour `2daa5af`), `version.json` = `mxz73z20-vjmcpl`, marqueur
+  `seven-out` présent dans `assets/index-B9GmxAk7.js`.
+
+### Captures (site en ligne, 1280×720, build `mxz73z20`)
+
+- ![Baccara — paiement en vue siège](../shots/phase47-lot10-baccarat-payout-seat.png)
+  `?table=baccarat&force=payout`, mise 100 RC sur Player : « Win +100 RC —
+  Player 9 · Banker 6 · Player wins », jetons verts inclinés visibles au-dessus
+  du tapis devant le joueur, croupier en geste de paiement.
+- ![Baccara — geste de gain du joueur en vue de dessus](../shots/phase47-lot10-baccarat-payout-top.png)
+  Même gain en vue de dessus : le joueur assis à gauche se redresse et tend les
+  mains vers les jetons, les quatre jetons de paiement sont visibles près de la
+  zone Player.
+- ![Craps — Natural 7 et paiement en vue siège](../shots/phase47-lot10-craps-payout-seat.png)
+  `?table=craps&force=payout`, mise 100 RC sur Pass Line : dés forcés 3 + 4 = 7,
+  « Win! +100 RC — 3 + 4 = 7 · Natural 7 ! · Pass Line +100 ». En vue siège : le
+  joueur assis à gauche se redresse, bras tendus vers les dés/les jetons, le
+  croupier est derrière le tapis, et deux jetons verts inclinés sont visibles
+  au-dessus du tapis côté joueur.
+
+### Vérification de `force=seven-out` (sans capture)
+
+- `?table=craps&force=seven-out`, mise 10 RC sur Pass Line : les dés donnent
+  **1 + 2 = 3** au come-out, bandeau « Lost −10 RC — 1 + 2 = 3 · Craps 3 ! ·
+  Pass Line −10 », aucun jeton poussé, aucun geste de gain. Après un point
+  établi, le même paramètre impose 3 + 4 = 7 (seven-out).
+
+### Limites du lot 10
+
+- Les paramètres `force` sont des outils de test : ils ne sont pas exposés dans
+  l'interface et ne doivent pas servir en jeu normal.
+- Le point répété sous `force=payout` est couvert par les tests unitaires
+  (`crapsForceDice` + `resolveCrapsRoll`) ; la vérification en ligne a porté sur
+  le Natural 7 au come-out et sur la perte `seven-out`.
+- 4 captures ont été prises (les 3 conservées ci-dessus, la première version de
+  la vue de dessus ayant été remplacée après bascule effective de caméra).
