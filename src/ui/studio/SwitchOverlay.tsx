@@ -22,6 +22,7 @@ import { useProfile } from '../../progression/profileStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import SpecialHud, { useSpecialView, useTablePoint } from '../table/SpecialHud';
+import { Table2DQuickActions } from '../table/TableQuickHelp';
 
 const RED_SUITS = new Set(['♥', '♦']);
 const SWITCH_CHIPS = [10, 20, 25, 50, 100, 200] as const;
@@ -309,9 +310,7 @@ export default function SwitchOverlay({ onClose }: { onClose: () => void }) {
             <p className="p34-eyebrow">{L(lang, 'SALLE DE BLACKJACK · TABLE SWITCH · PHASE 34', 'BLACKJACK ROOM · SWITCH TABLE · PHASE 34')}</p>
             <h2 className="p34-title">🃏 {L(lang, 'Blackjack Switch', 'Blackjack Switch')}</h2>
           </div>
-          <button type="button" className="p34-btn p34-btn--ghost" onClick={onClose} data-testid="switch-close">
-            {L(lang, 'Quitter', 'Leave')}
-          </button>
+          <Table2DQuickActions id="switch" onToggleView={toggleView} onClose={onClose} closeTestId="switch-close" />
         </header>
         <p className="p34-sub">{L(lang, SWITCH_RULES_FR, 'Blackjack Switch: two hands, same bet. Before playing, swap the second card between both hands (once). Blackjack pays 1:1, dealer hits soft 17, and a dealer 22 pushes all non-busted hands (except a natural blackjack). Double allowed on any two-card hand.')}</p>
         <div className="p34-quiz-meta">

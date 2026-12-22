@@ -7,6 +7,7 @@ import { QUIZ_ENTRY, QUIZ_JOKERS, QUIZ_JOKER_LABELS, quizOdds } from '../../game
 import { currentQuestion } from '../../games/studio/quiz';
 import { useQuizStore } from '../../games/studio/quizStore';
 import SpecialHud, { useSpecialView } from '../table/SpecialHud';
+import { Table2DQuickActions } from '../table/TableQuickHelp';
 
 /** Phase 34 — Le Grand Quiz du Royal (3D par défaut depuis la Phase 40, fenêtre 2D en option). */
 export default function StudioQuizOverlay({ onClose }: { onClose: () => void }) {
@@ -228,9 +229,7 @@ export default function StudioQuizOverlay({ onClose }: { onClose: () => void }) 
             <p className="p34-eyebrow">{L(lang, 'LE STUDIO · PLATEAU TÉLÉVISÉ · PHASE 34', 'THE STUDIO · TV SET · PHASE 34')}</p>
             <h2 className="p34-title">🎬 {L(lang, 'Le Grand Quiz du Royal', 'The Royal Grand Quiz')}</h2>
           </div>
-          <button type="button" className="p34-btn p34-btn--ghost" onClick={close} data-testid="quiz-close">
-            {L(lang, 'Quitter', 'Leave')}
-          </button>
+          <Table2DQuickActions id="quiz" onToggleView={toggleView} onClose={close} closeTestId="quiz-close" />
         </header>
 
         <div className="p34-quiz-meta">{meta}</div>

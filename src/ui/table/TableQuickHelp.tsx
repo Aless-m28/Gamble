@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -24,6 +24,68 @@ export function QuickHelpButton({ onClick }: { onClick: () => void }) {
     >
       ? {L(lang, 'Aide', 'Help')}
     </button>
+  );
+}
+
+/**
+ * Phase 40 — barre d'actions des fenêtres 2D des tables spéciales : la 2D reste
+ * une option, on peut donc revenir en vue 3D, ouvrir l'aide rapide ou retourner au hall.
+ */
+export function Table2DQuickActions({
+  id,
+  onToggleView,
+  onClose,
+  closeTestId,
+}: {
+  id: QuickHelpId;
+  onToggleView: () => void;
+  onClose: () => void;
+  closeTestId?: string;
+}) {
+  const lang = usePolish((s) => s.lang);
+  const [helpOpen, setHelpOpen] = useState(false);
+  return (
+    <div className="t40-2d-actions">
+      <button
+        type="button"
+        className="p34-btn"
+        data-testid="view-3d-btn"
+        onClick={onToggleView}
+        title={L(lang, 'Revenir à la vue de table 3D', 'Return to the 3D table view')}
+      >
+        {L(lang, 'Vue 3D', '3D view')}
+      </button>
+      <button
+        type="button"
+        className="p34-btn"
+        data-testid="quick-help-2d"
+        aria-haspopup="dialog"
+        onClick={() => {
+          audio.unlock();
+          audio.click();
+          setHelpOpen(true);
+        }}
+      >
+        ? {L(lang, 'Aide', 'Help')}
+      </button>
+      <button
+        type="button"
+        className="p34-btn"
+        data-testid="hall-2d-btn"
+        onClick={() => {
+          audio.unlock();
+          audio.click();
+          backToHall();
+        }}
+        title={L(lang, 'Retourner dans le hall du casino', 'Return to the casino hall')}
+      >
+        ← {L(lang, 'Hall', 'Hall')}
+      </button>
+      <button type="button" className="p34-btn p34-btn--ghost" onClick={onClose} data-testid={closeTestId}>
+        {L(lang, 'Quitter', 'Leave')}
+      </button>
+      {helpOpen && <TableQuickHelp id={id} onClose={() => setHelpOpen(false)} />}
+    </div>
   );
 }
 

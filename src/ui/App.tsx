@@ -97,6 +97,9 @@ export default function App() {
   const auctionOpen = useGameStore((s) => s.auction);
   const cascadesOpen = useGameStore((s) => s.cascades);
   const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
+  // Phase 40 : en vue 3D d'une table spéciale, le HUD de la salle s'efface pour laisser
+  // toute la place au tapis et au HUD transparent de la table.
+  const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen;
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const seat = useGameStore((s) => s.seat);
@@ -383,8 +386,8 @@ export default function App() {
       )}
       {!error && <ProgressToasts />}
       {!error && screen === 'playing' && <SessionBar />}
-      {!error && screen === 'playing' && <DayNightBadge />}
-      {!error && screen === 'playing' && <GrandSoirBanner />}
+      {!error && screen === 'playing' && !specialOpen && <DayNightBadge />}
+      {!error && screen === 'playing' && !specialOpen && <GrandSoirBanner />}
       {!error && <VfxLayer />}
 
       {!error && screen === 'playing' && (
@@ -399,10 +402,10 @@ export default function App() {
             </Suspense>
           ) : (
             <>
-              <Hud />
+              {!specialOpen && <Hud />}
               {seat && <SeatOverlay />}
               <Suspense fallback={null}><OnlineBar /></Suspense>
-              {isTouch && panel === null && !phase4 && !bankOpen && !seat && <TouchControls />}
+              {isTouch && panel === null && !phase4 && !bankOpen && !seat && !specialOpen && <TouchControls />}
             </>
           )}
           {panel === 'pause' && (

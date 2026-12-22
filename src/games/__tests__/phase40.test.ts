@@ -148,8 +148,29 @@ describe('Phase 40 — aide rapide, raccourcis et retour au hall', () => {
 
   it('l’aide rapide explique les règles, liste les raccourcis et propose le retour au hall', () => {
     const qhelp = src('src/ui/table/TableQuickHelp.tsx');
-    for (const needle of ['data-testid="quick-help"', 'Règles de la table', 'Raccourcis clavier', 'quick-help-hall', 'Retour au hall', 'Escape', 'addEventListener(\'keydown\', onKey, true)']) {
+    for (const needle of ['data-testid="quick-help"', 'Règles de la table', 'Raccourcis clavier', 'quick-help-hall', 'Retour au hall', 'Escape', 'addEventListener(\'keydown\', onKey, true)', 'Table2DQuickActions', 'view-3d-btn', 'quick-help-2d', 'hall-2d-btn']) {
       expect(qhelp, needle).toContain(needle);
+    }
+    // La 2D reste une option : chaque fenêtre 2D spéciale garde le retour 3D, l'aide rapide, le hall et son bouton Quitter d'origine.
+    const twoD: Array<[string, string, string]> = [
+      ['src/ui/studio/StudioQuizOverlay.tsx', 'quiz', 'quiz-close'],
+      ['src/ui/studio/SwitchOverlay.tsx', 'switch', 'switch-close'],
+      ['src/ui/studio/BaccaratRoyalOverlay.tsx', 'baccarat-royal', 'royal-close'],
+      ['src/ui/auction/AuctionOverlay.tsx', 'auction', 'auction-close'],
+      ['src/ui/cascade/CascadeSlotOverlay.tsx', 'cascades', 'cascade-close'],
+    ];
+    for (const [file, qid, closeId] of twoD) {
+      const text = src(file);
+      expect(text, `${file} : barre 2D`).toContain(`<Table2DQuickActions id="${qid}" onToggleView={toggleView}`);
+      expect(text, `${file} : quitter 2D`).toContain(`closeTestId="${closeId}"`);
+    }
+    // En vue 3D spéciale, le HUD de la salle et les bannières s'effacent derrière le HUD transparent.
+    const app = src('src/ui/App.tsx');
+    expect(app).toContain('const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen;');
+    expect(app).toContain('{!specialOpen && <Hud />}');
+    const css = src('src/styles/phase40.css');
+    for (const needle of ['.slot--3d .slot__actions .help-btn', 'body:has(.slot--3d) .fast-travel-fab', '.t40-2d-actions', 'body:has(.t40-hud) .p28-daynight-badge', '.table__top .slot__actions .help-btn', '.table__top .slot__actions .table__travel-label']) {
+      expect(css, needle).toContain(needle);
     }
     const table = src('src/ui/table/TableGame.tsx');
     for (const needle of ['TableQuickHelp', 'QuickHelpButton', 'table-hall-btn', 'onHall={backToHall}', 'ShortcutBar id={kind}']) {

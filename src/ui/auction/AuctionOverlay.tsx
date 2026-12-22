@@ -26,6 +26,7 @@ import { useProfile } from '../../progression/profileStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import SpecialHud, { useSpecialView, useTablePoint } from '../table/SpecialHud';
+import { Table2DQuickActions } from '../table/TableQuickHelp';
 
 const CATEGORY_LABEL: Record<AuctionLotDef['category'], { fr: string; en: string }> = {
   decor: { fr: 'Décoration rare', en: 'Rare decoration' },
@@ -420,9 +421,7 @@ export default function AuctionOverlay({ onClose }: { onClose: () => void }) {
             <p className="p34-eyebrow">{L(lang, 'LES ENCHÈRES · SALLE DE VENTE · PHASE 35', 'LES ENCHÈRES · AUCTION ROOM · PHASE 35')}</p>
             <h2 className="p34-title">🔨 {L(lang, 'La Vente aux enchères', 'The Auction Sale')}</h2>
           </div>
-          <button type="button" className="p34-btn p34-btn--ghost" onClick={onClose} data-testid="auction-close">
-            {L(lang, 'Quitter', 'Leave')}
-          </button>
+          <Table2DQuickActions id="auction" onToggleView={toggleView} onClose={onClose} closeTestId="auction-close" />
         </header>
 
         <p className="p34-sub">

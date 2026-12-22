@@ -818,6 +818,131 @@
   background: linear-gradient(170deg, rgba(22, 19, 30, 0.76), rgba(8, 7, 12, 0.82));
 }
 
+/* En-tête 3D d'une machine : une seule rangée d'actions à droite, sans doublon d'aide. */
+.slot--3d .slot__top {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title actions';
+  gap: 0.4rem 0.6rem;
+}
+
+.slot--3d .slot__title {
+  max-width: 460px;
+}
+
+.slot--3d .slot__name {
+  font-size: clamp(1.4rem, 2.6vw, 2.1rem);
+}
+
+.slot--3d .slot__actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.slot--3d .slot__actions .slot-icon-btn {
+  min-height: 34px;
+  padding: 0.32rem 0.6rem;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.slot--3d .slot__actions .wallet-pill--slot {
+  padding: 0.24rem 0.55rem 0.24rem 0.4rem;
+}
+
+.slot--3d .slot__actions .wallet-pill__unit {
+  display: none;
+}
+
+/* L'ancien bouton « Aide » complet fait doublon avec « ? Aide » (règles + raccourcis). */
+.slot--3d .slot__actions .help-btn {
+  display: none;
+}
+
+/* La bannière du Grand Soir et l'indicateur jour/nuit passent sous le HUD de jeu. */
+body:has(.t40-hud) .p28-daynight-badge,
+body:has(.slot--3d) .p28-daynight-badge,
+body:has(.t40-hud) .p29-soir,
+body:has(.slot--3d) .p29-soir {
+  display: none;
+}
+
+/* Le bouton de voyage rapide flottant ne recouvre plus le titre de la machine. */
+body:has(.slot--3d) .fast-travel-fab {
+  top: auto;
+  bottom: calc(15rem + var(--safe-bottom, 0px));
+  left: calc(0.6rem + var(--safe-left, 0px));
+}
+
+/* En-tête des tables classiques : même compaction qu'en machine, sans doublon d'aide.
+   Le bouton voyage rapide garde son icône (et son titre/aria-label) sans son texte. */
+.table__top {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.table__top .slot__title {
+  max-width: 420px;
+}
+
+.table__top .slot__actions {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.table__top .slot__actions .slot-icon-btn {
+  min-height: 34px;
+  padding: 0.32rem 0.6rem;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.table__top .slot__actions .wallet-pill--slot {
+  padding: 0.24rem 0.55rem 0.24rem 0.4rem;
+}
+
+.table__top .slot__actions .wallet-pill__unit {
+  display: none;
+}
+
+.table__top .slot__actions .help-btn,
+.table__top .slot__actions .table__travel-label {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .table__top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'actions';
+  }
+
+  .table__top .slot__actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+/* Barre d'actions des fenêtres 2D des tables spéciales (retour 3D, aide, hall). */
+.t40-2d-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+@media (max-width: 900px) {
+  .slot--3d .slot__top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'actions';
+  }
+
+  .slot--3d .slot__actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
 .slot.slot--2d {
   background: radial-gradient(circle at 50% 28%, rgba(22, 16, 34, 0.95), rgba(4, 3, 8, 0.985) 66%);
 }

@@ -22,6 +22,7 @@ import { useProfile } from '../../progression/profileStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import SpecialHud, { useSpecialView, useTablePoint } from '../table/SpecialHud';
+import { Table2DQuickActions } from '../table/TableQuickHelp';
 
 const RED_SUITS = new Set(['♥', '♦']);
 const BET_KEYS: Array<{ key: keyof BaccaratRoyalBets; fr: string; en: string; odds: string; rtp: number; prob: number }> = [
@@ -382,9 +383,7 @@ export default function BaccaratRoyalOverlay({ onClose }: { onClose: () => void 
             <p className="p34-eyebrow">{L(lang, 'SALLE DES TABLES · TABLE BACCARAT ROYAL · PHASE 35', 'TABLE ROOM · ROYAL BACCARAT TABLE · PHASE 35')}</p>
             <h2 className="p34-title">👑 {L(lang, 'Baccarat Royal', 'Royal Baccarat')}</h2>
           </div>
-          <button type="button" className="p34-btn p34-btn--ghost" onClick={onClose} data-testid="royal-close">
-            {L(lang, 'Quitter', 'Leave')}
-          </button>
+          <Table2DQuickActions id="baccarat-royal" onToggleView={toggleView} onClose={onClose} closeTestId="royal-close" />
         </header>
         <p className="p34-sub">
           {L(lang, BACCARAT_ROYAL_RULES, 'Royal Baccarat: 6-deck shoe, closest to 9 wins. Player 1:1, Banker 0.95:1 (5% commission), Tie 8:1. Royal Pair side bet: the Player’s first two cards share the same rank, pays 11:1. On a Tie, Player and Banker stakes are returned.')}

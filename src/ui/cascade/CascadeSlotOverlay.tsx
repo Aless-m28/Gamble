@@ -20,6 +20,7 @@ import { useProfile } from '../../progression/profileStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import SpecialHud, { useSpecialView, useTablePoint } from '../table/SpecialHud';
+import { Table2DQuickActions } from '../table/TableQuickHelp';
 
 const EMPTY_GRID: CascadeGrid = Array.from({ length: CASCADE_REELS }, () => Array.from({ length: CASCADE_ROWS }, () => 'rose' as const));
 const RTP_DISPLAY = '95,0';
@@ -302,9 +303,7 @@ export default function CascadeSlotOverlay({ onClose }: { onClose: () => void })
             <p className="p34-eyebrow">{L(lang, 'SALLE DES MACHINES · MACHINE À SOUS CASCADES · PHASE 35', 'SLOTS ROOM · CASCADES SLOT · PHASE 35')}</p>
             <h2 className="p34-title">💧 {L(lang, 'Cascades', 'Cascades')}</h2>
           </div>
-          <button type="button" className="p34-btn p34-btn--ghost" onClick={onClose} data-testid="cascade-close">
-            {L(lang, 'Quitter', 'Leave')}
-          </button>
+          <Table2DQuickActions id="cascades" onToggleView={toggleView} onClose={onClose} closeTestId="cascade-close" />
         </header>
         <p className="p34-sub">
           {L(lang,
