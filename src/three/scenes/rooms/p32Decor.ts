@@ -46,10 +46,11 @@ export function tagLowDetail(kit: SceneKit, root: THREE.Object3D): void {
 }
 
 /** Lustre cristal Blender suspendu au plafond (repli : lustre procédural allégé). */
-export function addP32Chandelier(kit: SceneKit, x: number, z: number, radius = 1.4, topPad = 0.12, lowDetail = false): void {
+export function addP32Chandelier(kit: SceneKit, x: number, z: number, radius = 1.4, topPad = 0.12, lowDetail = false, fallbackOnly = false): void {
   const mats = kit.mats;
   const y = H - 1.365 * radius - topPad;
-  const glb = instantiateVariant('chandelier', 3);
+  // Phase 47 (lot 13) : fallbackOnly force le lustre procédural allégé (lustres secondaires).
+  const glb = fallbackOnly ? null : instantiateVariant('chandelier', 3);
   if (glb) {
     glb.scale.setScalar(radius / 1.7);
     glb.position.set(x, y, z);
@@ -84,9 +85,9 @@ export function addP32Chandelier(kit: SceneKit, x: number, z: number, radius = 1
 }
 
 /** Colonne cannelée en marbre avec chapiteau et base dorés (GLB colonne). */
-export function addP32Column(kit: SceneKit, x: number, z: number, scale = 1.26): void {
+export function addP32Column(kit: SceneKit, x: number, z: number, scale = 1.26, fallbackOnly = false): void {
   const mats = kit.mats;
-  const glb = instantiateVariant('column', `${x},${z}`);
+  const glb = fallbackOnly ? null : instantiateVariant('column', `${x},${z}`);
   if (glb) {
     glb.scale.setScalar(scale);
     glb.position.set(x, 0, z);
@@ -162,8 +163,8 @@ export function addP32Armchair(kit: SceneKit, x: number, z: number, rotY: number
 }
 
 /** Palmier en pot doré (GLB planter, posé au sol) avec collision. */
-export function addP32Planter(kit: SceneKit, x: number, z: number, seed = 1, scale = 1.0): void {
-  const glb = instantiateVariant('planter', seed);
+export function addP32Planter(kit: SceneKit, x: number, z: number, seed = 1, scale = 1.0, fallbackOnly = false): void {
+  const glb = fallbackOnly ? null : instantiateVariant('planter', seed);
   if (glb) {
     // Les GLB sont centrés : le pot touche le sol après décalage.
     glb.position.set(x, glb.name === 'planter_b' ? 0.3 * scale : 0.35 * scale, z);
@@ -441,7 +442,9 @@ export function dressP32TableRoom(
     addP32Planter(kit, room.door.x - off, entranceZ, opts.seed);
     addP32Planter(kit, room.door.x + off, entranceZ, opts.seed + 1);
   }
-  addP32Chandelier(kit, cx, entranceZ + inward * 3.4, 0.92, 0.12, true);
+  // Phase 47 (lot 13) : le lustre d'entrée (GLB 10–13k triangles) est retiré des salles de table ;
+  // les lustres principaux et les suspensions de table suffisent.
+  void inward;
 }
 
 /** Décor du hall : grand tapis, médaillon, cadres, colonnes et tentures. */
@@ -491,13 +494,13 @@ export function dressP32Hall(kit: SceneKit, room: RoomDef): void {
 
   // Colonnes cannelées Blender (quatre) : rythme majestueux de la nef.
   for (const z of [8.4, 14.2]) {
-    for (const sx of [-1, 1]) addP32Column(kit, sx * 5.6, z, 1.26);
+    for (const sx of [-1, 1]) addP32Column(kit, sx * 5.6, z, 1.26, true);
   }
 
   // Lustre monumental au centre + deux lustres cristal au-dessus des salons latéraux.
   addP32Chandelier(kit, cx, 12.7, 1.55, 0.02);
-  addP32Chandelier(kit, -10.2, 15.6, 1.1, 0.2, true);
-  addP32Chandelier(kit, 10.2, 9.6, 1.1, 0.2, true);
+  addP32Chandelier(kit, -10.2, 15.6, 1.1, 0.2, true, true);
+  addP32Chandelier(kit, 10.2, 9.6, 1.1, 0.2, true, true);
 
   // Salons latéraux : canapés de velours, fauteuils crapaud et tables basses en marbre.
   addP32Sofa(kit, -13.35, 12.6, Math.PI / 2, 3.0);
@@ -522,12 +525,12 @@ export function dressP32Hall(kit: SceneKit, room: RoomDef): void {
   }
 
   // Palmiers en pot aux angles et autour de l'enseigne.
-  addP32Planter(kit, -4.35, 4.55, 1, 1.08);
-  addP32Planter(kit, 4.35, 4.55, 2, 1.08);
-  addP32Planter(kit, -14.4, 4.35, 3, 1.0);
-  addP32Planter(kit, 14.4, 4.35, 4, 1.0);
-  addP32Planter(kit, -14.45, 20.4, 5, 1.0);
-  addP32Planter(kit, 14.45, 20.4, 6, 1.0);
+  addP32Planter(kit, -4.35, 4.55, 1, 1.08, true);
+  addP32Planter(kit, 4.35, 4.55, 2, 1.08, true);
+  addP32Planter(kit, -14.4, 4.35, 3, 1.0, true);
+  addP32Planter(kit, 14.4, 4.35, 4, 1.0, true);
+  addP32Planter(kit, -14.45, 20.4, 5, 1.0, true);
+  addP32Planter(kit, 14.45, 20.4, 6, 1.0, true);
 
   // Statues dorées sur socle, de part et d'autre de l'enseigne.
   addP32Statue(kit, -6.75, 4.65, 0.18, 0.72, 'hall-left');
