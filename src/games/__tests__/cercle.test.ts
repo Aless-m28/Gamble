@@ -11,6 +11,13 @@ import {
   useCercleTableStore,
 } from '../cercle/cercleTableStore';
 import { QUICK_HELP } from '../../ui/table/tableHelp';
+import { achievementDef } from '../../progression/catalog';
+import { useProfile } from '../../progression/profileStore';
+import {
+  getCercleCounters,
+  recordCercleHand,
+  resetCercleCounters,
+} from '../cercle/cercleCareer';
 
 const balance = () => useWallet.getState().balance;
 const store = () => useCercleTableStore.getState();
@@ -31,6 +38,15 @@ beforeEach(() => {
   usePolish.setState({ demo: { ...usePolish.getState().demo, active: false } });
   useWallet.setState({ balance: 10_000 });
   useCercleTableStore.getState().leave();
+  useProfile.getState().resetProfile();
+  resetCercleCounters();
+  // Succès « Membre du Cercle » déjà acquis : ces tests de moteur ne mêlèlent pas les récompenses de succès au solde.
+  useProfile.setState((s) => ({
+    profile: {
+      ...s.profile,
+      achievements: { ...s.profile.achievements, 'ach-p51-cercle-member': 1 },
+    },
+  }));
   setCercleRng(createRng(5101));
 });
 
@@ -236,5 +252,75 @@ describe('Étape 2 — Le Cercle : Caribbean Stud et Casino War branchés sur le
     expect(war.rulesFr.join(' ')).toContain('10:1');
     expect(war.rulesFr.join(' ')).toContain('brûle 3 cartes');
     expect(war.shortcuts.map((s) => s.keys[0])).toEqual(expect.arrayContaining(['Espace', 'F']));
+  });
+});
+
+describe('Étape 3 — Le Cercle : quatre succès et compteurs carrière', () => {
+  beforeEach(() => {
+    useProfile.getState().resetProfile();
+    resetCercleCounters();
+  });
+
+  it('les quatre succès du Cercle sont dans le catalogue avec un nom, une icône, une XP et une récompense', () => {
+    const ids = [
+      'ach-p51-cercle-member',
+      'ach-p51-cercle-war-streak',
+      'ach-p51-cercle-caribbean-qualified-loss',
+      'ach-p51-cercle-caribbean-royal',
+    ];
+    for (const id of ids) {
+      const def = achievementDef(id);
+      expect(def, id).toBeDefined();
+      expect(def!.progress).toBeTypeOf('function');
+      expect(def!.name.length).toBeGreaterThan(3);
+      expect(def!.icon.length).toBeGreaterThan(0);
+      expect(def!.xp).toBeGreaterThan(0);
+      expect(def!.reward).toBeGreaterThan(0);
+    }
+    expect(achievementDef('ach-p51-cercle-war-streak')!.progress({} as never).target).toBe(3);
+  });
+
+  it('une première main débloque Membre du Cercle seulement', () => {
+    recordCercleHand({ game: 'caribbeanstud' });
+    const profile = useProfile.getState().profile;
+    expect(getCercleCounters().handsPlayed).toBe(1);
+    expect(profile.achievements['ach-p51-cercle-member']).toBeDefined();
+    expect(profile.achievements['ach-p51-cercle-war-streak']).toBeUndefined();
+    expect(profile.achievements['ach-p51-cercle-caribbean-qualified-loss']).toBeUndefined();
+    expect(profile.achievements['ach-p51-cercle-caribbean-royal']).toBeUndefined();
+    expect(useProfile.getState().toasts.some((t) => t.kind === 'achievement' && t.text.includes('Membre du Cercle'))).toBe(true);
+  });
+
+  it('trois batailles gagnées d’affilée au Casino War débloquent la série ; une perte la remet à zéro', () => {
+    recordCercleHand({ game: 'casinowar', warWin: true });
+    recordCercleHand({ game: 'casinowar', warWin: true });
+    expect(getCercleCounters().warStreak).toBe(2);
+    expect(useProfile.getState().profile.achievements['ach-p51-cercle-war-streak']).toBeUndefined();
+    recordCercleHand({ game: 'casinowar', warWin: true });
+    expect(getCercleCounters().warStreak).toBe(3);
+    expect(getCercleCounters().warBestStreak).toBe(3);
+    expect(useProfile.getState().profile.achievements['ach-p51-cercle-war-streak']).toBeDefined();
+    recordCercleHand({ game: 'casinowar', warWin: false });
+    expect(getCercleCounters().warStreak).toBe(0);
+    expect(getCercleCounters().warBestStreak).toBe(3);
+  });
+
+  it('relance gagnante contre un croupier qualifié et quinte flush royale débloquent leurs succès', () => {
+    recordCercleHand({ game: 'caribbeanstud', qualifiedWin: true });
+    expect(useProfile.getState().profile.achievements['ach-p51-cercle-caribbean-qualified-loss']).toBeDefined();
+    expect(useProfile.getState().profile.achievements['ach-p51-cercle-caribbean-royal']).toBeUndefined();
+    recordCercleHand({ game: 'caribbeanstud', royalFlush: true });
+    expect(getCercleCounters().caribbeanRoyals).toBe(1);
+    expect(useProfile.getState().profile.achievements['ach-p51-cercle-caribbean-royal']).toBeDefined();
+  });
+
+  it('une main jouée au store (abandon au Caribbean Stud) enregistre une main du Cercle', () => {
+    store().enter('caribbeanstud', 'cercle-caribbeanstud-1');
+    store().setChip(25);
+    store().addBet('ante');
+    store().deal();
+    store().fold();
+    expect(getCercleCounters().handsPlayed).toBe(1);
+    expect(useProfile.getState().profile.achievements['ach-p51-cercle-member']).toBeDefined();
   });
 });

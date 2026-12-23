@@ -93,6 +93,11 @@ export interface CareerSnapshot {
   // Étape 3 — Le Turf : paris gagnants et couplés gagnants (désordre).
   turfWins: number;
   turfForecastWins: number;
+  // Étape 3 — Le Cercle : mains jouées, royale et relances gagnantes au Caribbean Stud, série au Casino War.
+  cercleHandsPlayed: number;
+  cercleCaribbeanRoyals: number;
+  cercleCaribbeanQualifiedWins: number;
+  cercleWarBestStreak: number;
 }
 
 const initial: CareerSnapshot = {
@@ -177,6 +182,10 @@ const initial: CareerSnapshot = {
   studLowPairWins: 0,
   turfWins: 0,
   turfForecastWins: 0,
+  cercleHandsPlayed: 0,
+  cercleCaribbeanRoyals: 0,
+  cercleCaribbeanQualifiedWins: 0,
+  cercleWarBestStreak: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

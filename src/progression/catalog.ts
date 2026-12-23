@@ -388,6 +388,11 @@ export interface AchievementContext extends AchievementStats {
   /** Étape 3 — Le Turf : paris gagnants et couplés gagnants (désordre). */
   turfWins?: number;
   turfForecastWins?: number;
+  /** Étape 3 — Le Cercle : mains jouées, royale et relances gagnantes au Caribbean Stud, série au Casino War. */
+  cercleHandsPlayed?: number;
+  cercleCaribbeanRoyals?: number;
+  cercleCaribbeanQualifiedWins?: number;
+  cercleWarBestStreak?: number;
 }
 export interface AchievementDef {
   id: string;

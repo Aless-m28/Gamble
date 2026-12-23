@@ -210,6 +210,11 @@ const ACH_RAW = [
   // Étape 3 — Le Turf.
   ['ach-p50-turf-first-win', 'Premier ticket gagnant', '🐎', 60, 120, 'turfWins', 1],
   ['ach-p50-turf-forecast', 'Couplé gagnant', '🏁', 110, 250, 'turfForecastWins', 1],
+  // Étape 3 — Le Cercle.
+  ['ach-p51-cercle-member', 'Membre du Cercle', '🎩', 60, 120, 'cercleHandsPlayed', 1],
+  ['ach-p51-cercle-war-streak', 'Trois batailles d’affilée', '⚔️', 120, 250, 'cercleWarBestStreak', 3],
+  ['ach-p51-cercle-caribbean-qualified-loss', 'Relance payante', '🃏', 110, 220, 'cercleCaribbeanQualifiedWins', 1],
+  ['ach-p51-cercle-caribbean-royal', 'Royale au Cercle', '👑', 180, 500, 'cercleCaribbeanRoyals', 1],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
