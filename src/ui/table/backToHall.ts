@@ -35,6 +35,7 @@ export function closeTableSurfaces(): void {
   if (g.auction) g.closeAuction();
   if (g.cascades) g.closeCascades();
   if (g.baccaratRoyal) g.closeBaccaratRoyal();
+  if (g.stud) g.closeStud();
   if (g.seat) g.leaveSeat();
 }
 
