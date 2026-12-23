@@ -4,7 +4,7 @@ import { useOnlineStore, type PokerSeatState, type PokerState, type TableState }
 import { jt } from '../../net/onlineLogic';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { OnlinePokerScene, type SeatAnchor } from '../../three/online/OnlinePokerScene';
+import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { levelLabel } from './parts';
 
@@ -41,6 +41,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const latest = useRef({ poker, meId });
   const [anchors, setAnchors] = useState<SeatAnchor[]>([]);
   const [floatResult, setFloatResult] = useState(false);
+  const [cameraView, setCameraView] = useState<PokerCameraView>('top');
 
   useEffect(() => {
     const el = mountRef.current;
@@ -48,6 +49,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
     const scene = new OnlinePokerScene(el, {
       quality: low ? 'low' : 'high',
       onAnchors: (next) => setAnchors(next),
+      onCameraView: (view) => setCameraView(view),
     });
     sceneRef.current = scene;
     scene.sync(latest.current.poker, latest.current.meId);
@@ -61,6 +63,18 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
     latest.current = { poker, meId };
     sceneRef.current?.sync(poker, meId);
   }, [poker, meId]);
+
+  // Touche V : bascule vue du dessus / vue au siège (comme les autres tables).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'v' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      sceneRef.current?.toggleCameraView();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const myIndex = poker.seats.findIndex((s) => s.id === meId);
   const mine = myIndex >= 0 ? poker.seats[myIndex] : undefined;
@@ -96,6 +110,15 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
               <> · {actorSeat.id === meId ? `⚡ ${L(lang, 'À toi de jouer', 'Your turn')}` : `${L(lang, 'À', 'Turn:')} ${actorSeat.name}`}</>
             )}
           </span>
+          <button
+            type="button"
+            className="p3d__toggle-result p3d__toggle-camera"
+            data-testid="p2p-poker-camera"
+            onClick={() => sceneRef.current?.toggleCameraView()}
+            title={L(lang, 'Basculer la vue du dessus / au siège (V)', 'Switch top view / seat view (V)')}
+          >
+            {cameraView === 'top' ? L(lang, 'Vue au siège', 'Seat view') : L(lang, 'Vue de dessus', 'Top view')}
+          </button>
           <button
             type="button"
             className="p3d__toggle-result"
