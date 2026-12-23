@@ -82,15 +82,15 @@ function buildScene(roomId: 'stud') {
 
 describe('Phase 48 — Le Stud, 22e salle Art déco nuit bleue et or', () => {
   it('ajoute Le Stud au bâtiment, au plan et au voyage rapide', () => {
-    expect(ROOM_LIST).toHaveLength(23);
+    expect(ROOM_LIST).toHaveLength(24);
     const room = getRoom('stud');
     expect(room.name).toBe('Le Stud');
     expect(room.bounds).toEqual({ minX: 120, maxX: 132, minZ: 3, maxZ: 22 });
     expect(room.door).toEqual({ x: 126, width: 4, side: 'south' });
     expect(room.spawn).toEqual({ x: 126, z: 5.5, yaw: Math.PI });
     expect(room.map).toEqual({ col: 12, row: 2, span: 1 });
-    expect(BUILDING.maxX).toBe(132);
-    expect(CORRIDOR.maxX).toBe(132);
+    expect(BUILDING.maxX).toBe(144);
+    expect(CORRIDOR.maxX).toBe(144);
     expect(getZoneAt(126, 12)).toBe('stud');
     expect(ROOM_MAP.stud).toBe(room);
     expect(ROOM_SIGN.stud.main).toBe('LE STUD');
