@@ -97,6 +97,7 @@ private readonly roomAnimations: Array<{ roomId: string; fn: (dt: number, elapse
 private readonly boutiqueEntries = new Map<string, { sig: string; group: THREE.Group }>();
 private readonly roomCache = new RoomBuildCache<RoomGroup>();
 private shellGroup: THREE.Group | null = null;
+private exteriorGroup: THREE.Group | null = null;
 private roomShells: Array<{ id: string; group: THREE.Group }> = [];
 private corridorLights: THREE.PointLight[] = [];
 private reflectorsByZone: SceneKit['reflectorsByZone'] = [];
@@ -120,6 +121,8 @@ const shellKit = new SceneKit({ ...this.shared, root: shellGroup, lightBudget: 6
 buildShell(shellKit, this.renderer);
 this.corridorLights = shellKit.corridorLights; this.reflectorsByZone = shellKit.reflectorsByZone;
 this.roomShells = shellKit.roomShells;
+const exterior = shellGroup.getObjectByName('CasinoExterior') as THREE.Group | undefined;
+if (exterior) { mergeStaticMeshes(exterior, this.geos); this.exteriorGroup = exterior; }
 mergeStaticMeshes(shellGroup, this.geos); this.shellGroup = shellGroup; this.shellMs = clock() - t0;
 }
 buildRoom(roomId: RoomId): void {
@@ -295,6 +298,7 @@ const roomGroups = this.roomGroups; const corridorLights = this.corridorLights; 
 let lastX = 0; let lastZ = 0; let visZone: string | null = null; let visX = Infinity; let visZ = Infinity;
 const updateVisibility = (x: number, z: number, force = false) => {
 const zone = getZoneAt(x, z);
+const outside = zone === 'corridor' && z > 21.4;
 if (!force && zone === visZone && (zone !== 'corridor' || (Math.abs(x - visX) < 0.25 && Math.abs(z - visZ) < 0.25))) { lastX = x; lastZ = z; return; }
 lastX = x; lastZ = z;
 if (visZone !== zone && this.preset.shadows) this.renderer.shadowMap.needsUpdate = true;
@@ -306,14 +310,15 @@ r.group.visible = visible; if (visible) visibleRooms.add(r.id);
 for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = visible;
 for (const light of r.lights) light.visible = zone === r.id;
 }
-for (const light of corridorLights) light.visible = zone === 'corridor';
+for (const light of corridorLights) light.visible = zone === 'corridor' && !outside;
+if (this.exteriorGroup) { this.exteriorGroup.visible = outside; if (outside) for (const r of roomGroups) if (Math.abs((ROOM_LIST.find((room) => room.id === r.id)?.door.x ?? 0) - x) > 24) r.group.visible = false; }
 if (zone === 'corridor') { for (const room of ROOM_LIST) { if (warmed.has(room.id) || Math.abs(room.door.x - x) > CORRIDOR_VIEW_RANGE) continue; warmed.add(room.id); warmRooms(room.id, false); } }
-for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && zone !== null && ref.zones.includes(zone); }
+for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && zone !== null && !outside && ref.zones.includes(zone); }
 npcs.setZone(zone);
 syncNpcVisibility(zone);
 // Qualité faible : hors du couloir, la coque du couloir et les murs porteurs sont masqués ;
 // les sols, plafonds et caissons de la salle courante restent visibles via RoomShell_*.
-if (lowQuality && this.shellGroup) this.shellGroup.visible = zone === 'corridor';
+if (lowQuality && this.shellGroup) this.shellGroup.visible = zone === 'corridor' && !outside;
 };
 function syncNpcVisibility(zone: string | null): void {
 for (const g of npcStaticGroups) { const room = g.name.slice('NpcStatic_'.length); g.visible = !lowQuality && room === zone && room !== hiddenNpcRoom; }
@@ -359,7 +364,7 @@ for (const r of roomGroups) { r.group.traverse((o) => { const mesh = o as THREE.
 for (const machine of this.machines) machine.setLowQuality(low);
 for (const d of this.dustMotes) d.points.visible = !low;
 if (low) npcs.setCrowd(0); if (low) garland.visible = false;
-if (this.shellGroup) this.shellGroup.visible = !low || getZoneAt(lastX, lastZ) === 'corridor';
+{ const outNow = getZoneAt(lastX, lastZ) === 'corridor' && lastZ > 21.4; if (this.shellGroup) this.shellGroup.visible = !outNow && (!low || getZoneAt(lastX, lastZ) === 'corridor'); if (this.exteriorGroup) this.exteriorGroup.visible = outNow; }
 updateVisibility(lastX, lastZ, true);
 };
 let nightFactor = 0; let lowQuality = false;
