@@ -336,5 +336,13 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'highroller-guest-1', room: 'highroller', pose: 'drink', palette: 4, variant: 6, position: [104.8, 17.4], yaw: look(104.8, 17.4, 101.6, 17.4), phase: 2.4 });
   add({ id: 'highroller-guest-2', room: 'highroller', pose: 'stand', palette: 1, variant: 2, position: [114.6, 9.8], yaw: look(114.6, 9.8, 109, 13), phase: 3.2 });
 
+  // ---------------------------------------------------------------- Le Stud (Phase 48)
+  // Barman derrière le comptoir, croupiers des deux tables, deux habitués du comptoir.
+  add({ id: 'stud-barman', room: 'stud', pose: 'stand', role: 'host', palette: 0, variant: 3, position: [126, 21.1], yaw: FACE_NORTH, phase: 0.3 });
+  add({ id: 'stud-dealer-threecard', room: 'stud', pose: 'stand', role: 'dealer', palette: 2, position: [123.4, 11.4], yaw: FACE_SOUTH, phase: 0.9 });
+  add({ id: 'stud-dealer-letitride', room: 'stud', pose: 'stand', role: 'dealer', palette: 1, position: [128.6, 11.4], yaw: FACE_SOUTH, phase: 1.8 });
+  add({ id: 'stud-guest-1', room: 'stud', pose: 'drink', palette: 4, variant: 6, position: [124.3, 19.4], yaw: look(124.3, 19.4, 126, 20.6), phase: 2.4 });
+  add({ id: 'stud-guest-2', room: 'stud', pose: 'stand', palette: 1, variant: 2, position: [121.7, 15.9], yaw: look(121.7, 15.9, 123.4, 13.4), phase: 3.2 });
+
   return defs;
 }
