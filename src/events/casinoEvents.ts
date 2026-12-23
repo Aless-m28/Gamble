@@ -358,9 +358,12 @@ export interface FlashChallengeState {
   rewardedAt: number | null;
   /** Clés des défis déjà payés : un même défi ne paie qu'une fois. */
   paidKeys: string[];
+  /** Identifiants des mains ou tours déjà comptés : une même action ne compte qu'une fois. */
+  countedIds: string[];
 }
 
 const PAID_KEYS_LIMIT = 64;
+const COUNTED_IDS_LIMIT = 32;
 
 export function emptyFlashState(): FlashChallengeState {
   return {
@@ -374,6 +377,7 @@ export function emptyFlashState(): FlashChallengeState {
     rewarded: false,
     rewardedAt: null,
     paidKeys: [],
+    countedIds: [],
   };
 }
 
@@ -398,6 +402,9 @@ export function sanitizeFlashState(raw: unknown): FlashChallengeState {
   const paidKeys = Array.isArray(d.paidKeys)
     ? d.paidKeys.filter((k): k is string => typeof k === 'string' && k.length > 0).slice(-PAID_KEYS_LIMIT)
     : [];
+  const countedIds = Array.isArray(d.countedIds)
+    ? d.countedIds.filter((k): k is string => typeof k === 'string' && k.length > 0).slice(-COUNTED_IDS_LIMIT)
+    : [];
   const rewarded = d.rewarded === true || paidKeys.includes(key);
   const completed = d.completed === true || rewarded;
   return {
@@ -411,6 +418,7 @@ export function sanitizeFlashState(raw: unknown): FlashChallengeState {
     rewarded,
     rewardedAt: readTime(d.rewardedAt),
     paidKeys,
+    countedIds,
   };
 }
 
@@ -470,6 +478,7 @@ export function startFlashChallenge(
     completedAt: alreadyPaid ? now : null,
     rewarded: alreadyPaid,
     rewardedAt: alreadyPaid ? now : null,
+    countedIds: [],
   };
 }
 
@@ -482,17 +491,20 @@ export type FlashOutcome =
  * Applique un résultat de jeu au défi de l'occurrence donnée :
  * - `count` : +1 (ou `amount`) pour les objectifs de volume ;
  * - `win` / `loss` : série gagnante (une perte remet la série à zéro).
- * Ne fait rien si l'occurrence ne correspond pas au défi suivi ou s'il est terminé.
+ * Ne fait rien si l'occurrence ne correspond pas au défi suivi, s'il est terminé,
+ * ou si `sourceId` désigne une action déjà comptée (une main rejouée ne compte pas deux fois).
  */
 export function recordFlashOutcome(
   state: FlashChallengeState,
   occurrence: CasinoEventOccurrence,
   outcome: FlashOutcome,
   now: number,
+  sourceId?: string,
 ): FlashChallengeState {
   const challenge = occurrence.challenge;
   if (occurrence.event.id !== 'flash-challenge' || !challenge) return state;
   if (state.key !== occurrence.key || state.completed) return state;
+  if (sourceId && state.countedIds.includes(sourceId)) return state;
 
   let progress = state.progress;
   let streak = state.streak;
@@ -515,12 +527,16 @@ export function recordFlashOutcome(
 
   progress = Math.min(challenge.target, Math.max(0, progress));
   const completed = progress >= challenge.target;
+  const countedIds = sourceId
+    ? [...state.countedIds, sourceId].slice(-COUNTED_IDS_LIMIT)
+    : state.countedIds;
   return {
     ...state,
     progress,
     streak,
     completed,
     completedAt: completed ? (state.completedAt ?? now) : null,
+    countedIds,
   };
 }
 
