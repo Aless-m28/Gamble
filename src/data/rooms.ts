@@ -79,6 +79,14 @@ export const BUILDING = {
   doorHeight: 3.6,
 } as const;
 
+/** Parvis extérieur devant la façade sud du hall (zone « corridor » côté HUD). */
+export const PARVIS = {
+  minX: 2,
+  maxX: 15,
+  minZ: 22,
+  maxZ: 36,
+} as const;
+
 export const CORRIDOR = {
   id: 'corridor' as const,
   name: 'Avenue Royale',
@@ -395,6 +403,8 @@ export function getZoneAt(x: number, z: number): RoomZone | null {
     if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return room.id;
   }
   if (x >= CORRIDOR.minX && x <= CORRIDOR.maxX && z >= CORRIDOR.minZ && z <= CORRIDOR.maxZ) return 'corridor';
+  // Parvis extérieur devant la façade du hall (même zone que le couloir pour le HUD et l'ambiance).
+  if (x >= PARVIS.minX && x <= PARVIS.maxX && z > PARVIS.minZ && z <= PARVIS.maxZ) return 'corridor';
   return null;
 }
 
