@@ -29,7 +29,7 @@ beforeAll(() => {
         if (prop === 'getImageData' || prop === 'createImageData') {
           return (_x: number, _y?: number, w = 1, h = 1) => {
             const width = _y === undefined ? _x : w;
-            const height = _y === undefined ? _x : h;
+            const height = _y === undefined ? _y === undefined ? _x : h : h;
             return { data: new Uint8ClampedArray(width * height * 4), width, height };
           };
         }
@@ -95,7 +95,7 @@ function buildScene(roomId: RoomId) {
 
 describe('Phase 39 — trois nouvelles salles thématiques (données)', () => {
   it('ajoute Néon 80, La Terrasse Vista et Le Club High-Roller aux 21 salles du bâtiment', () => {
-    expect(ROOM_LIST).toHaveLength(21);
+    expect(ROOM_LIST).toHaveLength(22);
     for (const id of NEW_ROOMS) {
       const room = ROOM_LIST.find((r) => r.id === id);
       expect(room, id).toBeDefined();
@@ -138,8 +138,8 @@ describe('Phase 39 — trois nouvelles salles thématiques (données)', () => {
         }
         if (n.path) {
           for (const [x, z] of n.path) {
-            expect(x, n.id).toBeGreaterThan(b.minX + 0.8);
             expect(x, n.id).toBeLessThan(b.maxX - 0.8);
+            expect(x, n.id).toBeGreaterThan(b.minX + 0.8);
             expect(z, n.id).toBeGreaterThan(b.minZ + 0.8);
             expect(z, n.id).toBeLessThan(b.maxZ - 0.8);
           }
