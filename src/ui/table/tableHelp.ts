@@ -5,7 +5,7 @@ import type { TableGameKind } from '../../games/tableStore';
  * et rappel des raccourcis clavier cohérents (Espace = action principale,
  * H = tirer, S = rester, chiffres = jetons ou choix, V = cadrage, T = plan).
  */
-export type QuickHelpId = TableGameKind | 'quiz' | 'switch' | 'auction' | 'cascades' | 'baccarat-royal' | 'machine' | 'threecard' | 'letitride';
+export type QuickHelpId = TableGameKind | 'quiz' | 'switch' | 'auction' | 'cascades' | 'baccarat-royal' | 'machine' | 'threecard' | 'letitride' | 'caribbeanstud' | 'casinowar';
 
 export interface QuickShortcut {
   /** Touches affichées (ex. ['Espace'], ['H'], ['1', '…', '6']). */
@@ -279,6 +279,56 @@ export const QUICK_HELP: Record<QuickHelpId, QuickHelpDef> = {
     ],
     shortcuts: [
       { keys: ['Espace'], fr: 'Distribuer / garder la mise / main suivante', en: 'Deal / keep bet / next hand' },
+      { keys: ['1', '…', '5'], fr: 'Choisir la valeur du jeton', en: 'Pick the chip value' },
+      SHARED_TOP,
+      GLOBAL_HELP,
+    ],
+  },
+  caribbeanstud: {
+    titleFr: 'Caribbean Stud Poker · Le Cercle',
+    titleEn: 'Caribbean Stud Poker · Le Cercle',
+    rulesFr: [
+      'Ante obligatoire, 5 cartes pour vous et 5 pour le croupier dont une visible ; relance 2× l’Ante ou abandon.',
+      'Abandon : l’Ante est perdu. Le croupier se qualifie avec As-Roi ou mieux (paire ou main supérieure).',
+      'Croupier non qualifié : l’Ante paie 1:1 et la relance est rendue (aucun bonus de table).',
+      'Croupier qualifié et main gagnante : Ante 1:1 ; relance : deux paires 2:1, brelan 3:1, suite 4:1, couleur 5:1, full 7:1, carré 20:1, quinte flush 50:1, royale 100:1.',
+      'Stratégie simple : relancer avec une paire ou mieux ; sans paire, relancer seulement avec As-Roi (selon la carte visible du croupier), sinon abandonner.',
+    ],
+    rulesEn: [
+      'Mandatory Ante, 5 cards for you and 5 for the dealer with one face up; raise 2× the Ante or fold.',
+      'Fold: the Ante is lost. The dealer qualifies with Ace-King or better (a pair or higher).',
+      'Dealer not qualified: the Ante pays 1:1 and the raise is returned (no table bonus).',
+      'Dealer qualified and winning hand: Ante 1:1; raise: two pair 2:1, three of a kind 3:1, straight 4:1, flush 5:1, full house 7:1, four of a kind 20:1, straight flush 50:1, royal 100:1.',
+      'Simple strategy: raise with a pair or better; without a pair, raise only with Ace-King (depending on the dealer upcard), otherwise fold.',
+    ],
+    shortcuts: [
+      { keys: ['Espace'], fr: 'Distribuer / relancer (2×)', en: 'Deal / raise (2×)' },
+      { keys: ['F'], fr: 'Abandonner', en: 'Fold' },
+      { keys: ['1', '…', '5'], fr: 'Choisir la valeur du jeton', en: 'Pick the chip value' },
+      SHARED_TOP,
+      GLOBAL_HELP,
+    ],
+  },
+  casinowar: {
+    titleFr: 'Casino War · Le Cercle',
+    titleEn: 'Casino War · Le Cercle',
+    rulesFr: [
+      'Une carte au joueur, une au croupier : la plus haute gagne 1:1 (As fort, les couleurs ne comptent pas).',
+      'Égalité : deux choix. Abandon : vous récupérez la moitié de l’Ante (arrondie au RC inférieur).',
+      'Bataille : vous ajoutez une mise égale à l’Ante, le croupier brûle 3 cartes puis une seconde carte à chacun ; carte égale ou supérieure gagne (Ante rendu, relance 1:1).',
+      'Pari d’égalité optionnel 10:1 : il gagne si les deux premières cartes sont de même rang (retour 11×).',
+      'Stratégie : aller à la bataille en cas d’égalité (coûte moins cher que l’abandon) ; le pari d’égalité reste un pari de démonstration.',
+    ],
+    rulesEn: [
+      'One card to the player, one to the dealer: the highest wins 1:1 (Ace high, suits do not count).',
+      'Tie: two choices. Surrender: you get half the Ante back (rounded down).',
+      'War: you add a bet equal to the Ante, the dealer burns 3 cards then deals a second card to each; equal or higher card wins (Ante returned, raise paid 1:1).',
+      'Optional tie bet 10:1: wins if the first two cards share the same rank (11× returned).',
+      'Strategy: go to war on a tie (cheaper than surrender); the tie bet is a demonstration bet.',
+    ],
+    shortcuts: [
+      { keys: ['Espace'], fr: 'Distribuer / bataille', en: 'Deal / war' },
+      { keys: ['F'], fr: 'Abandonner (sur égalité)', en: 'Surrender (on a tie)' },
       { keys: ['1', '…', '5'], fr: 'Choisir la valeur du jeton', en: 'Pick the chip value' },
       SHARED_TOP,
       GLOBAL_HELP,

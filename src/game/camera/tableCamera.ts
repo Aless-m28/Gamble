@@ -20,6 +20,8 @@ export type TableCameraKind =
   | 'baccarat-royal'
   | 'threecard'
   | 'letitride'
+  | 'caribbeanstud'
+  | 'casinowar'
   | 'anchor';
 
 /**
@@ -73,7 +75,7 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
   poker: { eyeY: 1.76, dist: 2.75, lookY: 0.88, lookZ: -0.48, fov: 58 },
   baccarat: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
   roulette: { eyeY: 1.72, dist: 2.8, lookY: 0.88, lookZ: -0.4, fov: 58, offsetX: 0.2 },
-  craps: { eyeY: 1.76, dist: 3.1, lookY: 0.9, lookZ: -0.42, fov: 58, offsetX: 0.25 },
+  craps: { eyeY: 1.76, dist: 3.1, lookY: 0.9, lookZ: -0.42, fov: 58 },
   p12: { eyeY: 1.72, dist: 2.8, lookY: 0.95, lookZ: -0.38, fov: 58 },
   machine: { eyeY: 1.6, dist: 2.35, lookY: 1.3, fov: 60 },
   kiosk: { eyeY: 1.7, dist: 2.6, lookY: 1.05, fov: 58 },
@@ -83,6 +85,8 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
   // Phase 48 — Le Stud : Three Card Poker (table ronde) et Let It Ride (table ovale).
   threecard: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
   letitride: { eyeY: 1.76, dist: 2.75, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  caribbeanstud: { eyeY: 1.74, dist: 2.7, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  casinowar: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
   quiz: { eyeY: 2.3, dist: 4.8, lookY: 1.25, lookZ: -1.4, fov: 56 },
   auction: { eyeY: 2.1, dist: 5.8, lookY: 1.3, lookZ: -3.4, fov: 56 },
   cascades: { eyeY: 1.78, dist: 3.1, lookY: 1.18, fov: 56 },
@@ -106,6 +110,8 @@ const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: n
   'baccarat-royal': { eyeY: 4.2, lookY: 0.93, fov: 60 },
   threecard: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   letitride: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  caribbeanstud: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  casinowar: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   quiz: { eyeY: 9.4, lookY: 1.2, fov: 58, lookZ: -2.0 },
   auction: { eyeY: 10.0, lookY: 1.2, fov: 58, lookZ: -2.4 },
 };
@@ -124,6 +130,8 @@ export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>>
   'baccarat-royal',
   'threecard',
   'letitride',
+  'caribbeanstud',
+  'casinowar',
   'quiz',
   'auction',
 ];
@@ -145,6 +153,8 @@ export const SEAT_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>
   'baccarat-royal',
   'threecard',
   'letitride',
+  'caribbeanstud',
+  'casinowar',
 ];
 
 /** Traduit le type d'une table (`data/tables`) en type de caméra, ou null si l'objet n'est pas une table. */
@@ -163,6 +173,8 @@ export function tableCameraKindFor(kind: string): TableCameraKind | null {
     case 'baccarat-royal':
     case 'threecard':
     case 'letitride':
+    case 'caribbeanstud':
+    case 'casinowar':
       return kind;
     default:
       return null;
