@@ -1,19 +1,29 @@
 import * as THREE from 'three';
 import { PLAYER } from '../../config/settings';
 import { PLAYER_SPAWN } from '../../data/hall';
+import { STEP_DOWN, STEP_UP } from '../../data/rooms';
 import type { InputManager } from '../input/InputManager';
 import type { CollisionSystem } from './CollisionSystem';
+
+export type FloorResolver = (x: number, z: number, currentY: number) => number;
+
+const GRAVITY = 18;
 
 /**
  * Contrôleur du joueur : caméra à la première personne, déplacement fluide avec
  * accélération, amortissement, léger balancement de marche et collisions avec glissement.
+ * Étape 3 : hauteur aux pieds (`y`), marches de l'escalier, paliers et gravité.
  */
 export class PlayerController {
   readonly position = new THREE.Vector2(PLAYER_SPAWN.x, PLAYER_SPAWN.z);
+  /** Hauteur des pieds (0 = rez-de-chaussée, UPPER_Y = étage). */
+  y = 0;
   yaw: number = PLAYER_SPAWN.yaw;
   pitch = 0;
 
   private readonly velocity = new THREE.Vector2();
+  private vy = 0;
+  private floorResolver: FloorResolver | null = null;
   private bobTime = 0;
   private bobOffset = 0;
   private readonly camera: THREE.PerspectiveCamera;
@@ -25,8 +35,15 @@ export class PlayerController {
     this.applyCamera();
   }
 
+  /** Branche le calcul de hauteur du sol (escalier, mezzanine, étage, cabine). */
+  setFloorResolver(fn: FloorResolver | null): void {
+    this.floorResolver = fn;
+  }
+
   reset(): void {
     this.position.set(PLAYER_SPAWN.x, PLAYER_SPAWN.z);
+    this.y = 0;
+    this.vy = 0;
     this.yaw = PLAYER_SPAWN.yaw;
     this.pitch = 0;
     this.velocity.set(0, 0);
@@ -65,6 +82,27 @@ export class PlayerController {
     );
     this.position.set(next.x, next.z);
 
+    // Vertical : suivre les marches de l'escalier, rester sur le palier, tomber proprement.
+    const floor = this.floorResolver ? this.floorResolver(next.x, next.z, this.y) : 0;
+    if (floor >= this.y - 1e-4) {
+      if (floor <= this.y + STEP_UP + 1e-4) {
+        this.y = floor;
+        this.vy = 0;
+      }
+    } else if (this.y - floor <= STEP_DOWN) {
+      // Descente d'une marche ou d'un plan incliné : on colle au sol.
+      this.y = floor;
+      this.vy = 0;
+    } else {
+      // Chute libre (bord, cabine) : gravité cohérente jusqu'au sol.
+      this.vy -= GRAVITY * dt;
+      this.y += this.vy * dt;
+      if (this.y <= floor) {
+        this.y = floor;
+        this.vy = 0;
+      }
+    }
+
     // Balancement de marche, uniquement quand le joueur avance réellement.
     const speed = this.velocity.length();
     const moving = active && speed > 0.4;
@@ -78,17 +116,26 @@ export class PlayerController {
     this.applyCamera();
   }
 
-  /** Replace le joueur à une position et une orientation données (téléportation). */
-  setPose(x: number, z: number, yaw: number, pitch = 0): void {
+  /** Replace le joueur à une position, une orientation et une hauteur données. */
+  setPose(x: number, z: number, yaw: number, pitch = 0, y = 0): void {
     this.position.set(x, z);
+    this.y = y;
+    this.vy = 0;
     this.yaw = yaw;
     this.pitch = pitch;
     this.velocity.set(0, 0);
     this.applyCamera();
   }
 
+  /** Force la hauteur des pieds (cabine d'ascenseur en mouvement). */
+  setY(y: number): void {
+    this.y = y;
+    this.vy = 0;
+    this.applyCamera();
+  }
+
   private applyCamera(): void {
-    this.camera.position.set(this.position.x, PLAYER.eyeHeight + this.bobOffset, this.position.y);
+    this.camera.position.set(this.position.x, this.y + PLAYER.eyeHeight + this.bobOffset, this.position.y);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 }

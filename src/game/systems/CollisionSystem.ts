@@ -5,6 +5,10 @@ export interface AABB {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** Niveau de collision : 0 = rez-de-chaussée, 1 = étage, absent = les deux. */
+  level?: 0 | 1;
+  /** Un obstacle désactivé (porte d'ascenseur ouverte) ne bloque plus. */
+  enabled?: boolean;
 }
 
 export interface Vec2 {
@@ -14,6 +18,7 @@ export interface Vec2 {
 
 export class CollisionSystem {
   private readonly boxes: AABB[] = [];
+  private activeLevel: 0 | 1 | undefined = undefined;
 
   constructor(boxes: AABB[] = []) {
     for (const b of boxes) this.add(b);
@@ -22,6 +27,7 @@ export class CollisionSystem {
   add(box: AABB): void {
     // Normalise les bornes : un rectangle fourni à l'envers (minZ > maxZ) reste bloquant.
     this.boxes.push({
+      ...box,
       minX: Math.min(box.minX, box.maxX),
       maxX: Math.max(box.minX, box.maxX),
       minZ: Math.min(box.minZ, box.maxZ),
@@ -29,10 +35,17 @@ export class CollisionSystem {
     });
   }
 
+  /** Filtre les collisions sur un niveau (undefined = tous, compatibilité). */
+  setLevel(level: 0 | 1 | undefined): void {
+    this.activeLevel = level;
+  }
+
   /** Pousse un cercle hors de tous les rectangles et renvoie la position corrigée. */
   resolveCircle(position: Vec2, radius: number): Vec2 {
     let { x, z } = position;
     for (const b of this.boxes) {
+      if (b.enabled === false) continue;
+      if (this.activeLevel !== undefined && b.level !== undefined && b.level !== this.activeLevel) continue;
       const closestX = Math.max(b.minX, Math.min(x, b.maxX));
       const closestZ = Math.max(b.minZ, Math.min(z, b.maxZ));
       const dx = x - closestX;

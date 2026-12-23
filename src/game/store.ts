@@ -76,6 +76,8 @@ export interface GameUiState {
   error: string | null;
   /** Salle (ou couloir) où se trouve le joueur. */
   room: RoomZone | null;
+  /** Étape 3 : niveau où se trouve le joueur (0 = rez-de-chaussée, 1 = étage). */
+  playerFloor: 0 | 1;
   /** Fiche d'une table / objet dont le jeu arrive à la Phase 4. */
   phase4: TableInfo | null;
   /** Table Phase 13 ouverte : jeu p12 affiché par-dessus la salle. */
@@ -139,6 +141,7 @@ export interface GameUiState {
   setError: (error: string | null) => void;
   startGameLoading: () => void;
   setRoom: (room: RoomZone | null) => void;
+  setPlayerFloor: (floor: 0 | 1) => void;
   openPhase4: (info: TableInfo) => void;
   closePhase4: () => void;
   openP12: (game: P12GameId, tableId?: string) => void;
@@ -207,6 +210,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   pointerLocked: false,
   error: null,
   room: null,
+  playerFloor: 0,
   phase4: null,
   p12: null,
   astral: null,
@@ -274,6 +278,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setError: (error) => set({ error }),
   startGameLoading: () => set({ loadingProgress: 0, loadingLabel: 'Préparation du casino…' }),
   setRoom: (room) => set({ room }),
+  setPlayerFloor: (playerFloor) => set({ playerFloor }),
   openPhase4: (phase4) => set({ phase4, paused: true }),
   openStud: (game, tableId) => set({ stud: { game, tableId }, paused: true, panel: null }),
   closeStud: () => set({ stud: null, paused: false }),

@@ -40,6 +40,8 @@ export interface TableCameraSpec {
   rotationY?: number;
   /** Hauteur monde de l'ancre (uniquement pour `kind: 'anchor'`). */
   y?: number;
+  /** Étape 3 : hauteur du sol de la salle (0 = rez-de-chaussée, 4 = étage). */
+  floorY?: number;
   /** Cadrage demandé (défaut : `seat` ; les tables jouables passent `top` par défaut). */
   view?: TableCameraView;
   /** Rapport largeur/hauteur de l'écran : en vue de dessus étroite, la caméra recule pour cadrer tout le tapis. */
@@ -189,10 +191,11 @@ export function easeTableCamera(t: number): number {
 
 /** Calcule la pose de caméra au-dessus d'une table, d'une machine ou d'un objet. */
 export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
+  const floorY = spec.floorY ?? 0;
   if (spec.kind === 'anchor') {
     // Ancre posée devant l'objet (machine astrale, borne) : on monte au-dessus
     // et on recule côté joueur (+Z) pour cadrer l'objet au centre.
-    const y = spec.y ?? 1.2;
+    const y = (spec.y ?? 1.2) + floorY;
     return {
       eye: new THREE.Vector3(spec.x, y + 0.8, spec.z + 2.0),
       look: new THREE.Vector3(spec.x, y - 0.3, spec.z - 0.25),
@@ -204,7 +207,7 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
   const cos = Math.cos(ry);
   const sin = Math.sin(ry);
   const toWorld = (x: number, y: number, z: number) =>
-    new THREE.Vector3(spec.x + x * cos + z * sin, y, spec.z - x * sin + z * cos);
+    new THREE.Vector3(spec.x + x * cos + z * sin, y + floorY, spec.z - x * sin + z * cos);
   // Phase 37 — vue de dessus : œil à la verticale du centre du tapis, regard
   // vers le bas, « haut » de l'image aligné sur le côté croupier (-Z local).
   const top = spec.view === 'top' ? TOP_PROFILES[spec.kind] : undefined;
