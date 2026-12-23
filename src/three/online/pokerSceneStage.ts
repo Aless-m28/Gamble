@@ -265,7 +265,7 @@ export function buildTable(h: StageHost): void {
     // Ligne intérieure du pot.
     if (!h.low) {
       const potLine = new THREE.Mesh(
-        h.track(new THREE.ShapeGeometry(ellipseRing(0.42, 0.25, 0.405, 0.238), 32)),
+        h.track(new THREE.ShapeGeometry(ellipseRing(0.24, 0.17, 0.225, 0.158), 32)),
         lineMat,
       );
       potLine.rotation.x = -Math.PI / 2;
@@ -281,35 +281,9 @@ export function buildTable(h: StageHost): void {
     innerTrim.position.y = POKER3D_TOP + 0.003;
     table.add(innerTrim);
 
-    // Emblème « ROYALE » du tapis.
-    const logo = new THREE.Mesh(
-      h.track(new THREE.RingGeometry(0.3, 0.33, 32)),
-      lineMat,
-    );
-    logo.rotation.x = -Math.PI / 2;
-    logo.position.set(0, POKER3D_TOP + 0.0028, -0.28);
-    table.add(logo);
-    if (!h.low) {
-      const logoTextTex = h.track(
-        canvasTexture(512, 96, (ctx) => {
-          ctx.clearRect(0, 0, 512, 96);
-          ctx.fillStyle = 'rgba(227,189,85,0.85)';
-          ctx.font = '700 52px Georgia, serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('ROYALE', 256, 50);
-        }),
-      );
-      const logoText = new THREE.Mesh(
-        h.track(new THREE.PlaneGeometry(1.0, 0.19)),
-        new THREE.MeshBasicMaterial({ map: logoTextTex, transparent: true, depthWrite: false, opacity: 0.75 }),
-      );
-      logoText.rotation.x = -Math.PI / 2;
-      logoText.position.set(0, POKER3D_TOP + 0.0032, -0.28);
-      table.add(logoText);
-    }
+    // Le centre du tapis reste libre (tableau, pot, cartes et mises) : pas de logo sous les cartes.
 
-    // Sabot à cartes côté croupier.
+    // Sabot à cartes devant le croupier, au centre nord, hors du tableau et des mains.
     const shoe = new THREE.Mesh(h.track(new RoundedBoxGeometry(0.34, 0.15, 0.24, 2, 0.03)), h.mat({ color: 0x1a1116, roughness: 0.4, metalness: 0.2 }));
     shoe.position.set(SHOE_X, POKER3D_TOP + 0.075, SHOE_Z);
     shoe.rotation.y = 0.35;
@@ -328,16 +302,18 @@ export function buildTable(h: StageHost): void {
     }
 
     // Râtelier à jetons du croupier.
-    const rack = new THREE.Mesh(h.track(new RoundedBoxGeometry(0.62, 0.07, 0.2, 2, 0.02)), darkWood);
-    rack.position.set(0.86, POKER3D_TOP + 0.037, -0.62);
-    rack.rotation.y = -0.3;
+    const RACK_X = -0.3;
+    const RACK_Z = -0.88;
+    const rack = new THREE.Mesh(h.track(new RoundedBoxGeometry(0.56, 0.07, 0.2, 2, 0.02)), darkWood);
+    rack.position.set(RACK_X, POKER3D_TOP + 0.037, RACK_Z);
+    rack.rotation.y = -0.22;
     table.add(rack);
     if (!h.low) {
       const rackJeton = new THREE.CylinderGeometry(0.04, 0.04, 0.02, 12);
       const rackColors = [0x7a2d9c, 0x1c1c22, 0xd4a53a, 0x118a4a, 0x2457c5];
       rackColors.forEach((c, i) => {
         const m = new THREE.Mesh(h.track(rackJeton), h.mat({ color: c, roughness: 0.45, metalness: 0.15 }));
-        m.position.set(0.64 + i * 0.11, POKER3D_TOP + 0.085, -0.64 + i * 0.033);
+        m.position.set(RACK_X - 0.2 + i * 0.1, POKER3D_TOP + 0.085, RACK_Z + 0.01 + i * 0.006);
         table.add(m);
       });
     }
