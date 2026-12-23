@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { ROOM_LIST, getRoom, getZoneAt } from '../../../../data/rooms';
+import { placedBounds, placedSpawn } from '../../../../data/roomPlacement';
 import { TABLE_LIST } from '../../../../data/tables';
 import { TABLE_LIMITS_BELVEDERE } from '../../../../games/tableStore';
 import { MODEL_NAMES } from '../../../assets/ModelLibrary';
@@ -104,8 +105,9 @@ describe('Phase 26 — Le Belvédère : 15e salle haute limite, vitrée sur la v
     expect(room.name).toBe('Le Belvédère');
     expect(room.bounds).toEqual({ minX: 68, maxX: 84, minZ: -27, maxZ: -3 });
     expect(room.door).toEqual({ x: 76, width: 4, side: 'north' });
-    expect(getZoneAt(room.spawn.x, room.spawn.z)).toBe('belvedere');
-    expect(getZoneAt(76, -5.5)).toBe('belvedere');
+    const spawn = placedSpawn(room);
+    expect(getZoneAt(spawn.x, spawn.z)).toBe('belvedere');
+    expect(getZoneAt(-15, -55)).toBe('belvedere');
     expect(ROOM_ART.belvedere).toBeDefined();
     expect(ROOM_ART.belvedere.fogDensity).toBeGreaterThan(0.006);
     expect(room.map.col + room.map.span).toBeLessThanOrEqual(10);
@@ -138,13 +140,14 @@ describe('Phase 26 — Le Belvédère : 15e salle haute limite, vitrée sur la v
     const dealers = defs.filter((d) => d.role === 'dealer');
     expect(dealers).toHaveLength(4);
     expect(new Set(dealers.map((d) => d.id))).toEqual(new Set(['belvedere-dealer-bj1', 'belvedere-dealer-bj2', 'belvedere-dealer-roulette', 'belvedere-dealer-baccarat']));
+    const pb = placedBounds(getRoom('belvedere'));
     for (const d of dealers) {
       expect(d.pose).toBe('stand');
       const [x, z] = d.position!;
-      expect(x).toBeGreaterThan(68);
-      expect(x).toBeLessThan(84);
-      expect(z).toBeGreaterThan(-27);
-      expect(z).toBeLessThan(-3);
+      expect(x).toBeGreaterThan(pb.minX);
+      expect(x).toBeLessThan(pb.maxX);
+      expect(z).toBeGreaterThan(pb.minZ);
+      expect(z).toBeLessThan(pb.maxZ);
     }
     expect(defs.some((d) => d.id.startsWith('belvedere-player-'))).toBe(true);
     expect(defs.some((d) => d.id.startsWith('belvedere-guest-'))).toBe(true);

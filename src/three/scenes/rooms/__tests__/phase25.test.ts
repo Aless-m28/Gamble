@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { ROOM_LIST, getRoom, getZoneAt } from '../../../../data/rooms';
+import { placedBounds, placedSpawn } from '../../../../data/roomPlacement';
 import { MODEL_NAMES } from '../../../assets/ModelLibrary';
 import { createNpcDefs } from '../npcDefs';
 import { ROOM_ART, VISUAL_BUDGET } from '../artDirection';
@@ -97,7 +98,8 @@ describe('Phase 25 — Le Cabaret d’Or : 14e salle, décor, danseuses et visit
     expect(room.door.side).toBe('south');
     expect(room.door.x).toBeGreaterThan(room.bounds.minX + 3);
     expect(room.door.x).toBeLessThan(room.bounds.maxX - 3);
-    expect(getZoneAt(room.spawn.x, room.spawn.z)).toBe('cabaret');
+    const spawn = placedSpawn(room);
+    expect(getZoneAt(spawn.x, spawn.z)).toBe('cabaret');
     expect(ROOM_ART.cabaret.fogDensity).toBeGreaterThan(0.004);
     // La carte 9 × 3 reste pleine et sans collision.
     const cells = new Set<string>();
@@ -127,14 +129,15 @@ describe('Phase 25 — Le Cabaret d’Or : 14e salle, décor, danseuses et visit
     const sitters = defs.filter((d) => d.id.startsWith('cabaret-sitter-'));
     expect(sitters).toHaveLength(8);
     const room = getRoom('cabaret');
+    const bounds = placedBounds(room);
     for (const s of sitters) {
       expect(s.room).toBe('cabaret');
       expect(['sit', 'drink']).toContain(s.pose);
       const [x, z] = s.position!;
-      expect(x).toBeGreaterThan(room.bounds.minX);
-      expect(x).toBeLessThan(room.bounds.maxX);
-      expect(z).toBeGreaterThan(room.bounds.minZ);
-      expect(z).toBeLessThan(room.bounds.maxZ);
+      expect(x).toBeGreaterThan(bounds.minX);
+      expect(x).toBeLessThan(bounds.maxX);
+      expect(z).toBeGreaterThan(bounds.minZ);
+      expect(z).toBeLessThan(bounds.maxZ);
       // Face à la scène (au nord, z plus petit) : yaw = 0 (FACE_SOUTH regarde vers +Z).
       expect(s.yaw).toBe(0);
     }
