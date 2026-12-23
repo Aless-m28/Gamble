@@ -6,6 +6,7 @@
 import './studAchievements';
 import './turfAchievements';
 import './cercleAchievements';
+import '../events/soireesAchievements';
 import {
   ACHIEVEMENTS,
   DAILY_MISSIONS,
@@ -242,6 +243,7 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
   const ctx: AchievementContext & {
     studRoyalFlushes?: number; studLowPairWins?: number; turfWins?: number; turfForecastWins?: number;
     cercleHandsPlayed?: number; cercleCaribbeanRoyals?: number; cercleCaribbeanQualifiedWins?: number; cercleWarBestStreak?: number;
+    soireesHappyDrinks?: number; soireesJackpotHourWins?: number; soireesFlashDone?: number; soireesNightOwlPlays?: number;
   } = {
     ...profile.stats,
     gamesSeen: profile.gamesSeen,
@@ -336,6 +338,10 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     cercleCaribbeanRoyals: getCareerSnapshot().cercleCaribbeanRoyals,
     cercleCaribbeanQualifiedWins: getCareerSnapshot().cercleCaribbeanQualifiedWins,
     cercleWarBestStreak: getCareerSnapshot().cercleWarBestStreak,
+    soireesHappyDrinks: getCareerSnapshot().soireesHappyDrinks,
+    soireesJackpotHourWins: getCareerSnapshot().soireesJackpotHourWins,
+    soireesFlashDone: getCareerSnapshot().soireesFlashDone,
+    soireesNightOwlPlays: getCareerSnapshot().soireesNightOwlPlays,
   };
   return ctx;
 }
