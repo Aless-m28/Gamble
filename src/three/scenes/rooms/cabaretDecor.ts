@@ -7,6 +7,7 @@ import { useChallengesStore } from '../../../games/challengeStore';
 import { useCareerStore } from '../../../games/phase20/careerStore';
 import type { SceneKit } from './kit';
 import { roomArt } from './artDirection';
+import { tagLowDetail } from './p32Decor';
 
 /**
  * Phase 25 — Le Cabaret d'Or : la plus belle salle du casino, dans la
@@ -111,7 +112,9 @@ function addRoundTable(kit: SceneKit, x: number, z: number, seed: number): void 
     const dx = x + Math.cos(angle) * 0.52;
     const dz = z + Math.sin(angle) * 0.52;
     const drinkColor = i === seed % 3 ? '#ff8a5c' : i === 1 ? '#f6c453' : '#e0486a';
-    kit.cylinder(0.032, 0.026, 0.13, kit.glow(drinkColor, 0.55), dx, 0.86, dz, { seg: 8, cast: false });
+    const drink = kit.cylinder(0.032, 0.026, 0.13, kit.glow(drinkColor, 0.55), dx, 0.86, dz, { seg: 8, cast: false });
+    // Verres colorés : détail masqué en qualité faible (budget < 60 draw calls).
+    tagLowDetail(kit, drink);
     kit.cylinder(0.044, 0.036, 0.025, mats.whiteMarble, dx, 0.8, dz, { seg: 8, cast: false });
   }
 }
@@ -196,7 +199,9 @@ export function buildCabaretDecor(kit: SceneKit, room: RoomDef): void {
     const px = cx + (i - 1) * 2.5;
     const g = kit.group(px, H - 0.25, 21.0, 0);
     kit.cylinder(0.11, 0.16, 0.35, mats.darkMetal, 0, 0, 0, { parent: g, seg: 12 });
-    kit.sphere(0.12, stageMats[i]!, 0, -0.12, -0.16, { parent: g, seg: 10, cast: false });
+    const bulb = kit.sphere(0.12, stageMats[i]!, 0, -0.12, -0.16, { parent: g, seg: 10, cast: false });
+    // Ampoules des projecteurs : détail masqué en qualité faible, les cônes colorés restent.
+    tagLowDetail(kit, bulb);
     const coneMat = kit.track(new THREE.MeshBasicMaterial({ color: i === 0 ? 0xffd77a : i === 1 ? 0xff5c8a : 0x6fd8ff, transparent: true, opacity: 0.055, depthWrite: false, side: THREE.DoubleSide }));
     const cone = new THREE.Mesh(kit.geo(new THREE.ConeGeometry(1.15, 3.8, 18, 1, true)), coneMat);
     cone.position.set(0, -2.05, -0.75);
