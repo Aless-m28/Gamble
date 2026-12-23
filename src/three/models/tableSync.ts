@@ -259,7 +259,7 @@ duration: Math.max(0.2, duration),
 lift: 0.16 + Math.max(0, delay) * 0.1,
 });
 }
-function reconcileCards(h: TableSyncHost, desired: Map<string, { card: Card; hidden: boolean; x: number; z: number }>): void {
+export function reconcileCards(h: TableSyncHost, desired: Map<string, { card: Card; hidden: boolean; x: number; z: number }>): void {
 if (!h.activeGroup) return;
 const seen = new Set<string>();
 let newIndex = 0;
