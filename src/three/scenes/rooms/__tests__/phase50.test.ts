@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { BUILDING, CORRIDOR, ROOM_LIST, ROOM_MAP, getRoom, getZoneAt } from '../../../../data/rooms';
+import { placedBounds } from '../../../../data/roomPlacement';
 import { MaterialLibrary } from '../../../materials/MaterialLibrary';
 import { SceneKit } from '../kit';
 import { buildRoom } from '../roomBuilders';
@@ -118,8 +119,7 @@ describe('Étape 2 — Le Turf, 23e salle : hippodrome couvert Art déco', () =>
     // Le bâtiment et le couloir n'ont pas besoin d'être agrandis : la salle occupe l'espace libre au nord.
     expect(BUILDING.maxX).toBe(144);
     expect(CORRIDOR.maxX).toBe(144);
-    expect(getZoneAt(126, -15)).toBe('turf');
-    expect(getZoneAt(126, -5.5)).toBe('turf');
+    expect(getZoneAt(15, -64)).toBe('turf');
     expect(ROOM_MAP.turf).toBe(room);
     expect(ROOM_SIGN.turf.main).toBe('LE TURF');
     expect(ROOM_ART.turf.accent).toBe(room.accent);
@@ -132,7 +132,7 @@ describe('Étape 2 — Le Turf, 23e salle : hippodrome couvert Art déco', () =>
     const defs = createNpcDefs().filter((d) => d.room === 'turf');
     expect(defs.length).toBeGreaterThanOrEqual(4);
     expect(defs.some((d) => d.role === 'host')).toBe(true);
-    const b = getRoom('turf').bounds;
+    const b = placedBounds(getRoom('turf'));
     const scene = buildScene();
     for (const n of defs) {
       expect(n.position, n.id).toBeDefined();
