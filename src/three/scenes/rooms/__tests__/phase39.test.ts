@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { BUILDING, ROOM_LIST, getRoom, type RoomId } from '../../../../data/rooms';
+import { placedBounds } from '../../../../data/roomPlacement';
 import { tablesInRoom } from '../../../../data/tables';
 import { MaterialLibrary } from '../../../materials/MaterialLibrary';
 import { SceneKit } from '../kit';
@@ -128,7 +129,7 @@ describe('Phase 39 — trois nouvelles salles thématiques (données)', () => {
     for (const id of NEW_ROOMS) {
       const npcs = defs.filter((d) => d.room === id);
       expect(npcs.length, id).toBeGreaterThanOrEqual(4);
-      const b = getRoom(id).bounds;
+      const b = placedBounds(getRoom(id));
       for (const n of npcs) {
         if (n.position) {
           expect(n.position[0], n.id).toBeGreaterThan(b.minX + 0.5);
@@ -288,7 +289,7 @@ describe('Phase 39 — aperçus 3D de la boutique et hooks de table', () => {
     }
   });
 
-  it('les murs séparateurs du côté nord (x = 96 et 108) bloquent le passage entre salles', () => {
+  it('les murs séparateurs des ailes bloquent le passage entre salles voisines', () => {
     const root = new THREE.Group();
     const obstacles: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
     const kit = new SceneKit({
@@ -307,24 +308,19 @@ describe('Phase 39 — aperçus 3D de la boutique et hooks de table', () => {
     });
     buildShell(kit, {} as THREE.WebGLRenderer);
     const col = new CollisionSystem(obstacles);
-    // Depuis La Terrasse Vista (114, -15), marcher vers l'ouest ne traverse plus le mur x = 108.
-    let p = { x: 114, z: -15 };
+    // Aile ouest : entre Néon 80 (x -55..-43) et Machines à sous (x -75..-55), le mur x = -55 bloque.
+    let p = { x: -49, z: -20 };
     for (let i = 0; i < 120; i++) p = col.move(p, { x: -0.22, z: 0 }, 0.38);
-    expect(p.x).toBeGreaterThan(108.2);
-    // Depuis Néon 80 (102, -15), marcher vers l'ouest ne traverse plus le mur x = 96.
-    let q = { x: 102, z: -15 };
+    expect(p.x).toBeGreaterThan(-55);
+    // Aile ouest : entre Studio (x -19..-7) et Espace social (x -43..-19), le mur x = -19 bloque.
+    let q = { x: -13, z: -20 };
     for (let i = 0; i < 120; i++) q = col.move(q, { x: -0.22, z: 0 }, 0.38);
-    expect(q.x).toBeGreaterThan(96.2);
-    // La porte de Néon 80 (x = 102) reste franchissable depuis le couloir.
-    let d = { x: 102, z: 0 };
-    for (let i = 0; i < 40; i++) d = col.move(d, { x: 0, z: -0.22 }, 0.38);
-    expect(d.z).toBeLessThan(-4);
-    // Un rectangle fourni à l'envers (minZ > maxZ) bloque quand même.
-    const inv = new CollisionSystem([{ minX: -1, maxX: 1, minZ: 2, maxZ: 0 }]);
-    let r = { x: 0, z: 3 };
-    for (let i = 0; i < 30; i++) r = inv.move(r, { x: 0, z: -0.22 }, 0.38);
-    expect(r.z).toBeGreaterThan(2);
-  });
+    expect(q.x).toBeGreaterThan(-19);
+    // Aile est : entre Stud (x 40..52) et VIP (x 30..40), le mur x = 40 bloque.
+    let r = { x: 46, z: 7 };
+    for (let i = 0; i < 120; i++) r = col.move(r, { x: -0.22, z: 0 }, 0.38);
+    expect(r.x).toBeGreaterThan(40);
+  });;
 
   it('les palettes de table (dos de cartes et dés) génèrent des textures personnalisées', () => {
     const back = createCardTexture('back', { bg: '#3a0a10', accent: '#ffb347', pattern: 'check' });

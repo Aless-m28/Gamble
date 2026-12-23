@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { BUILDING, CORRIDOR, ROOM_LIST, ROOM_MAP, getRoom, getZoneAt } from '../../../../data/rooms';
+import { placedBounds } from '../../../../data/roomPlacement';
 import { TABLE_LIST, getTable, tablePromptLabel, tablesInRoom } from '../../../../data/tables';
 import { MaterialLibrary } from '../../../materials/MaterialLibrary';
 import { SceneKit } from '../kit';
@@ -91,7 +92,7 @@ describe('Phase 48 — Le Stud, 22e salle Art déco nuit bleue et or', () => {
     expect(room.map).toEqual({ col: 12, row: 2, span: 1 });
     expect(BUILDING.maxX).toBe(144);
     expect(CORRIDOR.maxX).toBe(144);
-    expect(getZoneAt(126, 12)).toBe('stud');
+    expect(getZoneAt(46, 7)).toBe('stud');
     expect(ROOM_MAP.stud).toBe(room);
     expect(ROOM_SIGN.stud.main).toBe('LE STUD');
     expect(ROOM_ART.stud.accent).toBe(room.accent);
@@ -117,7 +118,7 @@ describe('Phase 48 — Le Stud, 22e salle Art déco nuit bleue et or', () => {
     const defs = createNpcDefs().filter((d) => d.room === 'stud');
     expect(defs.length).toBeGreaterThanOrEqual(5);
     expect(defs.filter((d) => d.role === 'dealer')).toHaveLength(2);
-    const b = getRoom('stud').bounds;
+    const b = placedBounds(getRoom('stud'));
     for (const n of defs) {
       expect(n.position, n.id).toBeDefined();
       expect(n.position![0], n.id).toBeGreaterThan(b.minX + 0.5);
