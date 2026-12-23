@@ -212,7 +212,10 @@ export class NpcSystem {
       const li = (((def.palette + variant) % SEGMENTED_LOOKS.length) + SEGMENTED_LOOKS.length) % SEGMENTED_LOOKS.length;
       const look = dealer ? 'vest' : SEGMENTED_LOOKS[li]!;
       const role = def.pose === 'sit' || def.pose === 'drink' ? 'bot-sit' : 'walker';
-      const rig = buildSegmentedCharacter(role, { palette: def.palette, variant, look, low: true });
+      // Étape 6 — silhouettes variées (taille, corpulence) sans sortir du style du casino.
+      const girth = 0.93 + ((variant * 3 + def.palette * 5) % 5) * 0.035;
+      const height = 0.96 + ((variant * 7 + def.palette * 2) % 5) * 0.02;
+      const rig = buildSegmentedCharacter(role, { palette: def.palette, variant, look, low: true, girth, height });
       const group = rig.group;
       group.name = `Npc_${def.id}`;
       disableShadows(group);
@@ -244,6 +247,8 @@ export class NpcSystem {
       if (!container) {
         container = new THREE.Group();
         container.name = `NpcStatic_${def.room}`;
+        // Étape 6 : les PNJ fixes ne reçoivent pas les ombres portées (ils restent éclairés par la salle).
+        container.userData.noShadow = true;
         container.visible = false;
         kit.add(container);
         this.staticRooms.set(def.room, container);

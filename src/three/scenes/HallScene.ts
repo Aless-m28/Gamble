@@ -293,7 +293,8 @@ const npcs = new NpcSystem(npcKit, createNpcDefs());
 const npcStaticGroups = this.root.children.filter((child) => child.name.startsWith('NpcStatic_'));
 for (const npcGroup of npcStaticGroups) {
 mergeStaticMeshes(npcGroup, this.geos);
-if (npcGroup.name === 'NpcStatic_encheres') { npcGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = false; }); }
+// Étape 6 : aucun PNJ fixe ne projette ni ne reçoit d'ombre — sa salle l'éclaire directement.
+npcGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } });
 }
 // Qualité faible : version figée et fusionnée des PNJ fixes (1 à 2 appels par salle)
 // pour qu'ils restent visibles et colorés sans dépasser le budget de 60 appels.
@@ -305,6 +306,7 @@ lowGroup.traverse((o) => { if (o.userData) { delete o.userData.dynamic; delete o
 lowGroup.visible = false;
 this.root.add(lowGroup);
 mergeStaticMeshes(lowGroup, this.geos);
+lowGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } });
 npcLowGroups.push(lowGroup);
 }
 const countMeshes = (obj: THREE.Object3D): number => { let count = 0; obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) count += 1; }); return count; };

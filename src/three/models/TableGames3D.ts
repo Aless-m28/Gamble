@@ -365,7 +365,7 @@ this.greetT = 1.6;
 if (kind === 'roulette' || kind === 'baccarat' || kind === 'craps') {
 // Phase 47 (lot 8/10) : joueur présent aussi en qualité faible (version allégée),
 // à la roulette, au baccara et aux craps ; il porte le geste de gain (punterRig).
-const punter = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2, low, look: 'shirt' });
+const punter = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2, low, look: 'shirt', girth: 1.04, height: 0.98 });
 if (kind === 'roulette') {
 punter.group.position.set(-1.72, 0.02, 0.62);
 punter.group.rotation.y = Math.atan2(1.72, -0.62);
@@ -392,7 +392,10 @@ const rz = (p.z / len) * 1.66;
 const look: SegmentedLook = BOT_LOOKS[(seat - 1) % BOT_LOOKS.length]!;
 // Phase 47 (lot 8) : en vue de dessus les bots sont petits à l'écran → version allégée
 // (~11 000 triangles économisés par bot) pour rester sous le budget de 150 000 triangles.
-const rig = buildSegmentedCharacter('bot-sit', { palette: 1 + ((seat * 2 + 1) % 7), variant: seat + 1, low: true, look });
+const rig = buildSegmentedCharacter('bot-sit', {
+  palette: 1 + ((seat * 2 + 1) % 7), variant: seat + 1, low: true, look,
+  girth: 0.94 + ((seat * 3) % 5) * 0.03, height: 0.965 + ((seat * 2) % 4) * 0.02,
+});
 rig.group.position.set(rx, 0.02, rz);
 rig.group.rotation.y = Math.atan2(-rx, -rz);
 const parts = rig.parts;

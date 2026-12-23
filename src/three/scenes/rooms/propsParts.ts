@@ -125,16 +125,22 @@ export function addSeatedNpc(
   void palette;
   // Phase 47 (lot 12) : personnage segmenté allégé (4 segments, 1 matériau partagé).
   // Fusionné avec les autres PNJ de table de la salle : 1 appel de dessin pour tous.
-  const looks = ['burgundy', 'navy', 'black', 'dress'] as const;
+  const looks = ['burgundy', 'navy', 'black', 'shirt'] as const;
+  // Étape 6 : la palette de chaise (couleurs) module aussi la taille et la corpulence du joueur.
+  const h = (palette.vest.charCodeAt(1) + palette.skin.charCodeAt(1) * 3 + palette.hair.charCodeAt(1) * 7 + index * 5) % 5;
   const rig = buildSegmentedCharacter('bot-sit', {
     palette: index % 8,
     variant: index + 1,
     look: looks[index % looks.length],
     low: true,
+    girth: 0.93 + h * 0.035,
+    height: 0.96 + ((h * 2 + index) % 5) * 0.02,
   });
   rig.group.position.set(x, 0, z);
   rig.group.rotation.y = rotY;
+  rig.group.userData.noShadow = true;
   rig.group.traverse((obj) => {
+    obj.userData.noShadow = true;
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh) mesh.castShadow = false;
   });

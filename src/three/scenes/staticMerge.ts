@@ -26,6 +26,7 @@ export function mergeStaticMeshes(root: THREE.Object3D, geosOut: THREE.BufferGeo
     mesh: THREE.Mesh;
     geo: THREE.BufferGeometry;
     cast: boolean;
+    noShadow: boolean;
   }
   const buckets = new Map<THREE.Material, Item[]>();
   let before = 0;
@@ -70,7 +71,11 @@ export function mergeStaticMeshes(root: THREE.Object3D, geosOut: THREE.BufferGeo
           list = [];
           buckets.set(mat, list);
         }
-        list.push({ mesh, geo: g, cast: mesh.castShadow });
+        let noShadow = false;
+        for (let p: THREE.Object3D | null = mesh; p && p !== root.parent; p = p.parent) {
+          if (p.userData && p.userData.noShadow === true) { noShadow = true; break; }
+        }
+        list.push({ mesh, geo: g, cast: mesh.castShadow, noShadow });
       }
     }
     for (const child of obj.children) visit(child);
@@ -99,8 +104,10 @@ export function mergeStaticMeshes(root: THREE.Object3D, geosOut: THREE.BufferGeo
       removals.push(item.mesh);
     }
     const mesh = new THREE.Mesh(merged, mat);
-    mesh.castShadow = list.some((item) => item.cast);
-    mesh.receiveShadow = true;
+    const keepLit = list.every((item) => item.noShadow);
+    mesh.castShadow = keepLit ? false : list.some((item) => item.cast);
+    // Étape 6 : les PNJ marqués `noShadow` restent éclairés directement par la lumière de la salle.
+    mesh.receiveShadow = !keepLit;
     mesh.name = `${root.name || 'room'}_merged`;
     root.add(mesh);
     geosOut.push(merged);

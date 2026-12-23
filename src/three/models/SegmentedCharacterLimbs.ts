@@ -165,3 +165,45 @@ export function simpleLegGeometry(pal: SegmentedPalette, look: SegmentedLook): T
     { geo: box(0.112, 0.02, 0.27), color: 0x050507, pos: [0, -0.855, 0.045] },
   ]);
 }
+
+/**
+ * Étape 6 — jambe assise complète (hanche → cuisse horizontale → genou → tibia
+ * vertical → chaussure au sol), en une seule pièce fusionnée par jambe.
+ * Origine au pivot de hanche (hauteur d'assise) ; le pied repose à ~0,56 m
+ * sous la hanche, c'est-à-dire au sol quand la hanche est à 0,56 m.
+ * `low` réduit le nombre de segments pour la qualité faible.
+ */
+export function seatedLegGeometry(pal: SegmentedPalette, look: SegmentedLook, low = false): THREE.BufferGeometry {
+  const trouser = look === 'dress' ? pal.skin : shade(pal.suit, 0.62);
+  const shoe = look === 'dress' ? shade(pal.suit, 0.8) : 0x111116;
+  if (low) {
+    // Qualité faible : volumes simples (≈ 70 triangles par jambe) pour tenir le budget de 50 000 triangles par salle.
+    return bake([
+      { geo: box(0.132, 0.132, 0.38), color: trouser, pos: [0, 0.022, 0.2] },
+      { geo: box(0.112, 0.38, 0.112), color: trouser, pos: [0, -0.255, 0.405] },
+      { geo: box(0.1, 0.075, 0.25), color: shoe, pos: [0, -0.5, 0.45] },
+      { geo: box(0.106, 0.02, 0.27), color: 0x050507, pos: [0, -0.549, 0.45] },
+    ]);
+  }
+  const w = 14;
+  const pieces: Piece[] = [
+    // Hanche et cuisse posées sur l'assise (dessus de cuisse juste au-dessus du coussin).
+    { geo: sph(0.074, w, low ? 5 : 8), color: trouser, pos: [0, 0.03, 0.005], scale: [1, 0.9, 1] },
+    { geo: cap(0.068, 0.25, low ? 6 : 10), color: trouser, pos: [0, 0.026, 0.205], rot: [Math.PI / 2, 0, 0] },
+    { geo: sph(0.062, w, low ? 5 : 8), color: trouser, pos: [0, 0.012, 0.405] },
+    // Tibia vertical sous le genou, jusqu'à la cheville.
+    { geo: cap(0.054, 0.30, low ? 6 : 10), color: trouser, pos: [0, -0.248, 0.405] },
+    { geo: sph(0.052, w, low ? 5 : 8), color: trouser, pos: [0, -0.452, 0.405] },
+  ];
+  if (look === 'dress') {
+    pieces.push({ geo: sph(0.052, w, low ? 5 : 8), color: shoe, pos: [0, -0.508, 0.468], scale: [0.92, 0.56, 2.0] });
+    pieces.push({ geo: box(0.032, 0.07, 0.036), color: shoe, pos: [0, -0.525, 0.35] });
+    pieces.push({ geo: box(0.042, 0.02, 0.042), color: 0x050507, pos: [0, -0.549, 0.35] });
+  } else {
+    pieces.push({ geo: cyl(0.05, 0.056, 0.05, low ? 7 : 10), color: 0x0c0c10, pos: [0, -0.462, 0.405] });
+    pieces.push({ geo: box(0.10, 0.075, 0.25), color: shoe, pos: [0, -0.505, 0.452] });
+    pieces.push({ geo: sph(0.05, w, low ? 5 : 8), color: shade(shoe, 1.45), pos: [0, -0.508, 0.56], scale: [1, 0.7, 1.0] });
+    pieces.push({ geo: box(0.106, 0.02, 0.27), color: 0x050507, pos: [0, -0.549, 0.452] });
+  }
+  return bake(pieces);
+}

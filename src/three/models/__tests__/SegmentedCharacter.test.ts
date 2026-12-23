@@ -46,6 +46,12 @@ describe('Phase 37 — personnages en corps segmentés', () => {
     expect(p.shinL!.parent).toBe(p.legL);
     expect(p.shinR!.parent).toBe(p.legR);
     expect(p.torso.position.y).toBeCloseTo(SEGMENTED_HIP_Y, 5);
+    // Étape 6 : les hanches debout sont à hauteur de hanche, les pieds touchent le sol.
+    expect(p.legL!.position.y).toBeCloseTo(SEGMENTED_HIP_Y, 5);
+    expect(p.legR!.position.y).toBeCloseTo(SEGMENTED_HIP_Y, 5);
+    const box = new THREE.Box3().setFromObject(rig.group);
+    expect(box.min.y).toBeGreaterThan(-0.08);
+    expect(box.min.y).toBeLessThan(0.06);
   });
 
   it('les segments sont fusionnés par partie : un matériau à couleurs par sommet, géométries riches', () => {
@@ -69,7 +75,7 @@ describe('Phase 37 — personnages en corps segmentés', () => {
     expect(mats.size).toBe(1);
   });
 
-  it('qualité faible : version simplifiée à 6 segments (4 assis), sans coudes ni genoux', () => {
+  it('qualité faible : version simplifiée à 6 segments (debout comme assis), sans coudes ni genoux', () => {
     const low = buildSegmentedCharacter('dealer', { palette: 0, low: true });
     expect(low.low).toBe(true);
     expect(low.segments).toBe(6);
@@ -80,10 +86,16 @@ describe('Phase 37 — personnages en corps segmentés', () => {
     expect(low.parts.shinL).toBeNull();
     expect(low.parts.legL).not.toBeNull();
 
+    // Étape 6 : le bot assis en qualité faible a aussi ses deux jambes complètes.
     const sitLow = buildSegmentedCharacter('bot-sit', { palette: 2, low: true });
-    expect(sitLow.segments).toBe(4);
-    expect(meshesOf(sitLow)).toHaveLength(4);
-    expect(sitLow.parts.legL).toBeNull();
+    expect(sitLow.segments).toBe(6);
+    expect(meshesOf(sitLow)).toHaveLength(6);
+    expect(sitLow.parts.legL).not.toBeNull();
+    expect(sitLow.parts.legR).not.toBeNull();
+    expect(sitLow.parts.shinL).toBeNull();
+    const sitLowBox = new THREE.Box3().setFromObject(sitLow.group);
+    expect(sitLowBox.min.y).toBeGreaterThan(-0.06);
+    expect(sitLowBox.min.y).toBeLessThan(0.05);
 
     const full = buildSegmentedCharacter('dealer', { palette: 0 });
     const lowTris = meshesOf(low).reduce((n, m) => n + trianglesOf(m), 0);
@@ -91,21 +103,46 @@ describe('Phase 37 — personnages en corps segmentés', () => {
     expect(lowTris).toBeLessThan(fullTris * 0.6);
   });
 
-  it('bot assis : buste à hauteur d’assise, tête et bras articulés, sans jambes', () => {
+  it('bot assis : corps complet avec jambes, cuisses sur l’assise, pieds au sol, bras posés vers la table', () => {
     const rig = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2 });
-    expect(rig.segments).toBe(8);
-    expect(meshesOf(rig)).toHaveLength(8);
+    expect(rig.segments).toBe(10);
+    expect(rig.segments).toBe(segmentedSegmentCount('bot-sit', false));
+    expect(meshesOf(rig)).toHaveLength(10);
     expect(rig.parts.torso.position.y).toBeCloseTo(0.56, 5);
-    expect(rig.parts.legL).toBeNull();
-    expect(rig.parts.legR).toBeNull();
+    expect(rig.parts.legL).not.toBeNull();
+    expect(rig.parts.legR).not.toBeNull();
+    expect(rig.parts.legL!.parent).toBe(rig.group);
+    expect(rig.parts.legR!.parent).toBe(rig.group);
+    expect(rig.parts.legL!.position.y).toBeCloseTo(0.56, 5);
+    // Les pieds reposent au sol (pas de flottement, pas de jambe sous le plancher).
+    const box = new THREE.Box3().setFromObject(rig.group);
+    expect(box.min.y).toBeGreaterThan(-0.06);
+    expect(box.min.y).toBeLessThan(0.05);
+    expect(box.max.y).toBeGreaterThan(1.25);
     expect(rig.parts.head.parent).toBe(rig.parts.torso);
     expect(rig.parts.handL!.parent).toBe(rig.parts.foreL);
+    // Bras posés par défaut vers le tapis.
+    expect(rig.parts.armL.rotation.x).toBeLessThan(-0.8);
+    expect(rig.parts.armR.rotation.x).toBeLessThan(-0.8);
+    expect(rig.parts.foreL!.rotation.x).toBeCloseTo(-1.05, 3);
     // Les pivots tournent indépendamment (tête vers le joueur, avant-bras qui pousse).
     rig.parts.head.rotation.y = 0.4;
     rig.parts.foreR!.rotation.x = -0.8;
     expect(rig.parts.head.rotation.y).toBeCloseTo(0.4, 5);
     expect(rig.parts.foreR!.rotation.x).toBeCloseTo(-0.8, 5);
-    expect(rig.parts.armR.rotation.x).toBe(0);
+  });
+
+  it('silhouettes variées : taille et corpulence changent l’échelle sans décoller les pieds', () => {
+    const a = buildSegmentedCharacter('bot-sit', { palette: 1, variant: 1, girth: 0.94, height: 0.97 });
+    const b = buildSegmentedCharacter('bot-sit', { palette: 4, variant: 3, girth: 1.06, height: 1.03 });
+    expect(a.group.scale.x).toBeCloseTo(0.94, 4);
+    expect(b.group.scale.x).toBeCloseTo(1.06, 4);
+    expect(b.group.scale.y).toBeGreaterThan(a.group.scale.y);
+    for (const rig of [a, b]) {
+      const box = new THREE.Box3().setFromObject(rig.group);
+      expect(box.min.y).toBeGreaterThan(-0.07);
+      expect(box.min.y).toBeLessThan(0.06);
+    }
   });
 
   it('visages et tenues variés : palettes et variantes donnent des couleurs et coiffures différentes', () => {
@@ -122,6 +159,10 @@ describe('Phase 37 — personnages en corps segmentés', () => {
     expect(a.head).not.toEqual(b.head);
     expect(a.torso).not.toEqual(b.torso);
     expect(SEGMENTED_PALETTES.length).toBeGreaterThanOrEqual(8);
+    // Étape 6 : une robe longue n'est pas utilisée assise (elle traverserait l'assise).
+    const sitDress = buildSegmentedCharacter('bot-sit', { palette: 0, variant: 0, look: 'dress' });
+    const sitShirt = buildSegmentedCharacter('bot-sit', { palette: 0, variant: 0, look: 'shirt' });
+    expect((sitDress.parts.torso.children[0] as THREE.Mesh).geometry).toBe((sitShirt.parts.torso.children[0] as THREE.Mesh).geometry);
     // 4 coiffures : les variantes 1 à 3 ajoutent mèche, chignon/frange ou carré long (plus de triangles que la coupe courte).
     const headTris = [0, 1, 2, 3].map((v) => {
       const rig = buildSegmentedCharacter('walker', { palette: 0, variant: v });

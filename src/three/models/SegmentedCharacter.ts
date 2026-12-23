@@ -12,9 +12,11 @@ import * as THREE from 'three';
  *
  * Les sous-parties rigides d'un même segment (veste, gilet, chemise, nœud
  * papillon, boutons, visage, doigts…) sont fusionnées en UN maillage à couleurs
- * par sommet : un segment = un draw call (12 au total en version détaillée,
- * 8 assis, 6 en qualité faible). Les géométries sont mises en cache et
- * partagées entre personnages identiques.
+ * par sommet : un segment = un draw call (12 debout en version détaillée,
+ * 10 assis, 6 en qualité faible). Les géométries sont mises en cache et
+ * partagées entre personnages identiques. Étape 6 : les personnages assis ont
+ * désormais des jambes complètes (cuisses sur l'assise, tibias verticaux,
+ * pieds au sol) et les jambes debout sont ancrées à hauteur de hanche.
  *
  * Phase 47 : volumes galbés (LatheGeometry), visage sculpté et six looks de tenue.
  * Les volumes sont dans SegmentedCharacterParts/Heads/Limbs.
@@ -28,7 +30,7 @@ export type { SegmentedLook, SegmentedPalette } from './SegmentedCharacterParts'
 /** Les six looks disponibles (cycle par défaut des bots et des croupiers). */
 export const SEGMENTED_LOOKS: readonly SegmentedLook[] = ['black', 'navy', 'burgundy', 'vest', 'dress', 'shirt'];
 
-/** Plafond de segments (maillages) d'un personnage : 12 debout, 8 assis. */
+/** Plafond de segments (maillages) d'un personnage : 12 debout, 10 assis, 6 en faible. */
 export const SEGMENTED_MAX_SEGMENTS = 12;
 
 /** Palettes variées (peaux, cheveux, yeux, tenues) pour des visages et des costumes différents. */
@@ -73,22 +75,28 @@ export interface SegmentedCharacter {
 /** Hauteur de hanche (m) du personnage debout (1,74 m au total). */
 export const SEGMENTED_HIP_Y = 0.855;
 
+/** Étape 6 — hauteur du pivot de bassin d'un personnage assis (assise ≈ 0,515 m). */
+export const SEGMENTED_SEAT_Y = 0.56;
+
 import { torsoGeometry, mix } from './SegmentedCharacterParts';
 import { headGeometry, lowHeadGeometry, lowTorsoGeometry } from './SegmentedCharacterHeads';
 import {
   upperArmGeometry, foreArmGeometry, handGeometry, thighGeometry, shinGeometry,
-  simpleArmGeometry, simpleLegGeometry,
+  simpleArmGeometry, simpleLegGeometry, seatedLegGeometry,
 } from './SegmentedCharacterLimbs';
 import type { SegmentedPalette, SegmentedLook } from './SegmentedCharacterParts';
 import { createReliefNormalMap } from '../materials/phase32Textures';
 
 /** Look par défaut : gilet pour un croupier, cycle des six looks pour les autres rôles. */
 function resolveLook(role: SegmentedRole, paletteIndex: number, variant: number, look?: SegmentedLook): SegmentedLook {
-  if (look) return look;
+  if (look) return role === 'bot-sit' && look === 'dress' ? 'shirt' : look;
   if (role === 'dealer') return 'vest';
   const seq = SEGMENTED_LOOKS;
   const i = (((variant + paletteIndex) % seq.length) + seq.length) % seq.length;
-  return seq[i]!;
+  const chosen = seq[i]!;
+  // Étape 6 : une robe longue traverserait l'assise et le sol une fois assise → tenue sans jupe au sol.
+  if (role === 'bot-sit' && chosen === 'dress') return 'shirt';
+  return chosen;
 }
 
 /** Couleurs effectives d'un look (appliquées à la palette avant l'éventuel paletteOverride). */
@@ -122,18 +130,24 @@ function geometriesFor(role: SegmentedRole, look: SegmentedLook, pal: SegmentedP
   if (hit) return hit;
   const bowTie = look !== 'dress' && look !== 'shirt' && (role === 'dealer' || variant % 3 === 0);
   const pocket = look === 'dress' ? 0xe7c15a : mix(pal.vest, 0xffffff, 0.55);
+  const sit = role === 'bot-sit';
   const g: Record<string, THREE.BufferGeometry> = {
     torso: low ? lowTorsoGeometry(pal, look, bowTie, pocket) : torsoGeometry(pal, look, bowTie, pocket),
     head: low ? lowHeadGeometry(pal, hairStyle, facialHair) : headGeometry(pal, hairStyle, facialHair),
   };
   if (low) {
     g.simpleArm = simpleArmGeometry(pal, look);
-    g.simpleLeg = simpleLegGeometry(pal, look);
   } else {
     g.upperArm = upperArmGeometry(pal, look);
     g.foreArm = foreArmGeometry(pal, look);
     g.handL = handGeometry(pal, -1);
     g.handR = handGeometry(pal, 1);
+  }
+  if (sit) {
+    g.seatedLeg = seatedLegGeometry(pal, look, low);
+  } else if (low) {
+    g.simpleLeg = simpleLegGeometry(pal, look);
+  } else {
     g.thigh = thighGeometry(pal, look);
     g.shin = shinGeometry(pal, look);
   }
@@ -191,7 +205,11 @@ matDetailed.onBeforeCompile = (shader) => {
 matDetailed.customProgramCacheKey = () => 'segmented-pbr-v1';
 
 /** Qualité faible : même teinte par sommet, sans normal map ni shader dédié (coût minimal). */
-const matLow = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.03, envMapIntensity: 0.48 });
+const matLow = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.62, metalness: 0.02, envMapIntensity: 0.68,
+  // Étape 6 : léger appoint chaud pour que les PNJ assis restent lisibles dans les salles sombres.
+  emissive: 0x14110e, emissiveIntensity: 0.32,
+});
 
 function addMesh(geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, cast: boolean): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
@@ -213,12 +231,16 @@ export interface SegmentedOptions {
   paletteOverride?: Partial<SegmentedPalette>;
   /** Phase 47 — look de tenue (costume noir, bleu nuit, bordeaux, gilet, robe, chemise). Optionnel. */
   look?: SegmentedLook;
+  /** Étape 6 — silhouette : corpulence (largeur, échelle 1 = référence) et hauteur (échelle 1 = référence). */
+  girth?: number;
+  height?: number;
 }
 
 /**
  * Construit un personnage segmenté prêt à animer. `role: 'bot-sit'` donne un
- * buste assis (torse, tête, bras articulés, sans jambes) posé à même le sol :
- * le pivot du torse est à 0,56 m (hauteur d'assise).
+ * personnage assis complet : torse, tête, bras posés vers la table et jambes
+ * pliées (cuisses sur l'assise, tibias verticaux, pieds au sol) ; le pivot du
+ * torse et des hanches est à 0,56 m (hauteur d'assise).
  */
 export function buildSegmentedCharacter(role: SegmentedRole, opts: SegmentedOptions = {}): SegmentedCharacter {
   const paletteIndex = Math.max(0, Math.min(SEGMENTED_PALETTES.length - 1, opts.palette ?? 0));
@@ -241,7 +263,7 @@ export function buildSegmentedCharacter(role: SegmentedRole, opts: SegmentedOpti
 
   const torsoPivot = new THREE.Group();
   torsoPivot.name = 'hips';
-  torsoPivot.position.set(0, sit ? 0.56 : SEGMENTED_HIP_Y, 0);
+  torsoPivot.position.set(0, sit ? SEGMENTED_SEAT_Y : SEGMENTED_HIP_Y, 0);
   group.add(torsoPivot);
   addMesh(geo.torso!, mat, torsoPivot, cast);
   segments += 1;
@@ -282,17 +304,40 @@ export function buildSegmentedCharacter(role: SegmentedRole, opts: SegmentedOpti
   };
   const armL = makeArm('L');
   const armR = makeArm('R');
+  if (sit) {
+    // Étape 6 — pose d'assise par défaut : avant-bras posés sur le tapis, coudes légèrement rentrés
+    // (les appelants — tables de jeu, multi — peuvent ensuite les animer).
+    armL.shoulder.rotation.set(-1.22, 0.1, 0.16);
+    armR.shoulder.rotation.set(-1.22, -0.1, -0.16);
+    if (armL.elbow) armL.elbow.rotation.x = -1.05;
+    if (armR.elbow) armR.elbow.rotation.x = -1.05;
+  }
 
-  let legL: THREE.Group | null = null;
-  let legR: THREE.Group | null = null;
+  let legL: THREE.Group;
+  let legR: THREE.Group;
   let shinL: THREE.Group | null = null;
   let shinR: THREE.Group | null = null;
-  if (!sit) {
+  if (sit) {
+    // Étape 6 : jambes assises complètes (une pièce fusionnée par jambe, pieds au sol).
+    const makeSeated = (side: 'L' | 'R'): THREE.Group => {
+      const sx = side === 'L' ? -1 : 1;
+      const hip = new THREE.Group();
+      hip.name = `hip${side}`;
+      hip.position.set(sx * 0.095, SEGMENTED_SEAT_Y, 0);
+      group.add(hip);
+      addMesh(geo.seatedLeg!, mat, hip, false);
+      segments += 1;
+      return hip;
+    };
+    legL = makeSeated('L');
+    legR = makeSeated('R');
+  } else {
     const makeLeg = (side: 'L' | 'R'): { hip: THREE.Group; knee: THREE.Group | null } => {
       const sx = side === 'L' ? -1 : 1;
       const hip = new THREE.Group();
       hip.name = `hip${side}`;
-      hip.position.set(sx * 0.098, 0, 0);
+      // Étape 6 : les jambes debout s'ancrent à hauteur de hanche (et non au sol), sinon elles passaient sous le plancher.
+      hip.position.set(sx * 0.098, SEGMENTED_HIP_Y, 0);
       group.add(hip);
       if (low) {
         addMesh(geo.simpleLeg!, mat, hip, cast);
@@ -316,6 +361,11 @@ export function buildSegmentedCharacter(role: SegmentedRole, opts: SegmentedOpti
     shinL = l.knee;
     shinR = r.knee;
   }
+
+  // Étape 6 — silhouettes variées : taille et corpulence (échelle douce, pieds toujours au sol).
+  const girth = Math.max(0.86, Math.min(1.12, opts.girth ?? 1));
+  const height = Math.max(0.9, Math.min(1.1, opts.height ?? 1));
+  if (girth !== 1 || height !== 1) group.scale.set(girth, height, girth);
 
   return {
     group,
@@ -341,8 +391,8 @@ export function buildSegmentedCharacter(role: SegmentedRole, opts: SegmentedOpti
 
 /** Nombre de segments attendu (pour les tests et le budget). */
 export function segmentedSegmentCount(role: SegmentedRole, low: boolean): number {
-  if (low) return role === 'bot-sit' ? 4 : 6;
-  return role === 'bot-sit' ? 8 : 12;
+  if (low) return 6;
+  return role === 'bot-sit' ? 10 : 12;
 }
 
 /** Remet un personnage debout dans sa pose de repos (bras le long du corps). */

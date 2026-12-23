@@ -9,6 +9,7 @@ import AudioPanel from './AudioPanel';
 import RankBadge from './phase26/RankBadge';
 import RoyalCrest from './RoyalCrest';
 import { useMeta } from '../games/meta/metaStore';
+import { ROOM_LIST } from '../data/rooms';
 
 // Phase 27 — hubs secondaires chargés à la demande (bundle initial plus léger).
 const BonusHub = lazy(() => import('./bonus/BonusHub'));
@@ -54,6 +55,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const demoBalance = usePolish((s) => s.demo.balance);
   const tutorialOpened = useRef(false);
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
+  // Étape 6 : le nombre de salles affiché vient de la liste réelle des salles (jamais codé en dur).
+  const roomCount = ROOM_LIST.length;
   const passLevel = Math.floor(passTier / 150);
 
   useEffect(() => {
@@ -92,7 +95,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
           </span>
           <span className="brand__text">
             <span className="brand__name">{GAME_INFO.title}</span>
-            <span className="brand__sub">{tr('menu.eyebrow')}</span>
+            <span className="brand__sub">{tr('menu.eyebrow', { count: roomCount })}</span>
           </span>
         </div>
         <div className="menu__top-right">
@@ -107,8 +110,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
 
       <div className="menu__led" aria-hidden="true">
         <div className="menu__led-track">
-          <span>{tr('menu.ticker')}</span>
-          <span>{tr('menu.ticker')}</span>
+          <span>{tr('menu.ticker', { count: roomCount })}</span>
+          <span>{tr('menu.ticker', { count: roomCount })}</span>
         </div>
       </div>
 
@@ -117,7 +120,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
           <div className="p32-hero__crest-wrap p46-hero__crest-wrap" aria-hidden="true">
             <RoyalCrest className="p32-hero__crest" />
           </div>
-          <p className="menu__eyebrow">{tr('menu.eyebrow')}</p>
+          <p className="menu__eyebrow">{tr('menu.eyebrow', { count: roomCount })}</p>
           <h1 className="menu__title p32-title">
             <span>Royale</span>
             <span className="menu__title-gold">Casino</span>
