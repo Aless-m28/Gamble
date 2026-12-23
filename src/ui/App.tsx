@@ -8,6 +8,7 @@ import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
+import { useTurfRoomStore } from '../games/turf/turfRoomStore';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
 import ProgressToasts from './progression/ProgressToasts';
@@ -40,6 +41,7 @@ import '../styles/phase41.css';
 import SeatOverlay from './seat/SeatOverlay';
 import UpdateBanner from './UpdateBanner';
 import TurfLivePanel from './TurfLivePanel';
+import TurfBetPanel from './TurfBetPanel';
 
 // Phase 27 — les écrans lourds (hubs, overlays, jeux annexes) sont chargés à la demande :
 // le bundle initial reste léger et chaque panneau n'est téléchargé qu'à sa première ouverture.
@@ -108,6 +110,7 @@ export default function App() {
   const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
   const studOpen = useGameStore((s) => s.stud !== null);
   const p41Open = useGameStore((s) => s.p41 !== null);
+  const turfShopOpen = useTurfRoomStore((s) => s.shopOpen);
   // Phase 40 : en vue 3D d'une table spéciale, le HUD de la salle s'efface pour laisser
   // toute la place au tapis et au HUD transparent de la table.
   const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || studOpen || p41Open;
@@ -459,6 +462,7 @@ export default function App() {
             <>
               {!specialOpen && <Hud />}
               {room === 'turf' && !seat && !specialOpen && <TurfLivePanel />}
+              {room === 'turf' && !seat && !specialOpen && turfShopOpen && <TurfBetPanel />}
               {seat && <SeatOverlay />}
               <Suspense fallback={null}><OnlineBar /></Suspense>
               {isTouch && panel === null && !phase4 && !bankOpen && !seat && !specialOpen && <TouchControls />}

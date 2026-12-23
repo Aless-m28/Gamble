@@ -266,9 +266,10 @@ export class Game extends GameBase {
       this.inputManager.exitPointerLock();
       return;
     }
-    // Étape 2 — guichet du Turf : les paris arrivent à l'étape 3.
+    // Étape 3 — guichet du Turf : ouvre la fiche de pari (la course continue de tourner).
     if (target.turfAction === 'guichet') {
-      useProfile.getState().pushToast({ kind: 'info', icon: '🎫', text: 'Guichet du Turf : les paris, l’aide et les succès arrivent à l’étape 3.' });
+      this.inputManager.exitPointerLock();
+      useTurfRoomStore.getState().openShop();
       return;
     }
     // Phase 39 — interactions propres aux nouvelles salles (jukebox, télescope, concierge).
@@ -568,6 +569,10 @@ export class Game extends GameBase {
 
   protected handleEscape(): void {
     const store = useGameStore.getState();
+    if (useTurfRoomStore.getState().shopOpen) {
+      useTurfRoomStore.getState().closeShop();
+      return;
+    }
     if (store.p41) {
       store.closeP41();
       return;

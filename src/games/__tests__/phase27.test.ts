@@ -23,11 +23,11 @@ function steps(id: HelpId, ctx: Partial<HelpContext> = {}) {
 describe('Phase 27 — aide « Comment jouer » en direct', () => {
   beforeEach(() => useHelpStore.getState().resetForTests());
 
-  it('couvre les 13 jeux demandés et les 15 salles', () => {
+  it('couvre les 13 jeux demandés et les 16 salles', () => {
     for (const id of ['blackjack', 'roulette', 'baccara', 'craps', 'poker', 'machines', 'roue', 'keno', 'sicbo', 'videopoker', 'bingo', 'tournoi', 'cabaret']) {
       expect(GAME_HELP_IDS).toContain(id);
     }
-    expect(ROOM_HELP_IDS).toHaveLength(15);
+    expect(ROOM_HELP_IDS).toHaveLength(16);
     for (const room of ROOM_LIST) {
       expect(ROOM_HELP_IDS).toContain(roomHelpId(room.id));
     }

@@ -4,6 +4,7 @@
  * Aucun accès au stockage ni au DOM : le store et le serveur s'en servent.
  */
 import './studAchievements';
+import './turfAchievements';
 import {
   ACHIEVEMENTS,
   DAILY_MISSIONS,
@@ -237,7 +238,7 @@ export function rollover(profile: ProfileData, now: number = Date.now()): Profil
 
 /** Contexte de succès à partir du profil et du solde courant. */
 export function achievementContext(profile: ProfileData, balance: number, extraXp = 0): AchievementContext {
-  const ctx: AchievementContext & { studRoyalFlushes?: number; studLowPairWins?: number } = {
+  const ctx: AchievementContext & { studRoyalFlushes?: number; studLowPairWins?: number; turfWins?: number; turfForecastWins?: number } = {
     ...profile.stats,
     gamesSeen: profile.gamesSeen,
     xp: profile.xp + extraXp,
@@ -325,6 +326,8 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     eventExclusivesClaimed: getCareerSnapshot().eventExclusivesClaimed,
     studRoyalFlushes: getCareerSnapshot().studRoyalFlushes,
     studLowPairWins: getCareerSnapshot().studLowPairWins,
+    turfWins: getCareerSnapshot().turfWins,
+    turfForecastWins: getCareerSnapshot().turfForecastWins,
   };
   return ctx;
 }

@@ -385,6 +385,9 @@ export interface AchievementContext extends AchievementStats {
   liveTournamentWinnings?: number;
   eventBonusesClaimed?: number;
   eventExclusivesClaimed?: number;
+  /** Étape 3 — Le Turf : paris gagnants et couplés gagnants (désordre). */
+  turfWins?: number;
+  turfForecastWins?: number;
 }
 export interface AchievementDef {
   id: string;

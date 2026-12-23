@@ -127,6 +127,422 @@
   text-align: center;
 }
 
+/* Étape 3 — ticket en cours / bilan d'arrivée dans le panneau de course. */
+.turf-live__tickets {
+  margin: 0 0 0.4rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 8px;
+  background: rgba(217, 178, 74, 0.12);
+  border: 1px solid rgba(217, 178, 74, 0.35);
+}
+
+.turf-live__ticket-line {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.3;
+  color: #f6efd8;
+}
+
+.turf-live__ticket-line + .turf-live__ticket-line {
+  margin-top: 0.15rem;
+}
+
+.turf-live__ticket-line.is-won {
+  color: #a8e0bb;
+  font-weight: 700;
+}
+
+.turf-live__ticket-line.is-lost {
+  color: #e9a59b;
+}
+
+.turf-live__bet-btn {
+  width: 100%;
+  margin-bottom: 0.3rem;
+  padding: 0.36rem 0.4rem;
+  border-radius: 8px;
+  border: 1px solid #ffd45e;
+  background: linear-gradient(180deg, #e7c15b, #c99a35);
+  color: #07130d;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.turf-live__bet-btn.is-open {
+  background: rgba(13, 36, 24, 0.9);
+  color: #f6efd8;
+  border-color: rgba(217, 178, 74, 0.45);
+}
+
+/* Étape 3 — fiche de pari du guichet (à droite sur écran large, en bas sur mobile). */
+.turf-bet {
+  position: absolute;
+  right: calc(1rem + var(--safe-right));
+  top: calc(4.9rem + var(--safe-top));
+  z-index: 14;
+  width: 340px;
+  max-width: calc(100vw - 1.5rem);
+  max-height: calc(100vh - 9.5rem);
+  overflow-y: auto;
+  padding: 0.65rem 0.7rem 0.7rem;
+  border-radius: 14px;
+  border: 1px solid rgba(217, 178, 74, 0.65);
+  background: linear-gradient(180deg, rgba(9, 28, 18, 0.96), rgba(4, 12, 8, 0.97));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+  color: #f6efd8;
+  font-size: 0.76rem;
+  pointer-events: auto;
+}
+
+.turf-bet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.turf-bet__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.turf-bet__badge {
+  color: #d9b24a;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.turf-bet__phase {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #a8e0bb;
+}
+
+.turf-bet__phase--racing {
+  color: #ffd45e;
+}
+
+.turf-bet__close {
+  flex: 0 0 auto;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 178, 74, 0.45);
+  background: rgba(13, 36, 24, 0.85);
+  color: #f6efd8;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.turf-bet__types {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin-bottom: 0.35rem;
+}
+
+.turf-bet__type {
+  padding: 0.34rem 0.2rem;
+  border-radius: 7px;
+  border: 1px solid rgba(217, 178, 74, 0.4);
+  background: rgba(13, 36, 24, 0.85);
+  color: #f6efd8;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.turf-bet__type.is-active {
+  background: #d9b24a;
+  border-color: #ffd45e;
+  color: #07130d;
+}
+
+.turf-bet__hint {
+  margin: 0 0 0.4rem;
+  color: rgba(246, 239, 216, 0.72);
+  font-size: 0.68rem;
+  line-height: 1.3;
+}
+
+.turf-bet__runners {
+  list-style: none;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.turf-bet__runner {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.28rem 0.4rem;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: #f6efd8;
+  font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.turf-bet__runner:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.turf-bet__runner.is-picked {
+  background: rgba(217, 178, 74, 0.22);
+  border-color: #d9b24a;
+}
+
+.turf-bet__lane {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.05rem;
+  border-radius: 4px;
+  background: #1f8a5a;
+  color: #f6efd8;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.turf-bet__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turf-bet__odds {
+  color: #ffd45e;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+}
+
+.turf-bet__pair {
+  margin: 0 0 0.4rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 7px;
+  background: rgba(217, 178, 74, 0.14);
+  color: #ffd45e;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.turf-bet__stake {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.turf-bet__label {
+  color: rgba(246, 239, 216, 0.72);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.turf-bet__chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.22rem;
+}
+
+.turf-bet__chip {
+  padding: 0.3rem 0.1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 178, 74, 0.45);
+  background: rgba(13, 36, 24, 0.85);
+  color: #f6efd8;
+  font-size: 0.66rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.turf-bet__chip.is-active {
+  background: #d9b24a;
+  border-color: #ffd45e;
+  color: #07130d;
+}
+
+.turf-bet__input {
+  width: 100%;
+  padding: 0.36rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 178, 74, 0.45);
+  background: rgba(3, 10, 6, 0.85);
+  color: #f6efd8;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.turf-bet__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.68rem;
+  color: rgba(246, 239, 216, 0.8);
+}
+
+.turf-bet__summary span:last-child {
+  color: #ffd45e;
+  font-weight: 700;
+}
+
+.turf-bet__error {
+  margin: 0 0 0.4rem;
+  padding: 0.3rem 0.4rem;
+  border-radius: 7px;
+  background: rgba(190, 60, 50, 0.25);
+  border: 1px solid rgba(233, 165, 155, 0.6);
+  color: #ffd9d2;
+  font-size: 0.7rem;
+}
+
+.turf-bet__submit {
+  width: 100%;
+  padding: 0.5rem 0.5rem;
+  border-radius: 9px;
+  border: 1px solid #ffd45e;
+  background: linear-gradient(180deg, #e7c15b, #c99a35);
+  color: #07130d;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.turf-bet__submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.turf-bet__closed {
+  margin: 0 0 0.4rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(246, 239, 216, 0.8);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.turf-bet__tickets {
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(217, 178, 74, 0.28);
+}
+
+.turf-bet__tickets h4 {
+  margin: 0 0 0.3rem;
+  color: #d9b24a;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.turf-bet__tickets ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.turf-bet__ticket {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.32rem 0.4rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(217, 178, 74, 0.25);
+}
+
+.turf-bet__ticket.is-won {
+  background: rgba(31, 138, 90, 0.25);
+  border-color: rgba(168, 224, 187, 0.6);
+}
+
+.turf-bet__ticket.is-lost {
+  background: rgba(190, 60, 50, 0.16);
+  border-color: rgba(233, 165, 155, 0.4);
+}
+
+.turf-bet__ticket-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.turf-bet__ticket-type {
+  color: #d9b24a;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.turf-bet__ticket-names {
+  font-size: 0.74rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turf-bet__ticket-meta {
+  color: rgba(246, 239, 216, 0.7);
+  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.turf-bet__cancel {
+  flex: 0 0 auto;
+  padding: 0.3rem 0.45rem;
+  border-radius: 7px;
+  border: 1px solid rgba(233, 165, 155, 0.7);
+  background: rgba(90, 26, 22, 0.6);
+  color: #ffd9d2;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.turf-bet__ticket-pay {
+  flex: 0 0 auto;
+  color: #a8e0bb;
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.turf-bet__ticket.is-lost .turf-bet__ticket-pay {
+  color: #e9a59b;
+}
+
+.turf-bet__total {
+  margin: 0.35rem 0 0;
+  color: rgba(246, 239, 216, 0.8);
+  font-size: 0.68rem;
+}
+
 @media (max-width: 760px) {
   .turf-live {
     top: calc(6.4rem + var(--safe-top));
@@ -141,5 +557,29 @@
 
   .turf-live__hint {
     display: none;
+  }
+
+  .turf-bet {
+    top: auto;
+    right: calc(0.5rem + var(--safe-right));
+    bottom: calc(0.5rem + var(--safe-bottom));
+    left: calc(0.5rem + var(--safe-left));
+    width: auto;
+    max-width: none;
+    max-height: 58vh;
+    padding: 0.55rem 0.6rem 0.6rem;
+  }
+
+  .turf-bet__runners {
+    max-height: 26vh;
+    overflow-y: auto;
+  }
+
+  .turf-bet__chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .turf-bet__submit {
+    padding: 0.6rem 0.5rem;
   }
 }

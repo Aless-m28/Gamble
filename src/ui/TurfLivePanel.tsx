@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useTurfRoomStore, type TurfCamMode } from '../games/turf/turfRoomStore';
+import type { TurfBetType } from '../games/turf/turf';
 import { L } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 
@@ -19,23 +20,33 @@ function camLabel(mode: TurfCamMode, lang: Parameters<typeof L>[0]): string {
   return L(lang, 'Vue joueur', 'Player view');
 }
 
+function betLabel(type: TurfBetType, lang: Parameters<typeof L>[0]): string {
+  if (type === 'win') return L(lang, 'gagnant', 'win');
+  if (type === 'place') return L(lang, 'placé', 'place');
+  return L(lang, 'couplé', 'forecast');
+}
+
 /**
- * Étape 2 — panneau du Turf (salle uniquement) : compte à rebours, cotes,
- * positions en direct, résultat et choix de la caméra de course.
- * Aucun pari ici : le guichet ouvre à l'étape 3.
+ * Étape 3 — panneau du Turf (salle uniquement) : compte à rebours, cotes,
+ * positions en direct, résultat, ticket en cours, bilan d'arrivée et choix de la
+ * caméra. Bouton pour ouvrir la fiche de pari du guichet (aussi via E au guichet).
  */
 export default function TurfLivePanel() {
   const lang = usePolish((s) => s.lang);
   const cam = useTurfRoomStore((s) => s.cam);
   const setCam = useTurfRoomStore((s) => s.setCam);
   const cycleCam = useTurfRoomStore((s) => s.cycleCam);
-  const cycle = useTurfRoomStore((s) => s.cycle);
+  const shopOpen = useTurfRoomStore((s) => s.shopOpen);
+  const toggleShop = useTurfRoomStore((s) => s.toggleShop);
+  const raceNo = useTurfRoomStore((s) => s.raceNo);
   const phase = useTurfRoomStore((s) => s.phase);
   const bettingLeft = useTurfRoomStore((s) => s.bettingLeft);
   const raceTime = useTurfRoomStore((s) => s.raceTime);
   const odds = useTurfRoomStore((s) => s.odds);
   const standings = useTurfRoomStore((s) => s.standings);
   const results = useTurfRoomStore((s) => s.results);
+  const tickets = useTurfRoomStore((s) => s.tickets);
+  const settlement = useTurfRoomStore((s) => s.settlement);
 
   // Touche V : fait défiler vue joueur → poursuite → tribunes.
   useEffect(() => {
@@ -89,14 +100,50 @@ export default function TurfLivePanel() {
     }));
   }
 
+  const ticketTotal = tickets.reduce((sum, t) => sum + t.stake, 0);
+  const settledLines = settlement?.lines ?? [];
+
   return (
     <aside className="turf-live" aria-label={L(lang, 'Le Turf — course en direct', 'Le Turf — live race')}>
       <header className="turf-live__head">
         <span className="turf-live__badge">
-          {L(lang, `TURF · COURSE N°${cycle + 1}`, `TURF · RACE #${cycle + 1}`)}
+          {L(lang, `TURF · COURSE N°${raceNo}`, `TURF · RACE #${raceNo}`)}
         </span>
         <span className={`turf-live__phase turf-live__phase--${phase}`}>{title}</span>
       </header>
+
+      {(tickets.length > 0 || settledLines.length > 0) && (
+        <div className="turf-live__tickets">
+          {tickets.length > 0 && (
+            <p className="turf-live__ticket-line">
+              <span aria-hidden="true">🎫</span>{' '}
+              {tickets.length === 1
+                ? L(
+                    lang,
+                    `${betLabel(tickets[0]!.type, lang)} ${tickets[0]!.names.join(' / ')} · ${tickets[0]!.stake} RC · cote ${tickets[0]!.odds.toFixed(2)}`,
+                    `${betLabel(tickets[0]!.type, lang)} ${tickets[0]!.names.join(' / ')} · ${tickets[0]!.stake} RC · odds ${tickets[0]!.odds.toFixed(2)}`,
+                  )
+                : L(lang, `${tickets.length} tickets · ${ticketTotal} RC en jeu`, `${tickets.length} tickets · ${ticketTotal} RC at stake`)}
+            </p>
+          )}
+          {isResult && settledLines.length > 0 && (
+            <>
+              {settledLines.slice(0, 2).map((line) => (
+                <p key={line.id} className={`turf-live__ticket-line${line.won ? ' is-won' : ' is-lost'}`}>
+                  {line.names.join(' / ')} ·{' '}
+                  {line.won ? L(lang, `gagné +${line.returned} RC`, `won +${line.returned} RC`) : L(lang, 'perdu', 'lost')}
+                </p>
+              ))}
+              {settlement && settledLines.length > 2 && (
+                <p className={`turf-live__ticket-line${settlement.totalReturned > 0 ? ' is-won' : ' is-lost'}`}>
+                  {L(lang, `Total crédité : ${settlement.totalReturned} RC`, `Total credited: ${settlement.totalReturned} RC`)}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {rows.length > 0 && (
         <ol className="turf-live__rows">
           {rows.slice(0, 8).map((row) => (
@@ -112,6 +159,18 @@ export default function TurfLivePanel() {
           ))}
         </ol>
       )}
+
+      <button
+        type="button"
+        className={`turf-live__bet-btn${shopOpen ? ' is-open' : ''}`}
+        aria-expanded={shopOpen}
+        onClick={toggleShop}
+      >
+        {shopOpen
+          ? L(lang, 'Fermer la fiche de pari', 'Close the betting sheet')
+          : L(lang, 'Parier au guichet', 'Bet at the desk')}
+      </button>
+
       <div className="turf-live__cam" role="group" aria-label={L(lang, 'Caméra du Turf', 'Turf camera')}>
         {CAM_MODES.map((mode) => (
           <button
@@ -126,7 +185,7 @@ export default function TurfLivePanel() {
         ))}
       </div>
       <p className="turf-live__hint">
-        {L(lang, 'Touche V pour changer de caméra · paris à l’étape 3', 'Press V to switch camera · betting in step 3')}
+        {L(lang, 'Touche V pour changer de caméra · E au guichet pour parier', 'Press V to switch camera · E at the desk to bet')}
       </p>
     </aside>
   );

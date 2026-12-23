@@ -166,6 +166,12 @@ const ROOM_TEXT: Record<string, { fr: string; en: string; tipFr: string; tipEn: 
     tipFr: 'Salle haute limite débloquée au rang 3 : quatre tables avec vue sur le casino.',
     tipEn: 'High-limit room unlocked at rank 3: four tables overlooking the casino.',
   },
+  turf: {
+    fr: 'Le Turf',
+    en: 'Le Turf',
+    tipFr: 'Hippodrome couvert : approchez-vous du guichet près de l’entrée et touchez-le (ou E) pour parier sur la course en cours.',
+    tipEn: 'Covered racecourse: walk up to the desk near the entrance and touch it (or press E) to bet on the current race.',
+  },
 };
 
 function tr(ctx: HelpContext, fr: string, en: string): string {
@@ -179,6 +185,36 @@ function step(id: string, target: string, title: string, body: string): HelpStep
 /** Construit les étapes d'aide adaptées à l'état réel de l'écran. */
 export function buildHelpSteps(helpId: HelpId, ctx: HelpContext): HelpStep[] {
   const t = (fr: string, en: string) => tr(ctx, fr, en);
+
+  if (helpId === 'room-turf') {
+    // Étape 3 — fiche dédiée au Turf : où parier, les trois paris, le prélèvement de 15 %, le ticket.
+    return [
+      step(
+        'turf-where',
+        '[data-help="hud-room"], .turf-live__bet-btn',
+        t('Parier au guichet', 'Bet at the desk'),
+        t('Approchez-vous du guichet près de l’entrée et touchez-le, ou appuyez sur E. Le bouton « Parier au guichet » ouvre aussi la fiche.', 'Walk to the desk near the entrance and touch it, or press E. The “Bet at the desk” button also opens the sheet.'),
+      ),
+      step(
+        'turf-bets',
+        '.turf-bet, .turf-live',
+        t('Trois paris', 'Three bets'),
+        t('Trois paris : Gagnant (le cheval finit 1er), Placé (dans les 3 premiers). Couplé gagnant : deux chevaux aux deux premières places, dans le désordre.', 'Three bets: Win (the horse finishes 1st), Place (in the top 3). Forecast: two horses take the first two places, in any order.'),
+      ),
+      step(
+        'turf-edge',
+        '.turf-bet__summary',
+        t('Cote et prélèvement de 15 %', 'Odds and 15% takeout'),
+        t('La cote est fixe, mise comprise, avec une retenue de 15 % pour la maison. Le gain éventuel vaut mise × cote, arrondi au RC.', 'Odds are fixed and include the stake, with a 15% house takeout. The return is stake × odds, rounded to whole RC.'),
+      ),
+      step(
+        'turf-ticket',
+        '.turf-live',
+        t('Ticket, annulation et paiement', 'Ticket, cancel and payout'),
+        t('La mise est débitée à la validation et le ticket s’affiche avec le numéro de course. Vous pouvez annuler avant le départ pour être remboursé ; le gain est crédité seul à l’arrivée.', 'The stake is debited on placing and the ticket shows the race number. You can cancel before the start for a refund; winnings are credited automatically at the finish.'),
+      ),
+    ];
+  }
 
   if (helpId.startsWith('room-')) {
     const room = helpId.slice(5);

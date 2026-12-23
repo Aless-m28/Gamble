@@ -154,7 +154,7 @@ describe('Étape 2 — Le Turf, 23e salle : hippodrome couvert Art déco', () =>
     expect(s.stats.meshes).toBeLessThanOrEqual(55);
     expect(s.stats.triangles).toBeLessThanOrEqual(50_000);
     expect(s.stats.materials).toBeLessThanOrEqual(55);
-    // Un guichet interactif (les paris arrivent à l'étape 3) et des obstacles (piste, tribunes, guichet).
+    // Un guichet interactif (ouvre la fiche de pari à l'étape 3) et des obstacles (piste, tribunes, guichet).
     const guichet = s.interactables.find((it) => it.id === 'turf-guichet');
     expect(guichet?.turfAction).toBe('guichet');
     expect(s.obstacles.length).toBeGreaterThanOrEqual(4);

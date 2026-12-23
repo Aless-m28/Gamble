@@ -15,6 +15,7 @@ export const ROOM_HELP_IDS = [
   'room-prestige',
   'room-cabaret',
   'room-belvedere',
+  'room-turf',
 ] as const;
 
 export type RoomHelpId = (typeof ROOM_HELP_IDS)[number];

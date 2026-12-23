@@ -3,7 +3,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RoomDef } from '../../../data/rooms';
 import { TURF_DISTANCE_METERS, TURF_RUNNERS } from '../../../games/turf/turf';
 import { TURF_ROOM_SEED, TurfRoomCycle, turfLaneOf } from '../../../games/turf/turfRoom';
-import { publishTurfLive, type TurfLeaderPose } from '../../../games/turf/turfRoomStore';
+import {
+  publishTurfLive,
+  registerTurfBetHost,
+  type TurfLeaderPose,
+  type TurfSettlementView,
+  type TurfTicketView,
+} from '../../../games/turf/turfRoomStore';
+import { turfBetOnCycle, turfCancelOnCycle, turfSettleCycle, type TurfWallet } from '../../../games/turf/turfBetting';
+import { recordTurfSettlement } from '../../../games/turf/turfCareer';
+import { bankBalance, bankCredit, bankRefund, bankStake } from '../../../economy/bank';
+import { useProfile } from '../../../progression/profileStore';
 import type { SceneKit } from './kit';
 
 /**
@@ -590,6 +600,17 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
   const cycle = new TurfRoomCycle(TURF_ROOM_SEED);
   const horses = createHorseField(kit);
 
+  // Étape 3 — paris du guichet : la banque existante fournit solde, débit, remboursement et gain.
+  const wallet: TurfWallet = {
+    balance: () => bankBalance(),
+    stake: (amount) => bankStake(amount),
+    refund: (amount) => bankRefund(amount),
+    credit: (amount, label) => bankCredit(amount, label, 'bonus'),
+  };
+  let lastSettlement: TurfSettlementView | null = null;
+
+  const runnerName = (id: number): string => cycle.race.runners.find((r) => r.id === id)?.name ?? `Cheval ${id}`;
+
   const publish = (): void => {
     const standings = cycle.standings();
     const first = standings[0];
@@ -601,20 +622,49 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
         leader = { x: pt.x, z: pt.z, fx: pt.fx, fz: pt.fz };
       }
     }
+    const raceNo = cycle.raceIndex + 1;
+    const tickets: TurfTicketView[] = cycle.market.tickets.map((t) => ({
+      id: t.id,
+      raceNo,
+      type: t.type,
+      runnerIds: [...t.runnerIds],
+      names: t.runnerIds.map(runnerName),
+      stake: t.stake,
+      odds: t.odds,
+      potential: Math.round(t.stake * t.odds),
+    }));
     publishTurfLive({
       cycle: cycle.raceIndex,
+      raceNo,
       seed: cycle.seed,
       phase: cycle.phase,
       bettingLeft: Math.ceil(cycle.bettingLeft),
       raceTime: cycle.raceTime,
       progress: cycle.progress,
       odds: cycle.oddsRows(),
+      forecastOdds: { ...cycle.market.odds.forecast },
       standings,
       results: cycle.finishRows(),
       leader,
       running: cycle.phase === 'racing',
+      tickets,
+      settlement: lastSettlement && lastSettlement.raceNo === raceNo ? lastSettlement : null,
     });
   };
+
+  // Passerelle du guichet : valider / annuler un pari sur la course en cours.
+  registerTurfBetHost({
+    place: (request) => {
+      const res = turfBetOnCycle(cycle, request, wallet);
+      publish();
+      return res;
+    },
+    cancel: (ticketId) => {
+      const res = turfCancelOnCycle(cycle, ticketId, wallet);
+      publish();
+      return res;
+    },
+  });
 
   let boardTimer = 0;
   let publishTimer = 0;
@@ -634,6 +684,40 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
 
   kit.animations.push((dt, elapsed) => {
     const changed = cycle.update(dt);
+    // Arrivée : paiement automatique des tickets (une seule fois par course).
+    if (cycle.phase === 'result') {
+      const settled = turfSettleCycle(cycle, wallet);
+      if (settled) {
+        const raceNo = cycle.raceIndex + 1;
+        lastSettlement = {
+          raceNo,
+          totalStaked: settled.totalStaked,
+          totalReturned: settled.totalReturned,
+          lines: settled.settlements.map((s) => ({
+            id: s.ticket.id,
+            type: s.ticket.type,
+            names: s.ticket.runnerIds.map(runnerName),
+            stake: s.ticket.stake,
+            odds: s.ticket.odds,
+            returned: s.returned,
+            won: s.won,
+          })),
+        };
+        if (settled.settlements.length > 0) {
+          recordTurfSettlement(settled.settlements);
+          useProfile.getState().recordGame({
+            game: 'turf',
+            label: 'Le Turf',
+            bet: settled.totalStaked,
+            win: settled.totalReturned,
+            detail: `Course n°${raceNo} · ${settled.settlements.length} ticket(s)`,
+            at: Date.now(),
+          });
+        }
+        drawLiveBoard(liveBoard, cycle);
+        publish();
+      }
+    }
     boardTimer += dt;
     publishTimer += dt;
     if (changed) boardTimer = 1;

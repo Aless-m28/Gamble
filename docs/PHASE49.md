@@ -90,8 +90,105 @@ cause des gros rapports des paires d'outsiders).
 - `npm run test` : tous les fichiers verts, dont les 14 tests du Turf.
 - `npm run build` : vert.
 
-## Suite (étape 2, hors de ce tour)
+## Étape 2 — La salle Le Turf (23e salle)
 
-La salle Le Turf, la piste 3D et l'interface viendront à l'étape suivante ; elles
-consommeront `createTurfRace`, `createTurfMarket`, `placeTurfBet`, `runTurfRace` et
-les images `result.frames` pour l'animation.
+La 23e salle **Le Turf** (hippodrome couvert Art déco, nuit, vert profond et or) est
+reliée au plan, au voyage rapide et aux portes. La piste en stade (8 couloirs) est
+parcourue par 8 chevaux low-poly (3 `InstancedMesh` : corps, selles, 32 jambes) qui
+suivent exactement les `frames` du moteur (même graine par course).
+
+- Cycle de la salle (`src/games/turf/turfRoom.ts`) : 30 s de paris + 22 s de course
+  (60 s moteur en accéléré) + 8 s de résultat = 60 s. Le cycle n'avance que dans
+  l'animation de la salle (salle visible) : hors salle, aucun calcul.
+- Caméras : vue joueur, poursuite de la tête de course, tribunes (touche V ou
+  boutons du panneau).
+- Budgets statiques de la salle : **15 maillages, 5 889 triangles, 2 lumières,
+  14 matériaux** (test `phase50`).
+
+## Étape 3 — Interface de pari, aide et succès
+
+### Fiche de pari du guichet
+
+- Le guichet interactif `turf-guichet` (près de l'entrée) ouvre la fiche
+  `src/ui/TurfBetPanel.tsx` (touche E, toucher l'écran, ou bouton « Parier au
+  guichet » du panneau de course). Échap ou ✕ la referme ; la course continue de
+  tourner pendant que la fiche est ouverte.
+- Les **8 partants** sont listés avec leurs cotes ; trois paris seulement, ceux du
+  moteur (cotes inchangées) : **Gagnant**, **Placé (3 premiers)** et **Couplé
+  gagnant (désordre)** (deux chevaux, cote de la paire).
+- Montant : jetons rapides (10, 25, 50, 100, 250, 500 RC) et **saisie libre**
+  (entier ≥ 1 RC). Le récapitulatif affiche le solde et le gain potentiel
+  (mise × cote, arrondi au RC).
+- **Validation** : le moteur fige la cote dans le ticket, la mise est **débitée**
+  (`bankStake`) et le ticket s'affiche (numéro, course n°, pari, chevaux, mise,
+  cote, gain max). Un message confirme la validation.
+- **Annulation avant le départ** : bouton « Annuler » sur le ticket tant que la
+  course est en phase paris ; la mise est **remboursée** (`bankRefund`). Refusée
+  dès le départ (paris fermés).
+- **Paiement automatique à l'arrivée** : à l'entrée en phase résultat, le cycle
+  règle les tickets avec `settleTurfRace` (moteur) et crédite chaque gain
+  (`bankCredit`), une seule fois par course ; le bilan (gagné/perdu, total crédité)
+  s'affiche dans le panneau et la fiche. Chaque course réglée est enregistrée dans
+  l'historique du profil (`recordGame`, jeu `turf`).
+- Fichiers : `src/games/turf/turfBetting.ts` (branchement moteur ↔ cycle ↔ banque),
+  `src/games/turf/turfRoomStore.ts` (état publié, passerelle des paris, fiche
+  ouverte), `src/three/scenes/rooms/turfDecor.ts` (règlement à l'arrivée, tickets
+  publiés), `src/game/Game.ts` (guichet → fiche, Échap).
+
+### Retour en jeu
+
+- Le panneau de course `src/ui/TurfLivePanel.tsx` reste lisible pendant la course :
+  ticket en cours (pari, chevaux, mise, cote), classement en direct puis résultat
+  avec lignes de gain/perte et total crédité ; boutons de caméra et bouton « Parier
+  au guichet ».
+- La fiche de pari est une colonne à droite sur écran large, un panneau en bas sur
+  mobile (max 58 % de la hauteur, liste des partants défilante) : aucun bouton ne
+  sort de l'écran. Elle n'assombrit ni ne remplace la vue sur la piste.
+
+### Aide
+
+- Fiche dédiée `room-turf` dans l'aide « Comment jouer » (FR/EN) : où parier au
+  guichet, règles des trois paris, prélèvement de **15 %** sur les cotes fixes,
+  ticket / annulation avant le départ / paiement automatique à l'arrivée.
+- Fichiers : `src/ui/help/roomHelp.ts` (`ROOM_HELP_IDS` passe à 16 salles),
+  `src/ui/help/helpContent.ts` (étapes `turf-where`, `turf-bets`, `turf-edge`,
+  `turf-ticket`).
+
+### Succès
+
+Deux succès dans le même format que les autres (`AchievementDef`), ajoutés à
+`ACHIEVEMENTS` par `src/progression/turfAchievements.ts` :
+
+| Identifiant | Nom | Condition | Icône | XP | RC |
+| --- | --- | --- | --- | --- | --- |
+| `ach-p50-turf-first-win` | Premier ticket gagnant | Gagner un pari au Turf (gagnant, placé ou couplé) | 🐎 | 60 | 120 |
+| `ach-p50-turf-forecast` | Couplé gagnant | Remporter un couplé gagnant (désordre) | 🏁 | 110 | 250 |
+
+Compteurs dédiés (`src/games/turf/turfCareer.ts`, clé locale
+`royale-casino:v2:turf`) : `turfWins`, `turfForecastWins`, exposés dans
+`careerSnapshot` et lus par `achievementContext`. À chaque règlement d'arrivée,
+`recordTurfSettlement` compte les tickets gagnants puis `refreshAchievements`
+débloque et notifie (testé par un vrai règlement de cycle).
+
+### Budgets mesurés en ligne (site déployé, `window.__royalePerf.snapshot()`)
+
+| Vue | Qualité élevée | Qualité faible |
+| --- | --- | --- |
+| Joueur (spawn) | 51 appels · 110 322 triangles | 11 appels · 6 205 triangles |
+| Poursuite | 43 appels · 108 458 triangles (à l'arrêt) | — |
+| Poursuite en course | 97 appels · 128 394 triangles | — |
+| Tribunes | 41 appels · 108 274 triangles | 9 appels · 6 011 triangles |
+
+Budgets respectés : ≤ 150 appels et ≤ 150 000 triangles en élevée, < 60 appels en
+faible. La vue « tribunes » a été recadrée (plongée fixe sur la piste, cône de vue
+contenu dans la salle) parce que la première version regardait la salle voisine
+(219 appels / 195 632 triangles). La fiche de pari et le panneau de course sont du
+DOM : aucun appel de rendu ni triangle supplémentaire.
+
+### Vérifications
+
+- `npm run typecheck`, `npm run test` (dont `src/games/__tests__/turfBetting.test.ts`)
+  et `npm run build` : verts.
+- En ligne : simple gagnant et couplé joués sur le site déployé, attente de
+  l'arrivée, solde débité puis crédité ou perdu, ticket affiché, annulation avant
+  départ remboursée.
