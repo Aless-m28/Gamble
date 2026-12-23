@@ -85,13 +85,14 @@ export function buildBuildingUpgrades(kit: SceneKit): void {
   const mats = kit.mats;
   const gold = mats.gold;
   const glow = kit.mat(
-    { color: 0xfff0c8, emissive: 0xffe3a0, emissiveIntensity: 1.15, roughness: 0.4, metalness: 0 },
+    { color: 0xfff0c8, emissive: 0xffe3a0, emissiveIntensity: 0.78, roughness: 0.4, metalness: 0 },
     false,
   );
   const facadeMat = kit.mat({ color: 0x1b1a24, roughness: 0.78, metalness: 0.08 });
   const stoneMat = kit.mat({ color: 0x4b4652, roughness: 0.88, metalness: 0.02 });
   const carpetMat = kit.mat({ color: 0x6e1526, roughness: 0.94, metalness: 0 });
   const woodMat = kit.mat({ color: 0x3a1d12, roughness: 0.56, metalness: 0.05 });
+  const leafGlassMat = kit.mat({ color: 0x3a2418, emissive: 0xffb45a, emissiveIntensity: 0.34, roughness: 0.3, metalness: 0.15 });
 
   // ================================================================ FAÇADE & PARVIS
   const exteriorBefore = new Set(kit.root.children);
@@ -202,7 +203,7 @@ export function buildBuildingUpgrades(kit: SceneKit): void {
     kit.add(hinge);
     const leaf = kit.box(0.1, DOOR_H - 0.3, halfDoor - 0.18, woodMat, 0, 0, sx * (halfDoor - 0.18) / 2, { parent: hinge });
     leaf.castShadow = false;
-    const glassLeaf = kit.box(0.12, DOOR_H - 0.9, halfDoor - 0.5, glow, 0, 0, sx * (halfDoor - 0.18) / 2, { parent: hinge, cast: false });
+    const glassLeaf = kit.box(0.12, DOOR_H - 0.9, halfDoor - 0.5, leafGlassMat, 0, 0, sx * (halfDoor - 0.18) / 2, { parent: hinge, cast: false });
     glassLeaf.castShadow = false;
   }
   kit.box(ENTRANCE.width + 0.7, 0.2, 0.66, gold, ex, DOOR_H + 0.16, faceZ, { cast: false });
@@ -282,7 +283,7 @@ export function buildBuildingUpgrades(kit: SceneKit): void {
 
   // ================================================================ PORTES : BATTANTS, IMPOSTES, HALOS, PLAQUES
   const haloMat = kit.track(
-    new THREE.MeshBasicMaterial({ color: 0xffdf9e, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.MeshBasicMaterial({ color: 0xffdf9e, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   ROOM_LIST.forEach((room: RoomDef, idx) => {
     const wallZ = room.door.side === 'north' ? CORRIDOR.minZ : CORRIDOR.maxZ;
@@ -299,7 +300,7 @@ export function buildBuildingUpgrades(kit: SceneKit): void {
       const leafLen = half - 0.14;
       const leaf = kit.box(leafLen, DOOR_H - 0.22, 0.09, woodMat, -s * leafLen / 2, (DOOR_H - 0.22) / 2, 0, { parent: hinge });
       leaf.castShadow = false;
-      const pane = kit.box(leafLen - 0.34, DOOR_H - 1.3, 0.11, glow, -s * leafLen / 2, 1.75, 0, { parent: hinge, cast: false });
+      const pane = kit.box(leafLen - 0.46, DOOR_H - 1.9, 0.11, leafGlassMat, -s * leafLen / 2, 1.92, 0, { parent: hinge, cast: false });
       pane.castShadow = false;
       // Poignée dorée.
       kit.sphere(0.055, gold, -s * (leafLen - 0.16), 1.2, sideSign * -0.08, { parent: hinge, seg: 8, cast: false });
