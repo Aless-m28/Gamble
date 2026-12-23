@@ -30,7 +30,8 @@ export type RoomId =
   | 'neon80'
   | 'vista'
   | 'highroller'
-  | 'stud';
+  | 'stud'
+  | 'turf';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -60,7 +61,7 @@ export interface RoomDef {
   door: RoomDoor;
   /** Point d'arrivée (téléportation / entrée par la porte) et orientation du regard. */
   spawn: { x: number; z: number; yaw: number };
-  /** Emplacement sur la carte du menu (grille 13 colonnes × 3 rangées, phase 39). */
+  /** Emplacement sur la carte du menu (grille 14 colonnes × 3 rangées, phase 39). */
   map: { col: number; row: number; span: number };
   /** Brume propre à la salle (Phase 13 : Salon Astral, Taverne du Pirate). */
   fog?: { color: string; density: number };
@@ -346,6 +347,19 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 126, z: 5.5, yaw: Math.PI },
     map: { col: 12, row: 2, span: 1 },
     fog: { color: '#060b1a', density: 0.014 },
+  },
+  // Étape 2 (phase 50) — 23e salle : Le Turf, hippodrome couvert Art déco nuit, vert profond et or.
+  {
+    id: 'turf',
+    name: 'Le Turf',
+    shortName: 'Le Turf',
+    tagline: 'Hippodrome couvert : piste de terre, 8 partants et une course toutes les minutes.',
+    accent: '#d9b24a',
+    bounds: { minX: 120, maxX: 132, minZ: -27, maxZ: -3 },
+    door: { x: 126, width: 4, side: 'north' },
+    spawn: { x: 126, z: -5.5, yaw: 0 },
+    map: { col: 13, row: 0, span: 1 },
+    fog: { color: '#050d09', density: 0.013 },
   },
 ];
 

@@ -27,6 +27,7 @@ import { nearSlotsFor } from '../audio/phase28/soundscape';
 import { promptChanged, reusePrompt } from './phase28/promptCache';
 import { isGrandSoir } from '../games/phase29/grandSoir';
 import { useFortuneWheelStore } from '../games/fortunewheel/fortuneWheelStore';
+import { useTurfRoomStore } from '../games/turf/turfRoomStore';
 import { useCabaretStore } from '../games/cabaret/cabaretShow';
 import { useDecorStore } from '../games/phase26/decorStore';
 import { boutiqueHallState, useShop39Store } from '../games/phase39/shop39Store';
@@ -201,6 +202,15 @@ export class Game extends GameBase {
     // Phase 38 — assis au bar ou dans le bassin : caméra posée, le mélange de table est suspendu.
     if (store.seat !== null) this.updateSeatCamera(store.seat, store.seatSpot, store.poolRelax);
     else this.updateCameraBlend(dt);
+    // Étape 2 — Le Turf : caméra de poursuite de la tête de course ou vue large des tribunes.
+    // Hors de la salle (ou en jeu), la caméra revient automatiquement sur le joueur.
+    const turfCam = useTurfRoomStore.getState().cam;
+    if (this.getRoomId() !== 'turf' || store.seat !== null || inMachine || inTable) {
+      this.turfCamReady = false;
+      if (turfCam !== 'player') useTurfRoomStore.getState().setCam('player');
+    } else if (turfCam !== 'player') {
+      this.updateTurfCamera(dt, turfCam);
+    }
     const updateEnd = performance.now();
     this.renderer.info.reset();
     try {
@@ -254,6 +264,11 @@ export class Game extends GameBase {
     if (target.p41Action) {
       useGameStore.getState().openP41(target.p41Action);
       this.inputManager.exitPointerLock();
+      return;
+    }
+    // Étape 2 — guichet du Turf : les paris arrivent à l'étape 3.
+    if (target.turfAction === 'guichet') {
+      useProfile.getState().pushToast({ kind: 'info', icon: '🎫', text: 'Guichet du Turf : les paris, l’aide et les succès arrivent à l’étape 3.' });
       return;
     }
     // Phase 39 — interactions propres aux nouvelles salles (jukebox, télescope, concierge).
@@ -329,6 +344,59 @@ export class Game extends GameBase {
       else if (target.table.kind === 'baccarat-royal') useGameStore.getState().openBaccaratRoyal();
       else useGameStore.getState().openPhase4(target.table);
       this.inputManager.exitPointerLock();
+    }
+  }
+
+  // ============================================================ ÉTAPE 2 — CAMÉRAS DU TURF
+  private readonly turfCamPos = new THREE.Vector3();
+  private readonly turfCamLook = new THREE.Vector3();
+  private readonly turfCamAux = new THREE.Vector3();
+  private turfCamReady = false;
+
+  /** Caméra « suivre la course » (derrière la tête de course) ou « tribunes » (vue large depuis l'est). */
+  private updateTurfCamera(dt: number, mode: 'follow' | 'stands'): void {
+    const leader = useTurfRoomStore.getState().leader;
+    let ex: number;
+    let ey: number;
+    let ez: number;
+    let lx: number;
+    let ly: number;
+    let lz: number;
+    let fov: number;
+    if (mode === 'follow' && leader) {
+      ex = leader.x - leader.fx * 3.0;
+      ey = 1.8;
+      ez = leader.z - leader.fz * 3.0;
+      lx = leader.x + leader.fx * 2.2;
+      ly = 0.7;
+      lz = leader.z + leader.fz * 2.2;
+      fov = 56;
+    } else {
+      ex = 130.9;
+      ey = 2.4;
+      ez = -14.4;
+      const tx = leader ? leader.x : 125;
+      const tz = leader ? leader.z : -17.8;
+      lx = 125 + (tx - 125) * 0.6;
+      ly = 0.45;
+      lz = -17.8 + (tz + 17.8) * 0.55;
+      fov = 64;
+    }
+    if (!this.turfCamReady) {
+      this.turfCamPos.set(ex, ey, ez);
+      this.turfCamLook.set(lx, ly, lz);
+      this.turfCamReady = true;
+    } else {
+      const k = 1 - Math.exp(-5 * dt);
+      this.turfCamPos.lerp(this.turfCamAux.set(ex, ey, ez), k);
+      this.turfCamLook.lerp(this.turfCamAux.set(lx, ly, lz), k);
+    }
+    this.camera.position.copy(this.turfCamPos);
+    this.camera.lookAt(this.turfCamLook);
+    if (Math.abs(fov - this.lastFov) > 0.01) {
+      this.lastFov = fov;
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
     }
   }
 

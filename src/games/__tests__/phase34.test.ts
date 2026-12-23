@@ -22,7 +22,7 @@ import {
 
 describe('Phase 34 — Le Studio (17e salle)', () => {
   it('expose la 17e salle avec bornes, porte sud, arrivée et carte 13 × 3 complète', () => {
-    expect(ROOM_LIST).toHaveLength(22);
+    expect(ROOM_LIST).toHaveLength(23);
     const s = getRoom('studio');
     expect(s.name).toBe('Le Studio');
     expect(s.bounds).toEqual({ minX: 84, maxX: 96, minZ: 3, maxZ: 22 });

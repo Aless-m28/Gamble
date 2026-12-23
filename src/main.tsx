@@ -33,6 +33,7 @@ import './styles/phase46b.css';
 import './styles/phase46c.css';
 import './styles/phase46d.css';
 import './styles/phase46e.css';
+import './styles/turf.css';
 import { registerSW } from './pwa/registerSW';
 
 registerSW();

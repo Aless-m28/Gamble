@@ -30,6 +30,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   vista: { main: 'TERRASSE VISTA', sub: 'VUE SUR LA VILLE · TÉLESCOPE · COCKTAILS' },
   highroller: { main: 'CLUB HIGH-ROLLER', sub: 'CERCLE PRIVÉ · BACCARA · SUITE DORÉE' },
   stud: { main: 'LE STUD', sub: 'ART DÉCO · THREE CARD POKER · LET IT RIDE' },
+  turf: { main: 'LE TURF', sub: 'HIPPODROME · 8 PARTANTS · COURSE TOUTES LES MINUTES' },
 };
 
 const T = BUILDING.wallThickness;

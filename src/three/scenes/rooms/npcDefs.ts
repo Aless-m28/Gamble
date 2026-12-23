@@ -344,5 +344,12 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'stud-guest-1', room: 'stud', pose: 'drink', palette: 4, variant: 6, position: [124.3, 19.4], yaw: look(124.3, 19.4, 126, 20.6), phase: 2.4 });
   add({ id: 'stud-guest-2', room: 'stud', pose: 'stand', palette: 1, variant: 2, position: [121.7, 15.9], yaw: look(121.7, 15.9, 123.4, 13.4), phase: 3.2 });
 
+  // ---------------------------------------------------------------- Le Turf (étape 2)
+  // Deux turfistes le long de la piste, un habitué du guichet et un hôte à l'accueil.
+  add({ id: 'turf-punter-1', room: 'turf', pose: 'stand', palette: 2, variant: 4, position: [129.95, -11.8], yaw: look(129.95, -11.8, 126.5, -13.2), phase: 0.5 });
+  add({ id: 'turf-punter-2', room: 'turf', pose: 'drink', palette: 5, variant: 1, position: [129.95, -23.0], yaw: look(129.95, -23.0, 126.5, -21.6), phase: 1.6 });
+  add({ id: 'turf-punter-3', room: 'turf', pose: 'stand', palette: 1, variant: 6, position: [122.6, -8.4], yaw: look(122.6, -8.4, 124.5, -12.0), phase: 2.3 });
+  add({ id: 'turf-host', room: 'turf', pose: 'stand', role: 'host', palette: 0, variant: 3, position: [122.6, -6.4], yaw: look(122.6, -6.4, 121.0, -6.2), phase: 3.1 });
+
   return defs;
 }

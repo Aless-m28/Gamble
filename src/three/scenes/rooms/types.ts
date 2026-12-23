@@ -41,6 +41,8 @@ export interface Interactable {
   p39Action?: 'juke' | 'telescope' | 'concierge';
   /** Phase 41 — borne du Tournoi Royal en direct (salle des Tournois). */
   p41Action?: 'tournament' | 'events';
+  /** Étape 2 — guichet du Turf (les paris arrivent à l'étape 3). */
+  turfAction?: 'guichet';
   /** Phase 30 — table 3D utilisée (pour le compteur de succès). */
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;

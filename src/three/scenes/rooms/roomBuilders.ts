@@ -28,6 +28,7 @@ import { addPersonalJackpotBoard, buildStudioDecor } from './studioDecor';
 import { buildEncheresDecor } from './p35Decor';
 import { buildHighrollerDecor, buildNeon80Decor, buildVistaDecor } from './p39Decor';
 import { buildStudDecor } from './studDecor';
+import { buildTurfDecor } from './turfDecor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -68,6 +69,7 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   vista: buildVistaRoom,
   highroller: buildHighrollerRoom,
   stud: buildStudRoom,
+  turf: buildTurfRoom,
 };
 
 /** Phase 39 — Néon 80 : piste shader, DJ, jukebox interactif et tables roulette + High Card. */
@@ -96,6 +98,13 @@ function buildStudRoom(kit: SceneKit, room: RoomDef): void {
   artLights(kit, room, 11.5);
   roomSign(kit, room, 'LE STUD', 'ART DÉCO · THREE CARD POKER · LET IT RIDE', undefined, 5.2);
   buildStudDecor(kit, room);
+}
+
+/** Étape 2 — Le Turf : hippodrome couvert Art déco nuit, vert profond et or, piste 3D et course animée. */
+function buildTurfRoom(kit: SceneKit, room: RoomDef): void {
+  artLights(kit, room, -17.8);
+  roomSign(kit, room, 'LE TURF', 'HIPPODROME · 8 PARTANTS · DÉPART CHAQUE MINUTE', undefined, 5.2);
+  buildTurfDecor(kit, room);
 }
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */

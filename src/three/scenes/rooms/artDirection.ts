@@ -392,6 +392,23 @@ export const ROOM_ART: Record<RoomId, RoomArt> = {
     signColor: '#f2d27a',
     signSubColor: '#a9c4ff',
   },
+  // Étape 2 — Le Turf : nuit, vert profond et or.
+  turf: {
+    name: 'Nuit verte et or',
+    fogColor: 0x050d09,
+    fogDensity: 0.013,
+    wainscot: 'lacquer',
+    wainscotTint: 0x12281c,
+    upper: 0x06100b,
+    accent: '#d9b24a',
+    accent2: '#1f8a5a',
+    accentGlow: 0.4,
+    keyLight: 0xfff0c8,
+    fillLight: 0xd9b24a,
+    floor: { kind: 'felt', color: '#06110b' },
+    signColor: '#f2d27a',
+    signSubColor: '#a8e0bb',
+  },
 };
 
 /** Budgets visuels par salle (après fusion statique, hors PNJ et machines à sous dynamiques). */

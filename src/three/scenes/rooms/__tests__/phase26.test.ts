@@ -99,7 +99,7 @@ function buildBelvedere(lightBudget = 2): { decor: Stats; total: Stats; root: TH
 
 describe('Phase 26 — Le Belvédère : 15e salle haute limite, vitrée sur la ville de nuit', () => {
   it('expose la 15e salle à l’est du bâtiment, arrivée, carte 10 × 3 et direction artistique', () => {
-    expect(ROOM_LIST).toHaveLength(22);
+    expect(ROOM_LIST).toHaveLength(23);
     const room = getRoom('belvedere');
     expect(room.name).toBe('Le Belvédère');
     expect(room.bounds).toEqual({ minX: 68, maxX: 84, minZ: -27, maxZ: -3 });

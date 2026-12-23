@@ -15,7 +15,7 @@ interface MapModalProps {
 }
 
 /**
- * Plan du casino : les 21 salles et l'Avenue Royale sur une grille 13 × 3.
+ * Plan du casino : les 23 salles et l'Avenue Royale sur une grille 14 × 3.
  * Un clic sur une salle y téléporte le joueur.
  */
 export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps) {

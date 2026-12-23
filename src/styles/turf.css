@@ -1,0 +1,145 @@
+/* Étape 2 — Le Turf : panneau de course (positions, cotes, résultat, caméra). */
+.turf-live {
+  position: absolute;
+  left: calc(1rem + var(--safe-left));
+  bottom: calc(5.2rem + var(--safe-bottom));
+  z-index: 13;
+  width: 270px;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 0.65rem 0.55rem;
+  border-radius: 12px;
+  border: 1px solid rgba(217, 178, 74, 0.55);
+  background: linear-gradient(180deg, rgba(7, 22, 14, 0.92), rgba(4, 12, 8, 0.94));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: #f6efd8;
+  font-size: 0.76rem;
+  pointer-events: auto;
+}
+
+.turf-live__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.4rem;
+}
+
+.turf-live__badge {
+  color: #d9b24a;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.turf-live__phase {
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: #a8e0bb;
+}
+
+.turf-live__phase--racing {
+  color: #ffd45e;
+}
+
+.turf-live__phase--result {
+  color: #f6efd8;
+}
+
+.turf-live__rows {
+  list-style: none;
+  margin: 0 0 0.45rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.turf-live__row {
+  display: grid;
+  grid-template-columns: 1.2rem 1.2rem 1fr auto;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.14rem 0.3rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.turf-live__row.is-lead {
+  background: rgba(217, 178, 74, 0.18);
+}
+
+.turf-live__rank {
+  color: #d9b24a;
+  font-weight: 700;
+  text-align: center;
+}
+
+.turf-live__lane {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.05rem;
+  border-radius: 4px;
+  background: #1f8a5a;
+  color: #f6efd8;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.turf-live__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turf-live__value {
+  color: #ffd45e;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.turf-live__cam {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.turf-live__cam-btn {
+  padding: 0.32rem 0.25rem;
+  border-radius: 7px;
+  border: 1px solid rgba(217, 178, 74, 0.45);
+  background: rgba(13, 36, 24, 0.85);
+  color: #f6efd8;
+  font-size: 0.66rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.turf-live__cam-btn.is-active {
+  background: #d9b24a;
+  border-color: #ffd45e;
+  color: #07130d;
+}
+
+.turf-live__hint {
+  margin: 0.35rem 0 0;
+  color: rgba(246, 239, 216, 0.58);
+  font-size: 0.62rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .turf-live {
+    top: calc(6.4rem + var(--safe-top));
+    bottom: auto;
+    left: calc(0.6rem + var(--safe-left));
+    width: 210px;
+  }
+
+  .turf-live__rows {
+    display: none;
+  }
+
+  .turf-live__hint {
+    display: none;
+  }
+}
