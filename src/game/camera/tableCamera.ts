@@ -18,6 +18,8 @@ export type TableCameraKind =
   | 'auction'
   | 'cascades'
   | 'baccarat-royal'
+  | 'threecard'
+  | 'letitride'
   | 'anchor';
 
 /**
@@ -78,6 +80,9 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
   // Phase 40 — tables et scènes spéciales jouables en vue 3D.
   switch: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
   'baccarat-royal': { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  // Phase 48 — Le Stud : Three Card Poker (table ronde) et Let It Ride (table ovale).
+  threecard: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
+  letitride: { eyeY: 1.76, dist: 2.75, lookY: 0.88, lookZ: -0.48, fov: 58 },
   quiz: { eyeY: 2.3, dist: 4.8, lookY: 1.25, lookZ: -1.4, fov: 56 },
   auction: { eyeY: 2.1, dist: 5.8, lookY: 1.3, lookZ: -3.4, fov: 56 },
   cascades: { eyeY: 1.78, dist: 3.1, lookY: 1.18, fov: 56 },
@@ -99,6 +104,8 @@ const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: n
   // plongée haute sur la scène du Studio et l'estrade des Enchères.
   switch: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   'baccarat-royal': { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  threecard: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  letitride: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   quiz: { eyeY: 9.4, lookY: 1.2, fov: 58, lookZ: -2.0 },
   auction: { eyeY: 10.0, lookY: 1.2, fov: 58, lookZ: -2.4 },
 };
@@ -115,6 +122,8 @@ export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>>
   'craps',
   'switch',
   'baccarat-royal',
+  'threecard',
+  'letitride',
   'quiz',
   'auction',
 ];
@@ -134,6 +143,8 @@ export const SEAT_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>
   'p12',
   'switch',
   'baccarat-royal',
+  'threecard',
+  'letitride',
 ];
 
 /** Traduit le type d'une table (`data/tables`) en type de caméra, ou null si l'objet n'est pas une table. */
@@ -150,6 +161,8 @@ export function tableCameraKindFor(kind: string): TableCameraKind | null {
     case 'auction':
     case 'cascades':
     case 'baccarat-royal':
+    case 'threecard':
+    case 'letitride':
       return kind;
     default:
       return null;
