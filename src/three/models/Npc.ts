@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RoomZone } from '../../data/rooms';
 import type { SceneKit } from '../scenes/rooms/kit';
 import { animCounters } from '../../game/perf/animCounters';
@@ -66,6 +67,51 @@ function markDynamic(part: THREE.Object3D | null): void {
   });
 }
 
+/**
+ * Étape 4 — budget de draw calls : pour les PNJ fixes debout, on fusionne tête, torse
+ * et bras gauche en un seul maillage animé (le bras droit reste articulé pour les
+ * gestes de discussion). Trois appels par PNJ au lieu de quatre.
+ */
+function compactStandingRig(rig: SegmentedCharacter): void {
+  const torso = rig.parts.torso;
+  const head = rig.parts.head;
+  const armL = rig.parts.armL;
+  if (!head || !armL) return;
+  const findMesh = (parent: THREE.Object3D): THREE.Mesh | null => (parent.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh | undefined) ?? null;
+  const torsoMesh = findMesh(torso);
+  const headMesh = findMesh(head);
+  const armLMesh = findMesh(armL);
+  if (!torsoMesh || !headMesh || !armLMesh) return;
+  const cloneAt = (mesh: THREE.Mesh, ox: number, oy: number, oz: number): THREE.BufferGeometry | null => {
+    const geo = mesh.geometry.clone();
+    const keep = ['position', 'normal', 'uv', 'color'];
+    for (const name of Object.keys(geo.attributes)) if (!keep.includes(name)) geo.deleteAttribute(name);
+    geo.applyMatrix4(new THREE.Matrix4().makeTranslation(ox, oy, oz));
+    if (geo.index) {
+      const ni = geo.toNonIndexed();
+      geo.dispose();
+      return ni;
+    }
+    return geo;
+  };
+  const parts = [
+    cloneAt(torsoMesh, torsoMesh.position.x, torsoMesh.position.y, torsoMesh.position.z),
+    cloneAt(headMesh, head.position.x, head.position.y, head.position.z),
+    cloneAt(armLMesh, armL.position.x, armL.position.y, armL.position.z),
+  ].filter(Boolean) as THREE.BufferGeometry[];
+  const merged = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  if (!merged) return;
+  torsoMesh.geometry.dispose();
+  torso.remove(torsoMesh);
+  head.removeFromParent();
+  armL.removeFromParent();
+  const mesh = new THREE.Mesh(merged, torsoMesh.material);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  torso.add(mesh);
+}
+
 function disableShadows(root: THREE.Object3D): void {
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -110,13 +156,25 @@ interface Swayer {
 function animateWalkerRig(p: SegmentedParts, elapsed: number, phase: number, speed: number): void {
   const t = elapsed * (6.4 * (speed / 1.1)) + phase;
   const swing = Math.sin(t);
-  p.torso.position.y = SEGMENTED_HIP_Y + Math.abs(Math.sin(t)) * 0.012;
-  p.torso.rotation.set(0.045, swing * 0.05, Math.sin(t * 0.5) * 0.02);
-  if (p.legL) p.legL.rotation.x = -swing * 0.5;
-  if (p.legR) p.legR.rotation.x = swing * 0.5;
-  if (p.armL) p.armL.rotation.set(swing * 0.42, 0, -0.06);
-  if (p.armR) p.armR.rotation.set(-swing * 0.42, 0, 0.06);
-  if (p.head) p.head.rotation.set(0.04 + Math.sin(t * 2) * 0.015, Math.sin(elapsed * 0.6 + phase) * 0.16, 0);
+  const stride = Math.cos(t);
+  const breath = Math.sin(elapsed * 1.7 + phase);
+  // Étape 4 : démarche plus naturelle — bassin qui oscille, buste qui contre-tourne,
+  // épaules relâchées, légers coups de tête au rythme des pas.
+  p.torso.position.y = SEGMENTED_HIP_Y + Math.abs(swing) * 0.016 - 0.006 + breath * 0.003;
+  p.torso.rotation.set(0.055 + breath * 0.008, swing * 0.09, Math.sin(t * 0.5) * 0.032);
+  if (p.legL) {
+    p.legL.rotation.x = -swing * 0.58;
+    p.legL.rotation.z = -0.025 + Math.abs(stride) * 0.015;
+  }
+  if (p.legR) {
+    p.legR.rotation.x = swing * 0.58;
+    p.legR.rotation.z = 0.025 - Math.abs(stride) * 0.015;
+  }
+  if (p.armL) p.armL.rotation.set(swing * 0.46 + 0.03, 0.05, -0.075 - Math.abs(swing) * 0.03);
+  if (p.armR) p.armR.rotation.set(-swing * 0.46 + 0.03, -0.05, 0.075 + Math.abs(swing) * 0.03);
+  if (p.foreL) p.foreL.rotation.x = -0.18 - Math.max(0, swing) * 0.16;
+  if (p.foreR) p.foreR.rotation.x = -0.18 - Math.max(0, -swing) * 0.16;
+  if (p.head) p.head.rotation.set(0.05 + Math.sin(t * 2) * 0.022, Math.sin(elapsed * 0.6 + phase) * 0.2, Math.sin(t) * 0.018);
 }
 
 /** Arrêt debout : jambes tendues, respiration et regard qui balaye la salle. */
@@ -197,6 +255,11 @@ export class NpcSystem {
       group.rotation.y = yaw;
       container.add(group);
       const parts = toParts(rig.parts);
+      if (def.pose === 'stand') {
+        compactStandingRig(rig);
+        parts.head = null;
+        parts.armL = null;
+      }
       if (def.pose === 'drink') {
         // Bras droit animé (verre levé) ; le reste du corps est fusionné avec la salle.
         markDynamic(rig.parts.armR);
@@ -294,7 +357,10 @@ export class NpcSystem {
       const crowdOk = w.crowd ? this.showCrowdWalker(this.walkers.indexOf(w)) : true;
       const dxp = w.group.position.x - this.playerX;
       const dzp = w.group.position.z - this.playerZ;
-      const near = !Number.isFinite(this.playerX) || dxp * dxp + dzp * dzp <= maxDist2;
+      // Étape 4 — LOD : les marcheurs de foule (doublons décoratifs) n'apparaissent
+      // que dans un rayon proche ; les marcheurs principaux gardent toute la portée.
+      const crowdDist2 = w.crowd ? 9.5 * 9.5 : maxDist2;
+      const near = !Number.isFinite(this.playerX) || dxp * dxp + dzp * dzp <= crowdDist2;
       const visible = crowdOk && near;
       if (w.group.visible !== visible) w.group.visible = visible;
       if (!visible) continue;

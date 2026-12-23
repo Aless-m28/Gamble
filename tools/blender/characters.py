@@ -19,15 +19,17 @@ import common as c
 
 
 def _mats():
-    c.material("Suit", "#1c2333", metallic=0.05, roughness=0.7)
-    c.material("Vest", "#b3141f", metallic=0.08, roughness=0.55)
-    c.material("Skin", "#e7b891", metallic=0.0, roughness=0.65)
-    c.material("Hair", "#241a14", metallic=0.0, roughness=0.8)
-    c.material("Shirt", "#f4f1ea", metallic=0.0, roughness=0.6)
-    c.material("Shoe", "#0d0c0e", metallic=0.2, roughness=0.35, coat=0.6)
-    c.material("Gold", "#e7b64a", metallic=1.0, roughness=0.22)
-    c.material("Hat", "#15121a", metallic=0.05, roughness=0.6)
-    c.material("Tie", "#7a0f1e", metallic=0.05, roughness=0.5)
+    # Étape 4 : matériaux PBR réalistes (grain de peau, trame de smoking, cheveux,
+    # vernis des chaussures et laiton brossé) avec cartes de normales générées par textures.py.
+    c.material("Suit", "#1c2333", metallic=0.04, roughness=0.82, tex_normal="fabric_normal", normal_strength=0.9)
+    c.material("Vest", "#b3141f", metallic=0.06, roughness=0.62, coat=0.15, tex_normal="fabric_normal", normal_strength=0.8)
+    c.material("Skin", "#e7b891", metallic=0.0, roughness=0.52, coat=0.12, tex_normal="skin_normal", normal_strength=0.55)
+    c.material("Hair", "#241a14", metallic=0.0, roughness=0.62, tex_normal="hair_normal", normal_strength=1.1)
+    c.material("Shirt", "#f4f1ea", metallic=0.0, roughness=0.7, tex_normal="fabric_normal", normal_strength=0.6)
+    c.material("Shoe", "#0d0c0e", metallic=0.15, roughness=0.22, coat=0.85, tex_normal="fabric_normal", normal_strength=0.25)
+    c.material("Gold", "#e7b64a", metallic=1.0, roughness=0.18)
+    c.material("Hat", "#15121a", metallic=0.04, roughness=0.7, tex_normal="fabric_normal", normal_strength=0.7)
+    c.material("Tie", "#7a0f1e", metallic=0.05, roughness=0.55, tex_normal="fabric_normal", normal_strength=0.7)
 
 
 def _leg(root, side: int, name: str):
@@ -174,7 +176,7 @@ def build(dealer: bool) -> None:
         if part.type == "EMPTY":
             c.join_children(part, f"{part.name}_mesh")
 
-    c.export(name, "public/models", uv=False)
+    c.export(name, "public/models", uv=True)
 
 
 def build_all():

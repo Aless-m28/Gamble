@@ -83,6 +83,8 @@ def material(
     strength: float = 1.0,
     alpha: float = 1.0,
     tex: str | None = None,
+    tex_normal: str | None = None,
+    normal_strength: float = 1.0,
     tex_repeat: float = 1.0,
     coat: float = 0.0,
     ior: float = 1.45,
@@ -130,6 +132,20 @@ def material(
         mapping.inputs["Scale"].default_value = (tex_repeat, tex_repeat, tex_repeat)
         nt.links.new(coord.outputs["UV"], mapping.inputs["Vector"])
         nt.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+    if tex_normal and tex_normal in IMAGES:
+        nimg = bpy.data.images.load(IMAGES[tex_normal], check_existing=True)
+        try:
+            nimg.colorspace_settings.name = "Non-Color"
+        except Exception:
+            pass
+        ntex = nt.nodes.new("ShaderNodeTexImage")
+        ntex.image = nimg
+        ntex.location = (-380, -220)
+        nmap = nt.nodes.new("ShaderNodeNormalMap")
+        nmap.location = (-140, -220)
+        nmap.inputs["Strength"].default_value = normal_strength
+        nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
+        nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
     if cache:
         MATERIALS[name] = mat
     return mat

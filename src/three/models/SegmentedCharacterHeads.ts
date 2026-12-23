@@ -22,7 +22,7 @@ const cap = (r: number, len: number, seg = 10) => new THREE.CapsuleGeometry(r, l
 function bake(pieces: Piece[]): THREE.BufferGeometry {
   const prepared: THREE.BufferGeometry[] = [];
   for (const p of pieces) {
-    let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
     const pos = p.pos ?? [0, 0, 0];
     const rot = p.rot ?? [0, 0, 0];
     const sc = p.scale ?? [1, 1, 1];
@@ -30,8 +30,13 @@ function bake(pieces: Piece[]): THREE.BufferGeometry {
     _q.setFromEuler(_e);
     _m.compose(_p.set(pos[0], pos[1], pos[2]), _q, _s.set(sc[0], sc[1], sc[2]));
     g.applyMatrix4(_m);
+    // Étape 4 : UV conservées pour les normal maps de peau et de cheveux.
     for (const name of Object.keys(g.attributes)) {
-      if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+      if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+    }
+    if (!g.attributes.uv) {
+      const countUv = (g.attributes.position as THREE.BufferAttribute).count;
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(countUv * 2), 2));
     }
     const count = (g.attributes.position as THREE.BufferAttribute).count;
     const col = new Float32Array(count * 3);

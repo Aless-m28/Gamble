@@ -250,6 +250,10 @@ else if (mat !== shared) m.material = shared;
 const shellPart = this.roomShells.find((s) => s.id === room.id);
 if (shellPart && shellPart.group.parent !== group) group.add(shellPart.group);
 mergeStaticMeshes(group, this.geos);
+// Étape 4 — budget de l'angle le plus chargé du hall : les décors fondus de la salle
+// ne repassent plus dans la passe d'ombre (la coque, la mezzanine et les autres salles
+// conservent leurs ombres douces ; le hall garde les ombres de la coque et de l'étage).
+if (room.id === 'hall') group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = false; });
 for (const machine of kit.machines) mergeStaticMeshes(machine.group, this.geos);
 if (room.id === 'blackjack') mergeNamedMeshes(group, ['static-card'], this.geos);
 if (room.id === 'craps') mergeNamedMeshes(group, ['static-die'], this.geos);
@@ -264,7 +268,7 @@ if (this.finalized) return this.finalized;
 const t0 = clock(); if (!this.shellGroup) this.buildShell();
 const tableGames = new TableGames3D(this.roulettes); this.root.add(tableGames.group);
 // Lumière ambiante globale (hors coque) : les salles restent éclairées même sans ombres.
-const ambient = new THREE.HemisphereLight(0xfff0dc, 0x2b2329, 0.55);
+const ambient = new THREE.HemisphereLight(0xfff1e0, 0x2e252b, 0.62);
 ambient.name = 'CasinoAmbient';
 this.root.add(ambient);
 const baseEnter = tableGames.enter.bind(tableGames);
@@ -372,6 +376,10 @@ if (zone === 'corridor' && !upper) { for (const room of ROOM_LIST) { const dp = 
 for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && !upper && zone !== null && !outside && ref.zones.includes(zone); }
 npcs.setZone(zone);
 syncNpcVisibility(zone);
+// Étape 4 — LOD du hall : la vitrine d'avatar de la boutique (9 appels) n'est
+// affichée qu'à proximité ; de loin, seuls les décors principaux restent rendus.
+const avatar = this.root.getObjectByName('Boutique_avatar');
+if (avatar) avatar.visible = zone === 'hall' && !upper && Math.hypot(x - 14.4, z - 12.8) < 9;
 // Étape 3 : visibilité par niveau. En haut, la coque du rez est masquée ; la mezzanine
 // et le complexe de l'étage prennent le relais. Au rez, la mezzanine reste visible dans le hall.
 if (this.shellGroup) this.shellGroup.visible = !upper && !outside && zone !== null && (!lowQuality || zone === 'corridor');

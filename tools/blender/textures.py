@@ -147,3 +147,41 @@ def make_all() -> None:
     gold = np.array([0.72, 0.52, 0.2], dtype=np.float32)
     carpet = red * (1 - motif * 0.75) + gold * motif * 0.75
     _save("carpet", carpet)
+
+    # ---- Étape 4 : cartes de normales PBR (grain de peau, trame des tissus, cheveux).
+    # Données linéaires, sans couture, encodées en PNG Non-Color pour glTF.
+    def save_normal(name: str, height: np.ndarray, strength: float) -> None:
+        gx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * strength * size * 0.05
+        gy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * strength * size * 0.05
+        nx = -gx
+        ny = -gy
+        nz = np.ones_like(height)
+        ln = np.sqrt(nx * nx + ny * ny + nz * nz)
+        rgb = np.stack([(nx / ln) * 0.5 + 0.5, (ny / ln) * 0.5 + 0.5, (nz / ln) * 0.5 + 0.5], axis=-1)
+        rgb = np.clip(rgb, 0.0, 1.0)
+        path = os.path.join(TEX_DIR, f"{name}.png")
+        os.makedirs(TEX_DIR, exist_ok=True)
+        rgba = np.ones((size, size, 4), dtype=np.float32)
+        # Les normales sont déjà linéaires : on écrit les pixels tels quels.
+        rgba[:, :, :3] = rgb
+        img = bpy.data.images.new(name, width=size, height=size, alpha=False)
+        img.colorspace_settings.name = "Non-Color"
+        img.pixels.foreach_set(rgba.ravel())
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+        common.IMAGES[name] = path
+
+    rngn = np.random.default_rng(404)
+    yy, xx = np.meshgrid(np.linspace(0, 1, size, endpoint=False), np.linspace(0, 1, size, endpoint=False), indexing="ij")
+    # Peau : pores fins + micro-relief doux.
+    skin_h = _fbm(size, 91, 3, 24) * 0.6 + rngn.random((size, size)).astype(np.float32) * 0.4
+    save_normal("skin_normal", skin_h, 1.6)
+    # Tissu / smoking : trame croisée de grain fin.
+    fabric_h = (np.sin(xx * np.pi * 2 * 40) * 0.35 + np.sin(yy * np.pi * 2 * 40) * 0.35
+                + np.sin((xx + yy) * np.pi * 2 * 64) * 0.12 + _fbm(size, 117, 3, 12) * 0.5)
+    save_normal("fabric_normal", fabric_h, 1.9)
+    # Cheveux : stries allongées et ondulées.
+    hair_h = np.sin((yy * 7.0 + _fbm(size, 131, 3, 6) * 2.2) * np.pi * 2) * 0.55 + _fbm(size, 137, 3, 28) * 0.45
+    save_normal("hair_normal", hair_h, 2.2)

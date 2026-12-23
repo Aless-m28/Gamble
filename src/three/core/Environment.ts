@@ -80,6 +80,19 @@ export function createCasinoEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
     addPanel(0.14, 7, [12, 8.5, 3.6], [11.4, y + 0.6, 0], [0, -Math.PI / 2, 0]);
   }
 
+  // Étape 4 : nappe de lumière chaude supplémentaire (lustres, corniches) et contre-jour
+  // bleu-vert pour des reflets plus riches sur le laiton brossé, le marbre et le verre.
+  for (let i = 0; i < 6; i++) {
+    const x = -7.5 + i * 3;
+    addPanel(1.2, 0.5, [10, 7.2, 3.4], [x, 6.1, -4.5], [Math.PI / 2, 0, 0]);
+    addPanel(1.2, 0.5, [8.4, 6, 2.8], [x, 6.1, 4.5], [Math.PI / 2, 0, 0]);
+  }
+  for (let i = 0; i < 3; i++) {
+    addPanel(0.32, 6.5, [1.6, 4.6, 7.8], [-11.2 + i * 0.05, 3.6, -5 + i * 5], [0, Math.PI / 2, 0]);
+    addPanel(0.3, 5.5, [8.5, 5.6, 2.6], [11.2, 3.4, -5 + i * 5], [0, -Math.PI / 2, 0]);
+  }
+  addPanel(16, 0.22, [9.5, 7.2, 3.8], [0, 5.85, 0], [Math.PI / 2, 0, 0]);
+
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const renderTarget = pmrem.fromScene(envScene, 0.035);

@@ -801,11 +801,16 @@ slot.t += dt / 0.34;
 const k = Math.min(1, slot.t);
 const e = easeOutCubic(k);
 slot.mesh.position.lerpVectors(slot.from, slot.to, e);
-slot.mesh.position.y += Math.sin(k * Math.PI) * 0.07;
-slot.mesh.scale.setScalar(0.75 + 0.25 * e);
+// Étape 4 : la carte décrit un arc plus haut, pivote en l'air et se pose en douceur.
+slot.mesh.position.y += Math.sin(k * Math.PI) * 0.13;
+slot.mesh.scale.setScalar(0.68 + 0.32 * e);
+slot.mesh.rotation.y = (1 - e) * Math.PI * 0.55;
+slot.mesh.rotation.z = Math.sin(k * Math.PI) * 0.35 + (1 - e) * 0.22;
 if (k >= 1) {
 slot.mesh.position.copy(slot.to);
 slot.mesh.scale.setScalar(1);
+slot.mesh.rotation.y = 0;
+slot.mesh.rotation.z = 0;
 if (slot.hidden) {
 slot.phase = 'idle';
 slot.mesh.rotation.x = Math.PI / 2;
@@ -821,13 +826,16 @@ slot.t += dt / 0.24;
 const k = Math.min(1, slot.t);
 const e = easeInOut(k);
 slot.mesh.rotation.x = Math.PI / 2 - Math.PI * e;
-slot.mesh.position.y = slot.to.y + Math.sin(k * Math.PI) * 0.06;
+slot.mesh.position.y = slot.to.y + Math.sin(k * Math.PI) * 0.09;
+slot.mesh.rotation.z = Math.sin(k * Math.PI) * 0.12;
 if (!slot.flipped && k >= 0.5) {
 slot.mesh.material = slot.front;
 slot.flipped = true;
 }
 if (k >= 1) {
 slot.mesh.rotation.x = -Math.PI / 2;
+slot.mesh.rotation.y = 0;
+slot.mesh.rotation.z = 0;
 slot.mesh.position.copy(slot.to);
 slot.phase = 'idle';
 }

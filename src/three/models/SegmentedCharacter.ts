@@ -80,6 +80,7 @@ import {
   simpleArmGeometry, simpleLegGeometry,
 } from './SegmentedCharacterLimbs';
 import type { SegmentedPalette, SegmentedLook } from './SegmentedCharacterParts';
+import { createReliefNormalMap } from '../materials/phase32Textures';
 
 /** Look par défaut : gilet pour un croupier, cycle des six looks pour les autres rôles. */
 function resolveLook(role: SegmentedRole, paletteIndex: number, variant: number, look?: SegmentedLook): SegmentedLook {
@@ -140,9 +141,57 @@ function geometriesFor(role: SegmentedRole, look: SegmentedLook, pal: SegmentedP
   return g;
 }
 
-/** Matériaux partagés par tous les personnages : reflets doux, pas de texture, un seul appel par segment. */
-const matDetailed = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.05, envMapIntensity: 0.65 });
-const matLow = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.02, envMapIntensity: 0.4 });
+/**
+ * Étape 4 — matériaux réalistes des personnages (un seul appel par segment) :
+ * grain de peau / trame de tissu par normal map, sheen sur les étoffes, clearcoat
+ * léger sur les tenues, et réponse métal/poli variable selon la couleur de sommet
+ * (laiton des boutons et bijoux, smoking mat, chemise satinée, peau satinée).
+ */
+// Générée uniquement dans le navigateur : les tests Node importent ce module sans DOM.
+const characterNormal = typeof document !== 'undefined'
+  ? createReliefNormalMap({ seed: 83, strength: 0.75, weave: 0.55, grain: 0.95, size: 256 })
+  : null;
+characterNormal?.repeat.set(2.4, 2.4);
+const matDetailed = new THREE.MeshPhysicalMaterial({
+  vertexColors: true,
+  normalMap: characterNormal,
+  normalScale: new THREE.Vector2(0.34, 0.34),
+  roughness: 0.52,
+  metalness: 0.06,
+  clearcoat: 0.16,
+  clearcoatRoughness: 0.42,
+  sheen: 0.6,
+  sheenColor: new THREE.Color(0xa07a62),
+  sheenRoughness: 0.62,
+  envMapIntensity: 1.18,
+});
+matDetailed.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <roughnessmap_fragment>',
+    `#include <roughnessmap_fragment>
+    #ifdef USE_COLOR
+      float segLum = dot(vColor.rgb, vec3(0.299, 0.587, 0.114));
+      float segGold = smoothstep(0.38, 0.5, vColor.r - vColor.b) * smoothstep(0.45, 0.65, vColor.r);
+      float segDark = smoothstep(0.32, 0.08, segLum) * (1.0 - segGold);
+      float segLight = smoothstep(0.62, 0.9, segLum) * (1.0 - segGold);
+      roughnessFactor = mix(roughnessFactor, 0.84, segDark);
+      roughnessFactor = mix(roughnessFactor, 0.62, segLight);
+      roughnessFactor = mix(roughnessFactor, 0.2, segGold);
+    #endif`,
+  );
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <metalnessmap_fragment>',
+    `#include <metalnessmap_fragment>
+    #ifdef USE_COLOR
+      float segGoldM = smoothstep(0.38, 0.5, vColor.r - vColor.b) * smoothstep(0.45, 0.65, vColor.r);
+      metalnessFactor = mix(metalnessFactor, 0.95, segGoldM);
+    #endif`,
+  );
+};
+matDetailed.customProgramCacheKey = () => 'segmented-pbr-v1';
+
+/** Qualité faible : même teinte par sommet, sans normal map ni shader dédié (coût minimal). */
+const matLow = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.03, envMapIntensity: 0.48 });
 
 function addMesh(geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, cast: boolean): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);

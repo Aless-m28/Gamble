@@ -343,7 +343,7 @@ export class SceneKit {
     light.shadow.camera.far = Math.max(8, distance);
     light.shadow.bias = -0.0009;
     light.shadow.normalBias = 0.03;
-    light.shadow.radius = 3.5;
+    light.shadow.radius = 4.5;
     this.root.add(light);
     this.root.add(light.target);
     this.lights.push(light);

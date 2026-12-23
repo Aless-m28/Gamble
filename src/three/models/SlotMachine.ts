@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { SlotMachineConfig } from '../../slots/types';
 import type { MaterialLibrary } from '../materials/MaterialLibrary';
 import { createCurvedTileGeometry, createSymbolStripAtlas } from '../materials/symbolTextures';
-import { SlotPaylineOverlay, type PaylineLayout } from './SlotPaylines';
+import type { PaylineLayout } from './SlotPaylines';
 import { SlotPunter } from './slotPunter';
 import { useSlotStore } from '../../slots/slotStore';
 import { ROOM_JACKPOT_KEY, sharedJackpot } from '../../data/machines/phase23';
@@ -308,7 +308,7 @@ export class SlotMachine {
   private readonly accentMat: THREE.MeshStandardMaterial;
   private readonly phaseOffset: number;
   /** Lignes de paiement créées à la demande (à l'entrée dans la machine) pour ne pas alourdir la salle. */
-  private paylines: SlotPaylineOverlay | null = null;
+  /** Étape 4 : la mise et les lignes se règlent au panneau 2D ; plus de barres 3D sur le meuble. */
   private readonly paylineLayout: PaylineLayout;
   private readonly disposables: Array<{ dispose(): void }> = [];
 
@@ -723,29 +723,24 @@ export class SlotMachine {
   }
 
   // ============================================================ API DE JEU
-  /** Crée (une seule fois) les barres lumineuses des lignes de paiement devant les rouleaux. */
-  private ensurePaylines(): SlotPaylineOverlay {
-    if (!this.paylines) {
-      const overlay = new SlotPaylineOverlay(this.config, this.paylineLayout);
-      overlay.group.position.set(0, REEL_Y, 0);
-      this.group.add(overlay.group);
-      this.paylines = overlay;
-    }
-    return this.paylines;
-  }
-
-  /** Libère les barres lumineuses quand le joueur quitte la machine (aucune fuite de maillages). */
+  /** Étape 4 : plus aucune barre lumineuse n'est posée en 3D sur la machine. */
   releasePaylines(): void {
-    if (!this.paylines) return;
-    this.group.remove(this.paylines.group);
-    this.paylines.dispose();
-    this.paylines = null;
+    // Sans objet : aucune barre 3D n'est créée sur le meuble.
   }
 
-  /** Mémorise les lignes actives et les met en évidence devant les rouleaux. */
+  /** Mémorise seulement les lignes actives (affichées par le panneau 2D du pupitre). */
   setPaylines(activeCount: number): void {
     this.activeLines = Math.max(0, Math.min(this.config.paylines.length, activeCount));
-    this.ensurePaylines().setActive(this.activeLines);
+  }
+
+  /** Disposition des rouleaux (diagnostic / tests de géométrie). */
+  getPaylineLayout(): PaylineLayout {
+    return this.paylineLayout;
+  }
+
+  /** Nombre de lignes actives mémorisé pour le panneau 2D. */
+  getActiveLines(): number {
+    return this.activeLines;
   }
 
   /**
@@ -778,10 +773,9 @@ export class SlotMachine {
   }
 
   /** Embrase l'écran et la machine après un gain (jackpot = flash doré). */
-  flashWin(lineIds: number[], jackpot: boolean): void {
+  flashWin(_lineIds: number[], jackpot: boolean): void {
     this.winFlash = 2.4;
     this.jackpotFlash = jackpot;
-    if (lineIds.length > 0 || jackpot) this.ensurePaylines().flash(lineIds, jackpot);
   }
 
   /** Met à jour l'écran de la machine (solde, mise, gain affiché dans la scène). */
@@ -900,7 +894,6 @@ export class SlotMachine {
       this.punter = null;
     }
     this.lastSlotPhase = slot.phase;
-    this.paylines?.update(dt);
     const finished = this.finishedReels;
     finished.length = 0;
     for (let i = 0; i < this.reels.length; i++) {

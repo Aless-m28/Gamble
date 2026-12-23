@@ -16,7 +16,7 @@ export function createRenderer(canvas: HTMLCanvasElement, preset: QualityPreset)
   renderer.info.autoReset = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.88;
+  renderer.toneMappingExposure = 0.98;
   renderer.shadowMap.enabled = preset.shadows;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // Ombres statiques : la shadow map n'est recalculée que sur demande

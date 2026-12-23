@@ -378,23 +378,18 @@ describe('Phase 44 — machine à sous : les 3 rangées restent visibles', () =>
     }
   });
 
-  it('SlotMachine branche les lignes de paiement devant la vitre et les met à jour', () => {
+  it('SlotMachine ne pose plus de barres 3D sur le meuble et garde le panneau pour la mise', () => {
     const machine = src('src/three/models/SlotMachine.ts');
-    expect(machine).toContain('new SlotPaylineOverlay(this.config, this.paylineLayout)');
-    expect(machine).toContain('overlay.group.position.set(0, REEL_Y, 0)');
-    expect(machine).toContain('z: SLOT_PAYLINE_Z');
-    expect(machine).toContain('rowPitch: REEL_RADIUS * this.segAngle');
-    expect(machine).toContain('reelCenters');
-    expect(machine).toContain('this.ensurePaylines().setActive(this.activeLines)');
-    expect(machine).toContain('this.ensurePaylines().flash(lineIds, jackpot)');
-    expect(machine).toContain('this.paylines?.update(dt)');
+    // Étape 4 : aucune barre lumineuse 3D devant les rouleaux ; la mise et les lignes
+    // restent réglées par le pupitre 2D (boutons / schéma de lignes).
+    expect(machine).not.toContain('new SlotPaylineOverlay');
+    expect(machine).not.toContain('this.paylines');
     expect(machine).toContain('releasePaylines(): void');
-    expect(machine).toContain('this.group.remove(this.paylines.group)');
+    expect(machine).toContain('setPaylines(activeCount: number): void');
+    expect(machine).toContain('getPaylineLayout(): PaylineLayout');
     expect(machine).toContain('this.releasePaylines();');
     const game = src('src/game/Game.ts') + src('src/game/GameBase.ts');
     expect(game).toContain('previous?.releasePaylines();');
-    // Les barres ne sont créées qu'à l'entrée dans la machine (budget de la salle inchangé).
-    expect(machine).toContain('private ensurePaylines(): SlotPaylineOverlay');
     expect(machine).toMatch(/constructor\(config: SlotMachineConfig[\s\S]*this\.paylineLayout = /);
     // Le rouleau s'arrête sur `stop` : la tuile du centre est bien celle du résultat.
     expect(machine).toContain('const targetBase = -stop * this.segAngle');
