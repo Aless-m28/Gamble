@@ -351,6 +351,9 @@ export function addP32TablePendant(kit: SceneKit, x: number, z: number, shadeCol
       }
       mesh.material = c;
     });
+    // Salle de poker : les suspensions GLB sont des détails. En qualité faible,
+    // on les masque pour rester sous le budget de 60 draw calls.
+    if (kit.root.name === 'Room_poker') tagLowDetail(kit, glb);
     kit.add(glb);
     return;
   }
