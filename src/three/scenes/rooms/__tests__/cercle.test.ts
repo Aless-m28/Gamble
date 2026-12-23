@@ -61,7 +61,7 @@ function countVisible(root: THREE.Object3D): { drawCalls: number; triangles: num
 function buildScene() {
   const room = getRoom('cercle');
   const root = new THREE.Group();
-  const obstacles: Array<{ minX: number; minZ: number; maxX: number; maxZ: number }> = [];
+  const obstacles: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
   const interactables: import('../types').Interactable[] = [];
   const geos: THREE.BufferGeometry[] = [];
   const extras: Array<{ dispose(): void }> = [];
