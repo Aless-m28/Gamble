@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityPreset, QualityRuntime } from '../../config/settings';
 import { BUILDING, ROOM_LIST, getZoneAt, type RoomId } from '../../data/rooms';
+import { placementFor, transformDoor, transformObstacles } from '../../data/roomPlacement';
 import { decorItem } from '../../games/phase26/decorations';
 import { NpcSystem } from '../models/Npc';
 import type { SlotMachine } from '../models/SlotMachine';
@@ -131,7 +132,25 @@ const t0 = clock();
 const built = this.roomCache.getOrBuild(room.id, () => {
 const group = new THREE.Group(); group.name = `Room_${room.id}`; this.root.add(group);
 const kit = new SceneKit({ ...this.shared, root: group, lightBudget: room.id === 'slots' || room.id === 'cabaret' || room.id === 'hall' ? 3 : 2 });
+const obstacleStart = this.obstacles.length;
 buildRoom(kit, room);
+// Étape 2 : la salle est construite dans son repère local, puis placée dans le
+// bâtiment (rotation autour de son centre + translation). Ses collisions suivent.
+const placement = placementFor(room.id);
+{
+  const own = this.obstacles.slice(obstacleStart);
+  if (placement.rotation !== 0 || placement.x !== 0 || placement.z !== 0) {
+    const moved = transformObstacles(own, room.bounds, placement);
+    for (let i = 0; i < moved.length; i++) this.obstacles[obstacleStart + i] = moved[i]!;
+    const cx = (room.bounds.minX + room.bounds.maxX) / 2;
+    const cz = (room.bounds.minZ + room.bounds.maxZ) / 2;
+    const rad = (placement.rotation * Math.PI) / 180;
+    const c = Math.round(Math.cos(rad) * 1e12) / 1e12;
+    const s = Math.round(Math.sin(rad) * 1e12) / 1e12;
+    group.rotation.y = rad;
+    group.position.set(cx + placement.x - (cx * c + cz * s), 0, cz + placement.z - (-cx * s + cz * c));
+  }
+}
 if (room.id === 'craps' || room.id === 'roulette' || room.id === 'hall' || room.id === 'blackjack') {
 const doomed: THREE.Object3D[] = []; let lustres = 0; let colonnes = 0; let statues = 0; let pendants = 0;
 group.traverse((o) => {
@@ -298,26 +317,26 @@ const roomGroups = this.roomGroups; const corridorLights = this.corridorLights; 
 let lastX = 0; let lastZ = 0; let visZone: string | null = null; let visX = Infinity; let visZ = Infinity;
 const updateVisibility = (x: number, z: number, force = false) => {
 const zone = getZoneAt(x, z);
-const outside = zone === 'corridor' && z > 21.4;
+const outside = zone === 'corridor' && z > 22;
 if (!force && zone === visZone && (zone !== 'corridor' || (Math.abs(x - visX) < 0.25 && Math.abs(z - visZ) < 0.25))) { lastX = x; lastZ = z; return; }
 lastX = x; lastZ = z;
 if (visZone !== zone && this.preset.shadows) this.renderer.shadowMap.needsUpdate = true;
 visZone = zone; visX = x; visZ = z; visibleRooms.clear();
 for (const r of roomGroups) {
 let visible: boolean;
-if (zone === 'corridor') { const doorX = ROOM_LIST.find((room) => room.id === r.id)?.door.x ?? 0; visible = Math.abs(doorX - x) <= CORRIDOR_VIEW_RANGE; } else { visible = r.id === zone; }
+if (zone === 'corridor') { const rm = ROOM_LIST.find((room) => room.id === r.id); const dp = rm ? transformDoor(rm, placementFor(rm.id)) : null; visible = dp ? Math.hypot(dp.x - x, dp.z - z) <= CORRIDOR_VIEW_RANGE : false; } else { visible = r.id === zone; }
 r.group.visible = visible; if (visible) visibleRooms.add(r.id);
 for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = visible;
 for (const light of r.lights) light.visible = zone === r.id;
 }
 for (const light of corridorLights) light.visible = zone === 'corridor' && !outside;
 if (this.exteriorGroup) { this.exteriorGroup.visible = outside; if (outside) for (const r of roomGroups) { const keep = r.id === 'hall'; r.group.visible = keep; for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = keep; if (keep) visibleRooms.add(r.id); } }
-if (zone === 'corridor') { for (const room of ROOM_LIST) { if (warmed.has(room.id) || Math.abs(room.door.x - x) > CORRIDOR_VIEW_RANGE) continue; warmed.add(room.id); warmRooms(room.id, false); } }
+if (zone === 'corridor') { for (const room of ROOM_LIST) { const dp = transformDoor(room, placementFor(room.id)); if (warmed.has(room.id) || Math.hypot(dp.x - x, dp.z - z) > CORRIDOR_VIEW_RANGE) continue; warmed.add(room.id); warmRooms(room.id, false); } }
 for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && zone !== null && !outside && ref.zones.includes(zone); }
 npcs.setZone(zone);
 syncNpcVisibility(zone);
-// Dehors (parvis) : seule la façade est rendue avec le hall ; la coque du couloir et les autres salles sont masquées.
-// Qualité faible : hors du couloir, la coque est masquée ; les sols, plafonds et caissons de la salle courante restent visibles via RoomShell_*.
+// Qualité faible : hors du couloir, la coque du couloir et les murs porteurs sont masqués ;
+// les sols, plafonds et caissons de la salle courante restent visibles via RoomShell_*.
 if (this.shellGroup) this.shellGroup.visible = !outside && zone !== null && (!lowQuality || zone === 'corridor');
 };
 function syncNpcVisibility(zone: string | null): void {
@@ -327,7 +346,7 @@ for (const g of npcLowGroups) { const room = g.name.slice('NpcStaticLow_'.length
 const warmRooms = (roomId: RoomId, includeNeighbors: boolean): void => {
 const target = ROOM_LIST.find((r) => r.id === roomId); if (!target) return;
 const ids = new Set<string>([roomId]);
-if (includeNeighbors) { const near = ROOM_LIST.filter((r) => r.id !== roomId && r.door.side === target.door.side).sort((a, b) => Math.abs(a.door.x - target.door.x) - Math.abs(b.door.x - target.door.x)).slice(0, 1); for (const r of near) ids.add(r.id); }
+if (includeNeighbors) { const td = transformDoor(target, placementFor(target.id)); const near = ROOM_LIST.filter((r) => r.id !== roomId).map((r) => ({ r, dp: transformDoor(r, placementFor(r.id)) })).sort((a, b) => Math.hypot(a.dp.x - td.x, a.dp.z - td.z) - Math.hypot(b.dp.x - td.x, b.dp.z - td.z)).slice(0, 1); for (const n of near) ids.add(n.r.id); }
 for (const r of roomGroups) { if (!ids.has(r.id)) continue; r.group.updateMatrixWorld(true); for (const light of r.lights) light.updateMatrixWorld(true); }
 };
 const prepareRoom = (roomId: RoomId): number => { const t0 = clock(); warmRooms(roomId, true); return clock() - t0; };
@@ -364,7 +383,7 @@ for (const r of roomGroups) { r.group.traverse((o) => { const mesh = o as THREE.
 for (const machine of this.machines) machine.setLowQuality(low);
 for (const d of this.dustMotes) d.points.visible = !low;
 if (low) npcs.setCrowd(0); if (low) garland.visible = false;
-{ const outNow = getZoneAt(lastX, lastZ) === 'corridor' && lastZ > 21.4; if (this.shellGroup) this.shellGroup.visible = !outNow && (!low || getZoneAt(lastX, lastZ) === 'corridor'); if (this.exteriorGroup) this.exteriorGroup.visible = outNow; }
+{ const outNow = getZoneAt(lastX, lastZ) === 'corridor' && lastZ > 22; if (this.shellGroup) this.shellGroup.visible = !outNow && (!low || getZoneAt(lastX, lastZ) === 'corridor'); if (this.exteriorGroup) this.exteriorGroup.visible = outNow; }
 updateVisibility(lastX, lastZ, true);
 };
 let nightFactor = 0; let lowQuality = false;
