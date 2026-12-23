@@ -15,12 +15,15 @@ import {
   SHOE_Z,
   betSpot,
   holeCardPositions,
+  holeCardRot,
+  holeCardScale,
+  pileOffset,
   slotCenter,
   slotForSeat,
   stackOffset,
   stackSpot,
 } from './pokerTableLayout';
-import { MAX_CHIPS, chipBreakdown, chipColor, easeInOut, easeOutCubic, roundedCardGeometry, type OpponentSlot, type StageHost } from './pokerSceneKit';
+import { MAX_CHIPS, chipBreakdown, easeInOut, easeOutCubic, playerChipColor, roundedCardGeometry, type OpponentSlot, type StageHost } from './pokerSceneKit';
 import { buildCharacters, buildChips, buildChairs, buildRoom, buildTable } from './pokerSceneStage';
 
 export interface SeatAnchor {
@@ -45,6 +48,10 @@ interface CardRec {
   face: THREE.MeshBasicMaterial;
   card: Card;
   hidden: boolean;
+  /** Orientation à plat (autour de l'axe vertical) : le haut de la carte pointe vers le centre. */
+  rot: number;
+  /** Échelle finale de la carte (1 pour le tableau et le joueur local, réduite pour les adversaires). */
+  scale: number;
   phase: 'wait' | 'fly' | 'flip' | 'waitflip' | 'idle';
   t: number;
   delay: number;
@@ -278,6 +285,8 @@ export class OnlinePokerScene implements StageHost {
       to: THREE.Vector3;
       kind: 'board' | 'hole';
       order: number;
+      rot: number;
+      scale: number;
     }
     const desired = new Map<string, Want>();
     const board = poker.community;
@@ -290,6 +299,8 @@ export class OnlinePokerScene implements StageHost {
         to: new THREE.Vector3(pos.x, pos.y, pos.z),
         kind: 'board',
         order: 0,
+        rot: 0,
+        scale: 1,
       });
     });
     const holeHandNo = poker.handNo;
@@ -298,6 +309,8 @@ export class OnlinePokerScene implements StageHost {
       if (!seat || seat.folded) continue;
       const slot = this.slotBySeatIndex[si] ?? 0;
       const spots = holeCardPositions(slot);
+      const rot = holeCardRot(slot);
+      const scale = holeCardScale(slot);
       const visible = seat.hole.length > 0;
       const count = visible ? seat.hole.length : 2;
       for (let j = 0; j < count && j < 2; j++) {
@@ -309,6 +322,8 @@ export class OnlinePokerScene implements StageHost {
           to: new THREE.Vector3(spot.x, POKER3D_TOP + 0.007 + j * 0.0014, spot.z),
           kind: 'hole',
           order: j * Math.max(1, n) + ((si - (myIdx >= 0 ? myIdx : 0) + n) % Math.max(1, n)),
+          rot,
+          scale,
         });
       }
     }
@@ -331,6 +346,8 @@ export class OnlinePokerScene implements StageHost {
         rec.face = this.frontMat(want.card);
         if (!rec.hidden && (rec.phase === 'idle' || rec.phase === 'flip')) rec.mesh.material = rec.face;
       }
+      rec.rot = want.rot;
+      rec.scale = want.scale;
       if (rec.hidden && !want.hidden && rec.phase === 'idle') {
         rec.hidden = false;
         rec.phase = 'waitflip';
@@ -339,20 +356,20 @@ export class OnlinePokerScene implements StageHost {
         rec.t = 0;
         rec.flipped = false;
         rec.mesh.material = this.backMat;
-        rec.mesh.rotation.x = Math.PI / 2;
-        rec.mesh.rotation.z = 0;
+        rec.mesh.rotation.set(Math.PI / 2, rec.rot, 0);
+        rec.mesh.scale.setScalar(rec.scale);
       } else if (rec.hidden && want.hidden) {
         rec.mesh.material = this.backMat;
       }
       if (rec.phase === 'idle' && want.hidden) {
-        rec.mesh.rotation.x = Math.PI / 2;
-        rec.mesh.rotation.z = 0;
+        rec.mesh.rotation.set(Math.PI / 2, rec.rot, 0);
+        rec.mesh.scale.setScalar(rec.scale);
       }
       rec.to.copy(want.to);
       if (rec.phase === 'idle' && !want.hidden) {
         rec.mesh.position.copy(rec.to);
-        rec.mesh.rotation.x = -Math.PI / 2;
-        rec.mesh.rotation.z = 0;
+        rec.mesh.rotation.set(-Math.PI / 2, rec.rot, 0);
+        rec.mesh.scale.setScalar(rec.scale);
       }
       // Carte cachée dont la valeur n'était qu'un substitut : rien à retourner.
       if (!want.hidden && rec.phase === 'idle') rec.mesh.material = rec.face;
@@ -438,16 +455,22 @@ export class OnlinePokerScene implements StageHost {
     return mat;
   }
 
-  private spawnCard(key: string, want: { card: Card; hidden: boolean; to: THREE.Vector3 }, delay: number): void {
+  private spawnCard(
+    key: string,
+    want: { card: Card; hidden: boolean; to: THREE.Vector3; rot: number; scale: number },
+    delay: number,
+  ): void {
     const face = this.frontMat(want.card);
     const mesh = new THREE.Mesh(this.cardGeo, this.backMat);
     mesh.renderOrder = 4;
+    // Ordre YXZ : la carte se retourne autour de son propre axe de largeur, puis s'oriente à plat.
+    mesh.rotation.order = 'YXZ';
     const from = this.shoePos.clone();
     from.x += (Math.random() - 0.5) * 0.02;
     from.z += (Math.random() - 0.5) * 0.02;
     mesh.position.copy(from);
-    mesh.rotation.set(Math.PI / 2, 0, 0);
-    mesh.scale.setScalar(0.92);
+    mesh.rotation.set(Math.PI / 2, want.rot, 0);
+    mesh.scale.setScalar(0.92 * want.scale);
     this.scene.add(mesh);
     const rec: CardRec = {
       key,
@@ -455,6 +478,8 @@ export class OnlinePokerScene implements StageHost {
       face,
       card: want.card,
       hidden: want.hidden,
+      rot: want.rot,
+      scale: want.scale,
       phase: 'wait',
       t: 0,
       delay,
@@ -479,18 +504,21 @@ export class OnlinePokerScene implements StageHost {
     const values = chipBreakdown(amount);
     const spot = betSpot(slot);
     const src = stackSpot(slot);
-    for (const value of values) {
+    const color = playerChipColor(slot);
+    for (let vi = 0; vi < values.length; vi++) {
       const col = this.betColumnBySlot.get(slot) ?? 0;
       this.betColumnBySlot.set(slot, col + 1);
-      const off = stackOffset(col);
+      // Les jetons misés forment une pile compacte devant le joueur, à sa couleur.
+      const off = pileOffset(col);
       const betPos = new THREE.Vector3(spot.x + off.x, POKER3D_TOP + 0.014 + off.level * 0.025, spot.z + off.z);
       const potSlot = this.potIndex++;
       const potOff = stackOffset(potSlot);
       const potPos = new THREE.Vector3(POT_X + potOff.x, POKER3D_TOP + 0.014 + potOff.level * 0.025, POT_Z + potOff.z);
-      const from = new THREE.Vector3(src.x, POKER3D_TOP + 0.055, src.z);
+      const stackOff = pileOffset(col);
+      const from = new THREE.Vector3(src.x + stackOff.x, POKER3D_TOP + 0.02 + stackOff.level * 0.024, src.z + stackOff.z);
       const rec: ChipRec = {
         pos: from.clone(),
-        color: chipColor(value),
+        color: color.clone(),
         visible: false,
         phase: 'wait',
         legs: [
@@ -518,11 +546,12 @@ export class OnlinePokerScene implements StageHost {
       const slot = this.slotBySeatIndex[si] ?? 0;
       const spot = stackSpot(slot);
       const count = Math.min(6, 2 + Math.floor(seat.stack / 350));
+      const color = playerChipColor(slot);
       for (let k = 0; k < count; k++) {
-        const off = stackOffset(k);
+        const off = pileOffset(k);
         this.stackRecs.push({
           pos: new THREE.Vector3(spot.x + off.x, POKER3D_TOP + 0.014 + off.level * 0.025, spot.z + off.z),
-          color: chipColor(k % 2 === 0 ? 50 : 100),
+          color: color.clone(),
           visible: true,
           phase: 'stay',
           legs: [],
@@ -584,15 +613,15 @@ export class OnlinePokerScene implements StageHost {
         const e = easeOutCubic(k);
         mesh.position.lerpVectors(rec.from, rec.to, e);
         mesh.position.y += Math.sin(k * Math.PI) * 0.16;
-        mesh.scale.setScalar(0.92 + 0.08 * e);
-        mesh.rotation.set(Math.PI / 2, 0, 0);
+        mesh.scale.setScalar(rec.scale * (0.92 + 0.08 * e));
+        mesh.rotation.set(Math.PI / 2, rec.rot, 0);
         if (k >= 1) {
           mesh.position.copy(rec.to);
-          mesh.scale.setScalar(1);
+          mesh.scale.setScalar(rec.scale);
           rec.t = 0;
           if (rec.hidden) {
             rec.phase = 'idle';
-            mesh.rotation.set(Math.PI / 2, 0, 0);
+            mesh.rotation.set(Math.PI / 2, rec.rot, 0);
           } else {
             rec.phase = 'flip';
             rec.flipped = false;
@@ -605,15 +634,16 @@ export class OnlinePokerScene implements StageHost {
         rec.t += dt / 0.24;
         const k = Math.min(1, rec.t);
         const e = easeInOut(k);
-        mesh.rotation.set(Math.PI / 2 - Math.PI * e, 0, 0);
+        mesh.rotation.set(Math.PI / 2 - Math.PI * e, rec.rot, 0);
         mesh.position.set(rec.to.x, rec.to.y + Math.sin(k * Math.PI) * 0.045, rec.to.z);
         if (!rec.flipped && k >= 0.5) {
           mesh.material = rec.face;
           rec.flipped = true;
         }
         if (k >= 1) {
-          mesh.rotation.set(-Math.PI / 2, 0, 0);
+          mesh.rotation.set(-Math.PI / 2, rec.rot, 0);
           mesh.position.copy(rec.to);
+          mesh.scale.setScalar(rec.scale);
           rec.phase = 'idle';
         }
       }
@@ -918,7 +948,7 @@ export class OnlinePokerScene implements StageHost {
       }
       const p = slotCenter(slot);
       const v = new THREE.Vector3(p.x * 1.06, 1.64, p.z * 1.06).project(this.camera);
-      const x = Math.max(92, Math.min(w - 92, (v.x * 0.5 + 0.5) * w));
+      const x = Math.max(92, Math.min(w - 92, (v.x * 0.5 + 1) * 0.5 * w));
       const y = Math.max(36, Math.min(h - 36, (1 - (v.y * 0.5 + 0.5)) * h));
       out.push({ slot, x: Math.round(x), y: Math.round(y) });
     }
