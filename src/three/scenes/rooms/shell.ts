@@ -29,6 +29,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   neon80: { main: 'NÉON 80', sub: 'SALLE ANNÉES 80 · JUKEBOX · PISTE' },
   vista: { main: 'TERRASSE VISTA', sub: 'VUE SUR LA VILLE · TÉLESCOPE · COCKTAILS' },
   highroller: { main: 'CLUB HIGH-ROLLER', sub: 'CERCLE PRIVÉ · BACCARA · SUITE DORÉE' },
+  stud: { main: 'LE STUD', sub: 'ART DÉCO · THREE CARD POKER · LET IT RIDE' },
 };
 
 const T = BUILDING.wallThickness;
@@ -253,7 +254,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     // Bornes croissantes en Z (minZ < maxZ) : un rectangle inversé ne bloquerait rien.
     kit.obstacle(x - T / 2, x + T / 2, B.minZ, CORRIDOR.minZ);
   }
-  for (const x of [-16, 16, 40, 56, 96]) {
+  for (const x of [-16, 16, 40, 56, 96, 120]) {
     kit.box(T, H, 19, wallMat, x, H / 2, 12.5, { cast: false });
     kit.obstacle(x - T / 2, x + T / 2, CORRIDOR.maxZ, B.maxZ);
   }
@@ -311,7 +312,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   }
   // Lustres sobres dans le couloir (6 lumières pour couvrir l'extension est, phase 39).
   const corridorLights: THREE.PointLight[] = [];
-  for (const x of [-33, -9, 17, 47, 74, 100]) {
+  for (const x of [-33, -9, 17, 47, 74, 100, 125]) {
     const ch = createChandelier(mats, { topRadius: 0.68, tiers: 2 });
     ch.group.position.set(x, CH - 1.25, 0);
     kit.add(ch.group);

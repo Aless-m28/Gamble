@@ -343,6 +343,16 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       addFeltsTable(kit, x, z, table.rotationY, 'baccarat', table.id);
       anchorY = 1.0;
       break;
+    case 'threecard':
+      // Phase 48 — table ronde de Three Card Poker au Stud (feutre bleu nuit).
+      addFeltsTable(kit, x, z, table.rotationY, 'blackjack', table.id);
+      anchorY = 1.0;
+      break;
+    case 'letitride':
+      // Phase 48 — table ovale de Let It Ride au Stud.
+      addFeltsTable(kit, x, z, table.rotationY, 'poker', table.id);
+      anchorY = 1.0;
+      break;
     case 'roulette':
       kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3' || table.room === 'prestige', table.id));
       anchorY = 1.05;
@@ -414,6 +424,20 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
         label: tablePromptLabel(table),
         p29Game: table.p29Game,
         p29TableId: table.id,
+      },
+      anchorX,
+      anchorY,
+      anchorZ,
+    );
+    return;
+  }
+  if (table.kind === 'threecard' || table.kind === 'letitride') {
+    kit.interactable(
+      {
+        id: `table-${table.id}`,
+        label: tablePromptLabel(table),
+        studGame: table.kind,
+        studTableId: table.id,
       },
       anchorX,
       anchorY,
