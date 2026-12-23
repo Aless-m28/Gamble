@@ -95,7 +95,7 @@ function buildScene(roomId: RoomId) {
 
 describe('Phase 39 — trois nouvelles salles thématiques (données)', () => {
   it('ajoute Néon 80, La Terrasse Vista et Le Club High-Roller aux 21 salles du bâtiment', () => {
-    expect(ROOM_LIST).toHaveLength(23);
+    expect(ROOM_LIST).toHaveLength(24);
     for (const id of NEW_ROOMS) {
       const room = ROOM_LIST.find((r) => r.id === id);
       expect(room, id).toBeDefined();

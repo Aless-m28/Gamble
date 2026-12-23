@@ -31,7 +31,8 @@ export type RoomId =
   | 'vista'
   | 'highroller'
   | 'stud'
-  | 'turf';
+  | 'turf'
+  | 'cercle';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -61,7 +62,7 @@ export interface RoomDef {
   door: RoomDoor;
   /** Point d'arrivée (téléportation / entrée par la porte) et orientation du regard. */
   spawn: { x: number; z: number; yaw: number };
-  /** Emplacement sur la carte du menu (grille 14 colonnes × 3 rangées, phase 39). */
+  /** Emplacement sur la carte du menu (grille 15 colonnes × 3 rangées, phase 39). */
   map: { col: number; row: number; span: number };
   /** Brume propre à la salle (Phase 13 : Salon Astral, Taverne du Pirate). */
   fog?: { color: string; density: number };
@@ -69,7 +70,7 @@ export interface RoomDef {
 
 export const BUILDING = {
   minX: -40,
-  maxX: 132,
+  maxX: 144,
   minZ: -27,
   maxZ: 22,
   roomHeight: 6.5,
@@ -82,7 +83,7 @@ export const CORRIDOR = {
   id: 'corridor' as const,
   name: 'Avenue Royale',
   minX: -40,
-  maxX: 132,
+  maxX: 144,
   minZ: -3,
   maxZ: 3,
 } as const;
@@ -172,7 +173,7 @@ export const ROOM_LIST: readonly RoomDef[] = [
     tagline: 'Salon privé : baccarat, fauteuils de velours et champagne.',
     accent: '#ffcc4d',
     bounds: { minX: 30, maxX: 40, minZ: -27, maxZ: -3 },
-    door: { x: 35, width: 3.6, side: 'north' },
+    door: { x: 35, width: 4, side: 'north' },
     spawn: { x: 35, z: -5.5, yaw: 0 },
     map: { col: 6, row: 0, span: 1 },
   },
@@ -361,7 +362,23 @@ export const ROOM_LIST: readonly RoomDef[] = [
     map: { col: 13, row: 0, span: 1 },
     fog: { color: '#050d09', density: 0.013 },
   },
+  // Étape 2 — 24e salle : Le Cercle, club privé feutré années 20 (Caribbean Stud et Casino War).
+  {
+    id: 'cercle',
+    name: 'Le Cercle',
+    shortName: 'Le Cercle',
+    tagline: 'Club privé des années 20 : boiseries sombres, cuir vert et laiton doré.',
+    accent: '#c9a24b',
+    bounds: { minX: 132, maxX: 144, minZ: -27, maxZ: -3 },
+    door: { x: 138, width: 4, side: 'north' },
+    spawn: { x: 138, z: -5.5, yaw: 0 },
+    map: { col: 14, row: 0, span: 1 },
+    fog: { color: '#07100c', density: 0.014 },
+  },
 ];
+
+/** Soleil minimum d'accès au Cercle (en RC, hors mode démo). */
+export const CERCLE_MIN_BALANCE = 500;
 
 export const ROOM_MAP: Readonly<Record<RoomId, RoomDef>> = Object.fromEntries(
   ROOM_LIST.map((room) => [room.id, room]),
