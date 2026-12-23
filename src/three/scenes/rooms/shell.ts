@@ -150,24 +150,31 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     const b = room.bounds;
     const w = b.maxX - b.minX;
     const d = b.maxZ - b.minZ;
+    // Coque de la salle (sol, plafond, caissons) isolée dans son propre groupe :
+    // elle reste visible en entrant dans la salle, même en qualité faible où le
+    // reste de la coque (couloir, murs porteurs) est masqué.
+    const roomShell = new THREE.Group();
+    roomShell.name = `RoomShell_${room.id}`;
+    (kit.root.parent ?? kit.root).add(roomShell);
+    kit.roomShells.push({ id: room.id, group: roomShell });
     const mat = createFloorMaterial(kit, room);
     const geo = kit.geo(new THREE.PlaneGeometry(w, d));
     const floor = new THREE.Mesh(geo, mat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set((b.minX + b.maxX) / 2, 0.012, (b.minZ + b.maxZ) / 2);
     floor.receiveShadow = true;
-    kit.add(floor);
+    roomShell.add(floor);
 
     // Phase 32 : cadre de marbre et filets d'or au sol, corniche de plafond à caissons.
     const cxr = (b.minX + b.maxX) / 2;
     const czr = (b.minZ + b.maxZ) / 2;
     const i1 = 0.62;
-    kit.box(w - i1 * 2, 0.024, 0.08, mats.gold, cxr, 0.033, b.minZ + i1, { cast: false });
-    kit.box(w - i1 * 2, 0.024, 0.08, mats.gold, cxr, 0.033, b.maxZ - i1, { cast: false });
-    kit.box(0.08, 0.024, d - i1 * 2, mats.gold, b.minX + i1, 0.033, czr, { cast: false });
-    kit.box(0.08, 0.024, d - i1 * 2, mats.gold, b.maxX - i1, 0.033, czr, { cast: false });
-    kit.box(w - i1 * 2 - 0.3, 0.022, 0.035, mats.blackMarble, cxr, 0.034, b.minZ + i1 + 0.22, { cast: false });
-    kit.box(w - i1 * 2 - 0.3, 0.022, 0.035, mats.blackMarble, cxr, 0.034, b.maxZ - i1 - 0.22, { cast: false });
+    kit.box(w - i1 * 2, 0.024, 0.08, mats.gold, cxr, 0.033, b.minZ + i1, { cast: false, parent: roomShell });
+    kit.box(w - i1 * 2, 0.024, 0.08, mats.gold, cxr, 0.033, b.maxZ - i1, { cast: false, parent: roomShell });
+    kit.box(0.08, 0.024, d - i1 * 2, mats.gold, b.minX + i1, 0.033, czr, { cast: false, parent: roomShell });
+    kit.box(0.08, 0.024, d - i1 * 2, mats.gold, b.maxX - i1, 0.033, czr, { cast: false, parent: roomShell });
+    kit.box(w - i1 * 2 - 0.3, 0.022, 0.035, mats.blackMarble, cxr, 0.034, b.minZ + i1 + 0.22, { cast: false, parent: roomShell });
+    kit.box(w - i1 * 2 - 0.3, 0.022, 0.035, mats.blackMarble, cxr, 0.034, b.maxZ - i1 - 0.22, { cast: false, parent: roomShell });
     // Caissons lumineux du plafond : double cadre doré et quatre spots discrets.
     for (const inset of [1.25, 2.45]) {
       const cw = w - inset * 2;
@@ -175,16 +182,17 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
       if (cw <= 1 || cd <= 1) continue;
       const bar = inset === 1.25 ? 0.1 : 0.055;
       const mat = inset === 1.25 ? mats.blackMarble : mats.gold;
-      kit.box(cw, 0.07, bar, mat, cxr, H - 0.055, b.minZ + inset, { cast: false });
-      kit.box(cw, 0.07, bar, mat, cxr, H - 0.055, b.maxZ - inset, { cast: false });
-      kit.box(bar, 0.07, cd, mat, b.minX + inset, H - 0.055, czr, { cast: false });
-      kit.box(bar, 0.07, cd, mat, b.maxX - inset, H - 0.055, czr, { cast: false });
+      kit.box(cw, 0.07, bar, mat, cxr, H - 0.055, b.minZ + inset, { cast: false, parent: roomShell });
+      kit.box(cw, 0.07, bar, mat, cxr, H - 0.055, b.maxZ - inset, { cast: false, parent: roomShell });
+      kit.box(bar, 0.07, cd, mat, b.minX + inset, H - 0.055, czr, { cast: false, parent: roomShell });
+      kit.box(bar, 0.07, cd, mat, b.maxX - inset, H - 0.055, czr, { cast: false, parent: roomShell });
     }
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        kit.cylinder(0.16, 0.16, 0.04, mats.warmGlow, cxr + sx * Math.min(w * 0.28, 4), H - 0.08, czr + sz * Math.min(d * 0.3, 5), { seg: 16, cast: false });
+        kit.cylinder(0.16, 0.16, 0.04, mats.warmGlow, cxr + sx * Math.min(w * 0.28, 4), H - 0.08, czr + sz * Math.min(d * 0.3, 5), { seg: 16, cast: false, parent: roomShell });
       }
     }
+    kit.plane(w, d, ceilingMat, cxr, H, czr, Math.PI / 2, 0, { parent: roomShell });
   }
 
   // Sol du couloir : marbre noir uni, tapis central sobre.
@@ -293,10 +301,6 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   for (const sz of [-1, 1]) {
     kit.box(corridorLen, 0.3, 0.42, mats.blackMarble, corridorMid, CH - 0.16, sz * 2.76, { cast: false });
     kit.box(corridorLen, 0.035, 0.05, mats.gold, corridorMid, 2.58, sz * 2.9, { cast: false });
-  }
-  for (const room of ROOM_LIST) {
-    const b = room.bounds;
-    kit.plane(b.maxX - b.minX, b.maxZ - b.minZ, ceilingMat, (b.minX + b.maxX) / 2, H, (b.minZ + b.maxZ) / 2, Math.PI / 2);
   }
 
   // ---------------------------------------------------------------- DÉCOR DU COULOIR (minimal)
