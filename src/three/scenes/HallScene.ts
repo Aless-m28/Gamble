@@ -189,8 +189,6 @@ group.add(dust.points); this.geos.push(dust.geometry);
 this.extras.push({ dispose: () => dust.material.dispose() });
 this.dustMotes.push({ roomId: room.id, points: dust.points, material: dust.material });
 for (const fn of kit.animations) this.roomAnimations.push({ roomId: room.id, fn });
-mergeStaticMeshes(group, this.geos);
-for (const machine of kit.machines) mergeStaticMeshes(machine.group, this.geos);
 if (room.id === 'roulette') {
 let shared: THREE.Material | null = null;
 const rep: THREE.Mesh[] = [];
@@ -206,6 +204,8 @@ if (!shared) shared = mat;
 else if (mat !== shared) m.material = shared;
 }
 }
+mergeStaticMeshes(group, this.geos);
+for (const machine of kit.machines) mergeStaticMeshes(machine.group, this.geos);
 if (room.id === 'blackjack') mergeNamedMeshes(group, ['static-card'], this.geos);
 if (room.id === 'craps') mergeNamedMeshes(group, ['static-die'], this.geos);
 this.machines.push(...kit.machines); this.roulettes.push(...kit.roulettes); this.fountains.push(...kit.fountains);
