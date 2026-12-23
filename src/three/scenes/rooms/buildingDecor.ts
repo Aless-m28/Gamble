@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BUILDING, CORRIDOR, PARVIS, ROOM_LIST, type RoomDef } from '../../../data/rooms';
+import { BUILDING, HUB, PARVIS, ROOM_LIST, type RoomDef } from '../../../data/rooms';
+import { doorOutwardNormal, placedBounds, placementFor, transformDoor } from '../../../data/roomPlacement';
 import { ENTRANCE, ROOM_NUMBER, wingOfRoom } from '../../../data/casinoPlan';
 import type { SceneKit } from './kit';
 
@@ -286,189 +287,107 @@ export function buildBuildingUpgrades(kit: SceneKit): void {
     new THREE.MeshBasicMaterial({ color: 0xffdf9e, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }),
   );
   ROOM_LIST.forEach((room: RoomDef, idx) => {
-    const wallZ = room.door.side === 'north' ? CORRIDOR.minZ : CORRIDOR.maxZ;
-    const sideSign = room.door.side === 'north' ? 1 : -1;
-    const half = room.door.width / 2;
+    if (room.id === 'hall') return;
+    const placement = placementFor(room.id);
+    const door = transformDoor(room, placement);
+    const n = doorOutwardNormal(room.door.side, placement.rotation);
+    const half = door.width / 2;
+    const yaw = Math.atan2(n[0], n[1]);
+    const b = placedBounds(room);
+    const horizontalWall = Math.abs(n[1]) >= Math.abs(n[0]);
+    const span = horizontalWall ? b.maxX - b.minX : b.maxZ - b.minZ;
+    const g = new THREE.Group();
+    g.name = `Door_${room.id}`;
+    g.position.set(door.x, 0, door.z);
+    g.rotation.y = yaw;
+    kit.add(g);
 
-    // Battants de bois entrouverts vers l'intérieur de la salle : on devine la pièce.
+    // Battants de bois entrouverts vers l'intérieur de la salle (côté -Z local).
     for (const s of [-1, 1]) {
-      const hingeX = room.door.x + s * (half - 0.07);
       const hinge = new THREE.Group();
-      hinge.position.set(hingeX, 0, wallZ + sideSign * 0.28);
-      hinge.rotation.y = sideSign * s * 1.2;
-      kit.add(hinge);
+      hinge.position.set(s * (half - 0.07), 0, -0.28);
+      hinge.rotation.y = s * 1.2;
+      g.add(hinge);
       const leafLen = half - 0.14;
       const leaf = kit.box(leafLen, DOOR_H - 0.22, 0.09, woodMat, -s * leafLen / 2, (DOOR_H - 0.22) / 2, 0, { parent: hinge });
       leaf.castShadow = false;
       const pane = kit.box(leafLen - 0.46, DOOR_H - 1.9, 0.11, leafGlassMat, -s * leafLen / 2, 1.92, 0, { parent: hinge, cast: false });
       pane.castShadow = false;
-      // Poignée dorée.
-      kit.sphere(0.055, gold, -s * (leafLen - 0.16), 1.2, sideSign * -0.08, { parent: hinge, seg: 8, cast: false });
+      kit.sphere(0.055, gold, -s * (leafLen - 0.16), 1.2, -0.08, { parent: hinge, seg: 8, cast: false });
       kit.box(0.04, DOOR_H - 0.3, 0.12, gold, -s * (leafLen - 0.02), (DOOR_H - 0.3) / 2, 0, { parent: hinge, cast: false });
     }
 
-    // Imposte lumineuse (vitrage au-dessus de la porte) + traverse dorée.
-    const transomW = room.door.width - 0.62;
-    const tx = room.door.x;
-    const ty = DOOR_H - 0.28;
-    const tz = wallZ + sideSign * 0.045;
-    const transom = tilePlane(kit, transomW, 0.36, tx, ty, tz, sideSign === 1 ? 0 : Math.PI, 0, 0, 2, 1, glow);
+    // Imposte lumineuse + traverse dorée, côté couloir (+Z local).
+    const transomW = door.width - 0.62;
+    const transom = tilePlane(kit, transomW, 0.36, 0, DOOR_H - 0.28, T / 2 + 0.05, 0, 0, 0, 2, 1, glow, g);
     transom.renderOrder = 1;
-    kit.box(room.door.width + 0.1, 0.07, 0.2, gold, tx, DOOR_H - 0.52, wallZ, { cast: false });
-    kit.box(0.06, 0.42, 0.14, gold, tx - transomW / 2 - 0.02, ty, wallZ, { cast: false });
-    kit.box(0.06, 0.42, 0.14, gold, tx + transomW / 2 + 0.02, ty, wallZ, { cast: false });
+    kit.box(door.width + 0.1, 0.07, 0.2, gold, 0, DOOR_H - 0.52, T / 2, { cast: false, parent: g });
+    kit.box(0.06, 0.42, 0.14, gold, -transomW / 2 - 0.02, DOOR_H - 0.28, T / 2, { cast: false, parent: g });
+    kit.box(0.06, 0.42, 0.14, gold, transomW / 2 + 0.02, DOOR_H - 0.28, T / 2, { cast: false, parent: g });
 
     // Halo de lumière tombant sur le sol du couloir devant la porte.
-    const halo = tilePlane(kit, room.door.width - 0.4, 0.85, tx, 0.034, wallZ + sideSign * 0.62, 0, 0, 0, 1, 1, haloMat);
+    const halo = tilePlane(kit, door.width - 0.4, 0.85, 0, 0.034, T / 2 + 0.62, 0, 0, 0, 1, 1, haloMat, g);
     halo.rotation.set(-Math.PI / 2, 0, 0);
     halo.renderOrder = 2;
 
     // Plaque numérotée lisible : numéro, nom de la salle, flèche de l'aile.
-    const plaqueX = tx + (half + 0.95) * (tx + half + 1.55 < room.bounds.maxX ? 1 : -1);
-    const plaqueZ = wallZ + sideSign * (T / 2 + 0.045);
-    tilePlane(kit, 1.08, 1.08, plaqueX, 2.15, plaqueZ, sideSign === 1 ? 0 : Math.PI, idx % plaqueCols, Math.floor(idx / plaqueCols), plaqueCols, plaqueRows, plaqueMat);
-
-    // Petit bandeau doré sous la plaque.
-    kit.box(0.9, 0.05, 0.05, gold, plaqueX, 1.53, plaqueZ + sideSign * 0.02, { cast: false });
+    const roomExtent = horizontalWall ? b.maxX - b.minX : b.maxZ - b.minZ;
+    const plaqueSide = span / 2 > half + 1.7 ? 1 : -1;
+    const plaqueX = plaqueSide * (half + 0.95);
+    tilePlane(kit, 1.08, 1.08, plaqueX, 2.15, T / 2 + 0.045, 0, idx % plaqueCols, Math.floor(idx / plaqueCols), plaqueCols, plaqueRows, plaqueMat, g);
+    kit.box(0.9, 0.05, 0.05, gold, plaqueX, 1.53, T / 2 + 0.07, { cast: false, parent: g });
+    void roomExtent;
   });
 
-  // ================================================================ ROTONDE D'ACCUEIL & FLÈCHES AU SOL
-  // Médaillon de marbre et boussole dorée au croisement hall / couloir.
+  // ================================================================ ROTONDE D'ACCUEIL & PORTAILS D'AILES
   {
-    const ring = new THREE.Mesh(kit.geo(new THREE.RingGeometry(2.35, 2.5, 48)), gold);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(0, 0.04, 0);
-    kit.add(ring);
+    const hubX = (HUB.minX + HUB.maxX) / 2;
+    const hubZ = (HUB.minZ + HUB.maxZ) / 2;
+    // Boussole dorée au centre de la rotonde d'accueil.
     const inner = new THREE.Mesh(kit.geo(new THREE.RingGeometry(1.15, 1.24, 40)), gold);
     inner.rotation.x = -Math.PI / 2;
-    inner.position.set(0, 0.04, 0);
+    inner.position.set(hubX, 0.046, hubZ);
     kit.add(inner);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const long = i % 2 === 0 ? 1.85 : 1.2;
-      const star = kit.box(0.11, 0.02, long, gold, Math.sin(a) * long * 0.42, 0.04, Math.cos(a) * long * 0.42, { cast: false });
+      const star = kit.box(0.11, 0.02, long, gold, hubX + Math.sin(a) * long * 0.42, 0.046, hubZ + Math.cos(a) * long * 0.42, { cast: false });
       star.rotation.y = a;
-      const tip = new THREE.Mesh(kit.geo(new THREE.ConeGeometry(0.22, 0.55, 4)), gold);
-      tip.position.set(Math.sin(a) * long, 0.04, Math.cos(a) * long);
-      tip.rotation.set(-Math.PI / 2, 0, -a);
-      kit.add(tip);
     }
-  }
-  // Flèches dorées au sol : elles ramènent vers la rotonde d'accueil (x = 0).
-  {
-    const shape = new THREE.Shape();
-    shape.moveTo(0.42, 0);
-    shape.lineTo(-0.22, 0.3);
-    shape.lineTo(-0.06, 0);
-    shape.lineTo(-0.22, -0.3);
-    shape.closePath();
-    const arrowGeo = kit.geo(new THREE.ShapeGeometry(shape));
-    for (let x = -34; x <= 134; x += 9.5) {
-      if (Math.abs(x) < 7) continue;
-      for (const z of [-1.62, 1.62]) {
-        const m = new THREE.Mesh(arrowGeo, gold);
-        m.rotation.x = -Math.PI / 2;
-        m.rotation.z = x < 0 ? Math.PI / 2 : -Math.PI / 2;
-        m.position.set(x, 0.045, z);
-        kit.add(m);
+    // Colonnes de la rotonde (aux quatre angles, hors des passages).
+    for (const [cx, cz] of [[HUB.minX + 1.5, HUB.minZ + 2.0], [HUB.maxX - 1.5, HUB.minZ + 2.0], [HUB.minX + 1.5, HUB.maxZ - 1.2], [HUB.maxX - 1.5, HUB.maxZ - 1.2]] as const) {
+      kit.box(0.56, 0.34, 0.56, mats.blackMarble, cx, 0.17, cz);
+      kit.cylinder(0.25, 0.29, CH - 0.6, mats.blackMarble, cx, 0.34 + (CH - 0.6) / 2, cz, { seg: 14 });
+      kit.box(0.62, 0.16, 0.62, gold, cx, 0.42, cz, { cast: false });
+      kit.box(0.66, 0.2, 0.66, gold, cx, CH - 0.34, cz, { cast: false });
+      kit.obstacle(cx - 0.34, cx + 0.34, cz - 0.34, cz + 0.34);
+    }
+    // Portails d'ailes : montants et linteau à chaque entrée de couloir.
+    const portals: Array<{ x: number; z: number; horizontal: boolean }> = [
+      { x: HUB.minX, z: hubZ, horizontal: false },
+      { x: HUB.maxX, z: hubZ, horizontal: false },
+      { x: 0, z: HUB.minZ, horizontal: true },
+      { x: 0, z: -88, horizontal: true },
+    ];
+    for (const p of portals) {
+      for (const s of [-1, 1]) {
+        const px = p.horizontal ? p.x + s * 3.12 : p.x;
+        const pz = p.horizontal ? p.z : p.z + s * 3.12;
+        kit.box(0.42, CH - 0.9, 0.42, mats.blackMarble, px, (CH - 0.9) / 2, pz);
+        kit.box(0.54, 0.2, 0.54, gold, px, 0.1, pz, { cast: false });
+        kit.box(0.56, 0.18, 0.54, gold, px, 3.2, pz, { cast: false });
+        kit.box(0.36, 0.24, 0.36, mats.warmGlow, px, 3.44, pz, { cast: false });
+        kit.obstacle(px - 0.26, px + 0.26, pz - 0.26, pz + 0.26);
+      }
+      if (p.horizontal) {
+        kit.box(6.8, 0.46, 0.5, facadeMat, p.x, CH - 0.52, p.z, { cast: false });
+        kit.box(7.0, 0.12, 0.6, gold, p.x, CH - 0.8, p.z, { cast: false });
+      } else {
+        kit.box(0.5, 0.46, 6.8, facadeMat, p.x, CH - 0.52, p.z, { cast: false });
+        kit.box(0.6, 0.12, 7.0, gold, p.x, CH - 0.8, p.z, { cast: false });
       }
     }
   }
-
-  // Colonnes de la rotonde et portails d'ailes : rythment le bâtiment.
-  const columnXs = [-11.5, -5.2, 5.2, 11.5];
-  for (const cx of columnXs) {
-    for (const sz of [-1, 1]) {
-      const z = sz * 2.52;
-      kit.box(0.56, 0.34, 0.56, mats.blackMarble, cx, 0.17, z);
-      kit.cylinder(0.25, 0.29, CH - 0.6, mats.blackMarble, cx, 0.34 + (CH - 0.6) / 2, z, { seg: 14 });
-      kit.box(0.62, 0.16, 0.62, gold, cx, 0.42, z, { cast: false });
-      kit.box(0.66, 0.2, 0.66, gold, cx, CH - 0.34, z, { cast: false });
-      kit.sphere(0.13, mats.warmGlow, cx, CH - 0.66, z - sz * 0.28, { seg: 10, cast: false });
-      kit.obstacle(cx - 0.34, cx + 0.34, z - 0.34, z + 0.34);
-    }
-    kit.box(0.3, 0.26, 5.6, gold, cx, CH - 0.2, 0, { cast: false });
-    kit.box(0.5, 0.12, 5.7, mats.blackMarble, cx, CH - 0.08, 0, { cast: false });
-  }
-
-  // Portails d'ailes tous les grands changements de zone.
-  const portalXs = [-16.2, 16.2, 40.2, 68.2, 84.2, 96.2, 120.2, 132.2];
-  for (const px of portalXs) {
-    for (const sz of [-1, 1]) {
-      const z = sz * 2.62;
-      kit.box(0.42, CH - 0.9, 0.42, mats.blackMarble, px, (CH - 0.9) / 2, z);
-      kit.box(0.54, 0.2, 0.54, gold, px, 0.1, z, { cast: false });
-      kit.box(0.56, 0.18, 0.54, gold, px, 3.2, z, { cast: false });
-      kit.box(0.36, 0.24, 0.36, mats.warmGlow, px, 3.44, z, { cast: false });
-      kit.obstacle(px - 0.26, px + 0.26, z - 0.24, z + 0.24);
-    }
-    kit.box(0.62, 0.5, 6.1, facadeMat, px, CH - 0.55, 0, { cast: false });
-    kit.box(0.74, 0.12, 6.2, gold, px, CH - 0.84, 0, { cast: false });
-    kit.box(0.18, 0.06, 4.6, gold, px, CH - 0.28, 0, { cast: false });
-  }
-
-  // ================================================================ PANNEAUX DIRECTIONNELS SUSPENDUS
-  const dirCols = 3;
-  const dirRows = 2;
-  const dirTiles: Array<{ l1: string; l2: string; color: string }> = [
-    { l1: '← AILE OUEST', l2: 'Machines à sous · Néon 80', color: '#ff5a86' },
-    { l1: 'AILE DES TABLES →', l2: 'Blackjack · Poker · Roulette · Craps', color: '#5aa2ff' },
-    { l1: 'AILE LOISIRS & SAVEURS →', l2: 'Bar · Social · Taverne · Cabaret · Lagon', color: '#ffb25e' },
-    { l1: 'AILE PRESTIGE & SPECTACLES →', l2: 'Astral · Prestige · Belvédère · Studio · Vista', color: '#b09cff' },
-    { l1: '← LOISIRS & SAVEURS   |   PRESTIGE →', l2: 'Bar, Lagon, Cabaret · Salons, Studio, Vista', color: '#ffd08a' },
-    { l1: '← CLUBS PRIVÉS', l2: 'Le Cercle · Le Turf · Le Stud · High-Roller', color: '#e6c15c' },
-  ];
-  const dirTex = makeAtlas(kit, dirCols, dirRows, 512, 192, (ctx, col, row) => {
-    const t = dirTiles[row * dirCols + col];
-    ctx.fillStyle = '#0a0810';
-    ctx.fillRect(0, 0, 512, 192);
-    ctx.strokeStyle = '#d4a53a';
-    ctx.lineWidth = 7;
-    ctx.strokeRect(6, 6, 500, 180);
-    ctx.strokeStyle = t?.color ?? '#d4a53a';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(16, 16, 480, 160);
-    if (!t) return;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffe9b0';
-    ctx.font = '700 36px Georgia, serif';
-    ctx.fillText(t.l1, 256, 68);
-    ctx.fillStyle = '#e9dfc8';
-    ctx.font = '600 24px Georgia, serif';
-    ctx.fillText(t.l2, 256, 132);
-  });
-  const dirMat = kit.track(
-    new THREE.MeshStandardMaterial({
-      map: dirTex,
-      emissiveMap: dirTex,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.75,
-      roughness: 0.45,
-      metalness: 0.1,
-    }),
-  );
-  const dirPositions: Array<{ x: number; tile: number }> = [
-    { x: -26, tile: 0 },
-    { x: 24, tile: 1 },
-    { x: 52, tile: 2 },
-    { x: 88, tile: 3 },
-    { x: 104, tile: 4 },
-    { x: 128, tile: 5 },
-  ];
-  for (const { x, tile } of dirPositions) {
-    const col = tile % dirCols;
-    const row = Math.floor(tile / dirCols);
-    for (const side of [-1, 1]) {
-      tilePlane(kit, 2.9, 0.72, x, 3.42, 0.04 * side, side === 1 ? Math.PI / 2 : -Math.PI / 2, col, row, dirCols, dirRows, dirMat);
-    }
-    // Tige de suspension vers le plafond.
-    kit.cylinder(0.025, 0.025, CH - 3.78, gold, x - 1.1, 4.3, 0, { seg: 6, cast: false });
-    kit.cylinder(0.025, 0.025, CH - 3.78, gold, x + 1.1, 4.3, 0, { seg: 6, cast: false });
-  }
-
-  // Panneau d'accueil dans la rotonde (au-dessus de l'entrée du hall).
-  tilePlane(kit, 2.6, 0.66, 0, 3.55, 2.78, Math.PI, 0, 0, 1, 1, plaqueMat);
 
   // ================================================================ HALL : ASCENSEURS & ESCALIER DE MEZZANINE
   const hall = ROOM_LIST.find((r) => r.id === 'hall')!;
