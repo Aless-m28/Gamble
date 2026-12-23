@@ -5,6 +5,8 @@ import { createFeltTexture } from '../../materials/roomTextures';
 import { createChandelier } from '../../models/Chandelier';
 import type { SceneKit } from './kit';
 import { roomArt } from './artDirection';
+import { buildBuildingUpgrades } from './buildingDecor';
+import { ENTRANCE } from '../../../data/casinoPlan';
 
 /** Enseignes des portes (côté couloir). */
 export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
@@ -229,11 +231,21 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   kit.box(T, H, B.maxZ - B.minZ + T * 2, wallMat, B.minX, H / 2, (B.minZ + B.maxZ) / 2, { cast: false });
   kit.box(T, H, B.maxZ - B.minZ + T * 2, wallMat, B.maxX, H / 2, (B.minZ + B.maxZ) / 2, { cast: false });
   kit.box(B.maxX - B.minX + T * 2, H, T, wallMat, 0, H / 2, B.minZ, { cast: false });
-  kit.box(B.maxX - B.minX + T * 2, H, T, wallMat, 0, H / 2, B.maxZ, { cast: false });
+  // Mur sud : ouvert au niveau du portail d'entrée du hall (façade + parvis).
+  const doorMinX = ENTRANCE.x - ENTRANCE.width / 2;
+  const doorMaxX = ENTRANCE.x + ENTRANCE.width / 2;
+  {
+    const leftW = doorMinX - (B.minX - T);
+    kit.box(leftW, H, T, wallMat, B.minX - T + leftW / 2, H / 2, B.maxZ, { cast: false });
+    const rightW = B.maxX + T - doorMaxX;
+    kit.box(rightW, H, T, wallMat, doorMaxX + rightW / 2, H / 2, B.maxZ, { cast: false });
+    kit.box(ENTRANCE.width, H - ENTRANCE.height, T, wallMat, ENTRANCE.x, ENTRANCE.height + (H - ENTRANCE.height) / 2, B.maxZ, { cast: false });
+  }
   kit.obstacle(B.minX - 1, B.minX, B.minZ - 1, B.maxZ + 1);
   kit.obstacle(B.maxX, B.maxX + 1, B.minZ - 1, B.maxZ + 1);
   kit.obstacle(B.minX - 1, B.maxX + 1, B.minZ - 1, B.minZ);
-  kit.obstacle(B.minX - 1, B.maxX + 1, B.maxZ, B.maxZ + 1);
+  kit.obstacle(B.minX - 1, doorMinX, B.maxZ, B.maxZ + 1);
+  kit.obstacle(doorMaxX, B.maxX + 1, B.maxZ, B.maxZ + 1);
 
   const buildCorridorWall = (side: 'north' | 'south') => {
     const wallZ = side === 'north' ? CORRIDOR.minZ : CORRIDOR.maxZ;
@@ -335,6 +347,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     },
   });
   kit.corridorLights = corridorLights;
+  buildBuildingUpgrades(kit);
   const hemi = new THREE.HemisphereLight(0xffe9d2, 0x1c141a, 0.3);
   kit.add(hemi);
 }
