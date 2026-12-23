@@ -11,7 +11,8 @@ import { useGameStore } from '../../game/store';
 import { useTableStore } from '../../games/tableStore';
 import { buildSegmentedCharacter, type SegmentedCharacter, type SegmentedLook } from './SegmentedCharacter';
 import { animateDealer, animatePokerBots, animateRoulettePunter, type TableAnimHost } from './tableCharacterAnim';
-import { syncBlackjack, syncBaccarat, syncPoker, type CardSlot, type TableSyncHost } from './tableSync';
+import { reconcileCards, syncBlackjack, syncBaccarat, syncPoker, type CardSlot, type TableSyncHost } from './tableSync';
+import type { StudRenderState } from '../../games/stud/studTableStore';
 import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z } from './tableSync';
 import { animCounters } from '../../game/perf/animCounters';
 export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z };
@@ -173,7 +174,7 @@ private readonly backMat: THREE.MeshBasicMaterial;
 private readonly frontMats = new Map<string, THREE.MeshBasicMaterial>();
 private readonly chipMats = new Map<number, THREE.MeshStandardMaterial>();
 private activeTableId: string | null = null;
-private activeKind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | null = null;
+private activeKind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | 'threecard' | 'letitride' | null = null;
 private activeGroup: THREE.Group | null = null;
 private hiddenStatics: THREE.Object3D[] = [];
 private cards: CardSlot[] = [];
@@ -206,6 +207,8 @@ private flying: FlyingChip[] = [];
 private lastPokerComplete = false;
 private lastSeatBets: number[] = [];
 private lastPaidToken = -1;
+private studRoundKey: number | null = null;
+private studLastSettled = false;
 private readonly diceFaces: THREE.MeshStandardMaterial[];
 private roulettes: RouletteRef[];
 findTableRoot: (tableId: string) => THREE.Object3D | null = () => null;
@@ -250,7 +253,7 @@ this.chipMats.clear();
 get activeTable(): string | null {
 return this.activeTableId;
 }
-get activeGame(): 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | null {
+get activeGame(): 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | 'threecard' | 'letitride' | null {
 return this.activeKind;
 }
 handlesRoulette(tableId: string | undefined): boolean {
@@ -289,7 +292,7 @@ for (const f of this.flying) this.activeGroup.remove(f.mesh);
 this.chips = [];
 this.flying = [];
 }
-enter(tableId: string, kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps', x: number, z: number, rotY: number): void {
+enter(tableId: string, kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | 'threecard' | 'letitride', x: number, z: number, rotY: number): void {
 this.leave();
 this.activeTableId = tableId;
 this.activeKind = kind;
@@ -328,11 +331,13 @@ this.punterMood = 'idle';
 this.rouletteWatching = false;
 this.rouletteWon = false;
 this.lastPaidToken = useTableStore.getState().roundToken;
+this.studRoundKey = null;
+this.studLastSettled = false;
 }
-private setupDealer(kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps'): void {
+private setupDealer(kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'craps' | 'threecard' | 'letitride'): void {
 if (!this.activeGroup || this.dealerRig) return;
 const low = useGameStore.getState().quality === 'low';
-const palette = kind === 'roulette' ? 5 : kind === 'blackjack' ? 0 : kind === 'baccarat' ? 1 : kind === 'poker' ? 3 : 4;
+const palette = kind === 'roulette' ? 5 : kind === 'blackjack' ? 0 : kind === 'baccarat' ? 1 : kind === 'poker' ? 3 : kind === 'threecard' || kind === 'letitride' ? 2 : 4;
 const look: SegmentedLook = kind === 'poker' ? 'black' : 'vest';
 const rig = buildSegmentedCharacter('dealer', { palette, variant: palette, low, look });
 const dealer = rig.group;
@@ -343,6 +348,8 @@ dealer.rotation.y = Math.PI / 2;
 dealer.position.set(0, 0, -2.05);
 } else if (kind === 'blackjack') {
 dealer.position.set(0, 0, -1.9);
+} else if (kind === 'threecard') {
+dealer.position.set(0, 0, -1.95);
 } else {
 dealer.position.set(0, 0, -2.08);
 }
@@ -490,6 +497,8 @@ this.shuffleA = null;
 this.shuffleB = null;
 this.lastPokerComplete = false;
 this.lastSeatBets = [];
+this.studRoundKey = null;
+this.studLastSettled = false;
 this.activeTableId = null;
 this.activeKind = null;
 }
@@ -536,6 +545,82 @@ syncBaccarat(this as unknown as TableSyncHost, round);
 syncPoker(hand: PokerHand | null): void {
 syncPoker(this as unknown as TableSyncHost, hand);
 }
+
+/** Phase 48 — Le Stud : cartes sur le tapis, jetons de mise, retournement du croupier et paiement. */
+syncStud(state: StudRenderState | null): void {
+  if (!this.activeGroup || (this.activeKind !== 'threecard' && this.activeKind !== 'letitride')) return;
+  const h = this as unknown as TableSyncHost;
+  if (!state) {
+    if (this.cards.length > 0) this.collectT = Math.max(this.collectT, 0.85);
+    this.clearCards();
+    this.clearChips();
+    this.studRoundKey = null;
+    this.studLastSettled = false;
+    return;
+  }
+  if (this.studRoundKey !== null && this.studRoundKey !== state.roundKey && this.cards.length > 0) {
+    this.collectT = Math.max(this.collectT, 0.85);
+  }
+  this.studRoundKey = state.roundKey;
+  const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();
+  const threeCard = state.game === 'threecard';
+  const playerRow = threeCard ? 0.52 : 0.42;
+  const spacing = threeCard ? 0.34 : 0.36;
+  state.playerCards.forEach((card, i) => {
+    desired.set(`sp-${i}`, { card, hidden: false, x: (i - 1) * spacing, z: playerRow });
+  });
+  state.dealerCards.forEach((card, i) => {
+    const dealerX = threeCard ? (i - 1) * spacing : i === 0 ? -0.2 : 0.2;
+    desired.set(`sd-${i}`, { card, hidden: i >= state.dealerRevealed, x: dealerX, z: -0.5 });
+  });
+  reconcileCards(h, desired);
+
+  // Jetons de mise sur le tapis (retirés au règlement, comme aux autres tables).
+  this.clearChips();
+  if (state.stage !== 'result') {
+    const spots: Array<{ amount: number; x: number; z: number }> = [];
+    if (threeCard) {
+      if (state.ante > 0) spots.push({ amount: state.ante, x: -0.55, z: 0.96 });
+      if (state.pairPlus > 0) spots.push({ amount: state.pairPlus, x: 0.55, z: 0.96 });
+    } else if (state.ante > 0) {
+      spots.push({ amount: state.ante, x: -0.62, z: 0.99 });
+      if (state.keepSecond !== false) spots.push({ amount: state.ante, x: 0, z: 0.99 });
+      if (state.keepThird !== false) spots.push({ amount: state.ante, x: 0.62, z: 0.99 });
+    }
+    for (const spot of spots) {
+      const stacks = 1 + Math.min(5, Math.floor((spot.amount - 1) / 25));
+      const mat = this.chipMat(chipColorFor(spot.amount));
+      for (let k = 0; k < stacks; k++) {
+        const chip = new THREE.Mesh(this.chipGeo, mat);
+        chip.position.set(spot.x, TABLE_TOP + 0.012 + k * 0.026, spot.z);
+        chip.castShadow = false;
+        this.activeGroup.add(chip);
+        this.chips.push(chip);
+      }
+    }
+  }
+
+  // Règlement : le croupier pousse les jetons et paie si le joueur gagne.
+  if (state.stage === 'result' && !this.studLastSettled) {
+    this.pushT = Math.max(this.pushT, 0.95);
+    if (state.won) {
+      this.payT = Math.max(this.payT, 0.9);
+      const count = Math.min(6, Math.max(2, Math.round(Math.abs(state.net) / 20)));
+      for (let k = 0; k < count; k++) {
+        const mesh = new THREE.Mesh(this.chipGeo, this.chipMat(chipColorFor(20)));
+        const from = new THREE.Vector3(-0.24 + (k % 3) * 0.24, TABLE_TOP + 0.05 + k * 0.015, -0.12 - k * 0.03);
+        const to = new THREE.Vector3(-0.32 + (k % 3) * 0.3, TABLE_TOP + 0.03 + (k % 2) * 0.02, 0.86 + (k % 2) * 0.05);
+        mesh.position.copy(from);
+        mesh.rotation.set(1.05, 0, 0);
+        mesh.castShadow = false;
+        this.activeGroup.add(mesh);
+        this.flying.push({ mesh, from, to, t: 0, delay: 0.35 + k * 0.1, duration: 0.8, lift: 0.3, tilt: 1.05 });
+      }
+    }
+  }
+  this.studLastSettled = state.stage === 'result';
+}
+
 syncRouletteChips(bets: readonly RouletteBet[]): void {
 if (!this.activeGroup || this.activeKind !== 'roulette') return;
 this.clearChips();
