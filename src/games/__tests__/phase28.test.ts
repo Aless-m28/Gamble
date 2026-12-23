@@ -160,7 +160,7 @@ describe('Phase 28 — Hold’em 4-max', () => {
     expect(src).toContain('bankCredit(rc');
     const hub = readFileSync('src/ui/phase19/Phase19Hub.tsx', 'utf8');
     expect(hub).toContain('<Holdem4Game />');
-    const game = readFileSync('src/game/Game.ts', 'utf8');
+    const game = readFileSync('src/game/Game.ts', 'utf8') + readFileSync('src/game/GameBase.ts', 'utf8');
     expect(game).toContain('focusTableById(tableId: string)');
   });
 });
@@ -217,7 +217,7 @@ describe('Phase 28 — La vie du casino (jour/nuit, foule, croupiers)', () => {
     expect(hall).toContain('setDayNight');
     expect(hall).toContain('nodDealers');
     expect(hall).toContain('nightFactor');
-    const game = readFileSync('src/game/Game.ts', 'utf8');
+    const game = readFileSync('src/game/Game.ts', 'utf8') + readFileSync('src/game/GameBase.ts', 'utf8');
     expect(game).toContain('dayMomentAt(Date.now())');
     expect(game).toContain('this.hall.nodDealers');
     const badge = readFileSync('src/ui/phase28/DayNightBadge.tsx', 'utf8');
@@ -278,7 +278,7 @@ describe('Phase 28 — Ambiance sonore par salle', () => {
     expect(engineSrc).toContain('winTier(amount: number)');
     expect(engineSrc).toContain('this.ambienceGain');
     expect(engineSrc).toContain('soundscapeFor({ room, crowd: this.crowdLevel, nearSlots: this.nearSlots })');
-    const game = readFileSync('src/game/Game.ts', 'utf8');
+    const game = readFileSync('src/game/Game.ts', 'utf8') + readFileSync('src/game/GameBase.ts', 'utf8');
     expect(game).toContain('audio.setSoundscape({ crowd: moment.crowd');
     expect(game).toContain('audio.winTier(state.banner.net)');
     const settings = readFileSync('src/audio/settings.ts', 'utf8');
@@ -320,7 +320,7 @@ describe('Phase 28 — Optimisation et profil de chargement', () => {
   });
 
   it('réduction des allocations chaudes et du champ de vision du couloir', () => {
-    const game = readFileSync('src/game/Game.ts', 'utf8');
+    const game = readFileSync('src/game/Game.ts', 'utf8') + readFileSync('src/game/GameBase.ts', 'utf8');
     expect(game).toContain('this.promptFrame & 1');
     expect(game).toContain('reusePrompt(this.lastPrompt');
     expect(game).toContain('promptChanged(this.lastPrompt, next)');

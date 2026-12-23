@@ -43,14 +43,14 @@ describe('Phase 43 — la salle ne peut plus devenir noire à l’entrée', () =
   });
 
   it('le moteur 3D bascule automatiquement en qualité faible si le contexte WebGL est perdu', () => {
-    const game = src('src/game/Game.ts');
+    const game = src('src/game/Game.ts') + src('src/game/GameBase.ts');
     expect(game).toContain("canvas.addEventListener('webglcontextlost', this.handleContextLost)");
     expect(game).toContain("canvas.addEventListener('webglcontextrestored', this.handleContextRestored)");
     expect(game).toContain('event.preventDefault()');
-    expect(game).toContain('private enableCompatMode(): void');
+    expect(game).toContain('protected enableCompatMode(): void');
     expect(game).toContain("if (g.quality !== 'low') g.setAutoQuality('low')");
     expect(game).toContain('this.renderer.getContext().isContextLost()');
-    expect(game).toContain('private handleContextRestored');
+    expect(game).toContain('protected handleContextRestored');
     expect(game).toContain('this.contextLost = false');
     expect(game).toContain("this.renderer.domElement.removeEventListener('webglcontextlost'");
     // Une erreur de rendu persistante affiche un message lisible au lieu d'un écran noir.
