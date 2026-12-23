@@ -27,6 +27,7 @@ import { dressP33Room } from './p33Decor';
 import { addPersonalJackpotBoard, buildStudioDecor } from './studioDecor';
 import { buildEncheresDecor } from './p35Decor';
 import { buildHighrollerDecor, buildNeon80Decor, buildVistaDecor } from './p39Decor';
+import { buildStudDecor } from './studDecor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -66,6 +67,7 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   neon80: buildNeon80Room,
   vista: buildVistaRoom,
   highroller: buildHighrollerRoom,
+  stud: buildStudRoom,
 };
 
 /** Phase 39 — Néon 80 : piste shader, DJ, jukebox interactif et tables roulette + High Card. */
@@ -87,6 +89,13 @@ function buildHighrollerRoom(kit: SceneKit, room: RoomDef): void {
   artLights(kit, room, 12.5);
   roomSign(kit, room, 'CLUB HIGH-ROLLER', 'CERCLE PRIVÉ · BACCARA · SUITE DORÉE', undefined, 5.2);
   buildHighrollerDecor(kit, room);
+}
+
+/** Phase 48 — Le Stud : écrin Art déco nuit bleue et or, comptoir, enseigne et deux tables jouables. */
+function buildStudRoom(kit: SceneKit, room: RoomDef): void {
+  artLights(kit, room, 11.5);
+  roomSign(kit, room, 'LE STUD', 'ART DÉCO · THREE CARD POKER · LET IT RIDE', undefined, 5.2);
+  buildStudDecor(kit, room);
 }
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */
