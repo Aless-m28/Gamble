@@ -13,7 +13,7 @@ jobs:
           fetch-depth: 0
       - name: Appliquer le patch etape 4
         run: |
-          curl -fsSL --retry 3 -o /tmp/p.patch.gz https://tmpfiles.org/dl/wRAImPe1tnim/.step4.patch.gz
+          curl -fsSL --retry 3 -o /tmp/p.patch.gz https://tmpfiles.org/dl/1798059654.69e9f02bcc7ac8aa/wRAImPe1tnim/.step4.patch.gz
           gzip -dc /tmp/p.patch.gz > /tmp/p.patch
           git apply --whitespace=nowarn /tmp/p.patch
           git config user.name "Freebuff"
