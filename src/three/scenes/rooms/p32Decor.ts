@@ -64,22 +64,26 @@ export function addP32Chandelier(kit: SceneKit, x: number, z: number, radius = 1
   kit.cylinder(0.035, 0.035, 2.2, mats.gold, 0, 1.0, 0, { seg: 8, parent: g, cast: false });
   kit.cylinder(0.3, 0.42, 0.14, mats.gold, 0, 2.1, 0, { seg: 16, parent: g, cast: false });
   kit.sphere(0.2, mats.goldBright, 0, -0.32, 0, { seg: 10, parent: g, cast: false }).scale.set(1, 1.4, 1);
+  // Étape 3 — budget : couronnes, bougies et cristaux en géométrie basse (≈ 900 tri
+  // au lieu de ≈ 5 000), pour que le pic du hall (reflet du sol inclus) reste sous 150 000.
   for (let t = 0; t < 2; t++) {
     const r = radius * (1 - t * 0.32);
     const ty = -t * 0.5;
-    const ring = new THREE.Mesh(kit.geo(new THREE.TorusGeometry(r, 0.05, 6, 20)), mats.gold);
+    const ring = new THREE.Mesh(kit.geo(new THREE.TorusGeometry(r, 0.055, 4, 12)), mats.gold);
     ring.rotation.x = Math.PI / 2;
     ring.position.y = ty;
     g.add(ring);
-    const n = 10;
+    const n = 8;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const cx = Math.cos(a) * r;
       const cz = Math.sin(a) * r;
-      kit.cylinder(0.035, 0.045, 0.2, mats.whiteMarble, cx, ty + 0.15, cz, { seg: 6, parent: g, cast: false });
-      kit.sphere(0.075, mats.warmGlow, cx, ty + 0.32, cz, { seg: 8, parent: g, cast: false });
-      const drop = kit.sphere(0.055, mats.crystal, cx * 0.9, ty - 0.18, cz * 0.9, { seg: 6, parent: g, cast: false });
-      drop.scale.set(0.75, 1.9, 0.75);
+      kit.cylinder(0.04, 0.05, 0.2, mats.whiteMarble, cx, ty + 0.15, cz, { seg: 4, parent: g, cast: false });
+      kit.sphere(0.08, mats.warmGlow, cx, ty + 0.33, cz, { seg: 5, parent: g, cast: false });
+      const drop = new THREE.Mesh(kit.geo(new THREE.OctahedronGeometry(0.07)), mats.crystal);
+      drop.position.set(cx * 0.9, ty - 0.18, cz * 0.9);
+      drop.scale.set(0.8, 1.7, 0.8);
+      g.add(drop);
     }
   }
 }
