@@ -33,7 +33,9 @@ export type TableKind =
   | 'switch'
   | 'auction'
   | 'cascades'
-  | 'baccarat-royal';
+  | 'baccarat-royal'
+  | 'threecard'
+  | 'letitride';
 
 export interface TableDef {
   id: string;
@@ -562,6 +564,26 @@ export const TABLE_LIST: readonly TableDef[] = [
     position: [101.6, 10.4],
     rotationY: 0,
   },
+
+  // ---------------------------------------------------------------- Phase 48 : Le Stud
+  {
+    id: 'stud-threecard-1',
+    room: 'stud',
+    kind: 'threecard',
+    name: 'Three Card Poker · Le Stud',
+    rules: 'Ante + Play (mise = Ante), croupier qualifié à la Dame ; Pair Plus ; bonus Ante 5-4-1.',
+    position: [123.4, 13.4],
+    rotationY: 0,
+  },
+  {
+    id: 'stud-letitride-1',
+    room: 'stud',
+    kind: 'letitride',
+    name: 'Let It Ride · Le Stud',
+    rules: 'Trois mises égales, deux retraits ; paire de 10 ou mieux 1:1 jusqu’à la quinte flush royale 1000:1.',
+    position: [128.6, 13.4],
+    rotationY: 0,
+  },
 ];
 
 export function getTable(id: string): TableDef | null {
@@ -618,6 +640,8 @@ export function tablePromptLabel(table: TableDef): string {
   if (table.kind === 'auction') return `Jouer à « La Vente aux enchères » — ${table.name} : ${table.rules}`;
   if (table.kind === 'cascades') return `Jouer à « Cascades » — ${table.name} : ${table.rules}`;
   if (table.kind === 'baccarat-royal') return `Jouer au Baccarat Royal — ${table.name} : ${table.rules}`;
+  if (table.kind === 'threecard') return `Jouer au Three Card Poker — ${table.name} : ${table.rules}`;
+  if (table.kind === 'letitride') return `Jouer au Let It Ride — ${table.name} : ${table.rules}`;
   if (isPlayableTable(table) || isArcadeTableKind(table.kind)) return `Jouer à « ${table.name} » — ${table.rules}`;
   return `${table.name} — ${table.rules}`;
 }
