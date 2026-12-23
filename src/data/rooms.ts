@@ -8,7 +8,8 @@
  * - Salles sud : Z de 3 à 22 (porte sur le mur z = 3).
  */
 
-import { placedBounds, placedSpawn, placementFor } from './roomPlacement';
+import { placedBounds, placedSpawn, placementFor, isUpperRoom, UPPER_Y } from './roomPlacement';
+export { UPPER_Y, UPPER_ROOM_IDS, roomLevel, roomFloorY, isUpperRoom } from './roomPlacement';
 
 export type RoomId =
   | 'hall'
@@ -433,16 +434,106 @@ export function corridorRectAt(x: number, z: number): CorridorRect | null {
   return null;
 }
 
-/** Renvoie la salle (ou le couloir) qui contient le point, ou null hors du bâtiment. */
-export function getZoneAt(x: number, z: number): RoomZone | null {
+/* ------------------------------------------------------------------ ÉTAGE (ÉTAPE 3)
+ * Mezzanine dans le hall (nord), escalier réel côté est, ascenseur côté ouest,
+ * couloir d'étage au-dessus de la rotonde d'accueil et de l'aile nord.
+ */
+export interface Rect2D { minX: number; maxX: number; minZ: number; maxZ: number }
+
+/** Mezzanine qui domine le hall, le long du mur nord. */
+export const MEZZANINE: Rect2D = { minX: -15.6, maxX: 15.6, minZ: 3, maxZ: 9.4 };
+/** Emprise de l'ascenseur (réservée dans la mezzanine et le hall). */
+export const ELEVATOR_SHAFT: Rect2D = { minX: -15.8, maxX: -13.4, minZ: 7.4, maxZ: 9.4 };
+/** Ouverture de la porte de l'ascenseur (mur est de la cabine). */
+export const ELEVATOR_DOOR = { x: ELEVATOR_SHAFT.maxX, minZ: 7.9, maxZ: 8.9 } as const;
+/** Escalier praticable du hall (bas au sud, haut au nord sur la mezzanine). */
+export const STAIR: Rect2D & { topZ: number; bottomZ: number } = {
+  minX: 10.2,
+  maxX: 13.2,
+  minZ: 9.4,
+  maxZ: 16.4,
+  topZ: 9.4,
+  bottomZ: 16.4,
+};
+export const STAIR_STEPS = 16;
+
+/** Couloirs du niveau 1 : au-dessus de la rotonde d'accueil et de l'aile nord. */
+export const UPPER_CORRIDOR_RECTS: readonly CorridorRect[] = [
+  { id: 'hub', minX: -7, maxX: 7, minZ: -13, maxZ: 3 },
+  { id: 'north', minX: -3, maxX: 3, minZ: -88, maxZ: -13 },
+];
+
+export function upperCorridorRectAt(x: number, z: number): CorridorRect | null {
+  for (const r of UPPER_CORRIDOR_RECTS) {
+    if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return r;
+  }
+  return null;
+}
+
+export function inMezzanine(x: number, z: number): boolean {
+  return x >= MEZZANINE.minX && x <= MEZZANINE.maxX && z >= MEZZANINE.minZ && z <= MEZZANINE.maxZ;
+}
+
+export function inElevatorShaft(x: number, z: number): boolean {
+  return x >= ELEVATOR_SHAFT.minX && x <= ELEVATOR_SHAFT.maxX && z >= ELEVATOR_SHAFT.minZ && z <= ELEVATOR_SHAFT.maxZ;
+}
+
+export function inStair(x: number, z: number): boolean {
+  return x >= STAIR.minX && x <= STAIR.maxX && z >= STAIR.topZ && z <= STAIR.bottomZ;
+}
+
+/** Hauteur du sol sur l'escalier (0 en bas, UPPER_Y en haut). */
+export function stairHeightAt(x: number, z: number): number {
+  if (!inStair(x, z)) return 0;
+  const t = (STAIR.bottomZ - z) / (STAIR.bottomZ - STAIR.topZ);
+  return Math.max(0, Math.min(UPPER_Y, t * UPPER_Y));
+}
+
+/** Renvoie la salle (ou le couloir) qui contient le point, ou null hors du bâtiment.
+ * `level` absent : cherche les deux niveaux (compatibilité tests et outils) ;
+ * `0` : rez-de-chaussée ; `1` : étage (mezzanine, couloir d'étage, salles du haut).
+ */
+export function getZoneAt(x: number, z: number, level?: 0 | 1): RoomZone | null {
+  const testGround = level === undefined || level === 0;
+  const testUpper = level === undefined || level === 1;
   for (const room of ROOM_LIST) {
+    const upper = isUpperRoom(room.id);
+    if (upper ? !testUpper : !testGround) continue;
     const b = placedBounds(room);
     if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return room.id;
   }
-  if (corridorRectAt(x, z)) return 'corridor';
+  if (testUpper && (inMezzanine(x, z) || upperCorridorRectAt(x, z))) return 'corridor';
+  if (testGround && corridorRectAt(x, z)) return 'corridor';
   // Parvis extérieur devant la façade du hall (même zone que le couloir pour le HUD et l'ambiance).
-  if (x >= PARVIS.minX && x <= PARVIS.maxX && z > PARVIS.minZ && z <= PARVIS.maxZ) return 'corridor';
+  if (testGround && x >= PARVIS.minX && x <= PARVIS.maxX && z > PARVIS.minZ && z <= PARVIS.maxZ) return 'corridor';
   return null;
+}
+
+/** Franchissement de marche/descente toléré pour suivre l'escalier. */
+export const STEP_UP = 0.38;
+export const STEP_DOWN = 0.5;
+
+/**
+ * Surface praticable la plus haute sous les pieds du joueur (y courant).
+ * Le sol du rez-de-chaussée (0) est toujours candidat ; l'escalier, la mezzanine,
+ * le couloir d'étage et les salles du haut ne le sont que si le joueur est déjà
+ * à leur hauteur ou à moins d'une marche. Hors de l'emprise de la cabine,
+ * l'ascenseur est géré par la scène (cabine mobile).
+ */
+export function floorHeightAt(x: number, z: number, currentY = 0): number {
+  let best = 0;
+  const consider = (h: number) => {
+    if (h <= currentY + STEP_UP + 1e-4 && h > best) best = h;
+  };
+  if (inStair(x, z)) consider(stairHeightAt(x, z));
+  if (inMezzanine(x, z) && !inElevatorShaft(x, z)) consider(UPPER_Y);
+  if (upperCorridorRectAt(x, z)) consider(UPPER_Y);
+  for (const room of ROOM_LIST) {
+    if (!isUpperRoom(room.id)) continue;
+    const b = placedBounds(room);
+    if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) consider(UPPER_Y);
+  }
+  return best;
 }
 
 export function zoneName(zone: RoomZone): string {
