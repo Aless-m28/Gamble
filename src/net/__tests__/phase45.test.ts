@@ -179,10 +179,10 @@ class FakePC {
   private connected = false;
   closed = false;
   async createOffer() {
-    return { type: 'offer' as const, sdp: 'v=0\\r\\no=- 1 1 IN IP4 127.0.0.1\\r\\ns=fake-offer\\r\\n' };
+    return { type: 'offer' as const, sdp: 'v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=fake-offer\r\n' };
   }
   async createAnswer() {
-    return { type: 'answer' as const, sdp: 'v=0\\r\\no=- 2 2 IN IP4 127.0.0.1\\r\\ns=fake-answer\\r\\n' };
+    return { type: 'answer' as const, sdp: 'v=0\r\no=- 2 2 IN IP4 127.0.0.1\r\ns=fake-answer\r\n' };
   }
   createDataChannel() {
     const ch = new FakeDC();
@@ -293,14 +293,14 @@ describe('Phase 45 — protocole pair à pair', () => {
   });
 
   it('encode et décode les codes d’invitation longs (offre et réponse)', () => {
-    const sdp = 'v=0\\r\\no=- 123 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0\\r\\n';
+    const sdp = 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n';
     const offer = encodeInvite('offer', sdp);
     const answer = encodeInvite('answer', sdp);
     expect(offer.startsWith('ROYALE45-OFFER:')).toBe(true);
     expect(answer.startsWith('ROYALE45-ANSWER:')).toBe(true);
     const d1 = decodeInvite(offer);
     expect(d1).toEqual({ ok: true, kind: 'offer', sdp });
-    const d2 = decodeInvite(`  ${answer.slice(0, 20)}\\n${answer.slice(20)}  `);
+    const d2 = decodeInvite(`  ${answer.slice(0, 20)}\n${answer.slice(20)}  `);
     expect(d2.ok).toBe(true);
     if (d2.ok) {
       expect(d2.kind).toBe('answer');
@@ -314,7 +314,7 @@ describe('Phase 45 — protocole pair à pair', () => {
     expect(decodeInvite('BONJOUR:abcdef').ok).toBe(false);
     expect(decodeInvite('ROYALE45-OFFER:').ok).toBe(false);
     expect(decodeInvite('ROYALE45-OFFER:%%%corrompu%%%').ok).toBe(false);
-    const answer = encodeInvite('answer', 'v=0\\r\\no=- 1 1 IN IP4 0.0.0.0\\r\\n');
+    const answer = encodeInvite('answer', 'v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\n');
     expect(decodeInvite(answer).ok).toBe(true);
     expect(decodeInvite(answer.replace('ROYALE45-ANSWER:', 'ROYALE45-OFFER:')).ok).toBe(false);
   });
@@ -326,7 +326,7 @@ describe('Phase 45 — protocole pair à pair', () => {
     expect(sanitizePlayerName('nom beaucoup trop long que 16')).toHaveLength(16);
     expect(sanitizeAvatar('dragon')).toBe('dragon');
     expect(sanitizeAvatar('inconnu')).toBe(DEFAULT_AVATAR);
-    expect(sanitizeChatText('  salut\\u0000toi  ')).toBe('salut toi');
+    expect(sanitizeChatText('  salut\u0000toi  ')).toBe('salut toi');
     expect(sanitizeChatText('a'.repeat(300))).toHaveLength(140);
     expect(sanitizeChatText(42)).toBe('');
   });
