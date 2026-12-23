@@ -34,7 +34,7 @@ interface PrestigeBounds {
  *  banquettes, fauteuils, tentures et cadres viennent de dressP33Room (GLB p33). */
 export function buildPrestigeDecor(
   kit: SceneKit,
-  room: { bounds: PrestigeBounds; door: { x: number; side: 'north' | 'south' } },
+  room: { bounds: PrestigeBounds; door: { x: number; side: 'north' | 'south' | 'east' | 'west' } },
 ): void {
   const m = prestigeMats(kit);
   const b = room.bounds;

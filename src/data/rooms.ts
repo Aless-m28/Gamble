@@ -1,12 +1,13 @@
 /**
- * Plan du Royale Casino : données pures des 16 salles (10 historiques + Astral, Taverne, Prestige, Cabaret d'Or et Belvédère) et du couloir central.
+ * Plan du Royale Casino : données pures des 24 salles et du couloir central.
  * Aucun import Three.js / React : utilisable par les tests, la carte du menu et la scène 3D.
  *
  * Repère : X vers l'est (droite), Z vers le sud (le joueur regarde vers -Z au départ).
- * - Couloir « Avenue Royale » : Z de -3 à 3, X de -40 à 40.
- * - Salles nord : Z de -27 à -3 (porte sur le mur z = -3).
- * - Salles sud : Z de 3 à 22 (porte sur le mur z = 3).
+ * Les bornes, portes et spawns sont définis en repère local puis placés dans le monde
+ * par la table ROOM_PLACEMENT (src/data/roomPlacement.ts). Étape 1 : table identité.
  */
+
+import { placedBounds, placedSpawn, placementFor } from './roomPlacement';
 
 export type RoomId =
   | 'hall'
@@ -47,8 +48,8 @@ export interface RoomDoor {
   /** Abscisse du centre de la porte sur le mur du couloir. */
   x: number;
   width: number;
-  /** « north » : salle au nord du couloir (mur z = -3) ; « south » : salle au sud (mur z = 3). */
-  side: 'north' | 'south';
+  /** Côté du mur qui porte la porte (nord/sud pour l'Avenue Royale actuelle ; est/ouest pour les futures ailes). */
+  side: 'north' | 'south' | 'east' | 'west';
 }
 
 export interface RoomDef {
@@ -399,7 +400,7 @@ export function getRoom(id: RoomId): RoomDef {
 /** Renvoie la salle (ou le couloir) qui contient le point, ou null hors du bâtiment. */
 export function getZoneAt(x: number, z: number): RoomZone | null {
   for (const room of ROOM_LIST) {
-    const b = room.bounds;
+    const b = placedBounds(room);
     if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return room.id;
   }
   if (x >= CORRIDOR.minX && x <= CORRIDOR.maxX && z >= CORRIDOR.minZ && z <= CORRIDOR.maxZ) return 'corridor';
@@ -413,16 +414,25 @@ export function zoneName(zone: RoomZone): string {
 }
 
 export function roomCenter(room: RoomDef): { x: number; z: number } {
-  return { x: (room.bounds.minX + room.bounds.maxX) / 2, z: (room.bounds.minZ + room.bounds.maxZ) / 2 };
+  const b = placedBounds(room);
+  return { x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
 }
 
 /** Destination de téléportation (plan du casino, outils de développement) : point d'arrivée de la salle. */
 export function teleportDestination(roomId: RoomId): { x: number; z: number; yaw: number } {
-  const spawn = getRoom(roomId).spawn;
+  const spawn = placedSpawn(getRoom(roomId));
   return { x: spawn.x, z: spawn.z, yaw: spawn.yaw };
 }
 
 /** Point d'entrée par la porte, côté couloir (utilisé pour placer les enseignes et les PNJ). */
 export function doorCorridorPoint(room: RoomDef): { x: number; z: number } {
-  return { x: room.door.x, z: room.door.side === 'north' ? CORRIDOR.minZ : CORRIDOR.maxZ };
+  // Repère local : la porte donne sur le couloir (mur nord z = CORRIDOR.minZ ou sud z = CORRIDOR.maxZ).
+  const localX = room.door.x;
+  const localZ = room.door.side === 'north' ? CORRIDOR.minZ : CORRIDOR.maxZ;
+  if (placementFor(room.id).rotation === 0 && placementFor(room.id).x === 0 && placementFor(room.id).z === 0) {
+    return { x: localX, z: localZ };
+  }
+  const p = placementFor(room.id);
+  // Placements futurs (étape 2) : la porte et le couloir seront recalculés par la nouvelle coque.
+  return { x: localX + p.x, z: localZ + p.z };
 }
