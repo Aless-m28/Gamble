@@ -28,7 +28,7 @@ function BuildingSketch({ currentWing, currentRoom, lang }: { currentWing: WingI
     entree: { x: 182, y: 92, w: 112, h: 58 },
   };
   return (
-    <svg className="casino-plan-sketch" viewBox="0 0 480 196" role="img" aria-label="Plan du bâtiment du Royale Casino">
+    <svg className="casino-plan-sketch" viewBox="0 0 480 196" role="img" aria-label={L(lang, 'Plan du bâtiment du Royale Casino', 'Royale Casino building map')}>
       <rect x="2" y="2" width="476" height="192" rx="14" fill="#080a14" stroke="rgba(212,175,58,0.45)" strokeWidth="1.5" />
       {/* Parvis et façade */}
       <rect x="206" y="156" width="64" height="30" rx="4" fill="#1a1f33" stroke="#d4a53a" strokeWidth="1.2" />
