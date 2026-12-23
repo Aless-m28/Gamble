@@ -9,7 +9,6 @@ import { useRankStore } from '../games/phase26/rankStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
-import { useCercleUnlocked } from '../games/cercle/cercleTableStore';
 
 interface MapModalProps {
   currentRoom?: RoomZone | null;
@@ -32,7 +31,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
   const encheresUnlocked = isEncheresUnlocked(completedCount);
   const vipArmed = useShop39Store((s) => s.vipArmed);
   const balance = useBankBalance();
-  const cercleUnlocked = useCercleUnlocked();
+  const cercleUnlocked = balance >= CERCLE_MIN_BALANCE;
   const [lockedNotice, setLockedNotice] = useState('');
   const pick = (roomId: RoomId) => {
     if (roomId === 'prestige' && !prestigeUnlocked && !vipArmed) {

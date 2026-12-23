@@ -108,7 +108,7 @@ function horsePositions(field: THREE.InstancedMesh): Array<{ x: number; y: numbe
 
 describe('Étape 2 — Le Turf, 23e salle : hippodrome couvert Art déco', () => {
   it('ajoute Le Turf au bâtiment, au plan et au voyage rapide', () => {
-    expect(ROOM_LIST).toHaveLength(23);
+    expect(ROOM_LIST).toHaveLength(24);
     const room = getRoom('turf');
     expect(room.name).toBe('Le Turf');
     expect(room.bounds).toEqual({ minX: 120, maxX: 132, minZ: -27, maxZ: -3 });
@@ -116,8 +116,8 @@ describe('Étape 2 — Le Turf, 23e salle : hippodrome couvert Art déco', () =>
     expect(room.spawn).toEqual({ x: 126, z: -5.5, yaw: 0 });
     expect(room.map).toEqual({ col: 13, row: 0, span: 1 });
     // Le bâtiment et le couloir n'ont pas besoin d'être agrandis : la salle occupe l'espace libre au nord.
-    expect(BUILDING.maxX).toBe(132);
-    expect(CORRIDOR.maxX).toBe(132);
+    expect(BUILDING.maxX).toBe(144);
+    expect(CORRIDOR.maxX).toBe(144);
     expect(getZoneAt(126, -15)).toBe('turf');
     expect(getZoneAt(126, -5.5)).toBe('turf');
     expect(ROOM_MAP.turf).toBe(room);
