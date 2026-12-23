@@ -20,6 +20,7 @@ import { OnlineAvatars } from '../net/OnlineAvatars';
 import { useOnlineStore } from '../net/onlineStore';
 import { createAutoQualityState, type AutoQualityState } from './perf/perfLogic';
 import { useGameStore, type InteractionPrompt, type SeatKind } from './store';
+import { BAR_STOOL_X, BAR_STOOL_ZS, SUNBED_SPOTS } from './seatSpots';
 import { totalPot } from '../games/poker';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
@@ -571,10 +572,17 @@ export abstract class GameBase {
   // ============================================================ PHASE 38 — BAR & BASSIN
   /** Change de siège : installe le joueur sur le tabouret / dans l'eau, ou le relève. */
   protected handleSeatChange(seat: SeatKind | null, spot: number, prevSeat: SeatKind | null): void {
-    const stoolZ = [9.2, 12, 14.8][Math.max(0, Math.min(2, spot))] ?? 12;
+    const stoolZ = BAR_STOOL_ZS[Math.max(0, Math.min(BAR_STOOL_ZS.length - 1, spot))] ?? 12;
+    const sunbed = SUNBED_SPOTS[Math.max(0, Math.min(SUNBED_SPOTS.length - 1, spot))] ?? SUNBED_SPOTS[0]!;
     if (seat === 'bar') {
-      this.player.setPose(33.15, stoolZ, -Math.PI / 2, -0.04);
+      this.player.setPose(BAR_STOOL_X, stoolZ, -Math.PI / 2, -0.04);
       if (prevSeat !== 'bar') audio.stool(false);
+      this.lastZone = null;
+      this.updateRoomIndicator();
+    } else if (seat === 'sunbed') {
+      // Le joueur s'allonge : on retient sa place debout au pied sud du transat.
+      this.player.setPose(sunbed.x, sunbed.z - 1.15, Math.PI, 0);
+      if (prevSeat !== 'sunbed') audio.relaxChime();
       this.lastZone = null;
       this.updateRoomIndicator();
     } else if (seat === 'pool') {
@@ -584,8 +592,15 @@ export abstract class GameBase {
       this.updateRoomIndicator();
     } else if (prevSeat === 'bar') {
       const st = useGameStore.getState();
-      this.player.setPose(32.5, [9.2, 12, 14.8][Math.max(0, Math.min(2, st.seatSpot))] ?? 12, -Math.PI / 2, 0);
+      const z = BAR_STOOL_ZS[Math.max(0, Math.min(BAR_STOOL_ZS.length - 1, st.seatSpot))] ?? 12;
+      this.player.setPose(BAR_STOOL_X - 0.65, z, -Math.PI / 2, 0);
       audio.stool(true);
+      this.lastZone = null;
+      this.updateRoomIndicator();
+    } else if (prevSeat === 'sunbed') {
+      const st = useGameStore.getState();
+      const sb = SUNBED_SPOTS[Math.max(0, Math.min(SUNBED_SPOTS.length - 1, st.seatSpot))] ?? SUNBED_SPOTS[0]!;
+      this.player.setPose(sb.x, sb.z - 1.15, Math.PI, 0);
       this.lastZone = null;
       this.updateRoomIndicator();
     } else if (prevSeat === 'pool') {
@@ -602,12 +617,20 @@ export abstract class GameBase {
     const t = this.elapsed;
     let fov = HALL_FOV;
     if (seat === 'bar') {
-      const z = [9.2, 12, 14.8][Math.max(0, Math.min(2, spot))] ?? 12;
+      const z = BAR_STOOL_ZS[Math.max(0, Math.min(BAR_STOOL_ZS.length - 1, spot))] ?? 12;
       const breathe = Math.sin(t * 0.9) * 0.006;
       this.camera.position.set(33.2, 1.3 + breathe, z + Math.sin(t * 0.42) * 0.004);
       // Regard vers le comptoir (+x) : cocktail, barman et pompes à bière dans le champ.
       this.camera.rotation.set(-0.09 + Math.sin(t * 0.6) * 0.004, -Math.PI / 2 + Math.sin(t * 0.3) * 0.012, 0, 'YXZ');
       fov = 64;
+    } else if (seat === 'sunbed') {
+      // Allongé au bord du bassin : caméra basse, inclinée, regard vers l'eau.
+      const sb = SUNBED_SPOTS[Math.max(0, Math.min(SUNBED_SPOTS.length - 1, spot))] ?? SUNBED_SPOTS[0]!;
+      const breathe = Math.sin(t * 0.65) * 0.01;
+      const tilt = (spot % 2 === 0 ? 1 : -1) * 0.055 + Math.sin(t * 0.5) * 0.012;
+      this.camera.position.set(sb.x + Math.sin(t * 0.17) * 0.02, 0.86 + breathe, sb.z + 0.05);
+      this.camera.rotation.set(-0.09 + Math.sin(t * 0.4) * 0.018, sb.yaw + Math.sin(t * 0.22) * 0.04, tilt, 'YXZ');
+      fov = 68;
     } else {
       const bob = Math.sin(t * (relax ? 0.75 : 1.25)) * (relax ? 0.022 : 0.034);
       const drift = Math.sin(t * 0.33) * 0.035;

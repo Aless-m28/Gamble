@@ -260,6 +260,11 @@ export class Game extends GameBase {
       useGameStore.getState().enterPool();
       return;
     }
+    if (target.seatSunbed !== undefined) {
+      this.inputManager.exitPointerLock();
+      useGameStore.getState().sitAtSunbed(target.seatSunbed);
+      return;
+    }
     // Phase 41 — borne du Tournoi Royal en direct (salle des Tournois).
     if (target.p41Action) {
       useGameStore.getState().openP41(target.p41Action);

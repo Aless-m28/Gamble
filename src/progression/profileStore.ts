@@ -26,6 +26,7 @@ import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catal
 import { useLeagueStore } from '../games/phase21/leagueStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
 import { applyEventXpMultiplier, eventXpMultiplier } from '../games/phase41/events41';
+import { useGameStore } from '../game/store';
 
 export const PROFILE_STORAGE_KEY = 'royale-casino:v2:profile';
 /** Profil du mode démo : stats, XP, succès et historique séparés du compte réel. */
@@ -188,12 +189,17 @@ export const useProfile = create<ProfileState>((set, get) => ({
     // Phase 39 — boost d'XP de carrière (boutique) : la partie rapporte le double d'XP.
     // Jamais consommé en mode démo (le boost acheté reste pour la partie réelle).
     const bonusXp = !demo && res.xpGained > 0 ? useShop39Store.getState().consumeXpBoost(res.xpGained) : 0;
-    const extraXp = eventXp + bonusXp;
+    // Boisson du bar : bonus d'XP de carrière temporaire (quelques minutes), hors démo.
+    const drinkXp = !demo && res.xpGained > 0 ? useGameStore.getState().applyDrinkXp(res.xpGained, now) : null;
+    const extraXp = eventXp + bonusXp + (drinkXp?.bonus ?? 0);
     const nextProfile = extraXp > 0 ? { ...res.profile, xp: res.profile.xp + extraXp } : res.profile;
     set(profilePatch(nextProfile));
     persist(nextProfile, demo);
     if (eventXp > 0) {
       get().pushToast({ kind: 'info', icon: '⚡', text: `Événement : +${eventXp} XP bonus (XP ×${eventXpMultiplier(now)})` });
+    }
+    if (drinkXp && drinkXp.bonus > 0) {
+      get().pushToast({ kind: 'info', icon: '🍸', text: `${drinkXp.drinkName} : +${drinkXp.bonus} XP de carrière bonus (+${drinkXp.percent} %)` });
     }
     if (res.reward > 0) {
       const label = res.unlocked.length === 1 ? achieveRewardLabel(res.unlocked[0]?.name ?? 'Succès') : 'Récompenses de succès';

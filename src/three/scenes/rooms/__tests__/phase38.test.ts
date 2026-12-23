@@ -323,22 +323,40 @@ describe('Phase 38 — plan des salles : circulation, collisions et interactions
     expect(passBand).toEqual([]);
   });
 
-  it('bar : un tabouret libre avec point d’interaction « s’asseoir », aucun PNJ dessus', () => {
+  it('bar : trois tabourets libres avec point d’interaction « s’asseoir », aucun PNJ dessus', () => {
     const bar = allPlans().find((p) => p.id === 'bar')!;
     const seats = bar.plan.interactables.filter((it) => it.seatBar !== undefined);
-    expect(seats.length).toBeGreaterThanOrEqual(1);
+    expect(seats.map((s) => s.seatBar).sort()).toEqual([0, 1, 2]);
     for (const s of seats) {
       const p = s.anchor.getWorldPosition(new THREE.Vector3());
-      // Tabouret central (x = 33,15 ; z = 12) et non bloqué par un obstacle au point d'ancrage.
-      expect(s.seatBar).toBe(1);
+      const z = s.seatBar === 0 ? 9.2 : s.seatBar === 1 ? 12 : 14.8;
       expect(p.x).toBeCloseTo(33.15, 1);
-      expect(p.z).toBeCloseTo(12, 1);
+      expect(p.z).toBeCloseTo(z, 1);
     }
-    // Le PNJ autrefois assis sur ce tabouret a été déplacé (aucun PNJ fixe du bar à moins de 1,5 m du tabouret).
+    // Les PNJ fixes du bar ont quitté les tabourets : aucun à moins de 1,5 m d'un tabouret.
     const barNpc = createNpcDefs().filter((d) => d.room === 'bar' && d.position);
     for (const d of barNpc) {
       const [nx, nz] = d.position!;
-      expect(Math.hypot(nx - 33.15, nz - 12), `PNJ ${d.id} sur le tabouret central`).toBeGreaterThan(1.5);
+      for (const z of [9.2, 12, 14.8]) {
+        expect(Math.hypot(nx - 33.15, nz - z), `PNJ ${d.id} sur le tabouret z=${z}`).toBeGreaterThan(1.5);
+      }
+    }
+  });
+
+  it('Lagon : quatre transats avec point d’interaction « s’allonger » et E devant chacun', () => {
+    const lagoon = allPlans().find((p) => p.id === 'lagoon')!;
+    const beds = lagoon.plan.interactables.filter((it) => it.seatSunbed !== undefined);
+    expect(beds.map((b) => b.seatSunbed).sort()).toEqual([0, 1, 2, 3]);
+    const cam = new THREE.PerspectiveCamera(68, 1.6, 0.14, 88);
+    cam.rotation.order = 'YXZ';
+    for (const b of beds) {
+      const p = b.anchor.getWorldPosition(new THREE.Vector3());
+      // Joueur debout au sud du transat, regard vers le bassin (+z).
+      cam.position.set(p.x, 1.68, p.z - 1.0);
+      cam.rotation.set(0, Math.PI, 0);
+      cam.updateMatrixWorld(true);
+      const hit = findInteractable(cam, lagoon.plan.interactables);
+      expect(hit?.seatSunbed, `transat ${b.seatSunbed} : ${hit?.id ?? 'aucune cible'}`).toBe(b.seatSunbed);
     }
   });
 

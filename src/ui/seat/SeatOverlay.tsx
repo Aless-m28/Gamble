@@ -1,18 +1,31 @@
-import { useGameStore, DRINK_PRICE } from '../../game/store';
+import { useEffect, useState } from 'react';
+import { useGameStore } from '../../game/store';
+import { BAR_DRINKS, formatBuffRemaining, type BarDrinkId } from '../../game/barDrinks';
+import { SUNBED_SPOTS } from '../../game/seatSpots';
 import { useWallet } from '../../economy/walletStore';
 import { getCurrentGame } from '../../game/engineBridge';
 
 /**
- * Phase 38 — panneau du siège : assis au bar (commander un verre en Royal Chips,
- * discuter avec le barman, se lever) ou installé dans le bassin du Lagon
- * (se détendre, sortir). Les contrôles de marche sont suspendus pendant le siège.
+ * Panneau du siège : assis au bar (carte des boissons, discuter, se lever),
+ * allongé sur un transat du Lagon (changer de transat, se relever) ou installé
+ * dans le bassin (se détendre, sortir). Les contrôles de marche sont suspendus.
  */
 export default function SeatOverlay() {
   const seat = useGameStore((s) => s.seat);
+  const seatSpot = useGameStore((s) => s.seatSpot);
   const barDrinks = useGameStore((s) => s.barDrinks);
+  const drinkXpBuff = useGameStore((s) => s.drinkXpBuff);
   const poolRelax = useGameStore((s) => s.poolRelax);
   const seatMessage = useGameStore((s) => s.seatMessage);
   const balance = useWallet((s) => s.balance);
+  // Horloge locale (1 s) pour afficher le temps restant du bonus de boisson.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!drinkXpBuff) return undefined;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [drinkXpBuff]);
   if (!seat) return null;
 
   const leave = () => {
@@ -21,38 +34,84 @@ export default function SeatOverlay() {
     else useGameStore.getState().leaveSeat();
   };
   const isBar = seat === 'bar';
-  const canAfford = balance >= DRINK_PRICE;
+  const isSunbed = seat === 'sunbed';
+  const buffLeft = drinkXpBuff ? Math.max(0, drinkXpBuff.until - now) : 0;
+  const buffActive = !!drinkXpBuff && buffLeft > 0;
+
+  const title = isBar
+    ? `🍸 Bar Le Royale · tabouret ${seatSpot + 1}/${3}`
+    : isSunbed
+      ? `🛋️ Le Lagon · transat ${seatSpot + 1}/${SUNBED_SPOTS.length}`
+      : '🏊 Le Lagon · bassin';
+  const meta = isBar
+    ? `${buffActive && drinkXpBuff ? `XP de carrière +${drinkXpBuff.percent} % · ${formatBuffRemaining(buffLeft)} · ` : ''}Ambiance +${barDrinks} · solde ${balance.toLocaleString('fr-FR')} RC`
+    : isSunbed
+      ? 'Allongé au bord du bassin'
+      : poolRelax
+        ? 'Détente · respiration lente'
+        : 'Installé dans l’eau';
+  const aria = isBar ? 'Assis au bar' : isSunbed ? 'Allongé sur un transat du Lagon' : 'Dans le bassin du Lagon';
+  const drinksAria = 'Carte des boissons';
 
   return (
-    <section className={`seat-overlay seat-overlay--${seat}`} role="region" aria-label={isBar ? 'Assis au bar' : 'Dans le bassin du Lagon'}>
+    <section className={`seat-overlay seat-overlay--${seat}`} role="region" aria-label={aria}>
       <header className="seat-overlay__head">
-        <span className="seat-overlay__title">{isBar ? '🍸 Bar Le Royale · tabouret central' : '🏊 Le Lagon · bassin'}</span>
-        <span className="seat-overlay__meta">
-          {isBar ? `Ambiance +${barDrinks} · solde ${balance.toLocaleString('fr-FR')} RC` : poolRelax ? 'Détente · respiration lente' : 'Installé dans l’eau'}
-        </span>
+        <span className="seat-overlay__title">{title}</span>
+        <span className="seat-overlay__meta">{meta}</span>
       </header>
       {seatMessage && (
         <p className="seat-overlay__msg" role="status">
           {seatMessage}
         </p>
       )}
+      {isBar && (
+        <div className="seat-drinks" role="group" aria-label={drinksAria}>
+          {BAR_DRINKS.map((drink) => {
+            const canAfford = balance >= drink.price;
+            const active = drinkXpBuff?.drinkName === drink.name && buffActive;
+            return (
+              <button
+                key={drink.id}
+                type="button"
+                className={`seat-drink${active ? ' seat-drink--active' : ''}`}
+                onClick={() => useGameStore.getState().orderDrink(drink.id as BarDrinkId)}
+                disabled={!canAfford}
+                title={canAfford ? undefined : `Il manque ${drink.price - balance} RC`}
+                aria-label={`${drink.name} · ${drink.price} RC · ${drink.effectLabel}`}
+              >
+                <span className="seat-drink__name">{drink.name}</span>
+                <span className="seat-drink__effect">{drink.effectLabel}</span>
+                <span className="seat-drink__price">{drink.price} RC</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="seat-overlay__actions">
         {isBar ? (
           <>
             <button
               type="button"
-              className="seat-btn seat-btn--primary"
-              onClick={() => useGameStore.getState().orderDrink()}
-              disabled={!canAfford}
-              title={canAfford ? undefined : `Il manque ${DRINK_PRICE - balance} RC`}
+              className="seat-btn"
+              onClick={() => useGameStore.getState().talkToBarman()}
             >
-              Commander un verre · {DRINK_PRICE} RC
-            </button>
-            <button type="button" className="seat-btn" onClick={() => useGameStore.getState().talkToBarman()}>
               Discuter avec le barman
             </button>
             <button type="button" className="seat-btn seat-btn--ghost" onClick={leave}>
               Se lever · Échap
+            </button>
+          </>
+        ) : isSunbed ? (
+          <>
+            <button
+              type="button"
+              className="seat-btn seat-btn--primary"
+              onClick={() => useGameStore.getState().nextSunbed()}
+            >
+              Changer de transat
+            </button>
+            <button type="button" className="seat-btn seat-btn--ghost" onClick={leave}>
+              Se relever · Échap
             </button>
           </>
         ) : (

@@ -37,6 +37,8 @@ export interface Interactable {
   seatBar?: number;
   /** Phase 38 — entrée du bassin du Lagon. */
   poolEntry?: boolean;
+  /** Transat du Lagon où s'allonger (0..3). */
+  seatSunbed?: number;
   /** Phase 39 — interaction propre aux nouvelles salles (jukebox Néon 80, télescope Vista, concierge High-Roller). */
   p39Action?: 'juke' | 'telescope' | 'concierge';
   /** Phase 41 — borne du Tournoi Royal en direct (salle des Tournois). */

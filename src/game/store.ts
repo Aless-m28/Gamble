@@ -6,6 +6,8 @@ import type { P12GameId } from '../games/p12/games';
 import { useWallet } from '../economy/walletStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
 import { isDemoActive } from '../economy/bank';
+import { barDrink, DEFAULT_DRINK_ID, type BarDrinkId } from './barDrinks';
+import { SUNBED_SPOTS } from './seatSpots';
 
 export interface P12OpenState {
   game: P12GameId;
@@ -15,8 +17,15 @@ export interface P12OpenState {
 /** Jeux du Salon Astral ouverts depuis la 3D (Phase 14). */
 export type AstralGameId = 'astral-cascade' | 'astral-bonus';
 
-/** Phase 38 : siège ou bassin où le joueur est installé (bar, piscine). */
-export type SeatKind = 'bar' | 'pool';
+/** Phase 38 : siège ou bassin où le joueur est installé (bar, piscine, transat). */
+export type SeatKind = 'bar' | 'pool' | 'sunbed';
+
+/** Bonus d'XP de carrière temporaire offert par une boisson du bar. */
+export interface DrinkXpBuff {
+  percent: number;
+  until: number;
+  drinkName: string;
+}
 
 /** Prix d'un verre commandé au bar (Royal Chips, débités du solde). */
 export const DRINK_PRICE = 25;
@@ -99,6 +108,10 @@ export interface GameUiState {
   poolRelax: boolean;
   /** Nombre de verres commandés au bar (bonus d'ambiance affiché). */
   barDrinks: number;
+  /** Verres offerts au client voisin du bar. */
+  barGiftDrinks: number;
+  /** Bonus d'XP de carrière temporaire (boisson du bar), null si aucun. */
+  drinkXpBuff: DrinkXpBuff | null;
   /** Dernier message du siège (verre servi, réplique du barman, insuffisance…). */
   seatMessage: string | null;
 
@@ -149,14 +162,20 @@ export interface GameUiState {
   openP41: (tab: Phase41Tab) => void;
   closeP41: () => void;
   notifyRoomSwitch: (prepMs: number) => void;
-  /** Phase 38 — s'asseoir au bar sur un tabouret (0..2). */
+  /** Phase 38 — s'asseoir au bar sur un tabouret libre (0..2). */
   sitAtBar: (spot: number) => void;
   /** Phase 38 — entrer dans le bassin du Lagon. */
   enterPool: () => void;
-  /** Phase 38 — se lever du bar ou sortir du bassin. */
+  /** S'allonger sur un transat du Lagon (0..3). */
+  sitAtSunbed: (spot: number) => void;
+  /** Passer au transat suivant sans se lever. */
+  nextSunbed: () => void;
+  /** Phase 38 — se lever du bar, du transat ou sortir du bassin. */
   leaveSeat: () => void;
-  /** Phase 38 — commander un verre au bar (25 RC, +1 ambiance). */
-  orderDrink: () => boolean;
+  /** Phase 38 — commander une boisson au bar (carte BAR_DRINKS, défaut cocktail 25 RC). */
+  orderDrink: (drinkId?: BarDrinkId) => boolean;
+  /** Bonus d'XP de carrière si un bonus de boisson est encore actif (sinon 0). */
+  applyDrinkXp: (xpGained: number, now?: number) => { bonus: number; percent: number; drinkName: string } | null;
   /** Phase 38 — discuter avec le barman (réplique d'ambiance). */
   talkToBarman: () => void;
   /** Phase 38 — se détendre dans le bassin (respiration lente). */
@@ -201,6 +220,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   seatSpot: 1,
   poolRelax: false,
   barDrinks: 0,
+  barGiftDrinks: 0,
+  drinkXpBuff: null,
   seatMessage: null,
 
   setScreen: (screen) => set({ screen }),
@@ -283,28 +304,65 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set({ seat: 'pool', poolRelax: false, seatMessage: null, paused: false, panel: null });
   },
+  sitAtSunbed: (spot) => {
+    const s = get();
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
+    set({
+      seat: 'sunbed',
+      seatSpot: Math.max(0, Math.min(SUNBED_SPOTS.length - 1, Math.round(spot))),
+      poolRelax: false,
+      seatMessage: null,
+      paused: false,
+      panel: null,
+    });
+  },
+  nextSunbed: () => {
+    const s = get();
+    if (s.seat !== 'sunbed') return;
+    set({ seatSpot: (s.seatSpot + 1) % SUNBED_SPOTS.length, seatMessage: null });
+  },
   leaveSeat: () => set({ seat: null, poolRelax: false, seatMessage: null }),
-  orderDrink: () => {
+  orderDrink: (drinkId = DEFAULT_DRINK_ID) => {
     const s = get();
     if (s.seat !== 'bar') return false;
+    const drink = barDrink(drinkId);
     // Phase 39 — verre offert acheté à la boutique : le barman sert sans débiter les RC (jamais en démo).
-    if (!isDemoActive() && useShop39Store.getState().consumeKind('verre')) {
+    if (drink.id === DEFAULT_DRINK_ID && !isDemoActive() && useShop39Store.getState().consumeKind('verre')) {
       const n = s.barDrinks + 1;
-      set({ barDrinks: n, seatMessage: `Le barman vous offre votre verre (verre offert de la Boutique) : ambiance +1 (${n} verre${n > 1 ? 's' : ''} au total).` });
+      const eff = drink.effect.kind === 'xp' ? `, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min` : '';
+      const buff = drink.effect.kind === 'xp' ? { percent: drink.effect.percent, until: Date.now() + drink.effect.minutes * 60_000, drinkName: drink.name } : s.drinkXpBuff;
+      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman vous offre votre verre (verre offert de la Boutique) : ambiance +1${eff} (${n} verre${n > 1 ? 's' : ''} au total).` });
       return true;
     }
-    if (useWallet.getState().balance < DRINK_PRICE) {
-      set({ seatMessage: `Solde insuffisant : un verre coûte ${DRINK_PRICE} RC.` });
+    if (useWallet.getState().balance < drink.price) {
+      set({ seatMessage: `Solde insuffisant : ${drink.name} coûte ${drink.price} RC.` });
       return false;
     }
-    const paid = useWallet.getState().spendChips(DRINK_PRICE, 'Verre au bar Le Royale', 'purchase');
+    const paid = useWallet.getState().spendChips(drink.price, `Verre au bar — ${drink.name}`, 'purchase');
     if (!paid) {
       set({ seatMessage: 'La commande n’a pas pu être réglée.' });
       return false;
     }
     const n = s.barDrinks + 1;
-    set({ barDrinks: n, seatMessage: `Le barman sert votre verre : ambiance +1 (${n} verre${n > 1 ? 's' : ''} commandé${n > 1 ? 's' : ''}).` });
+    if (drink.effect.kind === 'xp') {
+      const buff: DrinkXpBuff = { percent: drink.effect.percent, until: Date.now() + drink.effect.minutes * 60_000, drinkName: drink.name };
+      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min (${n} verre${n > 1 ? 's' : ''}).` });
+    } else {
+      set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1 (${n} verre${n > 1 ? 's' : ''}).` });
+    }
     return true;
+  },
+  applyDrinkXp: (xpGained, now = Date.now()) => {
+    const buff = get().drinkXpBuff;
+    if (!buff) return null;
+    if (buff.until <= now) {
+      set({ drinkXpBuff: null });
+      return null;
+    }
+    if (xpGained <= 0) return null;
+    const bonus = Math.round((xpGained * buff.percent) / 100);
+    if (bonus <= 0) return null;
+    return { bonus, percent: buff.percent, drinkName: buff.drinkName };
   },
   talkToBarman: () => {
     const s = get();

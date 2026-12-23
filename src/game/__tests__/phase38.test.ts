@@ -12,6 +12,8 @@ function resetSeat(balance = 100): void {
     seatSpot: 1,
     poolRelax: false,
     barDrinks: 0,
+    barGiftDrinks: 0,
+    drinkXpBuff: null,
     seatMessage: null,
     bank: false,
     phase4: null,

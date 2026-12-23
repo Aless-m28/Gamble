@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { RoomDef } from '../../../data/rooms';
 import type { SceneKit } from './kit';
+import { SUNBED_SPOTS } from '../../../game/seatSpots';
 
 /**
  * Phase 29 — Le Lagon (16e salle) : bassin animé, transats, palmiers et bar à
@@ -109,12 +110,15 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
 
   // Quatre transats autour du bassin (bois clair + coussin turquoise), sur les côtés
   // pour laisser l'allée centrale et la vue sur le bassin dégagées depuis l'entrée.
+  // Chacun est un siège : E y allonge le joueur (même invite que les tabourets).
   const wood = kit.mat({ color: 0x9a7a55, roughness: 0.8 });
   const cushion = kit.mat({ color: 0x1f8f8a, roughness: 0.9 });
   const half = Math.PI / 2;
-  for (const [dx, dz, rot] of [[-5.0, -4.3, half], [-3.0, -4.3, half], [3.0, -4.3, -half], [5.0, -4.3, -half]] as Array<[number, number, number]>) {
+  SUNBED_SPOTS.forEach((spot, i) => {
+    const dx = spot.x - cx;
+    const rot = dx < 0 ? half : -half;
     const g = new THREE.Group();
-    g.position.set(cx + dx, 0, cz + dz);
+    g.position.set(spot.x, 0, spot.z);
     g.rotation.y = rot;
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 1.7), wood);
     seat.position.y = 0.42; g.add(seat);
@@ -124,8 +128,9 @@ export function buildLagoonDecor(kit: SceneKit, room: RoomDef): void {
     pad.position.y = 0.49; g.add(pad);
     g.traverse((o) => { o.userData.static = true; });
     kit.add(g);
-    kit.obstacleAt(cx + dx, cz + dz, 0.5, 0.95);
-  }
+    kit.obstacleAt(spot.x, spot.z, 0.5, 0.95);
+    kit.interactable({ id: `lagoon-sunbed-${i}`, label: '🛋️ S’allonger sur le transat', seatSunbed: i }, spot.x, 0.78, spot.z - 0.15);
+  });
 
   // Bar à cocktails : comptoir bambou, étagères et quatre tabourets.
   const bx = b.maxX - 3.2;

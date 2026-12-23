@@ -28,6 +28,7 @@ import { addPersonalJackpotBoard, buildStudioDecor } from './studioDecor';
 import { buildEncheresDecor } from './p35Decor';
 import { buildHighrollerDecor, buildNeon80Decor, buildVistaDecor } from './p39Decor';
 import { buildStudDecor } from './studDecor';
+import { BAR_STOOL_X, BAR_STOOL_ZS } from '../../../game/seatSpots';
 import { buildTurfDecor } from './turfDecor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
@@ -848,13 +849,10 @@ function buildBarRoom(kit: SceneKit, room: RoomDef): void {
   kit.cylinder(0.055, 0.085, 0.34, kit.mat({ color: 0x0d4a34, roughness: 0.12, metalness: 0.15, envMapIntensity: 1.3 }), bx - 0.05, 1.66, 15.7, { seg: 12, cast: false });
   kit.cylinder(0.035, 0.045, 0.14, mats.gold, bx - 0.05, 1.9, 15.7, { seg: 10, cast: false });
 
-  // Phase 38 — le tabouret central est libre : on peut s'y asseoir (interaction E).
-  kit.interactable(
-    { id: 'bar-seat-1', label: '🍸 S’asseoir au bar (tabouret central)', seatBar: 1 },
-    bx - 1.45,
-    1.4,
-    12,
-  );
+  // Les trois tabourets sont libres : on peut s'y asseoir (interaction E).
+  BAR_STOOL_ZS.forEach((z, i) => {
+    kit.interactable({ id: `bar-seat-${i}`, label: '🍸 S’asseoir au bar', seatBar: i }, BAR_STOOL_X, 1.4, z);
+  });
 
   // Phase 32 : deux lustres cristal aux extrémités du comptoir, appliques et cadres.
   dressP32Lounge(kit, room, {

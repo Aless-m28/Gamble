@@ -31,7 +31,7 @@ export function findInteractable(
     // Phase 38 : s'asseoir au bar / entrer dans le bassin sont des cibles basses et
     // proches : cône d'angle élargi (+0,16) et priorité sur le comptoir décoratif
     // ou le décor voisin dès qu'elles sont dans le champ et à portée.
-    const isSeat = item.seatBar !== undefined || item.poolEntry === true;
+    const isSeat = item.seatBar !== undefined || item.poolEntry === true || item.seatSunbed !== undefined;
     if (dot < (isSeat ? minDot - 0.16 : minDot)) continue;
     // Priorité au meilleur alignement, puis à la proximité.
     const score = dot - dist * 0.04 + (isSeat ? 0.35 : 0);

@@ -21,7 +21,8 @@
   animation: seat-in 0.22s ease-out;
 }
 
-.seat-overlay--pool {
+.seat-overlay--pool,
+.seat-overlay--sunbed {
   border-color: rgba(110, 226, 222, 0.42);
   background: linear-gradient(160deg, rgba(8, 26, 30, 0.9), rgba(6, 10, 16, 0.92));
 }
@@ -52,7 +53,8 @@
   color: #ffe3ad;
 }
 
-.seat-overlay--pool .seat-overlay__title {
+.seat-overlay--pool .seat-overlay__title,
+.seat-overlay--sunbed .seat-overlay__title {
   color: #b9f4ee;
 }
 
@@ -74,9 +76,71 @@
   color: #fbeed2;
 }
 
-.seat-overlay--pool .seat-overlay__msg {
+.seat-overlay--pool .seat-overlay__msg,
+.seat-overlay--sunbed .seat-overlay__msg {
   background: rgba(110, 226, 222, 0.09);
   border-color: rgba(110, 226, 222, 0.2);
+}
+
+/* Carte des boissons du bar : nom, effet temporaire et prix. */
+.seat-drinks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.4rem;
+}
+
+.seat-drink {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 214, 130, 0.3);
+  background: rgba(255, 214, 130, 0.07);
+  color: #fbeed2;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.seat-drink:hover:not(:disabled) {
+  background: rgba(255, 214, 130, 0.17);
+  border-color: rgba(255, 232, 178, 0.6);
+}
+
+.seat-drink:focus-visible {
+  outline: 2px solid #ffe3ad;
+  outline-offset: 2px;
+}
+
+.seat-drink:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.seat-drink--active {
+  border-color: #ffe3ad;
+  background: rgba(255, 214, 130, 0.2);
+}
+
+.seat-drink__name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #ffe9c2;
+}
+
+.seat-drink__effect {
+  font-size: 0.68rem;
+  line-height: 1.25;
+  color: rgba(246, 236, 216, 0.75);
+}
+
+.seat-drink__price {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #ffd98a;
+  font-variant-numeric: tabular-nums;
 }
 
 .seat-overlay__actions {
@@ -145,6 +209,12 @@
   flex: 0 1 auto;
   background: transparent;
   color: rgba(246, 236, 216, 0.82);
+}
+
+.seat-overlay--sunbed .seat-btn--primary {
+  background: linear-gradient(180deg, #9ff0ea, #4fbfb8);
+  border-color: rgba(205, 250, 246, 0.85);
+  color: #06201f;
 }
 
 @media (max-width: 640px) {

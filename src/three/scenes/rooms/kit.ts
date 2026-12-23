@@ -355,7 +355,7 @@ export class SceneKit {
   }
 
   /** Ajoute un point d'interaction (ancre monde) et l'enregistre. */
-  interactable(point: { id: string; label: string; machineId?: string; p12Game?: Interactable['p12Game']; astralGame?: Interactable['astralGame']; fortuneWheel?: boolean; p29Game?: Interactable['p29Game']; p29TableId?: string; studGame?: Interactable['studGame']; studTableId?: string; bank?: boolean; seatBar?: number; poolEntry?: boolean; p39Action?: Interactable['p39Action']; p41Action?: Interactable['p41Action']; turfAction?: Interactable['turfAction']; game?: Interactable['game']; gameId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
+  interactable(point: { id: string; label: string; machineId?: string; p12Game?: Interactable['p12Game']; astralGame?: Interactable['astralGame']; fortuneWheel?: boolean; p29Game?: Interactable['p29Game']; p29TableId?: string; studGame?: Interactable['studGame']; studTableId?: string; bank?: boolean; seatBar?: number; poolEntry?: boolean; seatSunbed?: number; p39Action?: Interactable['p39Action']; p41Action?: Interactable['p41Action']; turfAction?: Interactable['turfAction']; game?: Interactable['game']; gameId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
     const anchor = new THREE.Object3D();
     anchor.position.set(x, y, z);
     this.root.add(anchor);
