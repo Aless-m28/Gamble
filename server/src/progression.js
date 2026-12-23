@@ -215,6 +215,11 @@ const ACH_RAW = [
   ['ach-p51-cercle-war-streak', 'Trois batailles d’affilée', '⚔️', 120, 250, 'cercleWarBestStreak', 3],
   ['ach-p51-cercle-caribbean-qualified-loss', 'Relance payante', '🃏', 110, 220, 'cercleCaribbeanQualifiedWins', 1],
   ['ach-p51-cercle-caribbean-royal', 'Royale au Cercle', '👑', 180, 500, 'cercleCaribbeanRoyals', 1],
+  // Étape 3 — Les Soirées du Cercle.
+  ['ach-p52-soirees-happy-hour', 'Rendez-vous au bar', '🍸', 60, 120, 'soireesHappyDrinks', 1],
+  ['ach-p52-soirees-jackpot-hour', 'Jackpot à l’heure pile', '🎰', 120, 250, 'soireesJackpotHourWins', 1],
+  ['ach-p52-soirees-daily-challenge', 'Défi relevé', '⚡', 100, 200, 'soireesFlashDone', 1],
+  ['ach-p52-soirees-night-owl', 'Oiseau de nuit', '🌙', 80, 150, 'soireesNightOwlPlays', 1],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
