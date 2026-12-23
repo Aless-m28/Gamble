@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DRINK_PRICE, useGameStore } from '../store';
 import { BAR_DRINKS, DEFAULT_DRINK_ID, barDrink } from '../barDrinks';
 import { SUNBED_SPOTS } from '../seatSpots';
 import { useWallet } from '../../economy/walletStore';
+
+// Heure fixe hors Happy Hour (pause du cycle des Soirées du Cercle) : la carte des
+// boissons garde ses prix normaux dans ces tests historiques.
+const FIXED_PAUSE = new Date(2026, 5, 15, 12, 15, 0).getTime();
 
 function resetSeat(balance = 500): void {
   useWallet.setState({ balance });
@@ -32,7 +36,13 @@ function resetSeat(balance = 500): void {
 }
 
 describe('Chantier habitable — carte des boissons et transats', () => {
-  beforeEach(() => resetSeat());
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(FIXED_PAUSE);
+    resetSeat();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('la carte propose 4 à 6 boissons, chacune avec un prix et un effet temporaire léger', () => {
     expect(BAR_DRINKS.length).toBeGreaterThanOrEqual(4);

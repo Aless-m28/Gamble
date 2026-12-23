@@ -1,5 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useWallet } from '../../economy/walletStore';
+
+// Heure fixe hors Défi éclair (pause du cycle des Soirées du Cercle) : une main du
+// Cercle ne déclenche pas de récompense de défi pendant ces tests de règles et de solde.
+const FIXED_SAFE = new Date(2026, 5, 15, 12, 15, 0).getTime();
+beforeAll(() => {
+  vi.spyOn(Date, 'now').mockReturnValue(FIXED_SAFE);
+});
+afterAll(() => {
+  vi.restoreAllMocks();
+});
 import { usePolish } from '../../polish/polishStore';
 import { createRng } from '../../slots/rng';
 import { createCasinoWarShoe, settleCasinoWar } from '../casinoWar';

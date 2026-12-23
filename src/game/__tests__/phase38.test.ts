@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BAR_LINES, DRINK_PRICE, useGameStore } from '../store';
 import { useWallet } from '../../economy/walletStore';
+
+// Heure fixe hors Happy Hour (pause du cycle des Soirées du Cercle) : les prix des
+// boissons restent les prix normaux dans ces tests historiques.
+const FIXED_PAUSE = new Date(2026, 5, 15, 12, 15, 0).getTime();
 
 function resetSeat(balance = 100): void {
   useWallet.setState({ balance });
@@ -30,7 +34,13 @@ function resetSeat(balance = 100): void {
 }
 
 describe('Phase 38 — siège au bar et bassin du Lagon (store)', () => {
-  beforeEach(() => resetSeat());
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockReturnValue(FIXED_PAUSE);
+    resetSeat();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it("s'asseoir au bar, se lever, entrer dans le bassin et en sortir", () => {
     const s = useGameStore.getState();
