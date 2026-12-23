@@ -1076,6 +1076,11 @@ body:has(.slot--3d) .session-bar {
   display: none;
 }
 
+/* Étape 2 — Le Cercle : le HUD de la salle s'efface derrière le HUD transparent de la table. */
+body:has(.t40-hud) .hud {
+  display: none;
+}
+
 /* En-tête de table classique : bouton retour hall et aide rapide */
 .table__hall-btn,
 .t40-qhelp-btn {
