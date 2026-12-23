@@ -22,19 +22,19 @@ import {
 
 describe('Phase 34 — Le Studio (17e salle)', () => {
   it('expose la 17e salle avec bornes, porte sud, arrivée et carte 13 × 3 complète', () => {
-    expect(ROOM_LIST).toHaveLength(23);
+    expect(ROOM_LIST).toHaveLength(24);
     const s = getRoom('studio');
     expect(s.name).toBe('Le Studio');
     expect(s.bounds).toEqual({ minX: 84, maxX: 96, minZ: 3, maxZ: 22 });
     expect(s.door).toEqual({ x: 90, width: 4, side: 'south' });
     expect(s.accent).toBe('#ff4d8d');
     expect(s.spawn).toMatchObject({ x: 90, z: 5.5 });
-    expect(BUILDING.maxX).toBe(132);
-    expect(CORRIDOR.maxX).toBe(132);
+    expect(BUILDING.maxX).toBe(144);
+    expect(CORRIDOR.maxX).toBe(144);
     expect(getZoneAt(90, 10)).toBe('studio');
     expect(getZoneAt(90, 0)).toBe('corridor');
     expect(getZoneAt(130, 0)).toBe('corridor');
-    expect(getZoneAt(136, 0)).toBeNull();
+    expect(getZoneAt(146, 0)).toBeNull();
     const cells = new Set<string>();
     for (const r of ROOM_LIST) for (let c = r.map.col; c < r.map.col + r.map.span; c++) {
       const key = `${c}:${r.map.row}`;
