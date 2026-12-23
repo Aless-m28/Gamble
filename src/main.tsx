@@ -36,8 +36,10 @@ import './styles/phase46e.css';
 import './styles/turf.css';
 import './styles/poker3d.css';
 import { registerSW } from './pwa/registerSW';
+import { installMapHotkey } from './ui/mapHotkey';
 
 registerSW();
+installMapHotkey();
 
 const container = document.getElementById('root');
 if (!container) {

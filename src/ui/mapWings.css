@@ -1,0 +1,11 @@
+/* Plan du casino par ailes (bâtiment) */
+.casino-plan-sketch{display:block;width:100%;max-width:720px;margin:.35rem auto .7rem;border-radius:14px;background:radial-gradient(ellipse at 50% 100%,rgba(212,175,58,.10),transparent 60%),#070912}
+.casino-map--wings{display:flex;flex-direction:column;gap:.7rem;margin-top:.4rem}
+.map-wing{border:1px solid color-mix(in srgb,var(--wing-accent) 45%,transparent);border-radius:12px;padding:.55rem .65rem .65rem;background:linear-gradient(170deg,rgba(14,22,42,.85),rgba(6,10,22,.92))}
+.map-wing__title{margin:0 0 .15rem;font-size:.86rem;letter-spacing:.03em;text-transform:uppercase;font-weight:800}
+.map-wing__here{color:#ffe9a8;font-weight:700;text-transform:none;letter-spacing:0}
+.map-wing__tag{margin:0 0 .4rem;font-size:.72rem;opacity:.72}
+.map-wing__rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:.4rem}
+.map-wing .casino-map__room{width:100%;text-align:left}
+.map-room__num{display:inline-flex;align-items:center;justify-content:center;min-width:1.55rem;height:1.25rem;padding:0 .25rem;margin-right:.35rem;border-radius:999px;color:#120c06;font-size:.66rem;font-weight:800;vertical-align:middle}
+@media (max-width:640px){.map-wing__rooms{grid-template-columns:1fr}}

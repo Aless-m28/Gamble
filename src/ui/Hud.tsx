@@ -81,10 +81,10 @@ export default function Hud() {
         type="button"
         className="hud__fast-travel"
         data-help="hud-fast-travel"
-        title={L(lang, 'Voyage rapide : ouvrir le plan des salles (touche T)', 'Fast travel: open the room map (T key)')}
+        title={L(lang, 'Plan du casino / voyage rapide (touches M ou T)', 'Casino map / fast travel (M or T key)')}
         onClick={() => useGameStore.getState().toggleFastTravel()}
       >
-        <span aria-hidden="true">🧭</span> {L(lang, 'Voyage rapide', 'Fast travel')} <kbd>T</kbd>
+        <span aria-hidden="true">🧭</span> {L(lang, 'Plan / Voyage rapide', 'Map / Fast travel')} <kbd>M</kbd>
       </button>
 
       {!isTouch && <div className="hud__crosshair" aria-hidden="true" />}
@@ -114,7 +114,7 @@ export default function Hud() {
             <kbd>Q</kbd>
             <kbd>S</kbd>
             <kbd>D</kbd> {L(lang, 'se déplacer', 'move')} · {L(lang, 'souris', 'mouse')} {L(lang, 'regarder', 'look')} · <kbd>E</kbd>{' '}
-            {L(lang, 'interagir', 'interact')} · <kbd>{L(lang, 'Échap', 'Esc')}</kbd> {L(lang, 'menu', 'menu')}
+            {L(lang, 'interagir', 'interact')} · <kbd>M</kbd> {L(lang, 'plan', 'map')} · <kbd>{L(lang, 'Échap', 'Esc')}</kbd> {L(lang, 'menu', 'menu')}
           </p>
         )}
         <button
