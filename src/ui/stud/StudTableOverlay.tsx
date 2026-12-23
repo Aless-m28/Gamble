@@ -388,6 +388,7 @@ export default function StudTableOverlay() {
   );
 
   const limits = STUD_LIMITS[game];
+  const quickHelpId = game === 'threecard' ? 'threecard' : 'letitride';
 
   // ---------------------------------------------------------------- VUE 3D (défaut)
   if (viewMode === '3d') {
@@ -403,7 +404,7 @@ export default function StudTableOverlay() {
         ];
     return (
       <SpecialHud
-        id="poker"
+        id={quickHelpId}
         camKind={camKind}
         testId="stud-overlay"
         title={`${titleFor(game, 'fr')} · Le Stud`}
@@ -486,7 +487,7 @@ export default function StudTableOverlay() {
             <p className="p34-eyebrow">{L(lang, 'LE STUD · TABLE ART DÉCO · PHASE 48', 'LE STUD · ART DECO TABLE · PHASE 48')}</p>
             <h2 className="p34-title">{game === 'threecard' ? '♠' : '🃏'} {titleFor(game, 'fr')} · Le Stud</h2>
           </div>
-          <Table2DQuickActions id="poker" onToggleView={toggleView} onClose={close} closeTestId="stud-close" />
+          <Table2DQuickActions id={quickHelpId} onToggleView={toggleView} onClose={close} closeTestId="stud-close" />
         </header>
         <p className="p34-sub">
           {game === 'threecard'
@@ -625,4 +626,3 @@ function anteProfit(s: ThreeCardSettlement, ante: number): number {
   if (s.anteBonusMultiplier > 0) return s.anteBonus;
   return 0;
 }
-
