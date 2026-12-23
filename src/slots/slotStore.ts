@@ -9,6 +9,8 @@ import { HALL_JACKPOT_MACHINE } from '../games/phase19/casinoLife';
 import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { useEvents41Store } from '../games/phase41/events41Store';
+import { jackpotHourBonus } from '../events/casinoEvents';
+import { useProfile } from '../progression/profileStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import type { SlotMachineConfig } from './types';
@@ -29,6 +31,8 @@ export interface SlotStoreState {
   stoppedReels: number;
   overlay: SlotOverlay;
   notice: string | null;
+  /** Étape 2 — bonus en RC versé par l'Heure du Jackpot sur le dernier tour (0 sinon). */
+  jackpotBonus: number;
 
   enterMachine: (id: string) => boolean;
   leaveMachine: () => boolean;
@@ -68,6 +72,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
   stoppedReels: 0,
   overlay: null,
   notice: null,
+  jackpotBonus: 0,
 
   enterMachine: (id) => {
     const config = getSlotConfig(id);
@@ -85,6 +90,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       stoppedReels: 0,
       overlay: null,
       notice: null,
+      jackpotBonus: 0,
     });
     audio.startMusic(config.music);
     return true;
@@ -136,6 +142,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       outcome,
       stoppedReels: 0,
       notice: null,
+      jackpotBonus: 0,
       spinToken: state.spinToken + 1,
     });
     audio.spinStart(config.reels);
@@ -154,18 +161,30 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       return;
     }
     const outcome = state.outcome;
+    const now = Date.now();
     bank().applySpinSettle(outcome, config?.name ?? outcome.machineId);
     const hallBonus = outcome.jackpotHit && state.machineId === HALL_JACKPOT_MACHINE ? useCasinoLifeStore.getState().hitHallJackpot() : 0;
     if (hallBonus > 0) {
       bank().creditChips(hallBonus, 'Jackpot progressif du hall', 'bonus');
       useSessionStore.getState().record(0, hallBonus);
     }
+    // Étape 2 — Heure du Jackpot : quand le jackpot progressif tombe (jackpot de la
+    // machine, jackpot commun ou jackpot du hall), un bonus de +25 % en RC est versé
+    // en plus. Les rouleaux, probabilités et retours de jeu ne changent pas.
+    let jackpotBonus = 0;
+    if (outcome.jackpotHit && outcome.jackpotAmount > 0) jackpotBonus += jackpotHourBonus(outcome.jackpotAmount, now);
+    if (hallBonus > 0) jackpotBonus += jackpotHourBonus(hallBonus, now);
+    if (jackpotBonus > 0) {
+      bank().creditChips(jackpotBonus, 'Bonus Heure du Jackpot (+25 %)', 'bonus');
+      useSessionStore.getState().record(0, jackpotBonus);
+      useProfile.getState().pushToast({ kind: 'reward', icon: '🎰', text: `Heure du Jackpot : +${jackpotBonus} RC bonus sur le jackpot (+25 %)` });
+    }
     useCareerStore.getState().recordSlots({ win: outcome.totalWin + hallBonus, bet: outcome.bet, jackpot: outcome.jackpotHit || hallBonus > 0 });
     // Phase 41 — chaque tour compte pour l'objectif « Week-end Machines ».
     useEvents41Store.getState().recordActivity('spin', 1);
     // Phase 34 — chaque mise alimente le jackpot personnel ; il tombe au hasard (1/300).
     usePersonalJackpot.getState().registerSpin(outcome.bet);
-    set({ stoppedReels: stopped, phase: 'result' });
+    set({ stoppedReels: stopped, phase: 'result', jackpotBonus });
 
     if (outcome.jackpotHit) {
       audio.jackpot();

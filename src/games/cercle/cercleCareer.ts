@@ -1,5 +1,6 @@
 import { useProfile } from '../../progression/profileStore';
 import { setCareerSnapshot } from '../phase20/careerSnapshot';
+import { useCasinoEventsStore } from '../../events/casinoEventsStore';
 
 /**
  * Étape 3 — compteurs carrière du Cercle : mains jouées, quintes flush royales
@@ -82,6 +83,8 @@ export function resetCercleCounters(): void {
   });
 }
 
+let flashHandSeq = 0;
+
 /** Enregistre une main terminée du Cercle (une seule fois par main). */
 export function recordCercleHand(info: {
   game: 'caribbeanstud' | 'casinowar';
@@ -115,4 +118,13 @@ export function recordCercleHand(info: {
     cercleWarBestStreak: counters.warBestStreak,
   });
   useProfile.getState().refreshAchievements();
+  // Étape 2 — Défi éclair : la main terminée compte une seule fois (identifiant unique
+  // par appel). Aucun effet sur les règles, les paiements ou le solde du Cercle.
+  const tableId = info.game === 'casinowar' ? 'cercle-casinowar-1' : 'cercle-caribbeanstud-1';
+  const sourceId = `cercle:${tableId}:${Date.now()}:${(flashHandSeq += 1)}`;
+  if (info.game === 'casinowar') {
+    useCasinoEventsStore.getState().recordAction({ metric: 'tableWinStreak', tableId, won: info.warWin === true, sourceId });
+  } else {
+    useCasinoEventsStore.getState().recordAction({ metric: 'tableHands', tableId, sourceId });
+  }
 }

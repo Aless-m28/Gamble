@@ -21,6 +21,9 @@ import ShortcutBar from '../table/ShortcutBar';
 import { useSpecialView } from '../table/SpecialHud';
 import ResultGrid from '../widgets/ResultGrid';
 import { backToHall } from '../table/backToHall';
+import { casinoEventAt, isJackpotHour } from '../../events/casinoEvents';
+import { formatBuffRemaining } from '../../game/barDrinks';
+import { useNow } from '../phase41/useNow';
 
 type ExportState = 'idle' | 'working' | 'done' | 'error';
 
@@ -43,7 +46,10 @@ export default function SlotGame() {
   const outcome = useSlotStore((s) => s.outcome);
   const overlay = useSlotStore((s) => s.overlay);
   const notice = useSlotStore((s) => s.notice);
+  const jackpotBonus = useSlotStore((s) => s.jackpotBonus);
   const closeOverlay = useSlotStore((s) => s.closeOverlay);
+  // Étape 2 — horloge locale (1 s) : affiche l'Heure du Jackpot pendant l'événement.
+  const now = useNow(1000);
   const leaveMachine = useSlotStore((s) => s.leaveMachine);
 
   const balance = useBankBalance();
@@ -134,6 +140,12 @@ export default function SlotGame() {
           </p>
           <h1 className="slot__name">{msg(lang, config.name)}</h1>
           <p className="slot__tagline">{msg(lang, config.tagline)}</p>
+          {isJackpotHour(now) && (
+            <p className="slot__event" data-testid="slot-event-banner" role="status">
+              🎰 {L(lang, 'Heure du Jackpot', 'Jackpot Hour')} · {formatBuffRemaining(Math.max(0, (casinoEventAt(now).active?.endsAt ?? now) - now))}{' '}
+              {L(lang, 'restantes', 'left')} · {L(lang, 'jackpot +25 % en RC', 'jackpot +25% in RC')} · {L(lang, 'XP de carrière ×1,5', 'career XP ×1.5')}
+            </p>
+          )}
         </div>
 
         <div
@@ -232,6 +244,9 @@ export default function SlotGame() {
             : settledOutcome.totalWin > 0
               ? L(lang, `Gain +${formatChips(settledOutcome.totalWin)} RC`, `Win +${formatChips(settledOutcome.totalWin)} RC`)
               : L(lang, 'Pas de gain', 'No win')}
+          {settledOutcome.jackpotHit && jackpotBonus > 0
+            ? L(lang, ` · Heure du Jackpot : +${formatChips(jackpotBonus)} RC bonus (+25 %)`, ` · Jackpot Hour: +${formatChips(jackpotBonus)} RC bonus (+25%)`)
+            : ''}
           {settledOutcome.featureTriggered && !settledOutcome.jackpotHit
             ? settledOutcome.expandedReels?.length
               ? L(lang, ' · couronne expansible', ' · expanding crown')
