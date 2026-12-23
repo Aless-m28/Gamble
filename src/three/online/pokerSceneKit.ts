@@ -69,6 +69,21 @@ export function chipColor(value: number): THREE.Color {
   return new THREE.Color(0xc8242e);
 }
 
+/** Couleur de jeton propre à chaque siège (le joueur garde la même couleur pour sa cave et ses mises). */
+export const PLAYER_CHIP_COLORS: ReadonlyArray<number> = [
+  0x2457c5, // 0 : sud (bleu)
+  0xd4a53a, // 1 : sud-est (or)
+  0x118a4a, // 2 : est (vert)
+  0x7a2d9c, // 3 : nord-est (violet)
+  0xc8242e, // 4 : nord-ouest (rouge)
+  0x1c1c22, // 5 : ouest (noir)
+  0x1aa3a3, // 6 : sud-ouest (turquoise)
+];
+
+export function playerChipColor(slot: number): THREE.Color {
+  return new THREE.Color(PLAYER_CHIP_COLORS[((slot % PLAYER_CHIP_COLORS.length) + PLAYER_CHIP_COLORS.length) % PLAYER_CHIP_COLORS.length] ?? 0x2457c5);
+}
+
 export function roundedCardGeometry(w: number, h: number, r: number): THREE.ShapeGeometry {
   const s = new THREE.Shape();
   const x = -w / 2;

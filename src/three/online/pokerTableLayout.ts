@@ -6,18 +6,26 @@
 
 /** Hauteur du tapis (m), identique aux autres tables du casino. */
 export const POKER3D_TOP = 0.94;
-/** Demi-axes de l'ellipse du feutre. */
-export const FELT_RX = 1.72;
-export const FELT_RZ = 1.14;
+/** Demi-axes de l'ellipse du feutre (table agrandie pour que les 6 joueurs et le tableau tiennent sans chevauchement). */
+export const FELT_RX = 2.0;
+export const FELT_RZ = 1.38;
 /** Demi-axes de la bordure rembourrée. */
-export const RAIL_RX = 1.94;
-export const RAIL_RZ = 1.36;
+export const RAIL_RX = 2.16;
+export const RAIL_RZ = 1.52;
 
 /** Dimensions d'une carte posée à plat (agrandies pour rester lisibles en vue du dessus). */
 export const CARD_W = 0.36;
 export const CARD_H = 0.52;
 
-/** Positions des 5 cartes du tableau (flop, turn, rivière) : droites, côte à côte, espacées. */
+/** Écart minimal entre les deux cartes fermées d'un même joueur. */
+export const HOLE_CARD_GAP = 0.03;
+/** Les cartes des adversaires sont un peu plus petites pour tenir autour du tapis. */
+export const OPPONENT_CARD_SCALE = 0.75;
+
+/**
+ * Positions des 5 cartes du tableau (flop, turn, rivière) : droites, côte à côte,
+ * espacées régulièrement, à leur place définitive dès la distribution.
+ */
 export const BOARD_CARD_POSITIONS: ReadonlyArray<{ x: number; z: number; y: number }> = [0, 1, 2, 3, 4].map((i) => ({
   x: (i - 2) * 0.4,
   z: -0.36,
@@ -25,9 +33,10 @@ export const BOARD_CARD_POSITIONS: ReadonlyArray<{ x: number; z: number; y: numb
 }));
 
 export const POT_X = 0;
-export const POT_Z = 0.18;
-export const SHOE_X = -0.92;
-export const SHOE_Z = -0.52;
+export const POT_Z = 0.16;
+/** Le sabot est devant le croupier, au centre nord du tapis, hors du tableau. */
+export const SHOE_X = 0.38;
+export const SHOE_Z = -0.92;
 export const SHOE_Y = POKER3D_TOP + 0.085;
 export const DEALER_X = 0;
 export const DEALER_Z = -2.12;
@@ -72,39 +81,92 @@ function radial(slot: number): { ux: number; uz: number } {
   return { ux: p.x / len, uz: p.z / len };
 }
 
-/** Point sur l'ellipse intérieure (spot de cartes du joueur), devant son siège. */
+/**
+ * Centre des deux cartes du joueur devant son siège.
+ * Le joueur local garde ses grandes cartes en bas ; les adversaires sont placés
+ * près de leur siège, hors du tableau, du pot et des mises.
+ */
+const HOLE_CENTERS: ReadonlyArray<{ x: number; z: number }> = [
+  { x: 0, z: 0.9 }, // 0 : sud (grandes cartes du joueur local)
+  { x: 1.46, z: 0.56 }, // 1 : sud-est
+  { x: 1.67, z: -0.07 }, // 2 : est
+  { x: 1.34, z: -0.64 }, // 3 : nord-est
+  { x: -1.34, z: -0.64 }, // 4 : nord-ouest
+  { x: -1.67, z: -0.07 }, // 5 : ouest
+  { x: -1.46, z: 0.56 }, // 6 : sud-ouest
+];
+
 export function holeSpot(slot: number): { x: number; z: number } {
-  const { ux, uz } = radial(slot);
-  return { x: ux * 1.3, z: uz * 0.86 };
+  return HOLE_CENTERS[Math.max(0, Math.min(HOLE_CENTERS.length - 1, slot))] ?? HOLE_CENTERS[0]!;
 }
 
-/** Positions des deux cartes fermées d'un joueur, droites et côte à côte devant son siège. */
+/** Échelle des cartes fermées : grandes pour le joueur local, réduites pour les adversaires. */
+export function holeCardScale(slot: number): number {
+  return slot === 0 ? 1 : OPPONENT_CARD_SCALE;
+}
+
+/**
+ * Orientation à plat d'une carte du joueur : le haut de la carte pointe vers le
+ * centre de la table (texte à l'endroit pour le joueur assis à ce siège).
+ * Renvoie l'angle autour de l'axe vertical (le vecteur « haut » de la carte
+ * devient (-sin rot, 0, -cos rot)).
+ */
+export function holeCardRot(slot: number): number {
+  if (slot === 0) return 0;
+  const { ux, uz } = radial(slot);
+  return Math.atan2(ux, uz);
+}
+
+/**
+ * Positions des deux cartes fermées d'un joueur, côte à côte devant son siège.
+ * Les deux cartes sont alignées sur la tangente du siège (aucune ne passe sous
+ * l'autre) et l'ensemble reste dans le feutre, hors du tableau et du pot.
+ */
 export function holeCardPositions(slot: number): Array<{ x: number; z: number }> {
   const c = holeSpot(slot);
+  const scale = holeCardScale(slot);
   const { ux, uz } = radial(slot);
-  // Vecteur tangent à la direction du siège : les deux cartes restent côte à côte, sans rotation.
-  // Écart calculé selon l'empreinte de la carte le long de la tangente (aucun chevauchement).
-  const tx = -uz;
-  const tz = ux;
-  const spread = Math.abs(tx) * (CARD_W / 2) + Math.abs(tz) * (CARD_H / 2) + 0.02;
-  return [-1, 1].map((side) => ({ x: c.x + tx * spread * side, z: c.z + tz * spread * side }));
+  // Axe de largeur de la carte une fois posée à plat (perpendiculaire à la direction du siège).
+  const wx = slot === 0 ? 1 : uz;
+  const wz = slot === 0 ? 0 : -ux;
+  const half = (CARD_W * scale + HOLE_CARD_GAP) / 2;
+  return [-1, 1].map((side) => ({ x: c.x + wx * half * side, z: c.z + wz * half * side }));
 }
 
-/** Spot de mise devant chaque joueur (sur la ligne de mise). */
+/**
+ * Spot de mise devant chaque joueur : une pile compacte de jetons, placée entre
+ * ses cartes et le pot, sans toucher le tableau, le pot ni les cartes.
+ */
+const BET_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
+  { x: 0, z: 0.47 }, // 0 : sud
+  { x: 0.72, z: 0.56 }, // 1 : sud-est
+  { x: 0.9, z: 0.1 }, // 2 : est
+  { x: 0.78, z: -0.8 }, // 3 : nord-est (au-dessus du tableau)
+  { x: -0.78, z: -0.8 }, // 4 : nord-ouest
+  { x: -0.9, z: 0.1 }, // 5 : ouest
+  { x: -0.72, z: 0.56 }, // 6 : sud-ouest
+];
+
 export function betSpot(slot: number): { x: number; z: number } {
-  const { ux, uz } = radial(slot);
-  return { x: ux * 0.95, z: uz * 0.62 };
+  return BET_SPOTS[Math.max(0, Math.min(BET_SPOTS.length - 1, slot))] ?? BET_SPOTS[0]!;
 }
 
-/** Zone de tas de jetons du joueur (à côté de son siège). */
+/** Zone de la pile de jetons (cave) du joueur : à côté de ses cartes, jamais dessous. */
+const STACK_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
+  { x: 0.54, z: 0.86 }, // 0 : sud
+  { x: 0.72, z: 0.83 }, // 1 : sud-est
+  { x: 1.44, z: 0.35 }, // 2 : est
+  { x: 1.44, z: -0.28 }, // 3 : nord-est
+  { x: -1.44, z: -0.28 }, // 4 : nord-ouest
+  { x: -1.44, z: 0.35 }, // 5 : ouest
+  { x: -0.72, z: 0.83 }, // 6 : sud-ouest
+];
+
 export function stackSpot(slot: number): { x: number; z: number } {
-  const { ux, uz } = radial(slot);
-  const tx = -uz;
-  const tz = ux;
-  return { x: ux * 0.78 + tx * 0.22, z: uz * 0.52 + tz * 0.22 };
+  return STACK_SPOTS[Math.max(0, Math.min(STACK_SPOTS.length - 1, slot))] ?? STACK_SPOTS[0]!;
 }
 
-/** Décalage d'un jeton dans une colonne (pas de chevauchement). */
+/** Décalage d'un jeton du pot (grille de 3 × 3 colonnes, empilement vertical). */
 export function stackOffset(index: number): { x: number; z: number; level: number } {
   const col = index % 9;
   const level = Math.floor(index / 9);
@@ -113,6 +175,11 @@ export function stackOffset(index: number): { x: number; z: number; level: numbe
     z: (Math.floor(col / 3) - 1) * 0.1,
     level: Math.min(level, 6),
   };
+}
+
+/** Décalage d'un jeton d'une pile compacte (mise ou cave) : une seule colonne empilée. */
+export function pileOffset(index: number): { x: number; z: number; level: number } {
+  return { x: 0, z: 0, level: Math.min(Math.max(0, index), 6) };
 }
 
 /** Rotation Y pour qu'un personnage assis regarde le centre de la table. */
