@@ -329,7 +329,7 @@ describe('Phase 41 — zoom caméra, tactile, événements & boutique de suivi',
     expect(input).toContain("canvas.addEventListener('wheel'");
     expect(input).toContain('consumeZoom');
     expect(input).toContain('addZoom');
-    const game = fs.readFileSync(path.join(root, 'src/game/Game.ts'), 'utf8');
+    const game = fs.readFileSync(path.join(root, 'src/game/Game.ts'), 'utf8') + fs.readFileSync(path.join(root, 'src/game/GameBase.ts'), 'utf8');
     expect(game).toContain('zoomFov(HALL_FOV');
     expect(game).toContain('eventFogFor');
   });
