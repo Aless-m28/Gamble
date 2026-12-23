@@ -31,6 +31,7 @@ export const ROOM_SIGN: Record<RoomId, { main: string; sub: string }> = {
   highroller: { main: 'CLUB HIGH-ROLLER', sub: 'CERCLE PRIVÉ · BACCARA · SUITE DORÉE' },
   stud: { main: 'LE STUD', sub: 'ART DÉCO · THREE CARD POKER · LET IT RIDE' },
   turf: { main: 'LE TURF', sub: 'HIPPODROME · 8 PARTANTS · COURSE TOUTES LES MINUTES' },
+  cercle: { main: 'LE CERCLE', sub: 'CLUB PRIVÉ · CARIBBEAN STUD · CASINO WAR' },
 };
 
 const T = BUILDING.wallThickness;
@@ -250,7 +251,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   buildCorridorWall('north');
   buildCorridorWall('south');
 
-  for (const x of [-20, -11, -2, 8, 17, 30, 40, 54, 68, 96, 108]) {
+  for (const x of [-20, -11, -2, 8, 17, 30, 40, 54, 68, 96, 108, 132]) {
     kit.box(T, H, 24, wallMat, x, H / 2, -15, { cast: false });
     // Bornes croissantes en Z (minZ < maxZ) : un rectangle inversé ne bloquerait rien.
     kit.obstacle(x - T / 2, x + T / 2, B.minZ, CORRIDOR.minZ);

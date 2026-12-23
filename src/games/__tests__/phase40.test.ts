@@ -20,7 +20,7 @@ import {
 } from '../../pwa/version';
 
 const src = (path: string) => readFileSync(path, 'utf8');
-const IDS: QuickHelpId[] = ['roulette', 'blackjack', 'baccarat', 'poker', 'craps', 'quiz', 'switch', 'auction', 'cascades', 'baccarat-royal', 'machine', 'threecard', 'letitride'];
+const IDS: QuickHelpId[] = ['roulette', 'blackjack', 'baccarat', 'poker', 'craps', 'quiz', 'switch', 'auction', 'cascades', 'baccarat-royal', 'machine', 'threecard', 'letitride', 'caribbeanstud', 'casinowar'];
 
 describe('Phase 40 — tables spéciales jouables en vue 3D', () => {
   it('la caméra de table reconnaît le Studio, les Enchères, le Baccarat Royal et les Cascades', () => {
