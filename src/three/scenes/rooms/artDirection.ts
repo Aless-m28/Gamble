@@ -375,6 +375,23 @@ export const ROOM_ART: Record<RoomId, RoomArt> = {
     signColor: '#f6d77a',
     signSubColor: '#e0cba0',
   },
+  // Phase 48 — Le Stud : Art déco nuit bleue et or.
+  stud: {
+    name: 'Nuit bleue et or',
+    fogColor: 0x060a18,
+    fogDensity: 0.013,
+    wainscot: 'lacquer',
+    wainscotTint: 0x14203c,
+    upper: 0x070c1c,
+    accent: '#e6c15c',
+    accent2: '#3c5fd9',
+    accentGlow: 0.42,
+    keyLight: 0xffe6b8,
+    fillLight: 0x4a6eff,
+    floor: { kind: 'marble', color: '#070c1b' },
+    signColor: '#f2d27a',
+    signSubColor: '#a9c4ff',
+  },
 };
 
 /** Budgets visuels par salle (après fusion statique, hors PNJ et machines à sous dynamiques). */
