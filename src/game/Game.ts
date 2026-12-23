@@ -372,15 +372,15 @@ export class Game extends GameBase {
       lz = leader.z + leader.fz * 2.2;
       fov = 56;
     } else {
-      ex = 130.9;
-      ey = 2.4;
-      ez = -14.4;
-      const tx = leader ? leader.x : 125;
-      const tz = leader ? leader.z : -17.8;
-      lx = 125 + (tx - 125) * 0.6;
-      ly = 0.45;
-      lz = -17.8 + (tz + 17.8) * 0.55;
-      fov = 64;
+      // Vue des tribunes : plongée fixe sur la piste, cadre entièrement contenu dans la salle
+      // (le cône de vue reste sous les murs : rien de la salle voisine n'entre dans le frustum).
+      ex = 128.8;
+      ey = 5.0;
+      ez = -16.2;
+      lx = 125.9;
+      ly = 0.2;
+      lz = -17.6;
+      fov = 50;
     }
     if (!this.turfCamReady) {
       this.turfCamPos.set(ex, ey, ez);
