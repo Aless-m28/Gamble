@@ -8,10 +8,9 @@ describe('Plan du bâtiment — ailes thématiques et portes numérotées', () =
     expect(all.sort()).toEqual(ROOM_LIST.map((r) => r.id).sort());
     expect(new Set(all).size).toBe(ROOM_LIST.length);
     expect(roomsOfWing('entree')).toEqual(['hall']);
-    expect(roomsOfWing('machines')).toEqual(expect.arrayContaining(['slots', 'neon80']));
-    expect(roomsOfWing('tables')).toEqual(expect.arrayContaining(['blackjack', 'poker', 'roulette', 'craps', 'turf', 'cercle']));
-    expect(roomsOfWing('saveurs')).toEqual(expect.arrayContaining(['bar', 'social', 'taverne', 'cabaret', 'lagoon']));
-    expect(roomsOfWing('prestige')).toEqual(expect.arrayContaining(['astral', 'prestige', 'belvedere', 'vista', 'studio', 'highroller']));
+    expect(roomsOfWing('machines')).toEqual(expect.arrayContaining(['slots', 'neon80', 'bar', 'social', 'taverne', 'cabaret', 'lagoon']));
+    expect(roomsOfWing('tables')).toEqual(expect.arrayContaining(['blackjack', 'poker', 'roulette', 'craps', 'stud', 'cercle']));
+    expect(roomsOfWing('prestige')).toEqual(expect.arrayContaining(['astral', 'prestige', 'belvedere', 'vista', 'highroller', 'turf', 'encheres']));
   });
 
   it('chaque salle a un numéro de porte unique (01..24) et un libellé lisible', () => {
