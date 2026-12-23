@@ -353,6 +353,16 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
       addFeltsTable(kit, x, z, table.rotationY, 'poker', table.id);
       anchorY = 1.0;
       break;
+    case 'caribbeanstud':
+      // Étape 2 — table ronde de Caribbean Stud au Cercle (feutre vert).
+      addFeltsTable(kit, x, z, table.rotationY, 'blackjack', table.id);
+      anchorY = 1.0;
+      break;
+    case 'casinowar':
+      // Étape 2 — table de Casino War au Cercle.
+      addFeltsTable(kit, x, z, table.rotationY, 'poker', table.id);
+      anchorY = 1.0;
+      break;
     case 'roulette':
       kit.roulettes.push(addRouletteTable(kit, x, z, table.rotationY, table.id === 'rl-3' || table.room === 'prestige', table.id));
       anchorY = 1.05;
@@ -438,6 +448,20 @@ export function placeTable(kit: SceneKit, table: TableDef, room: RoomDef): void 
         label: tablePromptLabel(table),
         studGame: table.kind,
         studTableId: table.id,
+      },
+      anchorX,
+      anchorY,
+      anchorZ,
+    );
+    return;
+  }
+  if (table.kind === 'caribbeanstud' || table.kind === 'casinowar') {
+    kit.interactable(
+      {
+        id: `table-${table.id}`,
+        label: tablePromptLabel(table),
+        cercleGame: table.kind,
+        cercleTableId: table.id,
       },
       anchorX,
       anchorY,
