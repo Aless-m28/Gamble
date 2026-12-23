@@ -31,9 +31,12 @@ export interface SeatAnchor {
   y: number;
 }
 
+export type PokerCameraView = 'top' | 'seat';
+
 export interface OnlinePokerSceneOptions {
   quality?: 'low' | 'high';
   onAnchors?: (anchors: SeatAnchor[]) => void;
+  onCameraView?: (view: PokerCameraView) => void;
 }
 
 interface CardRec {
@@ -82,6 +85,9 @@ export class OnlinePokerScene implements StageHost {
   readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onAnchors?: (anchors: SeatAnchor[]) => void;
+  private readonly onCameraView?: (view: PokerCameraView) => void;
+  /** Vue par défaut : de dessus, cadrée sur le tapis et les cartes. */
+  private cameraMode: PokerCameraView = 'top';
   private readonly disposables: Array<{ dispose(): void }> = [];
 
   readonly cardGeo: THREE.ShapeGeometry;
@@ -119,6 +125,7 @@ export class OnlinePokerScene implements StageHost {
     this.container = container;
     this.low = opts.quality === 'low';
     this.onAnchors = opts.onAnchors;
+    this.onCameraView = opts.onCameraView;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.low,
@@ -135,9 +142,10 @@ export class OnlinePokerScene implements StageHost {
     this.renderer.domElement.setAttribute('aria-label', 'Table de poker 3D');
     container.appendChild(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(42, 16 / 10, 0.1, 70);
-    this.camera.position.set(0, 3.15, 4.95);
-    this.camera.lookAt(0, 0.78, -0.2);
+    this.camera = new THREE.PerspectiveCamera(45, 16 / 10, 0.1, 70);
+    this.camera.up.set(0, 0, -1);
+    this.camera.position.set(0, POKER3D_TOP + 5.2, -0.3);
+    this.camera.lookAt(0, POKER3D_TOP, -0.3);
 
     this.scene.background = new THREE.Color(0x070a14);
     this.scene.fog = new THREE.Fog(0x070a14, 11, 26);
@@ -204,6 +212,8 @@ export class OnlinePokerScene implements StageHost {
     const handChanged = this.handNo !== poker.handNo;
     if (handChanged) {
       this.handNo = poker.handNo;
+      // Chaque nouvelle main (et le rechargement) repart en vue du dessus.
+      this.setCameraView('top');
       this.clearCards();
       this.clearChips();
       this.paidHandNo = -1;
@@ -418,7 +428,7 @@ export class OnlinePokerScene implements StageHost {
     let mat = this.faceMats.get(key);
     if (!mat) {
       mat = new THREE.MeshBasicMaterial({
-        map: createPlayingCardTexture(card.r, card.s),
+        map: createPlayingCardTexture(card.r, card.s, { rankFont: 74, suitFont: 54, centerFont: 150 }),
         side: THREE.DoubleSide,
         toneMapped: false,
       });
@@ -845,9 +855,58 @@ export class OnlinePokerScene implements StageHost {
     }
   }
 
+  // ------------------------------------------------------------ CAMÉRA
+
+  /** Vue du dessus (défaut) ou vue au siège, sans changer les règles ni le HUD. */
+  setCameraView(view: PokerCameraView): void {
+    if (this.cameraMode === view) return;
+    this.cameraMode = view;
+    this.applyCamera();
+    this.updateAnchors();
+    this.onCameraView?.(view);
+  }
+
+  toggleCameraView(): PokerCameraView {
+    this.setCameraView(this.cameraMode === 'top' ? 'seat' : 'top');
+    return this.cameraMode;
+  }
+
+  getCameraView(): PokerCameraView {
+    return this.cameraMode;
+  }
+
+  /** Place la caméra selon la vue et le ratio de l'écran (aucun lacet ni roulis en vue du dessus). */
+  private applyCamera(): void {
+    const aspect = Math.max(0.35, this.camera.aspect || 1.6);
+    if (this.cameraMode === 'top') {
+      const fov = 45;
+      const tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      // Cadre : tapis complet, cartes du joueur et du tableau, croupier (nord) et joueurs (côtés).
+      const halfH = 2.12;
+      const halfW = 2.55;
+      const dist = Math.max(halfH / tan, halfW / (tan * aspect));
+      const z = -0.3;
+      this.camera.fov = fov;
+      this.camera.up.set(0, 0, -1);
+      this.camera.position.set(0, POKER3D_TOP + dist, z);
+      this.camera.lookAt(0, POKER3D_TOP, z);
+    } else {
+      this.camera.fov = 46;
+      this.camera.up.set(0, 1, 0);
+      this.camera.position.set(0, 2.7, 3.65);
+      this.camera.lookAt(0, 0.96, -0.32);
+    }
+    // La suspension au-dessus de la table masquerait le tapis et les cartes vues de dessus.
+    const lamp = this.scene.getObjectByName('PokerLamp');
+    if (lamp) lamp.visible = this.cameraMode !== 'top';
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+  }
+
   // ------------------------------------------------------------ ANCRES / DEBUG
 
   private updateAnchors(): void {
+    this.camera.updateMatrixWorld();
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
     const out: SeatAnchor[] = [];
@@ -879,7 +938,7 @@ export class OnlinePokerScene implements StageHost {
     const h = Math.max(160, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.applyCamera();
     this.updateAnchors();
   }
 
@@ -888,13 +947,22 @@ export class OnlinePokerScene implements StageHost {
       __royalePoker3D?: {
         stats: () => { calls: number; triangles: number };
         debug: () => Record<string, unknown>;
+        setCamera: (view: PokerCameraView) => void;
       };
     };
     w.__royalePoker3D = {
       stats: () => ({ calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles }),
+      setCamera: (view: PokerCameraView) => this.setCameraView(view),
       debug: () => ({
         stats: { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles },
         quality: this.low ? 'low' : 'high',
+        camera: {
+          view: this.cameraMode,
+          x: Number(this.camera.position.x.toFixed(3)),
+          y: Number(this.camera.position.y.toFixed(3)),
+          z: Number(this.camera.position.z.toFixed(3)),
+          fov: this.camera.fov,
+        },
         handNo: this.handNo,
         cards: [...this.cards.values()].map((c) => ({
           key: c.key,
