@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { BUILDING, CORRIDOR_RECTS, HALL_NORTH_OPENING, HUB, ROOM_LIST, type RoomDef, type RoomId } from '../../../data/rooms';
-import { doorOutwardNormal, placedBounds, placementFor, transformDoor } from '../../../data/roomPlacement';
+import { doorOutwardNormal, isUpperRoom, placedBounds, placementFor, transformDoor } from '../../../data/roomPlacement';
 import { createFeltTexture } from '../../materials/roomTextures';
 import type { SceneKit } from './kit';
 import { roomArt } from './artDirection';
 import { buildBuildingUpgrades } from './buildingDecor';
+import { buildUpperShell } from './upperShell';
 import { ENTRANCE } from '../../../data/casinoPlan';
 
 /** Enseignes des portes (côté couloir). */
@@ -276,6 +277,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   // Murs des salles : chaque salle ferme ses quatre côtés, avec l'ouverture de sa porte.
   const hall = ROOM_LIST.find((r) => r.id === 'hall')!;
   for (const room of ROOM_LIST) {
+    if (isUpperRoom(room.id)) continue;
     const b = placedBounds(room);
     const placement = placementFor(room.id);
     const door = transformDoor(room, placement);
@@ -304,7 +306,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   // Murs des couloirs et des rotondes : ouvertures aux jonctions et aux portes.
   const hallBounds = placedBounds(hall);
   const adjacent: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [...CORRIDOR_RECTS, hallBounds];
-  const roomDoors = ROOM_LIST.filter((r) => r.id !== 'hall').map((r) => {
+  const roomDoors = ROOM_LIST.filter((r) => r.id !== 'hall' && !isUpperRoom(r.id)).map((r) => {
     const placement = placementFor(r.id);
     return { door: transformDoor(r, placement), n: doorOutwardNormal(r.door.side, placement.rotation) };
   });
@@ -336,7 +338,7 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
 
   // ---------------------------------------------------------------- PORTES & ENSEIGNES (repère monde)
   for (const room of ROOM_LIST) {
-    if (room.id === 'hall') continue;
+    if (room.id === 'hall' || isUpperRoom(room.id)) continue;
     const placement = placementFor(room.id);
     const door = transformDoor(room, placement);
     const n = doorOutwardNormal(room.door.side, placement.rotation);
@@ -380,11 +382,13 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   ];
   // Lustres de couloir allégés : deux couronnes dorées et des bulbes, sans le GLB
   // détaillé (12 700 triangles chacun) pour tenir le budget de triangles du bâtiment.
+  // Étape 3 — géométrie encore allégée (≈ 520 tri par lustre au lieu de 1 424) :
+  // les 9 lustres de couloir sont fusionnés dans la coque et comptent dans le pic du hall.
   const pendantGeo = {
-    ring: new THREE.TorusGeometry(0.62, 0.045, 6, 20),
-    smallRing: new THREE.TorusGeometry(0.4, 0.04, 6, 16),
-    rod: new THREE.CylinderGeometry(0.035, 0.035, 1.15, 8),
-    bulb: new THREE.SphereGeometry(0.075, 8, 6),
+    ring: new THREE.TorusGeometry(0.62, 0.05, 4, 10),
+    smallRing: new THREE.TorusGeometry(0.4, 0.045, 4, 8),
+    rod: new THREE.CylinderGeometry(0.035, 0.035, 1.15, 5),
+    bulb: new THREE.SphereGeometry(0.085, 5, 4),
   };
   kit.extras.push({ dispose: () => Object.values(pendantGeo).forEach((g) => g.dispose()) });
   for (const [x, z] of chandelierSpots) {
@@ -427,6 +431,13 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
   });
   kit.corridorLights = corridorLights;
   buildBuildingUpgrades(kit);
+  // Tous les obstacles de la coque du rez-de-chaussée sont au niveau 0.
+  for (let i = 0; i < kit.obstacles.length; i++) {
+    const o = kit.obstacles[i]!;
+    if (o.level === undefined) kit.obstacles[i] = { ...o, level: 0 };
+  }
+  // Étage praticable : mezzanine, escalier, ascenseur, couloir et portes du haut.
+  kit.elevator = buildUpperShell(kit, ROOM_SIGN);
   const hemi = new THREE.HemisphereLight(0xffe9d2, 0x1c141a, 0.3);
   kit.add(hemi);
   void B;
