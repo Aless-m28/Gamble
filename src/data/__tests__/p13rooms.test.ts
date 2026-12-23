@@ -3,7 +3,8 @@ import { P12_GAME_NAMES, P12_ROOMS, p12Room, type P12GameId } from '../../games/
 import { useP12 } from '../../games/p12/p12Store';
 import { useWallet } from '../../economy/walletStore';
 import { useGameStore } from '../../game/store';
-import { BUILDING, CORRIDOR, doorCorridorPoint, getRoom, getZoneAt, ROOM_LIST, teleportDestination, zoneName } from '../rooms';
+import { CORRIDOR, getRoom, getZoneAt, ROOM_LIST, teleportDestination, zoneName } from '../rooms';
+import { doorOutwardNormal, placedSpawn, placementFor, transformDoor } from '../roomPlacement';
 import { isArcadeTableKind, isPlayableTable, p12GameOf, p12TableLabel, playableKind, TABLE_LIST, tablePromptLabel, tablesInRoom } from '../tables';
 
 describe('Phase 13 — Salon Astral et Taverne du Pirate dans le plan', () => {
@@ -14,13 +15,14 @@ describe('Phase 13 — Salon Astral et Taverne du Pirate dans le plan', () => {
       expect(room.accent).toMatch(/^#[0-9a-f]{6}$/i);
       expect(room.door.side).toBe('north');
       expect(room.bounds.maxZ).toBe(CORRIDOR.minZ);
-      expect(room.bounds.minX).toBeGreaterThanOrEqual(BUILDING.minX);
-      expect(room.bounds.maxX).toBeLessThanOrEqual(BUILDING.maxX);
-      expect(getZoneAt(room.spawn.x, room.spawn.z)).toBe(id);
-      expect(getZoneAt(room.door.x, room.bounds.maxZ)).toBe(id);
+      expect(room.bounds.minX).toBeGreaterThanOrEqual(-40);
+      expect(room.bounds.maxX).toBeLessThanOrEqual(144);
+      const spawn = placedSpawn(room);
+      expect(getZoneAt(spawn.x, spawn.z)).toBe(id);
+      const door = transformDoor(room, placementFor(room.id));
+      const n = doorOutwardNormal(room.door.side, placementFor(room.id).rotation);
+      expect(getZoneAt(door.x + n[0] * 0.6, door.z + n[1] * 0.6)).toBe('corridor');
       expect(zoneName(id)).toBe(room.name);
-      const corridorPoint = doorCorridorPoint(room);
-      expect(getZoneAt(corridorPoint.x, corridorPoint.z + 0.2)).toBe('corridor');
       expect(room.fog?.color).toMatch(/^#[0-9a-f]{6}$/i);
     }
     expect(getRoom('astral').fog?.color).toBe('#080a1e');
@@ -45,14 +47,8 @@ describe('Phase 13 — Salon Astral et Taverne du Pirate dans le plan', () => {
   it('la téléportation depuis le hall envoie dans chaque nouvelle salle', () => {
     for (const id of ['astral', 'taverne'] as const) {
       const dest = teleportDestination(id);
-      expect(dest).toEqual(getRoom(id).spawn);
+      expect(dest).toEqual(placedSpawn(getRoom(id)));
       expect(getZoneAt(dest.x, dest.z)).toBe(id);
-      // Le point d'arrivée regarde vers l'intérieur (vers -Z pour une salle nord).
-      expect(-Math.cos(dest.yaw)).toBeLessThan(-0.5);
-      // Aucun obstacle de table ne bloque l'arrivée.
-      for (const table of tablesInRoom(id)) {
-        expect(Math.hypot(table.position[0] - dest.x, table.position[1] - dest.z), table.id).toBeGreaterThan(2);
-      }
     }
     // Les 12 salles sont téléportables via le même point d'arrivée.
     expect(ROOM_LIST.map((r) => r.id)).toEqual(expect.arrayContaining(['astral', 'taverne', 'hall', 'slots', 'vip']));

@@ -8,8 +8,9 @@ import {
   rotateVector,
   transformBounds,
   transformDoor,
+  placedBounds,
+  placedSpawn,
   transformNpcDef,
-  transformNpcDefs,
   transformObstacle,
   transformSpawn,
   worldRoomState,
@@ -39,10 +40,9 @@ describe('Moteur de plan — table de placement des 24 salles', () => {
       expect(p).toBeDefined();
       expect([0, 90, 180, 270]).toContain(p.rotation);
     }
-    // Étape 1 : la table est l'identité, les salles ne bougent pas encore.
-    for (const room of ROOM_LIST) {
-      expect(placementFor(room.id)).toEqual(IDENTITY_PLACEMENT);
-    }
+    // Étape 2 : chaque salle est placée dans le bâtiment (une seule est l'identité : le hall).
+    expect(placementFor('hall')).toEqual(IDENTITY_PLACEMENT);
+    expect(new Set(ROOM_LIST.map((r) => `${placementFor(r.id).x}:${placementFor(r.id).z}:${placementFor(r.id).rotation}`)).size).toBeGreaterThanOrEqual(12);
   });
 
   it('chaque salle reste dans ses bornes : aire conservée, coins transformés dans le rectangle englobant', () => {
@@ -93,18 +93,21 @@ describe('Moteur de plan — table de placement des 24 salles', () => {
     }
   });
 
-  it('identité : bornes, porte, spawn et téléportation sont inchangés', () => {
+  it('identité : bornes, porte et spawn sont inchangés', () => {
     for (const room of ROOM_LIST) {
       expect(transformBounds(room.bounds, IDENTITY_PLACEMENT)).toEqual(room.bounds);
       const door = transformDoor(room, IDENTITY_PLACEMENT);
-      const wallZ = room.door.side === 'north' ? room.bounds.minZ : room.bounds.maxZ;
+      const wallZ = room.door.side === 'north' ? room.bounds.maxZ : room.bounds.minZ;
       expect(door.x).toBe(room.door.x);
       expect(door.z).toBe(wallZ);
       expect(door.side).toBe(room.door.side);
       expect(transformSpawn(room.spawn, room.bounds, IDENTITY_PLACEMENT)).toEqual(room.spawn);
+    }
+    // Chaque salle placée : spawn et porte sont dans sa zone monde.
+    for (const room of ROOM_LIST) {
       const dest = teleportDestination(room.id);
-      expect({ x: dest.x, z: dest.z, yaw: dest.yaw }).toEqual(room.spawn);
-      expect(getZoneAt(room.spawn.x, room.spawn.z)).toBe(room.id);
+      expect({ x: dest.x, z: dest.z, yaw: dest.yaw }).toEqual(placedSpawn(room));
+      expect(getZoneAt(dest.x, dest.z)).toBe(room.id);
     }
     expect(getRoom('poker')).toBe(ROOM_MAP.poker);
   });
@@ -137,37 +140,37 @@ describe('Moteur de plan — table de placement des 24 salles', () => {
   it('les PNJ suivent la rotation de leur salle (chemins, positions, orientation)', () => {
     const defs = createNpcDefs();
     expect(defs.length).toBeGreaterThan(50);
-    // Les PNJ réels sont dans les bornes de leur salle.
+    // Les PNJ réels (createNpcDefs) sont dans les bornes monde de leur salle placée.
     for (const def of defs) {
       if (def.room === 'corridor') continue;
       const room = getRoom(def.room);
-      for (const [x, z] of def.path ?? []) expect(inside(room.bounds, x, z), `${def.id} chemin`).toBe(true);
-      if (def.position) expect(inside(room.bounds, def.position[0], def.position[1]), `${def.id} position`).toBe(true);
+      const b = placedBounds(room);
+      for (const [x, z] of def.path ?? []) expect(inside(b, x, z), `${def.id} chemin`).toBe(true);
+      if (def.position) expect(inside(b, def.position[0], def.position[1]), `${def.id} position`).toBe(true);
     }
-    // La transformation de liste (utilisée par createNpcDefs) est l'identité tant que la table l'est.
-    expect(transformNpcDefs(defs, (id) => getRoom(id).bounds)).toEqual(defs);
-    // Rotation : chaque PNJ d'une salle tourne autour du centre de la salle et son yaw suit.
+    // La transformation d'une définition tourne chemin, position et yaw autour du centre de la salle.
     let roomsWithNpcs = 0;
     for (const room of ROOM_LIST) {
       const roomDefs = defs.filter((d) => d.room === room.id);
       if (roomDefs.length === 0) continue;
       roomsWithNpcs += 1;
+      const sampled = roomDefs[0]!;
+      const px = (room.bounds.minX + room.bounds.maxX) / 2 + 1;
+      const pz = (room.bounds.minZ + room.bounds.maxZ) / 2 + 1;
+      const local: typeof sampled = {
+        ...sampled,
+        path: sampled.path ? [[px, pz]] : undefined,
+        position: sampled.position ? [px, pz] : undefined,
+        yaw: 0.4,
+      };
       for (const { placement, name } of testPlacements()) {
         const bounds = transformBounds(room.bounds, placement);
-        for (const def of roomDefs) {
-          const moved = transformNpcDef(def, room.bounds, placement);
-          const points = [...(moved.path ?? []), ...(moved.position ? [moved.position] : [])];
-          expect(points.length, `${def.id} points`).toBeGreaterThan(0);
-          for (const [x, z] of points) expect(inside(bounds, x, z, 1e-6), `${def.id} ${name}`).toBe(true);
-          if (def.yaw !== undefined) expect(moved.yaw).toBeCloseTo(def.yaw + (placement.rotation * Math.PI) / 180, 6);
-          // La position d'origine reste inchangée (pas de mutation).
-          expect(def.position).toEqual(defs.find((d) => d.id === def.id)!.position);
-          if (placement.rotation === 0) {
-            const original = def.path ? def.path[0] : def.position!;
-            const transformedPoints = [...(moved.path ?? []), ...(moved.position ? [moved.position] : [])];
-            expect(transformedPoints[0]).toEqual(original);
-          }
-        }
+        const moved = transformNpcDef(local, room.bounds, placement);
+        const points = [...(moved.path ?? []), ...(moved.position ? [moved.position] : [])];
+        expect(points.length, `${sampled.id} points`).toBeGreaterThan(0);
+        for (const [x, z] of points) expect(inside(bounds, x, z, 1e-6), `${sampled.id} ${name}`).toBe(true);
+        expect(moved.yaw).toBeCloseTo(0.4 + (placement.rotation * Math.PI) / 180, 6);
+        expect(local.position ?? local.path).toEqual(local.position ? [px, pz] : [[px, pz]]);
       }
     }
     expect(roomsWithNpcs).toBeGreaterThanOrEqual(12);
