@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILD_PRESET } from '../config/settings';
-import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
+import { getRoom, getZoneAt, floorHeightAt, ROOM_LIST, roomFloorY, UPPER_Y, type RoomId, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useStudTableStore } from '../games/stud/studTableStore';
@@ -35,6 +35,7 @@ import { boutiqueHallState, useShop39Store } from '../games/phase39/shop39Store'
 import { isDemoActive } from '../economy/bank';
 import { useProfile } from '../progression/profileStore';
 import { CollisionSystem } from './systems/CollisionSystem';
+import { placedSpawn, placementFor, transformDoor, doorOutwardNormal } from '../data/roomPlacement';
 import { findInteractable } from './systems/InteractionSystem';
 import { GameBase, belvedereUnlockedNow, pushBelvedereLockedNotice, prestigeUnlockedNow, studioUnlockedNow, encheresUnlockedNow, pushEncheresLockedNotice, pushStudioLockedNotice, pushPrestigeLockedNotice, cercleUnlockedNow, pushCercleLockedNotice, nextFrame, tempFocus } from './GameBase';
 
@@ -87,6 +88,12 @@ export class Game extends GameBase {
     this.scene.add(hall.root);
     hall.root.add(this.onlineAvatars.group);
     this.collision = new CollisionSystem(hall.obstacles);
+    // Étape 3 : hauteur du sol (escalier, mezzanine, étage) et cabine d'ascenseur.
+    this.player.setFloorResolver((x, z, y) => {
+      const ev = this.hall.elevator;
+      if (ev && ev.isInside(x, z)) return ev.cabinY();
+      return floorHeightAt(x, z, y);
+    });
     // Phase 26 — décorations achetées : appliquées salle par salle, aperçu temporaire compris.
     const syncDecor = () => {
       const s = useDecorStore.getState();
@@ -139,6 +146,8 @@ export class Game extends GameBase {
     const controlsActive = this.active && !inMachine && !inTable && store.seat === null;
 
     const frameStart = performance.now();
+    // Étape 3 : collisions du niveau courant (rez-de-chaussée ou étage).
+    this.collision.setLevel(this.player.y > UPPER_Y * 0.5 ? 1 : 0);
     // PlayerController remet toujours la caméra sur la tête du joueur ; le mélange
     // vers la caméra de la machine est appliqué ensuite.
     this.player.update(dt, this.inputManager, this.collision, controlsActive);
@@ -162,7 +171,12 @@ export class Game extends GameBase {
     }
     this.prevPlayerX = this.player.position.x;
     this.prevPlayerZ = this.player.position.y;
-    this.hall.update(dt, this.elapsed, this.player.position.x, this.player.position.y);
+    this.hall.update(dt, this.elapsed, this.player.position.x, this.player.position.y, this.player.y);
+    // Cabine d'ascenseur en mouvement : le joueur monte avec elle.
+    const elev = this.hall.elevator;
+    if (elev && elev.isInside(this.player.position.x, this.player.position.y)) {
+      if (Math.abs(elev.cabinY() - this.player.y) > 0.001) this.player.setY(elev.cabinY());
+    }
     // Phase 28 — cycle jour/nuit et affluence de la foule, recalculés une fois par seconde.
     if (time - this.lastLifeCheck > 1000) {
       this.lastLifeCheck = time;
@@ -264,6 +278,11 @@ export class Game extends GameBase {
     if (target.seatSunbed !== undefined) {
       this.inputManager.exitPointerLock();
       useGameStore.getState().sitAtSunbed(target.seatSunbed);
+      return;
+    }
+    // Étape 3 — ascenseur : appel depuis le palier ou trajet depuis la cabine.
+    if (target.elevatorAction) {
+      this.hall.elevator?.interact(this.player.position.x, this.player.position.y, this.player.y);
       return;
     }
     // Phase 41 — borne du Tournoi Royal en direct (salle des Tournois).
@@ -432,7 +451,9 @@ export class Game extends GameBase {
 
   /** Met à jour le nom de la salle affiché dans le HUD et l'aiguille de la boussole. */
   protected updateRoomIndicator(): void {
-    let zone = getZoneAt(this.player.position.x, this.player.position.y);
+    const level: 0 | 1 = this.player.y > UPPER_Y * 0.5 ? 1 : 0;
+    let zone = getZoneAt(this.player.position.x, this.player.position.y, level);
+    if (useGameStore.getState().playerFloor !== level) useGameStore.getState().setPlayerFloor(level);
     // Salle Prestige verrouillée : la porte reste fermée, le joueur est refoulé dans le couloir.
     // Phase 39 : une entrée VIP achetée à la boutique ouvre la salle pour cette visite.
     if (zone === 'prestige' && !prestigeUnlockedNow() && !this.vipSession) {
@@ -452,8 +473,10 @@ export class Game extends GameBase {
     if (zone !== 'prestige') this.vipSession = false;
     // Phase 26 — Belvédère verrouillé tant que le rang requis n'est pas atteint.
     if (zone === 'belvedere' && !belvedereUnlockedNow()) {
-      const gate = getRoom('belvedere').door;
-      this.player.setPose(gate.x, 2.2, Math.PI, 0);
+      const room = getRoom('belvedere');
+      const door = transformDoor(room, placementFor('belvedere'));
+      const n = doorOutwardNormal(room.door.side, placementFor('belvedere').rotation);
+      this.player.setPose(door.x + n[0] * 1.3, door.z + n[1] * 1.3, Math.atan2(-n[0], -n[1]), 0, UPPER_Y);
       zone = 'corridor';
       if (this.elapsed - this.lastPrestigeNotice > 4) {
         this.lastPrestigeNotice = this.elapsed;
@@ -546,6 +569,7 @@ export class Game extends GameBase {
           x: def.position[0],
           z: def.position[1],
           rotationY: def.rotationY,
+          floorY: roomFloorY(def.room),
           view: isTopCameraKind(kind) ? useTableStore.getState().cameraView : 'seat',
           aspect: this.camera.aspect,
         });
@@ -791,8 +815,8 @@ export class Game extends GameBase {
     if (slot.machineId) slot.leaveMachine();
     useTableStore.getState().leaveTable();
     this.tableCamera.reset();
-    const spawn = getRoom(roomId).spawn;
-    this.player.setPose(spawn.x, spawn.z, spawn.yaw, 0);
+    const spawn = placedSpawn(getRoom(roomId));
+    this.player.setPose(spawn.x, spawn.z, spawn.yaw, 0, roomFloorY(roomId));
     this.lastZone = null;
     this.updateRoomIndicator();
     const fadeMs = 380;
@@ -860,7 +884,7 @@ export class Game extends GameBase {
 
   /** Salle (ou couloir) où se trouve le joueur. */
   getRoomId(): RoomZone | null {
-    return getZoneAt(this.player.position.x, this.player.position.y);
+    return getZoneAt(this.player.position.x, this.player.position.y, this.player.y > UPPER_Y * 0.5 ? 1 : 0);
   }
 
   /** Liste des identifiants de salles (outils de développement). */

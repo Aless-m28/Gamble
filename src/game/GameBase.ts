@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BUILD_PRESET, QUALITY_PRESETS, type QualityLevel, type QualityPreset, type QualityRuntime } from '../config/settings';
 import { useWallet } from '../economy/walletStore';
-import { CERCLE_MIN_BALANCE, ROOM_LIST, type RoomZone } from '../data/rooms';
+import { CERCLE_MIN_BALANCE, ROOM_LIST, roomFloorY, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore, type TableGameKind } from '../games/tableStore';
 import { studRenderState, useStudTableStore, type StudGame } from '../games/stud/studTableStore';
@@ -487,6 +487,7 @@ export abstract class GameBase {
             x: def.position[0],
             z: def.position[1],
             rotationY: def.rotationY,
+            floorY: roomFloorY(def.room),
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
           });
@@ -520,6 +521,7 @@ export abstract class GameBase {
             x: def.position[0],
             z: def.position[1],
             rotationY: def.rotationY,
+            floorY: roomFloorY(def.room),
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
           });
@@ -555,6 +557,7 @@ export abstract class GameBase {
             x: def.position[0],
             z: def.position[1],
             rotationY: def.rotationY,
+            floorY: roomFloorY(def.room),
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
           });

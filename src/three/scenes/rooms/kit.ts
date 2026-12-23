@@ -50,6 +50,9 @@ export class SceneKit {
   readonly lights: Array<THREE.PointLight | THREE.SpotLight> = [];
   readonly lightBudget: number;
 
+  /** Étape 3 : contrôleur d'ascenseur et de l'étage (rempli par la coque). */
+  elevator: import('./upperShell').ElevatorApi | null = null;
+
   constructor(options: KitOptions) {
     this.root = options.root;
     this.mats = options.mats;
@@ -357,7 +360,7 @@ export class SceneKit {
   }
 
   /** Ajoute un point d'interaction (ancre monde) et l'enregistre. */
-  interactable(point: { id: string; label: string; machineId?: string; p12Game?: Interactable['p12Game']; astralGame?: Interactable['astralGame']; fortuneWheel?: boolean; p29Game?: Interactable['p29Game']; p29TableId?: string; studGame?: Interactable['studGame']; studTableId?: string; cercleGame?: Interactable['cercleGame']; cercleTableId?: string; bank?: boolean; seatBar?: number; poolEntry?: boolean; seatSunbed?: number; p39Action?: Interactable['p39Action']; p41Action?: Interactable['p41Action']; turfAction?: Interactable['turfAction']; game?: Interactable['game']; gameId?: string; table?: Interactable['table'] }, x: number, y: number, z: number): void {
+  interactable(point: { id: string; label: string; machineId?: string; p12Game?: Interactable['p12Game']; astralGame?: Interactable['astralGame']; fortuneWheel?: boolean; p29Game?: Interactable['p29Game']; p29TableId?: string; studGame?: Interactable['studGame']; studTableId?: string; cercleGame?: Interactable['cercleGame']; cercleTableId?: string; bank?: boolean; seatBar?: number; poolEntry?: boolean; seatSunbed?: number; p39Action?: Interactable['p39Action']; p41Action?: Interactable['p41Action']; turfAction?: Interactable['turfAction']; game?: Interactable['game']; gameId?: string; table?: Interactable['table']; elevatorAction?: Interactable['elevatorAction'] }, x: number, y: number, z: number): void {
     const anchor = new THREE.Object3D();
     anchor.position.set(x, y, z);
     this.root.add(anchor);

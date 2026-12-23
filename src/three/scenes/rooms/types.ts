@@ -48,6 +48,8 @@ export interface Interactable {
   p41Action?: 'tournament' | 'events';
   /** Étape 2/3 — guichet du Turf : ouvre la fiche de pari. */
   turfAction?: 'guichet';
+  /** Étape 3 — ascenseur : appel depuis le palier ou trajet depuis la cabine. */
+  elevatorAction?: 'call' | 'go';
   /** Phase 30 — table 3D utilisée (pour le compteur de succès). */
   /** Présent pour les tables jouables (Phase 4a) : ouvre le jeu de table. */
   game?: PlayableGameKind;
@@ -111,6 +113,8 @@ export interface HallBuild {
   nodDealers: (kind: 'win' | 'lose' | 'push') => void;
   /** Phase 36 — masque les PNJ d'une salle pendant qu'on joue à une table (vue siège). */
   setRoomNpcsHidden: (room: string, hidden: boolean) => void;
-  update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;
+  /** Étape 3 — ascenseur fonctionnel (hall ↔ étage). */
+  elevator: import('./upperShell').ElevatorApi | null;
+  update: (dt: number, elapsed: number, playerX?: number, playerZ?: number, playerY?: number) => void;
   dispose: () => void;
 }

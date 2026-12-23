@@ -1,6 +1,6 @@
 import type { NpcDef } from '../../models/Npc';
-import { getRoom } from '../../../data/rooms';
-import { transformNpcDefs } from '../../../data/roomPlacement';
+import { getRoom, UPPER_Y } from '../../../data/rooms';
+import { isUpperRoom, transformNpcDefs } from '../../../data/roomPlacement';
 
 /**
  * Définition des PNJ décoratifs par salle (Phase 24) : les gens du casino.
@@ -360,6 +360,10 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'cercle-dealer-war', room: 'cercle', pose: 'stand', role: 'dealer', palette: 1, position: [140.6, -18.65], yaw: FACE_SOUTH, phase: 1.9 });
   add({ id: 'cercle-guest', room: 'cercle', pose: 'drink', palette: 4, variant: 6, position: [141.3, -9.4], yaw: look(141.3, -9.4, 139.6, -12.2), phase: 2.6 });
 
-  // Étape 1 : chaque PNJ suit le placement de sa salle (table ROOM_PLACEMENT, identité pour l'instant).
-  return transformNpcDefs(defs, (id) => getRoom(id).bounds);
+  // Étape 3 : les PNJ des salles déplacées à l'étage montent avec leur salle.
+  return transformNpcDefs(defs, (id) => getRoom(id).bounds).map((def) =>
+    def.room !== 'corridor' && isUpperRoom(def.room)
+      ? { ...def, groundY: (def.groundY ?? 0) + UPPER_Y }
+      : def,
+  );
 }
