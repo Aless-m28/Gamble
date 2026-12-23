@@ -31,9 +31,9 @@ describe('Phase 34 — Le Studio (17e salle)', () => {
     expect(s.spawn).toMatchObject({ x: 90, z: 5.5 });
     expect(BUILDING.maxX).toBe(144);
     expect(CORRIDOR.maxX).toBe(144);
-    expect(getZoneAt(90, 10)).toBe('studio');
-    expect(getZoneAt(90, 0)).toBe('corridor');
-    expect(getZoneAt(130, 0)).toBe('corridor');
+    expect(getZoneAt(-13, -17)).toBe('studio');
+    expect(getZoneAt(30, -5)).toBe('corridor');
+    expect(getZoneAt(-50, -5)).toBe('corridor');
     expect(getZoneAt(146, 0)).toBeNull();
     const cells = new Set<string>();
     for (const r of ROOM_LIST) for (let c = r.map.col; c < r.map.col + r.map.span; c++) {

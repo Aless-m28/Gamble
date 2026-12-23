@@ -5,6 +5,7 @@ import { useWallet } from '../../../economy/walletStore';
 import { useSessionStore } from '../../../economy/session';
 import { usePolish } from '../../../polish/polishStore';
 import { getRoom, getZoneAt, ROOM_LIST, teleportDestination } from '../../../data/rooms';
+import { placedSpawn } from '../../../data/roomPlacement';
 import { TABLE_LIST, tablesInRoom } from '../../../data/tables';
 import { TABLE_LIMITS, TABLE_LIMITS_PRESTIGE, tableLimitsFor, useTableStore } from '../../tableStore';
 import { rouletteBetNumbers } from '../../roulette';
@@ -157,8 +158,9 @@ describe('Phase 20 — Salle Prestige, limites et budget', () => {
     expect(room.door).toEqual({ x: 47, width: 4, side: 'south' });
     expect(room.accent).toBe('#e6c15c');
     expect(room.fog?.color).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(getZoneAt(room.spawn.x, room.spawn.z)).toBe('prestige');
-    expect(teleportDestination('prestige')).toEqual(room.spawn);
+    const dest = teleportDestination('prestige');
+    expect(getZoneAt(dest.x, dest.z)).toBe('prestige');
+    expect(dest).toEqual(placedSpawn(room));
     // Carte 9 x 3 sans collision.
     const cells = new Set<string>();
     for (const r of ROOM_LIST) {
