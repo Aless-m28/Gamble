@@ -285,7 +285,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   openSwitch: () => set({ bjSwitch: true, paused: true, panel: null }),
   closeSwitch: () => set({ bjSwitch: false, paused: false }),
   openAuction: () => set({ auction: true, paused: true, panel: null }),
-  closeAuction: () => set({ auction: true, paused: false, panel: null }),
+  closeAuction: () => set({ auction: false, paused: false }),
   openCascades: () => set({ cascades: true, paused: true, panel: null }),
   closeCascades: () => set({ cascades: false, paused: false }),
   openBaccaratRoyal: () => set({ baccaratRoyal: true, paused: true, panel: null }),
