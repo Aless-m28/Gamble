@@ -103,7 +103,7 @@ describe('Phase 29 — Le Grand Soir', () => {
 
 describe('Phase 29 — Contenu : Lagon, carrière saison 4, succès, décorations', () => {
   it('16e salle Le Lagon, bornes, porte sud, PNJ et budget', () => {
-    expect(ROOM_LIST).toHaveLength(21);
+    expect(ROOM_LIST).toHaveLength(22);
     const l = ROOM_LIST.find((r) => r.id === 'lagoon');
     expect(l).toBeDefined();
     expect(l!.name).toBe('Le Lagon');

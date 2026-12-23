@@ -37,6 +37,7 @@ const ROOM_IDS: RoomDef['id'][] = [
   'neon80',
   'vista',
   'highroller',
+  'stud',
 ];
 
 const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
@@ -47,9 +48,9 @@ const inside = (room: RoomDef, x: number, z: number, margin = 0): boolean =>
 
 describe('données des salles', () => {
   it('contient exactement les 21 salles (18 historiques + Néon 80 + Terrasse Vista + Club High-Roller)', () => {
-    expect(ROOM_LIST).toHaveLength(21);
+    expect(ROOM_LIST).toHaveLength(22);
     expect(new Set(ROOM_LIST.map((r) => r.id))).toEqual(new Set(ROOM_IDS));
-    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(21);
+    expect(new Set(ROOM_LIST.map((r) => r.name)).size).toBe(22);
   });
 
   it('chaque salle a un nom, une accroche et une couleur d’accent valides', () => {
@@ -159,7 +160,9 @@ describe('données des salles', () => {
     expect(getZoneAt(0, 0)).toBe('corridor');
     expect(getZoneAt(-39.5, 2.5)).toBe('corridor');
     expect(getZoneAt(118, 0)).toBe('corridor');
-    expect(getZoneAt(130, 0)).toBeNull();
+    expect(getZoneAt(130, 0)).toBe('corridor');
+    expect(getZoneAt(126, 10)).toBe('stud');
+    expect(getZoneAt(136, 0)).toBeNull();
     expect(getZoneAt(0, 30)).toBeNull();
     expect(zoneName('corridor')).toBe('Avenue Royale');
     expect(zoneName('slots')).toBe(ROOM_MAP.slots.name);
