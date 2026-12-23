@@ -7,7 +7,7 @@ import { ROOM_LIST, type RoomId, type RoomZone } from './rooms';
  * et les tests.
  */
 
-export type WingId = 'entree' | 'machines' | 'tables' | 'saveurs' | 'prestige';
+export type WingId = 'entree' | 'machines' | 'tables' | 'prestige';
 
 export interface WingDef {
   id: WingId;
@@ -18,55 +18,46 @@ export interface WingDef {
   accent: string;
   /** Icône lisible dans le plan et les panneaux. */
   icon: string;
-  /** Direction depuis le hall (pour les panneaux directionnels). */
+  /** Direction depuis la rotonde d'accueil. */
   arrow: string;
 }
 
 export const WINGS: readonly WingDef[] = [
   {
     id: 'entree',
-    name: 'Entrée & Hall d’accueil',
-    shortName: 'Hall & Accueil',
-    tagline: 'Façade, parvis, réception, Banque Royale et Roue de la Fortune.',
+    name: 'Entrée, Hall & Rotonde',
+    shortName: 'Hall & Rotonde',
+    tagline: 'Façade, parvis, accueil, Banque Royale et rotonde de distribution.',
     accent: '#d4a53a',
     icon: '🏛️',
     arrow: '↓',
   },
   {
     id: 'machines',
-    name: 'Aile Ouest · Machines à sous & Arcade',
-    shortName: 'Machines & Arcade',
-    tagline: 'Douze machines à sous, jackpot commun et salle Néon 80.',
+    name: 'Aile Ouest · Machines & Loisirs',
+    shortName: 'Machines & Loisirs',
+    tagline: 'Machines à sous, Néon 80, bar, espace social, cabaret, taverne, Lagon et Studio.',
     accent: '#ff3d6e',
     icon: '🎰',
     arrow: '←',
   },
   {
     id: 'tables',
-    name: 'Aile des Tables & Tournois',
-    shortName: 'Tables & Tournois',
-    tagline: 'Blackjack, poker, roulette, craps, tournois et clubs de jeux de table.',
+    name: 'Aile Est · Tables & Clubs',
+    shortName: 'Tables & Clubs',
+    tagline: 'Blackjack, poker, roulette, craps, tournois, VIP, Stud et Cercle.',
     accent: '#3d8bff',
     icon: '🃏',
     arrow: '→',
   },
   {
-    id: 'saveurs',
-    name: 'Aile Loisirs & Saveurs',
-    shortName: 'Loisirs & Saveurs',
-    tagline: 'Bar Le Royale, espace social, taverne, cabaret et Lagon.',
-    accent: '#ff9f43',
-    icon: '🍸',
-    arrow: '→',
-  },
-  {
     id: 'prestige',
-    name: 'Aile Prestige & Spectacles',
+    name: 'Aile Nord · Prestige & Spectacles',
     shortName: 'Prestige & Spectacles',
-    tagline: 'Salons privés, Belvédère, Studio, Terrasse Vista et High-Roller.',
+    tagline: 'Astral, Prestige, Belvédère, Vista, High-Roller, Turf et Enchères.',
     accent: '#8f7bff',
     icon: '✨',
-    arrow: '→',
+    arrow: '↑',
   },
 ];
 
@@ -78,6 +69,12 @@ const ROOM_WING: Record<RoomId, WingId> = {
   hall: 'entree',
   slots: 'machines',
   neon80: 'machines',
+  bar: 'machines',
+  social: 'machines',
+  cabaret: 'machines',
+  taverne: 'machines',
+  lagoon: 'machines',
+  studio: 'machines',
   blackjack: 'tables',
   poker: 'tables',
   roulette: 'tables',
@@ -86,19 +83,13 @@ const ROOM_WING: Record<RoomId, WingId> = {
   vip: 'tables',
   stud: 'tables',
   cercle: 'tables',
-  encheres: 'tables',
-  turf: 'tables',
-  bar: 'saveurs',
-  social: 'saveurs',
-  taverne: 'saveurs',
-  cabaret: 'saveurs',
-  lagoon: 'saveurs',
   astral: 'prestige',
   prestige: 'prestige',
   belvedere: 'prestige',
   vista: 'prestige',
-  studio: 'prestige',
   highroller: 'prestige',
+  turf: 'prestige',
+  encheres: 'prestige',
 };
 
 /** Numéro de porte de chaque salle (01..24 ; le hall n'est pas numéroté). */
@@ -149,10 +140,10 @@ export function doorLabel(roomId: RoomId): string {
   return `${num === 'HALL' ? '' : `N° ${num} · `}${room.shortName.toUpperCase()}`;
 }
 
-/** Titre du portail d'aile survolé en marchant dans le couloir (bornes X). */
-export function wingAtCorridorX(x: number): WingDef {
-  if (x < -16) return WING_MAP.machines;
-  if (x < 40) return WING_MAP.tables;
-  if (x < 84) return WING_MAP.saveurs;
-  return WING_MAP.prestige;
+/** Aile d'un point des couloirs, d'après la géométrie de la nouvelle coque. */
+export function wingAtCorridorX(x: number, z = -5): WingDef {
+  if (x < -7) return WING_MAP.machines;
+  if (x > 7) return WING_MAP.tables;
+  if (z < -13) return WING_MAP.prestige;
+  return WING_MAP.entree;
 }

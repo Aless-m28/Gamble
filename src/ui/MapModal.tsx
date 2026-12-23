@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { CERCLE_MIN_BALANCE, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
 import { ROOM_NUMBER, WINGS, roomsOfWing, wingOfZone, type WingId } from '../data/casinoPlan';
+import { CORRIDOR_RECTS, HALL_NORTH_OPENING, PARVIS } from '../data/rooms';
+import { placedBounds, placedSpawn } from '../data/roomPlacement';
 import { useBankBalance } from '../economy/bank';
 import { formatChips } from '../economy/walletStore';
 import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
@@ -18,73 +20,99 @@ interface MapModalProps {
   onClose: () => void;
 }
 
-/** Plan schématique du bâtiment : parvis, hall d'accueil, rotonde et ailes thématiques. */
+/** Plan schématique du bâtiment, généré depuis les placements réels (ROOM_PLACEMENT). */
 function BuildingSketch({ currentWing, currentRoom, lang }: { currentWing: WingId; currentRoom: RoomZone | null; lang: 'fr' | 'en' }) {
-  const wingBox: Record<WingId, { x: number; y: number; w: number; h: number }> = {
-    machines: { x: 14, y: 58, w: 120, h: 62 },
-    tables: { x: 142, y: 14, w: 192, h: 62 },
-    saveurs: { x: 342, y: 34, w: 124, h: 44 },
-    prestige: { x: 342, y: 86, w: 124, h: 44 },
-    entree: { x: 182, y: 92, w: 112, h: 58 },
-  };
+  void currentWing;
+  // Repère monde : X de -88 à 72, Z de -106 à 27. Le plan garde les proportions.
+  const sx = (x: number) => 34 + (x + 88) * 2.85;
+  const sz = (z: number) => 22 + (z + 106) * 2.85;
+  const rect = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => ({
+    x: sx(b.minX),
+    y: sz(b.minZ),
+    width: (b.maxX - b.minX) * 2.85,
+    height: (b.maxZ - b.minZ) * 2.85,
+  });
+  const here = (() => {
+    if (currentRoom && currentRoom !== 'corridor') {
+      const room = ROOM_LIST.find((r) => r.id === currentRoom);
+      if (room) {
+        const b = placedBounds(room);
+        return { x: sx((b.minX + b.maxX) / 2), z: sz((b.minZ + b.maxZ) / 2) };
+      }
+    }
+    if (currentRoom === 'corridor') {
+      // Dans un couloir : marqueur dans la rotonde d'accueil.
+      return { x: sx(0), z: sz(-5) };
+    }
+    const spawn = placedSpawn(ROOM_LIST.find((r) => r.id === 'hall')!);
+    return { x: sx(spawn.x), z: sz(spawn.z) };
+  })();
+  const hall = ROOM_LIST.find((r) => r.id === 'hall')!;
+  const hallBox = rect(placedBounds(hall));
+  const parvis = rect(PARVIS);
   return (
-    <svg className="casino-plan-sketch" viewBox="0 0 480 196" role="img" aria-label={L(lang, 'Plan du bâtiment du Royale Casino', 'Royale Casino building map')}>
-      <rect x="2" y="2" width="476" height="192" rx="14" fill="#080a14" stroke="rgba(212,175,58,0.45)" strokeWidth="1.5" />
+    <svg className="casino-plan-sketch" viewBox="0 0 540 420" role="img" aria-label={L(lang, 'Plan du bâtiment du Royale Casino', 'Royale Casino building map')}>
+      <defs>
+        <radialGradient id="mapGlow" cx="50%" cy="35%" r="70%">
+          <stop offset="0%" stopColor="#1b2238" />
+          <stop offset="100%" stopColor="#070912" />
+        </radialGradient>
+      </defs>
+      <rect x="2" y="2" width="536" height="416" rx="14" fill="url(#mapGlow)" stroke="rgba(212,175,58,0.45)" strokeWidth="1.5" />
       {/* Parvis et façade */}
-      <rect x="206" y="156" width="64" height="30" rx="4" fill="#1a1f33" stroke="#d4a53a" strokeWidth="1.2" />
-      <text x="238" y="175" textAnchor="middle" fontSize="9" fill="#e8d8b0" fontWeight="700">PARVIS</text>
-      <rect x="210" y="146" width="56" height="8" rx="2" fill="#d4a53a" />
-      <text x="238" y="139" textAnchor="middle" fontSize="8" fill="#ffe9a8" fontWeight="700">ROYAL CASINO</text>
-      {/* Couloir / galerie */}
-      <rect x="14" y="96" width="452" height="12" rx="4" fill="#232842" stroke="rgba(212,175,58,0.35)" />
-      <text x="44" y="104.5" fontSize="7" fill="#cfc6da">Avenue Royale</text>
-      {/* Rotonde */}
-      <circle cx="238" cy="102" r="13" fill="#2d2440" stroke="#d4a53a" strokeWidth="1.4" />
-      <text x="238" y="105" textAnchor="middle" fontSize="8" fill="#ffe9a8" fontWeight="700">HALL</text>
-      {WINGS.map((w) => {
-        const b = wingBox[w.id];
-        const active = currentWing === w.id;
+      <rect x={parvis.x} y={parvis.y} width={parvis.width} height={parvis.height} rx="4" fill="#1a1f33" stroke="#d4a53a" strokeWidth="1.2" />
+      <text x={parvis.x + parvis.width / 2} y={parvis.y + parvis.height - 6} textAnchor="middle" fontSize="8" fill="#e8d8b0" fontWeight="700">PARVIS</text>
+      {/* Réseau de couloirs : rotonde, trois ailes, rotonde secondaire */}
+      {CORRIDOR_RECTS.map((r) => {
+        const box = rect(r);
         return (
-          <g key={w.id}>
-            <rect
-              x={b.x}
-              y={b.y}
-              width={b.w}
-              height={b.h}
-              rx="8"
-              fill={active ? 'rgba(212,175,58,0.16)' : 'rgba(16,22,40,0.85)'}
-              stroke={w.accent}
-              strokeWidth={active ? 2.4 : 1.2}
-            />
-            <text x={b.x + 8} y={b.y + 15} fontSize="8.5" fontWeight="700" fill={w.accent}>
-              {w.icon} {w.shortName.toUpperCase()}
-            </text>
-            {roomsOfWing(w.id)
-              .slice(0, 8)
-              .map((id, i) => {
-                const room = ROOM_LIST.find((r) => r.id === id);
-                if (!room) return null;
-                const isHere = currentRoom === id;
-                const num = ROOM_NUMBER[id];
-                const cx = b.x + 12 + (i % 4) * ((b.w - 24) / 4);
-                const cy = b.y + 32 + Math.floor(i / 4) * 18;
-                return (
-                  <g key={id}>
-                    <circle cx={cx + 5} cy={cy} r="8.5" fill={isHere ? '#ffd166' : 'rgba(255,255,255,0.08)'} stroke={isHere ? '#fff' : w.accent} strokeWidth={isHere ? 1.8 : 0.8} />
-                    <text x={cx + 5} y={cy + 3} textAnchor="middle" fontSize="6.8" fontWeight="700" fill={isHere ? '#1a1206' : '#f4eedf'}>
-                      {num === 'HALL' ? 'H' : num}
-                    </text>
-                  </g>
-                );
-              })}
+          <g key={r.id}>
+            <rect x={box.x} y={box.y} width={box.width} height={box.height} rx={r.id === 'hub' || r.id === 'rotunda' ? 6 : 3} fill="#232842" stroke="rgba(212,175,58,0.45)" strokeWidth="1" />
+            {(r.id === 'hub' || r.id === 'rotunda') && (
+              <circle cx={box.x + box.width / 2} cy={box.y + box.height / 2} r={Math.min(box.width, box.height) * 0.34} fill="rgba(212,175,58,0.10)" stroke="#d4a53a" strokeWidth="0.8" />
+            )}
           </g>
         );
       })}
+      {/* Hall et salles, à leur position et orientation réelles */}
+      <rect x={hallBox.x} y={hallBox.y} width={hallBox.width} height={hallBox.height} rx="4" fill="rgba(212,165,58,0.16)" stroke="#d4a53a" strokeWidth="1.6" />
+      <text x={hallBox.x + hallBox.width / 2} y={hallBox.y + hallBox.height / 2 + 3} textAnchor="middle" fontSize="8" fill="#ffe9a8" fontWeight="700">HALL</text>
+      {ROOM_LIST.filter((r) => r.id !== 'hall').map((room) => {
+        const b = placedBounds(room);
+        const box = rect(b);
+        const wing = WINGS.find((w) => w.id === wingOfZone(room.id).id)!;
+        const isHere = currentRoom === room.id;
+        const num = ROOM_NUMBER[room.id];
+        return (
+          <g key={room.id}>
+            <rect
+              x={box.x}
+              y={box.y}
+              width={box.width}
+              height={box.height}
+              rx="2.5"
+              fill={isHere ? 'rgba(255,209,102,0.38)' : 'rgba(16,22,40,0.78)'}
+              stroke={isHere ? '#fff' : wing.accent}
+              strokeWidth={isHere ? 2 : 1.1}
+            />
+            <text x={box.x + box.width / 2} y={box.y + box.height / 2 + 2.5} textAnchor="middle" fontSize="7" fontWeight="700" fill={isHere ? '#fff6d8' : '#d9d2c2'}>
+              {num}
+            </text>
+          </g>
+        );
+      })}
+      {/* Repères des ailes */}
+      <text x={sx(-72)} y={sz(-9.4)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'machines')!.accent}>← AILE OUEST</text>
+      <text x={sx(36)} y={sz(-9.4)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'tables')!.accent}>AILE EST →</text>
+      <text x={sx(3.4)} y={sz(-40)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'prestige')!.accent}>↑ AILE NORD</text>
+      <text x={sx(0)} y={sz(-4.6)} textAnchor="middle" fontSize="6.5" fill="#cfc6da">ROTONDE</text>
+      <text x={sx(0)} y={sz(-97)} textAnchor="middle" fontSize="6.5" fill="#cfc6da">ROTONDE SUD</text>
       {/* Marqueur « vous êtes ici » */}
-      <circle cx="238" cy="146" r="4.5" fill="#ff4d6d" stroke="#fff" strokeWidth="1.4" />
-      <text x="248" y="158" fontSize="8" fill="#ffd6de" fontWeight="700">
+      <circle cx={here.x} cy={here.z} r="5" fill="#ff4d6d" stroke="#fff" strokeWidth="1.5" />
+      <text x={here.x + 8} y={here.z - 7} fontSize="8" fill="#ffd6de" fontWeight="700">
         {L(lang, 'Vous êtes ici', 'You are here')}
       </text>
+      {HALL_NORTH_OPENING.maxX - HALL_NORTH_OPENING.minX > 0 && <rect x={sx(HALL_NORTH_OPENING.minX)} y={sz(3) - 2} width={(HALL_NORTH_OPENING.maxX - HALL_NORTH_OPENING.minX) * 2.85} height="4" fill="#d4a53a" opacity="0.8" />}
     </svg>
   );
 }
@@ -164,8 +192,8 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
         <div className="modal__rule" aria-hidden="true" />
         <p className="modal__text">
           {L(lang,
-            'Le hall d’accueil distribue les ailes thématiques du bâtiment. Choisissez une salle pour vous y rendre immédiatement, ou explorez à pied par l’Avenue Royale.',
-            'The welcome hall leads to the building’s themed wings. Pick a room to go there right away, or explore on foot along the Avenue Royale.')}
+            'La rotonde d’accueil distribue les trois ailes du bâtiment (ouest, est, nord). Choisissez une salle pour vous y rendre immédiatement, ou explorez à pied.',
+            'The welcome rotunda leads to the building’s three wings (west, east, north). Pick a room to go there right away, or explore on foot.')}
         </p>
 
         <BuildingSketch currentWing={currentWing} currentRoom={currentRoom ?? null} lang={lang} />
