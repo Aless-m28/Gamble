@@ -4,6 +4,7 @@ import { getRoom, getZoneAt, ROOM_LIST, type RoomId, type RoomZone } from '../da
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useStudTableStore } from '../games/stud/studTableStore';
+import { useCercleTableStore } from '../games/cercle/cercleTableStore';
 import { getTable } from '../data/tables';
 import { dayMomentAt } from '../games/phase28/dayNight';
 import { preloadModels } from '../three/assets/ModelLibrary';
@@ -35,7 +36,7 @@ import { isDemoActive } from '../economy/bank';
 import { useProfile } from '../progression/profileStore';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { findInteractable } from './systems/InteractionSystem';
-import { GameBase, belvedereUnlockedNow, pushBelvedereLockedNotice, prestigeUnlockedNow, studioUnlockedNow, encheresUnlockedNow, pushEncheresLockedNotice, pushStudioLockedNotice, pushPrestigeLockedNotice, nextFrame, tempFocus } from './GameBase';
+import { GameBase, belvedereUnlockedNow, pushBelvedereLockedNotice, prestigeUnlockedNow, studioUnlockedNow, encheresUnlockedNow, pushEncheresLockedNotice, pushStudioLockedNotice, pushPrestigeLockedNotice, cercleUnlockedNow, pushCercleLockedNotice, nextFrame, tempFocus } from './GameBase';
 
 export class Game extends GameBase {
   static async create(canvas: HTMLCanvasElement, onProgress: (progress: number, label: string) => void): Promise<Game> {
@@ -330,6 +331,12 @@ export class Game extends GameBase {
       this.inputManager.exitPointerLock();
       return;
     }
+    if (target.cercleGame) {
+      useCercleTableStore.getState().enter(target.cercleGame, target.cercleTableId ?? '');
+      useGameStore.getState().openCercle(target.cercleGame, target.cercleTableId ?? '');
+      this.inputManager.exitPointerLock();
+      return;
+    }
     if (target.bank) {
       useGameStore.getState().openBank();
       this.inputManager.exitPointerLock();
@@ -358,6 +365,9 @@ export class Game extends GameBase {
   private readonly turfCamLook = new THREE.Vector3();
   private readonly turfCamAux = new THREE.Vector3();
   private turfCamReady = false;
+  /** Étape 2 — session d'accès au Cercle (solde minimum vérifié à l'entrée). */
+  private cercleSession = false;
+  private lastCercleNotice = -99;
 
   /** Caméra « suivre la course » (derrière la tête de course) ou « tribunes » (vue large depuis l'est). */
   private updateTurfCamera(dt: number, mode: 'follow' | 'stands'): void {
@@ -460,6 +470,21 @@ export class Game extends GameBase {
         pushEncheresLockedNotice();
       }
     }
+    // Étape 2 — Le Cercle : solde minimum de 500 RC à l'entrée ; la session reste ouverte tant qu'on y est.
+    if (zone === 'cercle') {
+      if (!this.cercleSession && !cercleUnlockedNow()) {
+        const gate = getRoom('cercle').door;
+        this.player.setPose(gate.x, 2.2, Math.PI, 0);
+        zone = 'corridor';
+        if (this.elapsed - this.lastCercleNotice > 4) {
+          this.lastCercleNotice = this.elapsed;
+          pushCercleLockedNotice();
+        }
+      } else {
+        this.cercleSession = true;
+      }
+    }
+    if (zone !== 'cercle') this.cercleSession = false;
     // Phase 34 — Le Studio ouvre après les 60 chapitres des saisons 1 à 4.
     if (zone === 'studio' && !studioUnlockedNow()) {
       const gate = getRoom('studio').door;
@@ -510,7 +535,7 @@ export class Game extends GameBase {
       }
     }
     // Phase 40 : l'identifiant `table-<id>` couvre aussi les tables spéciales (Studio, Enchères, Baccarat Royal, Cascades).
-    const tableId = target.gameId ?? target.p29TableId ?? target.studTableId ?? (target.id.startsWith('table-') ? target.id.slice('table-'.length) : undefined);
+    const tableId = target.gameId ?? target.p29TableId ?? target.studTableId ?? target.cercleTableId ?? (target.id.startsWith('table-') ? target.id.slice('table-'.length) : undefined);
     const def = tableId ? getTable(tableId) : undefined;
     if (def) {
       const kind = tableCameraKindFor(def.kind === 'paigow' ? 'poker' : def.kind === 'cheminfer' ? 'baccarat' : def.kind);
@@ -535,8 +560,9 @@ export class Game extends GameBase {
   /** Rend la vue normale quand plus aucune interface de table / machine n'est ouverte. */
   protected syncFocusRelease(): void {
     const s = useGameStore.getState();
-    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null || s.stud !== null || s.bank || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41 !== null;
+    const uiOpen = s.phase4 !== null || s.p12 !== null || s.astral !== null || s.fortuneWheel || s.p29 !== null || s.stud !== null || s.cercle !== null || s.bank || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41 !== null;
     if (!s.stud && useStudTableStore.getState().tableId !== null) useStudTableStore.getState().leave();
+    if (!s.cercle && useCercleTableStore.getState().tableId !== null) useCercleTableStore.getState().leave();
     if (this.slotMachineId === null && this.activeTableId === null && !uiOpen) this.tableCamera.release();
   }
 
@@ -559,6 +585,7 @@ export class Game extends GameBase {
       !s.cascades &&
       !s.baccaratRoyal &&
       !s.stud &&
+      !s.cercle &&
       s.p41 === null &&
       s.seat === null &&
       this.slotMachineId === null &&
@@ -748,6 +775,10 @@ export class Game extends GameBase {
       pushEncheresLockedNotice();
       return;
     }
+    if (roomId === 'cercle' && !cercleUnlockedNow()) {
+      pushCercleLockedNotice();
+      return;
+    }
     // Phase 38 : voyage rapide depuis un siège → on se relève d'abord.
     if (useGameStore.getState().seat) useGameStore.getState().leaveSeat();
     // Phase 25 — fin des gels : la salle cible et sa voisine sont préparées
@@ -789,6 +820,7 @@ export class Game extends GameBase {
     if (g.cascades) g.closeCascades();
     if (g.baccaratRoyal) g.closeBaccaratRoyal();
     if (g.stud) g.closeStud();
+    if (g.cercle) g.closeCercle();
     if (g.seat) g.leaveSeat();
     this.teleportToRoom('hall');
     this.syncFocusRelease();
