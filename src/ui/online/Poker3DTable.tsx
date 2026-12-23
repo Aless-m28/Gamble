@@ -1,0 +1,280 @@
+import { useEffect, useRef, useState } from 'react';
+import { useGameStore } from '../../game/store';
+import { useOnlineStore, type PokerSeatState, type PokerState, type TableState } from '../../net/onlineStore';
+import { jt } from '../../net/onlineLogic';
+import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
+import { OnlinePokerScene, type SeatAnchor } from '../../three/online/OnlinePokerScene';
+import { slotForSeat } from '../../three/online/pokerTableLayout';
+import { levelLabel } from './parts';
+
+function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
+  return (
+    <>
+      {seat.id === hostId && <span className="online-seat__tag">{L(lang, 'hôte', 'host')}</span>}
+      {seat.id === meId && <span className="online-seat__tag">{L(lang, 'vous', 'you')}</span>}
+      {!compact && seat.isBot && seat.level && <span className="online-seat__tag">{levelLabel(lang, seat.level)}</span>}
+      {seat.isBot && !compact && <span className="online-seat__tag">{L(lang, 'bot', 'bot')}</span>}
+      {!seat.isBot && seat.connected === false && <span className="online-seat__tag online-seat__tag--warn">{L(lang, 'hors ligne', 'offline')}</span>}
+    </>
+  );
+}
+
+function pokerPhaseText(lang: Lang, poker: PokerState): string {
+  if (poker.phase === 'complete') return L(lang, 'Main terminée', 'Hand over');
+  if (poker.phase === 'waiting') return L(lang, 'En attente de la main…', 'Waiting for the hand…');
+  return L(lang, 'Enchères en cours', 'Betting in progress');
+}
+
+/**
+ * Table de poker 3D du multi « entre amis » : scène Three.js (salle, table, croupier,
+ * adversaires assis, cartes, jetons) + HUD DOM (pot, sièges, actions au clic).
+ * Aucune règle ici : l'hôte reste seul maître de l'état.
+ */
+export default function Poker3DTable({ table, poker, meId }: { table: TableState; poker: PokerState; meId: string }) {
+  const lang = usePolish((s) => s.lang);
+  const low = useGameStore((s) => s.quality === 'low');
+  const action = useOnlineStore((s) => s.action);
+
+  const mountRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<OnlinePokerScene | null>(null);
+  const latest = useRef({ poker, meId });
+  const [anchors, setAnchors] = useState<SeatAnchor[]>([]);
+  const [floatResult, setFloatResult] = useState(false);
+
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el) return;
+    const scene = new OnlinePokerScene(el, {
+      quality: low ? 'low' : 'high',
+      onAnchors: (next) => setAnchors(next),
+    });
+    sceneRef.current = scene;
+    scene.sync(latest.current.poker, latest.current.meId);
+    return () => {
+      scene.dispose();
+      sceneRef.current = null;
+    };
+  }, [low]);
+
+  useEffect(() => {
+    latest.current = { poker, meId };
+    sceneRef.current?.sync(poker, meId);
+  }, [poker, meId]);
+
+  const myIndex = poker.seats.findIndex((s) => s.id === meId);
+  const mine = myIndex >= 0 ? poker.seats[myIndex] : undefined;
+  const myTurn = poker.phase === 'betting' && poker.actor !== null && poker.actor === myIndex && !!mine && !mine.folded && !mine.allIn;
+  const toCall = mine ? Math.max(0, (poker.currentBet ?? 0) - mine.bet) : 0;
+  const canCheck = toCall <= 0;
+  const minRaiseTo = Math.max(poker.minRaise ?? 0, (poker.currentBet ?? 0) + 1);
+  const maxRaiseTo = mine ? mine.bet + mine.stack : 0;
+  const canRaise = !!mine && !mine.allIn && !mine.folded && maxRaiseTo > (poker.currentBet ?? 0) && maxRaiseTo >= minRaiseTo;
+  const [raiseTo, setRaiseTo] = useState(minRaiseTo);
+  // Borne la relance à [minRaiseTo, maxRaiseTo] à l'affichage : pas de setState dans un effet.
+  const clampedRaiseTo = (() => {
+    const next = Math.min(Math.max(raiseTo, minRaiseTo), Math.max(minRaiseTo, maxRaiseTo));
+    return Number.isFinite(next) ? next : minRaiseTo;
+  })();
+  const actorSeat = poker.actor !== null ? poker.seats[poker.actor] : undefined;
+  const result = poker.lastResult;
+  const winnerIds = new Set(result?.winners ?? []);
+  const n = poker.seats.length;
+
+  const send = (act: string, payload: Record<string, unknown> = {}) => {
+    void action(act, payload);
+  };
+
+  return (
+    <div className="p3d" data-p2p-game="poker" data-testid="p2p-poker-3d">
+      <div className="p3d__stage" ref={mountRef}>
+        <div className="p3d__hud">
+          <span className="p3d__logo">♠ ROYALE POKER</span>
+          <span className="online-game__status" data-testid="p2p-poker-status">
+            {pokerPhaseText(lang, poker)} · {L(lang, 'Main', 'Hand')} #{poker.handNo} · {L(lang, 'Pot', 'Pot')} {jt(poker.pot)}
+            {poker.phase === 'betting' && actorSeat && (
+              <> · {actorSeat.id === meId ? `⚡ ${L(lang, 'À toi de jouer', 'Your turn')}` : `${L(lang, 'À', 'Turn:')} ${actorSeat.name}`}</>
+            )}
+          </span>
+          <button
+            type="button"
+            className="p3d__toggle-result"
+            aria-pressed={floatResult}
+            onClick={() => setFloatResult((v) => !v)}
+            title={L(lang, 'Afficher / masquer le panneau des sièges', 'Show / hide seat panel')}
+          >
+            {L(lang, 'Sièges', 'Seats')}
+          </button>
+        </div>
+
+        {poker.seats.map((seat) => {
+          const slot = slotForSeat(seat.seat, myIndex, n);
+          const a = anchors.find((x) => x.slot === slot);
+          if (!a) return null;
+          const isTurn = poker.phase === 'betting' && poker.actor === seat.seat;
+          const won = poker.phase === 'complete' && winnerIds.has(seat.id);
+          const cls = [
+            'p3d__seat',
+            isTurn ? 'is-turn' : '',
+            seat.folded ? 'is-folded' : '',
+            seat.allIn ? 'is-allin' : '',
+            seat.id === meId ? 'is-me' : '',
+            won ? 'is-winner' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+          return (
+            <div
+              key={seat.id}
+              className={cls}
+              style={{ left: `${a.x}px`, top: `${a.y}px` }}
+              data-testid={`p2p-seat-${seat.seat}`}
+              data-seat-id={seat.id}
+              data-slot={slot}
+            >
+              <div className="p3d__seat-name">
+                {seat.name}
+                <PokerTags seat={seat} meId={meId} hostId={table.hostId} lang={lang} compact />
+              </div>
+              <div className="p3d__seat-sub">
+                <span className="online-poker-seat__stack" data-testid={`p2p-stack-${seat.name}`}>{jt(seat.stack)}</span>
+                {seat.bet > 0 && <span className="p3d__seat-bet">{L(lang, 'Mise', 'Bet')} {jt(seat.bet)}</span>}
+                {seat.folded && <span className="p3d__seat-bet">{L(lang, 'couché', 'folded')}</span>}
+                {seat.allIn && <span className="p3d__seat-bet">{L(lang, 'tapis', 'all-in')}</span>}
+              </div>
+            </div>
+          );
+        })}
+
+        {result && (
+          <div className="online-poker-result p3d__result" data-testid="p2p-poker-result">
+            <strong>
+              {result.type === 'fold'
+                ? L(lang, 'Victoire sans abattage', 'Win without showdown')
+                : L(lang, 'Abattage', 'Showdown')}
+              {' · '}
+              {L(lang, 'Pot', 'Pot')} {jt(result.pot)}
+            </strong>
+            {result.winners.map((wid) => {
+              const ws = poker.seats.find((s) => s.id === wid);
+              return (
+                <span key={wid}>
+                  🏆 {ws?.name ?? L(lang, 'Joueur', 'Player')} +{jt(result.payouts[wid] ?? 0)}
+                </span>
+              );
+            })}
+            {result.revealed.map((r) => {
+              const rs = poker.seats.find((s) => s.id === r.id);
+              return (
+                <span key={`rev-${r.id}`} className="online-poker-result__hand">
+                  {rs?.name ?? L(lang, 'Joueur', 'Player')} : {r.hole.map((c) => `${c.r}${c.s}`).join(' ')} — {msg(lang, r.hand)}
+                </span>
+              );
+            })}
+            <span className="online-muted">{L(lang, 'Prochaine main dans quelques secondes…', 'Next hand in a few seconds…')}</span>
+          </div>
+        )}
+
+        {floatResult && (
+          <div className="p3d__seat-panel" data-testid="p2p-seat-panel">
+            {poker.seats.map((seat) => (
+              <div key={`panel-${seat.id}`} className={`p3d__seat-panel-row${seat.folded ? ' is-folded' : ''}`}>
+                <span className="p3d__seat-panel-name">
+                  {seat.name}
+                  <PokerTags seat={seat} meId={meId} hostId={table.hostId} lang={lang} />
+                </span>
+                <span className="p3d__seat-panel-cards">
+                  {seat.folded
+                    ? L(lang, 'couché', 'folded')
+                    : seat.hole.length > 0
+                      ? seat.hole.map((c, i) => (
+                          <span key={i} className={`online-card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
+                            {c.r}
+                            {c.s}
+                          </span>
+                        ))
+                      : L(lang, 'cartes cachées', 'hidden cards')}
+                </span>
+                <span className="online-poker-seat__stack">{jt(seat.stack)}</span>
+                {seat.bet > 0 && <span className="p3d__seat-bet">{L(lang, 'Mise', 'Bet')} {jt(seat.bet)}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {mine && (
+        <div className="online-poker-actions p3d__dock" data-testid="p2p-poker-actions">
+          {myTurn ? (
+            <>
+              <p className="online-game__status">
+                {L(lang, 'À toi', 'Your move')} · {L(lang, 'à suivre', 'to call')} {jt(toCall)} · {L(lang, 'tapis', 'stack')} {jt(mine.stack)}
+              </p>
+              <div className="online-actions">
+                <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-fold" onClick={() => send('poker:fold')}>
+                  {L(lang, 'Se coucher', 'Fold')}
+                </button>
+                {canCheck ? (
+                  <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-check" onClick={() => send('poker:check')}>
+                    {L(lang, 'Parole', 'Check')}
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-call" onClick={() => send('poker:call')}>
+                    {L(lang, 'Suivre', 'Call')} {jt(toCall)}
+                  </button>
+                )}
+                <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-allin" disabled={mine.stack <= 0} onClick={() => send('poker:allin')}>
+                  {L(lang, 'Tapis', 'All-in')} {jt(mine.stack)}
+                </button>
+              </div>
+              {canRaise && (
+                <div className="online-row p2p-raise-row">
+                  <label className="online-field online-field--inline">
+                    <span>{L(lang, 'Relancer à (JT)', 'Raise to (JT)')}</span>
+                    <input
+                      className="online-input online-input--num"
+                      type="number"
+                      data-testid="p2p-poker-raise-to"
+                      min={minRaiseTo}
+                      max={maxRaiseTo}
+                      step={10}
+                      value={clampedRaiseTo}
+                      onChange={(e) => setRaiseTo(Math.trunc(Number(e.target.value) || minRaiseTo))}
+                      onKeyDown={(e) => e.stopPropagation()}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn--gold btn--compact"
+                    data-testid="p2p-poker-raise"
+                    onClick={() => {
+                      const to = clampedRaiseTo;
+                      send('poker:raise', { amount: to });
+                    }}
+                  >
+                    {L(lang, 'Relancer', 'Raise')}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="online-muted" data-testid="p2p-poker-wait">
+              {mine.folded
+                ? L(lang, 'Tu es couché pour cette main. Attends la fin de la main.', 'You folded this hand. Wait for the hand to finish.')
+                : mine.allIn
+                  ? L(lang, 'Tu es à tapis : la suite se joue toute seule.', 'You are all-in: the rest plays out automatically.')
+                  : poker.phase === 'betting' && actorSeat
+                    ? L(lang, `En attente de ${actorSeat.name}…`, `Waiting for ${actorSeat.name}…`)
+                    : L(lang, 'En attente de la prochaine action…', 'Waiting for the next action…')}
+            </p>
+          )}
+        </div>
+      )}
+      {!mine && (
+        <p className="online-muted" data-testid="p2p-poker-wait">
+          {L(lang, 'Tu n’as pas de siège dans cette main : tu regardes la table.', 'You have no seat in this hand: you are watching the table.')}
+        </p>
+      )}
+    </div>
+  );
+}
