@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { QualityPreset, QualityRuntime } from '../../config/settings';
-import { BUILDING, ROOM_LIST, getZoneAt, type RoomId } from '../../data/rooms';
-import { placementFor, transformDoor, transformObstacles } from '../../data/roomPlacement';
+import { BUILDING, ROOM_LIST, UPPER_Y, UPPER_CORRIDOR_RECTS, MEZZANINE, getZoneAt, type RoomId } from '../../data/rooms';
+import { isUpperRoom, placementFor, roomFloorY, roomLevel, transformDoor, transformObstacles } from '../../data/roomPlacement';
 import { decorItem } from '../../games/phase26/decorations';
 import { NpcSystem } from '../models/Npc';
 import type { SlotMachine } from '../models/SlotMachine';
@@ -19,6 +19,7 @@ import { mergeStaticMeshes } from './staticMerge';
 import { createDustMotes } from './rooms/roomAtmosphere';
 import { RoomBuildCache } from './roomCache';
 import type { BuildTimings, HallBuild, Interactable, VisualStats } from './rooms/types';
+import type { ElevatorApi } from './rooms/upperShell';
 import { shop39Item } from '../../games/phase39/shop39';
 import type { BoutiqueHallState } from '../../games/phase39/shop39Store';
 import { buildBoutiqueAvatar, buildBoutiqueHallItem } from './rooms/p39Decor';
@@ -98,6 +99,9 @@ private readonly roomAnimations: Array<{ roomId: string; fn: (dt: number, elapse
 private readonly boutiqueEntries = new Map<string, { sig: string; group: THREE.Group }>();
 private readonly roomCache = new RoomBuildCache<RoomGroup>();
 private shellGroup: THREE.Group | null = null;
+private upperGroup: THREE.Group | null = null;
+private mezzanineGroup: THREE.Group | null = null;
+private elevator: ElevatorApi | null = null;
 private exteriorGroup: THREE.Group | null = null;
 private roomShells: Array<{ id: string; group: THREE.Group }> = [];
 private corridorLights: THREE.PointLight[] = [];
@@ -122,6 +126,16 @@ const shellKit = new SceneKit({ ...this.shared, root: shellGroup, lightBudget: 6
 buildShell(shellKit, this.renderer);
 this.corridorLights = shellKit.corridorLights; this.reflectorsByZone = shellKit.reflectorsByZone;
 this.roomShells = shellKit.roomShells;
+this.elevator = shellKit.elevator;
+// Étape 3 : les groupes dynamiques de l'étage restent séparés pour la visibilité par niveau.
+for (const name of ['Mezzanine', 'UpperComplex']) {
+  const g = shellGroup.getObjectByName(name) as THREE.Group | undefined;
+  if (!g) continue;
+  shellGroup.remove(g);
+  this.root.add(g);
+  mergeStaticMeshes(g, this.geos);
+  if (name === 'Mezzanine') this.mezzanineGroup = g; else this.upperGroup = g;
+}
 const exterior = shellGroup.getObjectByName('CasinoExterior') as THREE.Group | undefined;
 if (exterior) { this.root.add(exterior); mergeStaticMeshes(exterior, this.geos); this.exteriorGroup = exterior; }
 mergeStaticMeshes(shellGroup, this.geos); this.shellGroup = shellGroup; this.shellMs = clock() - t0;
@@ -151,6 +165,9 @@ const placement = placementFor(room.id);
     group.position.set(cx + placement.x - (cx * c + cz * s), 0, cz + placement.z - (-cx * s + cz * c));
   }
 }
+// Niveau de la salle : ses obstacles ne bloquent que sur son étage.
+for (let i = obstacleStart; i < this.obstacles.length; i++) this.obstacles[i]!.level = roomLevel(room.id);
+group.position.y = roomFloorY(room.id);
 if (room.id === 'craps' || room.id === 'roulette' || room.id === 'hall' || room.id === 'blackjack') {
 const doomed: THREE.Object3D[] = []; let lustres = 0; let colonnes = 0; let statues = 0; let pendants = 0;
 group.traverse((o) => {
@@ -314,30 +331,52 @@ lastPos.copy(cam.position); lastQuat.copy(cam.quaternion); original(r, s, c, g, 
 };
 }
 const roomGroups = this.roomGroups; const corridorLights = this.corridorLights; const reflectorsByZone = this.reflectorsByZone; const visibleRooms = new Set<string>();
-let lastX = 0; let lastZ = 0; let visZone: string | null = null; let visX = Infinity; let visZ = Infinity;
-const updateVisibility = (x: number, z: number, force = false) => {
-const zone = getZoneAt(x, z);
-const outside = zone === 'corridor' && z > 22;
-if (!force && zone === visZone && (zone !== 'corridor' || (Math.abs(x - visX) < 0.25 && Math.abs(z - visZ) < 0.25))) { lastX = x; lastZ = z; return; }
-lastX = x; lastZ = z;
-if (visZone !== zone && this.preset.shadows) this.renderer.shadowMap.needsUpdate = true;
-visZone = zone; visX = x; visZ = z; visibleRooms.clear();
+let lastX = 0; let lastZ = 0; let lastY = 0; let visZone: string | null = null; let visX = Infinity; let visZ = Infinity; let visUpper = false;
+const inUpperCorridor = (x: number, z: number): boolean => {
+  for (const r of UPPER_CORRIDOR_RECTS) if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return true;
+  return false;
+};
+const updateVisibility = (x: number, z: number, y = 0, force = false) => {
+const upper = y > UPPER_Y * 0.5;
+const zone = getZoneAt(x, z, upper ? 1 : 0);
+const outside = !upper && zone === 'corridor' && z > 22;
+const onMezz = upper && x >= MEZZANINE.minX && x <= MEZZANINE.maxX && z >= MEZZANINE.minZ && z <= MEZZANINE.maxZ;
+const inUpCorr = upper && !onMezz && inUpperCorridor(x, z);
+if (!force && zone === visZone && upper === visUpper && (zone !== 'corridor' || (Math.abs(x - visX) < 0.25 && Math.abs(z - visZ) < 0.25))) { lastX = x; lastZ = z; lastY = y; return; }
+lastX = x; lastZ = z; lastY = y;
+if ((visZone !== zone || upper !== visUpper) && this.preset.shadows) this.renderer.shadowMap.needsUpdate = true;
+visZone = zone; visX = x; visZ = z; visUpper = upper; visibleRooms.clear();
 for (const r of roomGroups) {
-let visible: boolean;
-if (zone === 'corridor') { const rm = ROOM_LIST.find((room) => room.id === r.id); const dp = rm ? transformDoor(rm, placementFor(rm.id)) : null; visible = dp ? Math.hypot(dp.x - x, dp.z - z) <= CORRIDOR_VIEW_RANGE : false; } else { visible = r.id === zone; }
-r.group.visible = visible; if (visible) visibleRooms.add(r.id);
-for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = visible;
-for (const light of r.lights) light.visible = zone === r.id;
+  const roomUpper = isUpperRoom(r.id as RoomId);
+  let visible: boolean;
+  if (upper) {
+    if (roomUpper) {
+      if (zone === r.id) visible = true;
+      else if (zone === 'corridor') { const rm = ROOM_LIST.find((room) => room.id === r.id); const dp = rm ? transformDoor(rm, placementFor(rm.id)) : null; visible = dp ? Math.hypot(dp.x - x, dp.z - z) <= CORRIDOR_VIEW_RANGE : false; }
+      else visible = false;
+    } else {
+      visible = r.id === 'hall' && onMezz;
+    }
+  } else {
+    if (roomUpper) visible = false;
+    else if (zone === 'corridor') { const rm = ROOM_LIST.find((room) => room.id === r.id); const dp = rm ? transformDoor(rm, placementFor(rm.id)) : null; visible = dp ? Math.hypot(dp.x - x, dp.z - z) <= CORRIDOR_VIEW_RANGE : false; }
+    else visible = r.id === zone;
+  }
+  r.group.visible = visible; if (visible) visibleRooms.add(r.id);
+  for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = visible;
+  for (const light of r.lights) light.visible = zone === r.id || (onMezz && r.id === 'hall');
 }
-for (const light of corridorLights) light.visible = zone === 'corridor' && !outside;
+for (const light of corridorLights) light.visible = !upper && zone === 'corridor' && !outside;
 if (this.exteriorGroup) { this.exteriorGroup.visible = outside; if (outside) for (const r of roomGroups) { const keep = r.id === 'hall'; r.group.visible = keep; for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = keep; if (keep) visibleRooms.add(r.id); } }
-if (zone === 'corridor') { for (const room of ROOM_LIST) { const dp = transformDoor(room, placementFor(room.id)); if (warmed.has(room.id) || Math.hypot(dp.x - x, dp.z - z) > CORRIDOR_VIEW_RANGE) continue; warmed.add(room.id); warmRooms(room.id, false); } }
-for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && zone !== null && !outside && ref.zones.includes(zone); }
+if (zone === 'corridor' && !upper) { for (const room of ROOM_LIST) { const dp = transformDoor(room, placementFor(room.id)); if (warmed.has(room.id) || Math.hypot(dp.x - x, dp.z - z) > CORRIDOR_VIEW_RANGE) continue; warmed.add(room.id); warmRooms(room.id, false); } }
+for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && !upper && zone !== null && !outside && ref.zones.includes(zone); }
 npcs.setZone(zone);
 syncNpcVisibility(zone);
-// Qualité faible : hors du couloir, la coque du couloir et les murs porteurs sont masqués ;
-// les sols, plafonds et caissons de la salle courante restent visibles via RoomShell_*.
-if (this.shellGroup) this.shellGroup.visible = !outside && zone !== null && (!lowQuality || zone === 'corridor');
+// Étape 3 : visibilité par niveau. En haut, la coque du rez est masquée ; la mezzanine
+// et le complexe de l'étage prennent le relais. Au rez, la mezzanine reste visible dans le hall.
+if (this.shellGroup) this.shellGroup.visible = !upper && !outside && zone !== null && (!lowQuality || zone === 'corridor');
+if (this.mezzanineGroup) this.mezzanineGroup.visible = upper ? (onMezz || inUpCorr) : zone === 'hall';
+if (this.upperGroup) this.upperGroup.visible = upper && (onMezz || inUpCorr || zone !== null);
 };
 function syncNpcVisibility(zone: string | null): void {
 for (const g of npcStaticGroups) { const room = g.name.slice('NpcStatic_'.length); g.visible = !lowQuality && room === zone && room !== hiddenNpcRoom; }
@@ -383,8 +422,8 @@ for (const r of roomGroups) { r.group.traverse((o) => { const mesh = o as THREE.
 for (const machine of this.machines) machine.setLowQuality(low);
 for (const d of this.dustMotes) d.points.visible = !low;
 if (low) npcs.setCrowd(0); if (low) garland.visible = false;
-{ const outNow = getZoneAt(lastX, lastZ) === 'corridor' && lastZ > 22; if (this.shellGroup) this.shellGroup.visible = !outNow && (!low || getZoneAt(lastX, lastZ) === 'corridor'); if (this.exteriorGroup) this.exteriorGroup.visible = outNow; }
-updateVisibility(lastX, lastZ, true);
+const outNow = lastY <= UPPER_Y * 0.5 && getZoneAt(lastX, lastZ, 0) === 'corridor' && lastZ > 22; if (this.shellGroup) this.shellGroup.visible = !outNow && lastY <= UPPER_Y * 0.5 && (!low || getZoneAt(lastX, lastZ, 0) === 'corridor'); if (this.exteriorGroup) this.exteriorGroup.visible = outNow;
+updateVisibility(lastX, lastZ, lastY, true);
 };
 let nightFactor = 0; let lowQuality = false;
 const roomLightBase = roomGroups.flatMap((r) => r.lights.map((light) => ({ light, base: light.intensity })));
@@ -397,8 +436,9 @@ const setGrandSoir = (active: boolean): void => { garland.visible = active; };
 const setCrowd = (factor: number): void => npcs.setCrowd(factor);
 const nodDealers = (kind: 'win' | 'lose' | 'push'): void => npcs.nodDealers(kind);
 const setRoomNpcsHidden = (room: string, hidden: boolean): void => { hiddenNpcRoom = hidden ? room : hiddenNpcRoom === room ? null : hiddenNpcRoom; syncNpcVisibility(visZone); };
-const update = (dt: number, elapsed: number, playerX?: number, playerZ?: number) => {
-if (playerX !== undefined && playerZ !== undefined) updateVisibility(playerX, playerZ);
+const update = (dt: number, elapsed: number, playerX?: number, playerZ?: number, playerY = 0) => {
+if (playerX !== undefined && playerZ !== undefined) updateVisibility(playerX, playerZ, playerY);
+if (this.elevator) this.elevator.update(dt);
 for (const m of this.machines) m.update(dt, elapsed);
 for (let i = 0; i < this.roulettes.length; i++) { const r = this.roulettes[i]!; if (tableGames.handlesRoulette(r.tableId)) continue; r.rotor.rotation.y += dt * r.speed * (i % 2 === 0 ? 1 : -1); const a = elapsed * (1.7 + i * 0.2); const orbit = (r.radius ?? 0.56) * 0.9; r.ball.position.set(Math.cos(a) * orbit, 0.24, Math.sin(a) * orbit); }
 tableGames.update(dt);
@@ -428,11 +468,11 @@ target.group.add(built.group); this.boutiqueEntries.set(key, { sig: want.sig, gr
 }
 };
 const refreshTableLook = (): void => { tableGames.refreshBoutiqueLook(); refreshBoutiqueFelt(); };
-updateVisibility(0, 12, true);
+updateVisibility(0, 12, 0, true);
 const roomBuildCounts: Record<string, number> = {}; for (const room of ROOM_LIST) roomBuildCounts[room.id] = this.roomCache.buildCount(room.id);
 this.finalizeMs = clock() - t0;
 const timings: BuildTimings = { shellMs: this.shellMs, roomsMs: { ...this.roomsMs }, finalizeMs: this.finalizeMs, totalMs: clock() - this.startTime };
-this.finalized = { root: this.root, obstacles: this.obstacles, interactables: this.interactables, machines: this.machines, tableGames, roulettes: this.roulettes, shadowLight, meshCounts, visualStats, timings, roomBuildCounts, prepareRoom, setRoomDecoration, setBoutiqueDecor, refreshTableLook, setQuality, setDayNight, setGrandSoir, setCrowd, nodDealers, setRoomNpcsHidden, update, dispose };
+this.finalized = { root: this.root, obstacles: this.obstacles, interactables: this.interactables, machines: this.machines, tableGames, roulettes: this.roulettes, shadowLight, meshCounts, visualStats, timings, roomBuildCounts, prepareRoom, setRoomDecoration, setBoutiqueDecor, refreshTableLook, setQuality, setDayNight, setGrandSoir, setCrowd, nodDealers, setRoomNpcsHidden, elevator: this.elevator, update, dispose };
 return this.finalized;
 }
 private finalized: HallBuild | null = null;
