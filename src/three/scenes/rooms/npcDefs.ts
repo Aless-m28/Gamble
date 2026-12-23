@@ -327,7 +327,7 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'vista-guest-scope', room: 'vista', pose: 'stand', palette: 4, variant: 2, position: [112.4, -22.6], yaw: look(112.4, -22.6, 110.6, -23.8), phase: 1.4 });
   add({ id: 'vista-guest-drink', room: 'vista', pose: 'drink', palette: 2, variant: 5, position: [116.9, -12.0], yaw: look(116.9, -12.0, 114, -12.5), phase: 2.3 });
   add({ id: 'vista-guest-stand', room: 'vista', pose: 'stand', palette: 1, variant: 1, position: [111.2, -10.8], yaw: look(111.2, -10.8, 114, -6), phase: 3.0 });
-  add({ id: 'vista-bj-dealer', room: 'vista', pose: 'stand', role: 'dealer', palette: 0, position: [111.9, -20.4], yaw: FACE_SOUTH, phase: 0.8 });
+  add({ id: 'vista-bj-dealer', room: 'vista', pose: 'stand', role: 'dealer', palette: 1, position: [111.9, -20.4], yaw: FACE_SOUTH, phase: 0.8 });
   add({ id: 'vista-roulette-dealer', room: 'vista', pose: 'stand', role: 'dealer', palette: 0, position: [116.2, -20.4], yaw: FACE_SOUTH, phase: 1.7 });
 
   // ---------------------------------------------------------------- Club High-Roller (Phase 39)
@@ -358,7 +358,7 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'cercle-host', room: 'cercle', pose: 'stand', role: 'host', palette: 0, variant: 3, position: [135.6, -7.6], yaw: look(135.6, -7.6, 138, -5.5), phase: 0.4 });
   add({ id: 'cercle-dealer-caribbean', room: 'cercle', pose: 'stand', role: 'dealer', palette: 2, position: [135.4, -18.65], yaw: FACE_SOUTH, phase: 1.0 });
   add({ id: 'cercle-dealer-war', room: 'cercle', pose: 'stand', role: 'dealer', palette: 1, position: [140.6, -18.65], yaw: FACE_SOUTH, phase: 1.9 });
-  add({ id: 'cercle-guest', room: 'cercle', pose: 'drink', palette: 4, variant: 6, position: [141.3, -9.4], yaw: look(141.3, -9.4, 139.6, -12.2), phase: 2.6 });
+  add({ id: 'cercle-guest', room: 'cercle', pose: 'stand', role: 'dealer', palette: 4, variant: 6, position: [141.3, -9.4], yaw: look(141.3, -9.4, 139.6, -12.2), phase: 2.6 });
 
   // Étape 1 : chaque PNJ suit le placement de sa salle (table ROOM_PLACEMENT, identité pour l'instant).
   return transformNpcDefs(defs, (id) => getRoom(id).bounds);
