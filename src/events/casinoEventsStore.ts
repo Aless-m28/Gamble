@@ -8,6 +8,7 @@ import {
   type TableHistoryEntry,
 } from '../economy/walletPersistence';
 import { useProfile } from '../progression/profileStore';
+import { isNightOwlTime, recordSoireesEvent } from './soireesCareer';
 import {
   activeFlashOccurrence,
   claimFlashReward,
@@ -77,6 +78,8 @@ export const useCasinoEventsStore = create<CasinoEventsRuntimeState>((set, get) 
       text: `Défi éclair réussi : ${title} — +${claim.rc} RC, +${claim.xp} XP`,
     });
     set({ lastClaim: { key: occ.key, title, rc: claim.rc, xp: claim.xp, at: now } });
+    // Étape 3 — succès « Défi relevé » : un Défi éclair réellement réussi et payé.
+    recordSoireesEvent('flashDone');
     return claim.state;
   };
 
@@ -165,5 +168,25 @@ function trackWalletEntries(state: {
 useWallet.subscribe((state, prev) => {
   if (state.history !== prev.history || state.tableHistory !== prev.tableHistory) {
     trackWalletEntries(state);
+  }
+});
+
+/**
+ * Étape 3 — succès « Oiseau de nuit » : chaque nouvelle partie enregistrée dans
+ * l'historique du profil (réel ou démo) entre 2 h et 4 h du matin compte.
+ */
+const seenProfileHistory = new Set([
+  ...useProfile.getState().profile.history.map((h) => h.id),
+  ...useProfile.getState().demoProfile.history.map((h) => h.id),
+]);
+
+useProfile.subscribe((state, prev) => {
+  if (state.profile === prev.profile && state.demoProfile === prev.demoProfile) return;
+  for (const history of [state.profile.history, state.demoProfile.history]) {
+    for (const entry of history) {
+      if (seenProfileHistory.has(entry.id)) continue;
+      seenProfileHistory.add(entry.id);
+      if (isNightOwlTime(entry.at)) recordSoireesEvent('nightOwlPlays');
+    }
   }
 });
