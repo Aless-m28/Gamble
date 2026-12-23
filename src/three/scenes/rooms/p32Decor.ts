@@ -509,14 +509,12 @@ export function dressP32Hall(kit: SceneKit, room: RoomDef): void {
   addP32Chandelier(kit, -10.2, 15.6, 1.1, 0.2, true, true);
   addP32Chandelier(kit, 10.2, 9.6, 1.1, 0.2, true, true);
 
-  // Salons latéraux : canapés de velours, fauteuils crapaud et tables basses en marbre.
+  // Salon latéral ouest : canapé de velours, fauteuils crapaud et table basse en marbre.
+  // Le côté est est laissé libre : l'escalier de la mezzanine occupe son emprise.
   addP32Sofa(kit, -13.35, 12.6, Math.PI / 2, 3.0);
-  addP32Sofa(kit, 13.35, 12.6, -Math.PI / 2, 3.0);
   addP32Armchair(kit, -12.0, 10.1, Math.PI * 0.75);
   addP32Armchair(kit, -12.0, 15.1, Math.PI * 0.25);
-  addP32Armchair(kit, 12.0, 10.1, -Math.PI * 0.75);
-  addP32Armchair(kit, 12.0, 15.1, -Math.PI * 0.25);
-  for (const sx of [-1, 1]) {
+  for (const sx of [-1]) {
     const tx = sx * 10.7;
     const tz = 12.6;
     kit.cylinder(0.62, 0.66, 0.075, mats.whiteMarble, tx, 0.47, tz, { seg: 28 });
