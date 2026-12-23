@@ -204,6 +204,12 @@ const ACH_RAW = [
   ['ach-p41-event-bonus', 'Bonus de saison', '🎁', 70, 150, 'eventBonusesClaimed', 1],
   ['ach-p41-event-3', 'Trois événements', '🎆', 120, 250, 'eventBonusesClaimed', 3],
   ['ach-p41-event-exclusive', 'Récompense exclusive', '💎', 180, 500, 'eventExclusivesClaimed', 1],
+  // Phase 48 — Le Stud.
+  ['ach-p48-stud-royal-flush', 'Quinte flush royale', '👑', 180, 500, 'studRoyalFlushes', 1],
+  ['ach-p48-stud-low-pair', 'Paire modeste, main gagnante', '🃏', 100, 200, 'studLowPairWins', 1],
+  // Étape 3 — Le Turf.
+  ['ach-p50-turf-first-win', 'Premier ticket gagnant', '🐎', 60, 120, 'turfWins', 1],
+  ['ach-p50-turf-forecast', 'Couplé gagnant', '🏁', 110, 250, 'turfForecastWins', 1],
 ];
 export const ACHIEVEMENTS = ACH_RAW.map(([id, name, icon, xp, reward, metric, target, game]) => ({ id, name, icon, xp, reward, metric, target, game: game ?? null }));
 
