@@ -353,9 +353,9 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     const n = s.barDrinks + 1;
     if (drink.effect.kind === 'xp') {
       const buff: DrinkXpBuff = { percent: drink.effect.percent, until: Date.now() + drink.effect.minutes * 60_000, drinkName: drink.name };
-      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min (${n} verre${n > 1 ? 's' : ''} au total).` });
+      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min (${n} verre${n > 1 ? 's' : ''}).` });
     } else {
-      set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1 (${n} verre${n > 1 ? 's' : ''} au total).` });
+      set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1 (${n} verre${n > 1 ? 's' : ''}).` });
     }
     return true;
   },

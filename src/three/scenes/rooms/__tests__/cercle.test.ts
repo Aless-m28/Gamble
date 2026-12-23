@@ -22,7 +22,7 @@ beforeAll(() => {
         if (prop === 'getImageData' || prop === 'createImageData') {
           return (_x: number, _y?: number, w = 1, h = 1) => {
             const width = _y === undefined ? _x : w;
-            const height = _y === undefined ? _y === undefined ? _x : h : h;
+            const height = _y === undefined ? h : h;
             return { data: new Uint8ClampedArray(width * height * 4), width, height };
           };
         }
@@ -61,7 +61,7 @@ function countVisible(root: THREE.Object3D): { drawCalls: number; triangles: num
 function buildScene() {
   const room = getRoom('cercle');
   const root = new THREE.Group();
-  const obstacles: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }> = [];
+  const obstacles: Array<{ minX: number; minZ: number; maxX: number; maxZ: number }> = [];
   const interactables: import('../types').Interactable[] = [];
   const geos: THREE.BufferGeometry[] = [];
   const extras: Array<{ dispose(): void }> = [];

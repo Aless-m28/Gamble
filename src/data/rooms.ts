@@ -173,7 +173,7 @@ export const ROOM_LIST: readonly RoomDef[] = [
     tagline: 'Salon privé : baccarat, fauteuils de velours et champagne.',
     accent: '#ffcc4d',
     bounds: { minX: 30, maxX: 40, minZ: -27, maxZ: -3 },
-    door: { x: 35, width: 4, side: 'north' },
+    door: { x: 35, width: 3.6, side: 'north' },
     spawn: { x: 35, z: -5.5, yaw: 0 },
     map: { col: 6, row: 0, span: 1 },
   },
