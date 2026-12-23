@@ -23,7 +23,8 @@ import {
   stackOffset,
   stackSpot,
 } from './pokerTableLayout';
-import { MAX_CHIPS, chipBreakdown, easeInOut, easeOutCubic, playerChipColor, roundedCardGeometry, type OpponentSlot, type StageHost } from './pokerSceneKit';
+import { MAX_CHIPS, canvasTexture, chipBreakdown, easeInOut, easeOutCubic, playerChipColor, roundedCardGeometry, type OpponentSlot, type StageHost } from './pokerSceneKit';
+import { tableSfx } from '../../net/p2p/sfx';
 import { buildCharacters, buildChips, buildChairs, buildRoom, buildTable } from './pokerSceneStage';
 
 export interface SeatAnchor {
@@ -113,6 +114,8 @@ export class OnlinePokerScene implements StageHost {
 
   dealerRig: SegmentedCharacter | null = null;
   readonly opponents: OpponentSlot[] = [];
+  private dealerButton: THREE.Group | null = null;
+  private turnRing: THREE.Mesh | null = null;
   private readonly slotBySeatIndex: number[] = [];
   private handNo = -1;
   private lastNewCardAt = -1000;
@@ -171,6 +174,7 @@ export class OnlinePokerScene implements StageHost {
     this.buildChips();
     this.buildCharacters();
     this.buildChairs();
+    this.buildTableMarkers();
 
     this.resize();
     this.resizeObs = new ResizeObserver(() => this.resize());
@@ -210,6 +214,45 @@ export class OnlinePokerScene implements StageHost {
     buildChairs(this);
   }
 
+  /** Bouton du donneur et anneau lumineux du joueur actif, posés sur le tapis. */
+  private buildTableMarkers(): void {
+    const btn = new THREE.Group();
+    btn.name = 'DealerButton';
+    const baseMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe3bd55, metalness: 0.65, roughness: 0.32, emissive: 0x3a2a08, emissiveIntensity: 0.35 }));
+    const base = new THREE.Mesh(this.track(new THREE.CylinderGeometry(0.11, 0.12, 0.026, 24)), baseMat);
+    base.position.y = 0.013;
+    btn.add(base);
+    const labelTex = this.track(
+      canvasTexture(128, 128, (ctx) => {
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.fillStyle = '#17120a';
+        ctx.font = '800 92px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('D', 64, 70);
+      }),
+    );
+    const label = new THREE.Mesh(
+      this.track(new THREE.PlaneGeometry(0.19, 0.19)),
+      this.track(new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, toneMapped: false })),
+    );
+    label.rotation.x = -Math.PI / 2;
+    label.position.y = 0.0275;
+    btn.add(label);
+    btn.visible = false;
+    this.scene.add(btn);
+    this.dealerButton = btn;
+
+    const ringMat = this.track(new THREE.MeshBasicMaterial({ color: 0xffd772, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide }));
+    const ring = new THREE.Mesh(this.track(new THREE.RingGeometry(0.26, 0.33, 32)), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = POKER3D_TOP + 0.006;
+    ring.visible = false;
+    ring.renderOrder = 2;
+    this.scene.add(ring);
+    this.turnRing = ring;
+  }
+
   // ------------------------------------------------------------ API
 
   /** Synchronise l'affichage 3D avec l'état public reçu de l'hôte. */
@@ -218,6 +261,7 @@ export class OnlinePokerScene implements StageHost {
     const now = performance.now();
     const handChanged = this.handNo !== poker.handNo;
     if (handChanged) {
+      tableSfx('shuffle');
       this.handNo = poker.handNo;
       // Chaque nouvelle main (et le rechargement) repart en vue du dessus.
       this.setCameraView('top');
@@ -237,6 +281,28 @@ export class OnlinePokerScene implements StageHost {
     const myIdx = youId ? seats.findIndex((s) => s.id === youId) : -1;
     this.slotBySeatIndex.length = 0;
     for (let si = 0; si < n; si++) this.slotBySeatIndex[si] = slotForSeat(si, myIdx, n);
+
+    // Bouton du donneur : posé sur le tapis devant le siège du bouton.
+    if (this.dealerButton) {
+      const showBtn = n > 1 && poker.phase !== 'waiting' && poker.button >= 0 && poker.button < n;
+      this.dealerButton.visible = showBtn;
+      if (showBtn) {
+        const bs = slotForSeat(poker.button, myIdx, n);
+        const bc = slotCenter(bs);
+        this.dealerButton.position.set(bc.x * 0.34, POKER3D_TOP + 0.004, bc.z * 0.34);
+        this.dealerButton.rotation.y = Math.atan2(-bc.x, -bc.z);
+      }
+    }
+    // Anneau doré pulsé autour de la mise du joueur qui doit parler.
+    if (this.turnRing) {
+      const showRing = poker.phase === 'betting' && poker.actor !== null && poker.actor >= 0 && poker.actor < n;
+      this.turnRing.visible = showRing;
+      if (showRing) {
+        const as = slotForSeat(poker.actor as number, myIdx, n);
+        const ac = betSpot(as);
+        this.turnRing.position.set(ac.x, POKER3D_TOP + 0.006, ac.z);
+      }
+    }
 
     if (poker.phase === 'waiting' || n === 0) {
       this.clearCards();
@@ -431,6 +497,8 @@ export class OnlinePokerScene implements StageHost {
           });
         });
         this.collectPulse = 1.0;
+        tableSfx('pot');
+        tableSfx(youId && winnerIds2.includes(youId) ? 'win' : 'lose');
       }
     }
 
@@ -502,6 +570,7 @@ export class OnlinePokerScene implements StageHost {
 
   private pushBetChips(seatId: string, slot: number, amount: number): void {
     const values = chipBreakdown(amount);
+    if (values.length > 0) tableSfx('chip');
     const spot = betSpot(slot);
     const src = stackSpot(slot);
     const color = playerChipColor(slot);
@@ -582,6 +651,12 @@ export class OnlinePokerScene implements StageHost {
     this.updateChips(dt);
     this.updateDealer(dt);
     this.updateOpponents(dt);
+    if (this.turnRing && this.turnRing.visible) {
+      const pulse = 1 + Math.sin(this.elapsed * 4.2) * 0.09;
+      this.turnRing.scale.setScalar(pulse);
+      const rm = this.turnRing.material as THREE.MeshBasicMaterial;
+      rm.opacity = 0.5 + (Math.sin(this.elapsed * 4.2) * 0.5 + 0.5) * 0.35;
+    }
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -595,6 +670,7 @@ export class OnlinePokerScene implements StageHost {
           rec.phase = 'fly';
           rec.t = 0;
           this.dealPulse = 0.6;
+          tableSfx('deal');
         }
         continue;
       }
@@ -604,6 +680,7 @@ export class OnlinePokerScene implements StageHost {
           rec.phase = 'flip';
           rec.t = 0;
           rec.flipped = false;
+          tableSfx('flip');
         }
         continue;
       }
@@ -626,6 +703,7 @@ export class OnlinePokerScene implements StageHost {
             rec.phase = 'flip';
             rec.flipped = false;
             this.dealPulse = Math.max(this.dealPulse, 0.4);
+            tableSfx('flip');
           }
         }
         continue;

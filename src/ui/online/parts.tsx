@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarAccent } from '../../net/onlineLogic';
+import { avatarAccent, joinShareLink } from '../../net/onlineLogic';
 import { useOnlineStore, type Card, type ChatMessage } from '../../net/onlineStore';
 
 import { AVATAR_EMOJI, FREE_AVATARS } from '../../progression/catalog';
@@ -55,6 +55,45 @@ export function hostLeftText(lang: Lang, reason: string): string {
     default:
       return msg(lang, reason);
   }
+}
+
+/** Panneau de partage : code court, lien direct et copie en un clic. */
+export function ShareCode({ code }: { code: string }) {
+  const lang = usePolish((s) => s.lang);
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const link =
+    typeof window === 'undefined' || !code ? '' : joinShareLink(window.location.origin, window.location.pathname, code);
+  const copy = (value: string, kind: 'code' | 'link') => {
+    if (!value) return;
+    try {
+      void navigator.clipboard?.writeText(value);
+    } catch {
+      // presse-papiers indisponible : le champ reste sélectionnable
+    }
+    setCopied(kind);
+    window.setTimeout(() => setCopied(null), 1600);
+  };
+  return (
+    <div className="p2p-share" data-testid="p2p-share">
+      <span className="online-eyebrow">{L(lang, 'Code de la table', 'Table code')}</span>
+      <strong className="online-room__code" data-testid="p2p-room-code">{code || '------'}</strong>
+      <div className="p2p-share__actions">
+        <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-copy-code" disabled={!code} onClick={() => copy(code, 'code')}>
+          {copied === 'code' ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Copier le code', 'Copy code')}
+        </button>
+        <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-copy-link" disabled={!link} onClick={() => copy(link, 'link')}>
+          {copied === 'link' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+        </button>
+      </div>
+      <label className="p2p-share__link-field">
+        <span>{L(lang, 'Lien à envoyer à tes potes', 'Link to send to your friends')}</span>
+        <input className="online-input p2p-share__link" readOnly value={link} data-testid="p2p-share-link" aria-label={L(lang, 'Lien de la table', 'Table link')} onFocus={(e) => e.currentTarget.select()} />
+      </label>
+      <p className="online-muted">
+        {L(lang, 'Le code à 6 caractères se tape dans « Rejoindre une salle ». Le lien ouvre la table directement.', 'The 6-character code goes into “Join a room”. The link opens the table directly.')}
+      </p>
+    </div>
+  );
 }
 
 export function CardView({ card, hidden }: { card?: Card; hidden?: boolean }) {

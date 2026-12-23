@@ -154,6 +154,8 @@ export interface OnlineState {
   tableChat: ChatMessage[];
   notice: Notice | null;
   fillBots: boolean;
+  /** vrai pour les salons créés depuis l'interface : la partie démarre dès qu'un ami rejoint. */
+  autoStart: boolean;
   /** Compatibilité modules solo : toujours « solo » à l'exécution, jamais « online ». */
   status: 'solo' | 'online';
   configured: boolean;
@@ -169,7 +171,7 @@ export interface OnlineState {
   init: () => void;
   setIdentity: (name: string, avatar: string) => void;
   setFillBots: (value: boolean) => void;
-  hostGame: (game: P2PGame) => Promise<{ ok: boolean; error?: string }>;
+  hostGame: (game: P2PGame, opts?: { autoStart?: boolean }) => Promise<{ ok: boolean; error?: string }>;
   joinByCode: (raw: string) => Promise<{ ok: boolean; error?: string }>;
   useManualHost: () => Promise<{ ok: boolean; error?: string }>;
   acceptManualAnswer: (raw: string) => Promise<{ ok: boolean; error?: string }>;
@@ -326,9 +328,10 @@ function resetSessions(): void {
 
 function resetTransient(): Pick<
   OnlineState,
-  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat'
+  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'autoStart'
 > {
   return {
+    autoStart: false,
     mode: 'idle',
     game: null,
     roomCode: '',
@@ -352,6 +355,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
   function syncHostState(): void {
     if (!hostEngine || get().mode !== 'host') return;
+    // Table conviviale : dès qu'un ami est assis, la partie démarre toute seule
+    // avec deux bots pour occuper la table, en gardant des places libres.
+    if (get().autoStart && hostEngine.tablePhase === 'lobby' && hostEngine.connectedHumans() >= 2) {
+      const started = hostEngine.start(get().me.id, { fillBots: true, maxBots: 2 });
+      if (started.ok) hostSession?.broadcastState();
+    }
     set({
       table: hostEngine.stateFor(get().me.id),
       hostId: hostEngine.hostId,
@@ -550,6 +559,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     tableChat: [],
     notice: null,
     fillBots: true,
+    autoStart: false,
     status: 'solo',
     configured: false,
     serverUrl: '',
@@ -578,7 +588,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     setFillBots: (value) => set({ fillBots: !!value }),
 
-    hostGame: async (game) => {
+    hostGame: async (game, opts) => {
       resetSessions();
       if (!get().initialized) get().init();
       const me = get().me;
@@ -599,6 +609,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         me,
         mode: 'host',
         game,
+        autoStart: !!opts?.autoStart,
         roomCode: code,
         p2pStatus: 'starting',
         signaling: 'peerjs',

@@ -105,7 +105,7 @@ export function buildRoom(h: StageHost): void {
         ctx.font = '700 54px Georgia, serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('ROYALE POKER', 256, 68);
+        ctx.fillText(h.signText ?? 'ROYALE POKER', 256, 68);
       }),
     );
     const sign = new THREE.Mesh(

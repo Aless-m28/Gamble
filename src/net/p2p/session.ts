@@ -63,7 +63,14 @@ export class HostSession {
       const res = this.engine.joinOrReconnect(player);
       if (!res.ok) {
         this.send(link, { t: 'notice', text: res.error ?? 'Impossible de rejoindre la table.' });
-        link.close();
+        // Laisse le message de refus (salle pleine, session terminée…) partir avant de fermer.
+        globalThis.setTimeout(() => {
+          try {
+            link.close();
+          } catch {
+            // rien
+          }
+        }, 120);
         return;
       }
       const prevId = this.links.get(link);
@@ -172,6 +179,8 @@ export class GuestSession {
   private welcomed = false;
   private closedByMe = false;
   private hostLeftReceived = false;
+  /** Dernier refus explicite de l'hôte (salle complète, session terminée…). */
+  private lastNotice = '';
 
   constructor(opts: GuestSessionOptions) {
     this.opts = opts;
@@ -193,12 +202,13 @@ export class GuestSession {
     this.welcomed = false;
     this.closedByMe = false;
     this.hostLeftReceived = false;
+    this.lastNotice = '';
     link.onMessage = (raw) => this.handleMessage(raw);
     link.onClose = () => {
       if (this.closedByMe || this.link !== link) return;
       this.link = null;
       if (this.welcomed && !this.hostLeftReceived) this.opts.onHostLeft('La connexion avec l’hôte a été interrompue.');
-      else if (!this.welcomed) this.opts.onConnectFailed?.('Connexion interrompue avant la réponse de l’hôte.');
+      else if (!this.welcomed) this.opts.onConnectFailed?.(this.lastNotice || 'Connexion interrompue avant la réponse de l’hôte.');
     };
     let helloSent = false;
     const hello = () => {
@@ -230,6 +240,7 @@ export class GuestSession {
       return;
     }
     if (msg.t === 'notice') {
+      this.lastNotice = msg.text;
       this.opts.onNotice?.(msg.text);
       return;
     }

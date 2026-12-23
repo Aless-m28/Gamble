@@ -59,6 +59,32 @@ import { AVATAR_ACCENT as AVATAR_LOOKUP } from '../progression/catalog';
 /** Couleur d'accent par avatar (utilisée pour les étiquettes et les tenues). */
 export { AVATAR_ACCENT } from '../progression/catalog';
 
+/** Étiquette de blinde d'un siège de main (BTN, SB, BB) selon le bouton du donneur. */
+export type BlindTag = 'BTN' | 'SB' | 'BB' | null;
+export function blindTags(count: number, button: number): BlindTag[] {
+  const n = Math.max(0, Math.trunc(count));
+  const out: BlindTag[] = Array.from({ length: n }, () => null);
+  if (n <= 0) return out;
+  const btn = ((Math.trunc(button) % n) + n) % n;
+  out[btn] = 'BTN';
+  if (n === 2) {
+    out[(btn + 1) % n] = 'BB';
+  } else if (n >= 3) {
+    out[(btn + 1) % n] = 'SB';
+    out[(btn + 2) % n] = 'BB';
+  } else {
+    out[btn] = 'BTN';
+  }
+  return out;
+}
+
+/** Lien de partage d'une salle (le code est repris à l'ouverture du salon). */
+export function joinShareLink(origin: string, pathname: string, code: string): string {
+  const clean = code.trim().toUpperCase();
+  if (!clean) return `${origin}${pathname}`;
+  return `${origin}${pathname}?join=${encodeURIComponent(clean)}`;
+}
+
 export function avatarAccent(avatar: string | undefined): string {
   if (!avatar) return '#e7b64a';
   // Les couleurs des avatars premium viennent du catalogue de progression.

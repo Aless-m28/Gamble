@@ -303,7 +303,7 @@ export class HostEngine {
    * Lance la partie : l'hôte remplit les places libres avec des bots (si demandé)
    * puis distribue la première main de poker ou ouvre les mises du blackjack.
    */
-  start(hostToken: string, opts: { fillBots?: boolean } = {}): { ok: boolean; error?: string; bots?: number } {
+  start(hostToken: string, opts: { fillBots?: boolean; maxBots?: number } = {}): { ok: boolean; error?: string; bots?: number } {
     if (hostToken !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
     if (this.phase !== 'lobby') return { ok: false, error: 'La partie a déjà commencé.' };
     const fillBots = opts.fillBots !== false;
@@ -315,7 +315,9 @@ export class HostEngine {
     let bots = 0;
     if (fillBots) {
       let poolIdx = 0;
+      const botCap = opts.maxBots === undefined ? this.maxSeats : Math.max(0, Math.min(this.maxSeats, Math.trunc(opts.maxBots)));
       for (let i = 0; i < this.maxSeats; i++) {
+        if (bots >= botCap) break;
         if (this.seats[i]) continue;
         while (poolIdx < BOT_POOL.length) {
           const profile = BOT_POOL[poolIdx++]!;
@@ -806,6 +808,11 @@ export class HostEngine {
   }
 
   // ============================================================ INTENTIONS / BOUCLE
+
+  /** Nombre de joueurs humains actuellement connectés (hors bots). */
+  connectedHumans(): number {
+    return this.humanSeats().filter((s) => s.connected).length;
+  }
 
   handleIntent(token: string, action: string, payload: Record<string, unknown> = {}): IntentResult {
     const now = this.clock();

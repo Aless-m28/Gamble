@@ -308,3 +308,30 @@
     transition: none;
   }
 }
+
+/* ---------------- Étape 5 : tags de blindes, minuteur, blackjack 3D ---------------- */
+.p3d__seat-blind {
+  display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 6px;
+  font-size: 0.58rem; font-weight: 800; letter-spacing: 0.04em; line-height: 1.35;
+  background: rgba(20, 16, 28, 0.85); border: 1px solid rgba(231, 182, 74, 0.45); color: #ffe2a0;
+}
+.p3d__seat-blind--btn { background: #e7b64a; color: #1b1408; border-color: #ffe9a8; }
+.p3d__seat-blind--sb { background: rgba(110, 170, 255, 0.28); color: #dbe9ff; border-color: rgba(110, 170, 255, 0.55); }
+.p3d__seat-blind--bb { background: rgba(255, 120, 110, 0.26); color: #ffd9d4; border-color: rgba(255, 120, 110, 0.55); }
+.p3d__timer { color: #ffe2a0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.p3d__seat.is-turn {
+  border-color: #ffd772 !important;
+  box-shadow: 0 0 0 1px rgba(255, 215, 114, 0.75), 0 0 22px rgba(255, 200, 80, 0.55) !important;
+  animation: p3dTurnPulse 1.15s ease-in-out infinite;
+}
+@keyframes p3dTurnPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 215, 114, 0.7), 0 0 16px rgba(255, 200, 80, 0.4); }
+  50% { box-shadow: 0 0 0 2px rgba(255, 225, 150, 0.95), 0 0 28px rgba(255, 205, 90, 0.75); }
+}
+.p3d--bj .p3d__seat { border-color: rgba(120, 200, 170, 0.35); }
+.p3d--bj .p3d__logo { color: #b8f0d8; }
+.p3d--bj .p3d__result { border-color: rgba(160, 230, 200, 0.45); }
+.p3d__dock { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+  .p3d__seat.is-turn { animation: none; }
+}

@@ -31,6 +31,8 @@ export interface StageHost {
   chipMesh: THREE.InstancedMesh | null;
   dealerRig: SegmentedCharacter | null;
   opponents: OpponentSlot[];
+  /** Enseigne au fond de la salle (poker ou blackjack). */
+  signText?: string;
 }
 
 export const MAX_CHIPS = 360;

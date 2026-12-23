@@ -1,36 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  useOnlineStore,
-  type BjHand,
-  type Card,
-  type P2PGame,
-  type TableState,
-} from '../../net/onlineStore';
+import { useState } from 'react';
+import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
 import { jt } from '../../net/onlineLogic';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, CardView, ChatBox, hostLeftText, levelLabel } from './parts';
+import { AvatarBadge, ChatBox, hostLeftText, levelLabel, ShareCode } from './parts';
 import Poker3DTable from './Poker3DTable';
-
-function useRemaining(table: TableState): number {
-  const anchor = useRef({ at: Date.now(), table });
-  if (anchor.current.table !== table) anchor.current = { at: Date.now(), table };
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (table.deadline === null) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [table.deadline]);
-  if (table.deadline === null) return 0;
-  const elapsed = now - anchor.current.at;
-  return Math.max(0, Math.ceil((table.deadline - (table.now + elapsed)) / 1000));
-}
-
-function TimerChip({ table }: { table: TableState }) {
-  const remaining = useRemaining(table);
-  if (table.deadline === null || remaining <= 0) return null;
-  return <span className="online-table__timer" data-testid="p2p-timer">{remaining} s</span>;
-}
+import Blackjack3DTable from './Blackjack3DTable';
 
 function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?: boolean; level?: string | null; connected?: boolean }; meId: string; hostId?: string | null; lang: Lang }) {
   return (
@@ -43,270 +18,6 @@ function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?:
     </>
   );
 }
-
-// --------------------------------------------------------------- BLACKJACK
-
-function handTotal(cards: Card[]): number {
-  let total = 0;
-  let aces = 0;
-  for (const c of cards) {
-    if (c.r === 'A') {
-      aces++;
-      total += 11;
-    } else if (c.r === 'K' || c.r === 'Q' || c.r === 'J' || c.r === '10') total += 10;
-    else total += Number(c.r) || 0;
-  }
-  while (total > 21 && aces > 0) {
-    total -= 10;
-    aces--;
-  }
-  return total;
-}
-
-function bjOutcomeLabel(lang: Lang, hand: BjHand): string {
-  switch (hand.outcome) {
-    case 'blackjack': return L(lang, 'Blackjack !', 'Blackjack!');
-    case 'win': return L(lang, 'Gagné', 'Won');
-    case 'push': return L(lang, 'Égalité', 'Push');
-    case 'lose': return L(lang, 'Perdu', 'Lost');
-    default: return hand.done ? L(lang, 'Terminé', 'Done') : L(lang, 'En jeu', 'Playing');
-  }
-}
-
-function BlackjackHandView({
-  hand,
-  name,
-  avatar,
-  active,
-  me,
-  meId,
-  hostId,
-  id,
-  lang,
-}: {
-  hand?: BjHand;
-  name: string;
-  avatar: string;
-  active: boolean;
-  me: boolean;
-  meId: string;
-  hostId?: string | null;
-  id?: string;
-  lang: Lang;
-}) {
-  const cards = hand?.cards ?? [];
-  const total = handTotal(cards);
-  const tags = { id, connected: true as const };
-  return (
-    <div className={`online-hand${active ? ' online-hand--active' : ''}`} data-testid={`p2p-bj-player-${name}`}>
-      <div className="online-poker-seat__top">
-        <span className="online-poker-seat__name">
-          <AvatarBadge avatar={avatar} size={22} /> {name}
-          <PlayerTags seat={{ ...tags, isBot: id?.startsWith('bot-') }} meId={meId} hostId={hostId} lang={lang} />
-        </span>
-        <span className="online-hand__label">
-          {hand ? `${L(lang, 'Mise', 'Bet')} ${jt(hand.bet)}` : L(lang, 'Pas de mise', 'No bet')}
-        </span>
-      </div>
-      {hand ? (
-        <>
-          <div className="online-cards">
-            {cards.map((c, i) => (
-              <CardView key={`${id ?? name}-c-${i}`} card={c} />
-            ))}
-            <span className="online-hand__total" data-testid={`p2p-bj-total-${name}`}>{cards.length > 0 ? total : '—'}</span>
-          </div>
-          <span className="online-muted">
-            {bjOutcomeLabel(lang, hand)}
-            {hand.returned > 0 ? ` · ${L(lang, 'retour', 'returned')} ${jt(hand.returned)}` : ''}
-            {me && active ? ` · ${L(lang, 'à toi', 'your turn')}` : ''}
-          </span>
-        </>
-      ) : (
-        <span className="online-muted">{L(lang, 'En attente de sa mise…', 'Waiting for their bet…')}</span>
-      )}
-    </div>
-  );
-}
-
-function BlackjackTable({ table, meId }: { table: TableState; meId: string; hostId?: string | null }) {
-  const lang = usePolish((s) => s.lang);
-  const bj = table.blackjack;
-  const action = useOnlineStore((s) => s.action);
-  const [bet, setBet] = useState(50);
-  if (!bj) return null;
-  const humans = table.seats.filter((s): s is NonNullable<typeof s> => !!s && !s.isBot);
-  const mySeat = table.seats.find((s) => s?.id === meId) ?? null;
-  const myStack = mySeat?.stack ?? 0;
-  const myHand = bj.hands[meId];
-  const myActive = bj.phase === 'player' && bj.actor === meId;
-  const phase = bj.phase;
-  const dealerTotal = handTotal(bj.dealer);
-  const hideHole = phase === 'player' || phase === 'betting';
-  const clampBet = (n: number) => Math.max(table.minBet, Math.min(table.maxBet, Math.min(Math.max(0, myStack), Math.round(n) || 0)));
-  const canBet = phase === 'betting' && !myHand && myStack >= table.minBet;
-  const send = (act: string, payload: Record<string, unknown> = {}) => {
-    void action(act, payload);
-  };
-  const myActionText =
-    phase === 'betting'
-      ? L(lang, 'Place ta mise d’entraînement', 'Place your practice bet')
-      : phase === 'player'
-        ? bj.actor
-          ? `${L(lang, 'Au tour de', 'Turn:')} ${table.seats.find((s) => s?.id === bj.actor)?.name ?? '…'}`
-          : L(lang, 'Distribution…', 'Dealing…')
-        : phase === 'dealer'
-          ? L(lang, 'La banque joue…', 'Dealer plays…')
-          : phase === 'result'
-            ? L(lang, 'Résultats de la manche', 'Round results')
-            : L(lang, 'Manche terminée', 'Round over');
-
-  return (
-    <div className="online-game" data-p2p-game="blackjack">
-      <p className="online-game__status" data-testid="p2p-bj-status">{myActionText}</p>
-
-      <div className="online-board p2p-bj-dealer">
-        <span className="online-eyebrow">{L(lang, 'Banque', 'Dealer')}</span>
-        <div className="online-cards">
-          {bj.dealer.map((c, i) => (
-            <CardView key={`dealer-${i}`} card={c} hidden={hideHole && i > 0} />
-          ))}
-          <span className="online-hand__total" data-testid="p2p-bj-dealer-total">
-            {bj.dealer.length === 0 ? '—' : hideHole ? `${handTotal(bj.dealer.slice(0, 1))} + ?` : dealerTotal}
-          </span>
-        </div>
-      </div>
-
-      <div className="online-hands">
-        {humans.map((h) => (
-          <BlackjackHandView
-            key={h.id ?? h.index}
-            id={h.id}
-            name={h.name}
-            avatar={h.avatar}
-            hand={h.id ? bj.hands[h.id] : undefined}
-            active={bj.phase === 'player' && bj.actor === h.id}
-            me={h.id === meId}
-            meId={meId}
-            hostId={table.hostId}
-            lang={lang}
-          />
-        ))}
-      </div>
-
-      {phase === 'betting' && (
-        <div className="online-poker-actions" data-testid="p2p-bj-bet-panel">
-          {myHand ? (
-            <p className="online-game__status" data-testid="p2p-bj-bet-placed">
-              {L(lang, `Mise placée : ${jt(myHand.bet)} — en attente des autres joueurs ou de la distribution…`, `Bet placed: ${jt(myHand.bet)} — waiting for other players or the deal…`)}
-            </p>
-          ) : canBet ? (
-            <>
-              <div className="online-chips">
-                {[10, 50, 100, 250].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    className={`online-chip${bet === v ? ' online-chip--on' : ''}`}
-                    disabled={v > myStack}
-                    onClick={() => setBet(clampBet(v))}
-                  >
-                    {jt(v)}
-                  </button>
-                ))}
-              </div>
-              <div className="online-row">
-                <label className="online-field online-field--inline">
-                  <span>{L(lang, 'Mise (jetons d’entraînement)', 'Bet (practice chips)')}</span>
-                  <input
-                    className="online-input online-input--num"
-                    type="number"
-                    data-testid="p2p-bj-bet-input"
-                    min={table.minBet}
-                    max={Math.min(table.maxBet, myStack)}
-                    step={10}
-                    value={bet}
-                    onChange={(e) => setBet(clampBet(Number(e.target.value)))}
-                    onKeyDown={(e) => e.stopPropagation()}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className="btn btn--gold btn--compact"
-                  data-testid="p2p-bj-bet"
-                  onClick={() => send('bj:bet', { amount: clampBet(bet) })}
-                >
-                  {L(lang, `Miser ${jt(clampBet(bet))}`, `Bet ${jt(clampBet(bet))}`)}
-                </button>
-              </div>
-              <p className="online-muted">
-                {L(lang, `Mise de ${table.minBet} à ${table.maxBet} JT. Le temps de mise est limité, la manche se lance ensuite automatiquement.`, `Bet from ${table.minBet} to ${table.maxBet} JT. Betting time is limited, then the round starts automatically.`)}
-              </p>
-            </>
-          ) : (
-            <p className="online-muted">{L(lang, 'Jetons d’entraînement en cours de recharge…', 'Practice chips are being refilled…')}</p>
-          )}
-        </div>
-      )}
-
-      {phase === 'player' && myHand && (
-        <div className="online-poker-actions" data-testid="p2p-bj-actions">
-          {myActive ? (
-            <div className="online-actions">
-              <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-bj-hit" onClick={() => send('bj:hit')}>
-                {L(lang, 'Tirer', 'Hit')}
-              </button>
-              <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-bj-stand" onClick={() => send('bj:stand')}>
-                {L(lang, 'Rester', 'Stand')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--ghost btn--compact"
-                data-testid="p2p-bj-double"
-                disabled={myHand.cards.length !== 2 || myHand.doubled || myStack < myHand.bet}
-                onClick={() => send('bj:double')}
-              >
-                {L(lang, 'Doubler', 'Double')}
-              </button>
-            </div>
-          ) : (
-            <p className="online-muted" data-testid="p2p-bj-wait">
-              {myHand.done
-                ? L(lang, 'Ta main est terminée. En attente des autres joueurs…', 'Your hand is done. Waiting for the other players…')
-                : L(lang, 'En attente de ton tour…', 'Waiting for your turn…')}
-            </p>
-          )}
-        </div>
-      )}
-
-      {phase === 'result' && (
-        <div className="online-poker-result" data-testid="p2p-bj-result">
-          <strong>
-            {L(lang, 'Banque', 'Dealer')} : {dealerTotal}
-            {dealerTotal > 21 ? ` — ${L(lang, 'la banque saute !', 'dealer busts!')}` : ''}
-          </strong>
-          {humans.map((h) => {
-            const hand = h.id ? bj.hands[h.id] : undefined;
-            if (!hand) return null;
-            return (
-              <span key={`res-${h.id ?? h.index}`}>
-                {h.name} : {handTotal(hand.cards)} — {bjOutcomeLabel(lang, hand)}
-                {hand.returned > 0 ? ` (+${jt(hand.returned)})` : ''}
-              </span>
-            );
-          })}
-          <span className="online-muted">{L(lang, 'Nouvelle manche dans quelques secondes…', 'Next round in a few seconds…')}</span>
-        </div>
-      )}
-
-      {phase === 'dealer' && (
-        <p className="online-muted">{L(lang, 'La banque tire ses cartes…', 'The dealer draws…')}</p>
-      )}
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ TABLE
 
 function tableStatusText(lang: Lang, table: TableState): string {
   const n = table.seats.filter((s) => s && !s.isBot).length;
@@ -327,11 +38,14 @@ export default function OnlineTable() {
   const leaveTable = useOnlineStore((s) => s.leaveTable);
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
+  const [shareOpen, setShareOpen] = useState(false);
   if (!table) return null;
   const mySeat = table.seats.find((s) => s?.id === table.you) ?? null;
   const game: P2PGame = table.game;
   const disconnected = mode === 'guest' && p2pStatus !== 'connected';
   const finished = table.phase === 'finished';
+  const occupied = table.seats.filter((s): s is NonNullable<typeof s> => !!s);
+  const spectators = occupied.filter((s) => s.connected === false);
 
   return (
     <div
@@ -352,10 +66,12 @@ export default function OnlineTable() {
               <span className="online-table__balance" data-testid="p2p-my-stack">
                 {L(lang, 'Ta cave', 'Your stack')} : {jt(mySeat?.stack ?? 0)}
               </span>
-              <TimerChip table={table} />
             </div>
           </div>
           <div className="online-actions">
+            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-share-open" onClick={() => setShareOpen(true)}>
+              {L(lang, 'Partager le code', 'Share code')}
+            </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-leave-table" onClick={() => leaveTable()}>
               {L(lang, 'Quitter la table', 'Leave table')}
             </button>
@@ -369,8 +85,8 @@ export default function OnlineTable() {
           <div className="online-table__game">
             {game === 'poker' && table.poker ? (
               <Poker3DTable table={table} poker={table.poker} meId={table.you ?? ''} />
-            ) : game === 'blackjack' ? (
-              <BlackjackTable table={table} meId={table.you ?? ''} hostId={table.hostId} />
+            ) : game === 'blackjack' && table.blackjack ? (
+              <Blackjack3DTable table={table} meId={table.you ?? ''} />
             ) : (
               <p className="online-muted">{L(lang, 'En attente de la partie…', 'Waiting for the game…')}</p>
             )}
@@ -384,16 +100,42 @@ export default function OnlineTable() {
               onSend={sendTableChat}
             />
             <div className="p2p-table-players">
-              {table.seats.filter((s): s is NonNullable<typeof s> => !!s).map((s) => (
+              {occupied.map((s) => (
                 <span key={s.id ?? s.index} className={`online-seat${s.connected ? '' : ' online-seat--off'}`}>
                   <AvatarBadge avatar={s.avatar} size={20} /> {s.name}
                   <PlayerTags seat={s} meId={table.you ?? ''} hostId={table.hostId} lang={lang} />
                 </span>
               ))}
             </div>
+            {spectators.length > 0 && (
+              <p className="online-muted p2p-spectators">
+                {L(lang, 'Joueurs en déconnexion (spectateurs jusqu’à la prochaine main) :', 'Disconnected players (spectating until next hand):')}{' '}
+                {spectators.map((s) => s.name).join(', ')}
+              </p>
+            )}
+            {!mySeat && (
+              <p className="online-muted p2p-spectators" data-testid="p2p-spectator-note">
+                {L(lang, 'Tu es spectateur : ta place se libère à la prochaine main.', 'You are spectating: your seat opens at the next hand.')}
+              </p>
+            )}
           </aside>
         </div>
       </div>
+
+      {shareOpen && (
+        <div className="p2p-overlay" role="dialog" aria-modal="true" aria-label={L(lang, 'Partager le code de la table', 'Share the table code')} data-testid="p2p-share-overlay" onClick={() => setShareOpen(false)}>
+          <div className="p2p-overlay__card p2p-overlay__card--share" onClick={(e) => e.stopPropagation()}>
+            <h2 className="online-title">{L(lang, 'Invite tes potes à la table', 'Invite your friends to the table')}</h2>
+            <p className="online-muted">
+              {L(lang, `Partie de ${game === 'poker' ? 'poker Hold’em' : 'blackjack'} entre amis, sans compte ni serveur. Chacun ouvre le jeu dans son navigateur et rejoint la table.`, `Play ${game === 'poker' ? 'Hold’em poker' : 'blackjack'} with friends, no account or server. Everyone opens the game in their browser and joins the table.`)}
+            </p>
+            <ShareCode code={table.code ?? ''} />
+            <button type="button" className="btn btn--gold" data-testid="p2p-share-close" onClick={() => setShareOpen(false)}>
+              {L(lang, 'Retour à la table', 'Back to the table')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {hostLeft && (
         <div className="p2p-overlay" role="alertdialog" aria-modal="true" aria-label={L(lang, 'L’hôte a quitté la table', 'The host left the table')}>

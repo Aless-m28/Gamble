@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type PokerSeatState, type PokerState, type TableState } from '../../net/onlineStore';
-import { jt } from '../../net/onlineLogic';
+import { blindTags, jt } from '../../net/onlineLogic';
+import { startTableAmbience, stopTableAmbience, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
@@ -18,6 +19,23 @@ function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState
       {!seat.isBot && seat.connected === false && <span className="online-seat__tag online-seat__tag--warn">{L(lang, 'hors ligne', 'offline')}</span>}
     </>
   );
+}
+
+function useRemaining(table: TableState): number {
+  const anchor = useRef({ at: Date.now(), table });
+  // eslint-disable-next-line react-hooks/purity, react-hooks/refs
+  if (anchor.current.table !== table) anchor.current = { at: Date.now(), table };
+  // eslint-disable-next-line react-hooks/purity
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (table.deadline === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [table.deadline]);
+  if (table.deadline === null) return 0;
+  // eslint-disable-next-line react-hooks/refs
+  const elapsed = now - anchor.current.at;
+  return Math.max(0, Math.ceil((table.deadline - (table.now + elapsed)) / 1000));
 }
 
 function pokerPhaseText(lang: Lang, poker: PokerState): string {
@@ -42,6 +60,19 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const [anchors, setAnchors] = useState<SeatAnchor[]>([]);
   const [floatResult, setFloatResult] = useState(false);
   const [cameraView, setCameraView] = useState<PokerCameraView>('top');
+  const remaining = useRemaining(table);
+
+  useEffect(() => {
+    startTableAmbience('poker');
+    const unlock = () => unlockTableAudio();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      stopTableAmbience();
+    };
+  }, []);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -109,6 +140,9 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
             {poker.phase === 'betting' && actorSeat && (
               <> · {actorSeat.id === meId ? `⚡ ${L(lang, 'À toi de jouer', 'Your turn')}` : `${L(lang, 'À', 'Turn:')} ${actorSeat.name}`}</>
             )}
+            {poker.phase === 'betting' && remaining > 0 && (
+              <span className="p3d__timer" data-testid="p2p-p3d-timer"> ⏱ {remaining} s</span>
+            )}
           </span>
           <button
             type="button"
@@ -133,6 +167,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
         {poker.seats.map((seat) => {
           const slot = slotForSeat(seat.seat, myIndex, n);
           const a = anchors.find((x) => x.slot === slot);
+          const tag = blindTags(n, poker.button)[seat.seat] ?? null;
           if (!a) return null;
           const isTurn = poker.phase === 'betting' && poker.actor === seat.seat;
           const won = poker.phase === 'complete' && winnerIds.has(seat.id);
@@ -157,11 +192,13 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
             >
               <div className="p3d__seat-name">
                 {seat.name}
+                {tag && <span className={`p3d__seat-blind p3d__seat-blind--${tag.toLowerCase()}`}>{tag}</span>}
                 <PokerTags seat={seat} meId={meId} hostId={table.hostId} lang={lang} compact />
               </div>
               <div className="p3d__seat-sub">
                 <span className="online-poker-seat__stack" data-testid={`p2p-stack-${seat.name}`}>{jt(seat.stack)}</span>
                 {seat.bet > 0 && <span className="p3d__seat-bet">{L(lang, 'Mise', 'Bet')} {jt(seat.bet)}</span>}
+                {isTurn && remaining > 0 && <span className="p3d__seat-bet">⏱ {remaining} s</span>}
                 {seat.folded && <span className="p3d__seat-bet">{L(lang, 'couché', 'folded')}</span>}
                 {seat.allIn && <span className="p3d__seat-bet">{L(lang, 'tapis', 'all-in')}</span>}
               </div>

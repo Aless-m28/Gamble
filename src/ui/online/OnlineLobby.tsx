@@ -3,7 +3,7 @@ import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame } from '../../net/onlineStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, gameLabel, hostLeftText } from './parts';
+import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, gameLabel, hostLeftText, ShareCode } from './parts';
 
 function copyText(text: string): void {
   try {
@@ -303,14 +303,9 @@ function RoomPanel() {
         </button>
       </div>
 
-      <div className="online-room__code-box p2p-code-card">
-        <span className="online-eyebrow">{L(lang, 'Code de salle', 'Room code')}</span>
-        <strong className="online-room__code" data-testid="p2p-room-code">{table.code || '------'}</strong>
-        <CopyButton text={table.code ?? ''} label={L(lang, 'Copier le code', 'Copy code')} copiedLabel={L(lang, 'Code copié ✓', 'Code copied ✓')} />
+      <div className="p2p-code-card">
+        <ShareCode code={table.code ?? ''} />
       </div>
-      <p className="online-muted">
-        {L(lang, 'Partage ce code à 6 caractères : tes potes le saisissent dans « Rejoindre une salle ».', 'Share this 6-character code: your friends enter it in “Join a room”.')}
-      </p>
 
       <h3 className="online-h3">{L(lang, 'Joueurs présents', 'Players here')} ({humans.length})</h3>
       <ul className="online-room__players">
@@ -362,7 +357,11 @@ function LobbyHome() {
   const lang = usePolish((s) => s.lang);
   const hostGame = useOnlineStore((s) => s.hostGame);
   const joinByCode = useOnlineStore((s) => s.joinByCode);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const raw = new URLSearchParams(window.location.search).get('join') ?? '';
+    return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
   const [game, setGame] = useState<P2PGame>('poker');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -371,7 +370,7 @@ function LobbyHome() {
     if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await hostGame(game);
+    const res = await hostGame(game, { autoStart: true });
     setBusy(false);
     if (!res.ok) setError(res.error ?? 'Création impossible.');
   };
