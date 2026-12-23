@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CERCLE_MIN_BALANCE, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
 import { ROOM_NUMBER, WINGS, roomsOfWing, wingOfZone, type WingId } from '../data/casinoPlan';
-import { CORRIDOR_RECTS, HALL_NORTH_OPENING, PARVIS } from '../data/rooms';
-import { placedBounds, placedSpawn } from '../data/roomPlacement';
+import { CORRIDOR_RECTS, ELEVATOR_SHAFT, HALL_NORTH_OPENING, MEZZANINE, PARVIS, STAIR, UPPER_CORRIDOR_RECTS } from '../data/rooms';
+import { isUpperRoom, placedBounds, placedSpawn } from '../data/roomPlacement';
 import { useBankBalance } from '../economy/bank';
 import { formatChips } from '../economy/walletStore';
 import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
@@ -21,7 +21,7 @@ interface MapModalProps {
 }
 
 /** Plan schématique du bâtiment, généré depuis les placements réels (ROOM_PLACEMENT). */
-function BuildingSketch({ currentWing, currentRoom, lang }: { currentWing: WingId; currentRoom: RoomZone | null; lang: 'fr' | 'en' }) {
+function BuildingSketch({ currentWing, currentRoom, lang, floor }: { currentWing: WingId; currentRoom: RoomZone | null; lang: 'fr' | 'en'; floor: 0 | 1 }) {
   void currentWing;
   // Repère monde : X de -88 à 72, Z de -106 à 27. Le plan garde les proportions.
   const sx = (x: number) => 34 + (x + 88) * 2.85;
@@ -50,6 +50,10 @@ function BuildingSketch({ currentWing, currentRoom, lang }: { currentWing: WingI
   const hall = ROOM_LIST.find((r) => r.id === 'hall')!;
   const hallBox = rect(placedBounds(hall));
   const parvis = rect(PARVIS);
+  const corridors = floor === 1 ? UPPER_CORRIDOR_RECTS : CORRIDOR_RECTS;
+  const mezz = rect(MEZZANINE);
+  const shaft = rect(ELEVATOR_SHAFT);
+  const stair = rect(STAIR);
   return (
     <svg className="casino-plan-sketch" viewBox="0 0 540 420" role="img" aria-label={L(lang, 'Plan du bâtiment du Royale Casino', 'Royale Casino building map')}>
       <defs>
@@ -60,10 +64,24 @@ function BuildingSketch({ currentWing, currentRoom, lang }: { currentWing: WingI
       </defs>
       <rect x="2" y="2" width="536" height="416" rx="14" fill="url(#mapGlow)" stroke="rgba(212,175,58,0.45)" strokeWidth="1.5" />
       {/* Parvis et façade */}
-      <rect x={parvis.x} y={parvis.y} width={parvis.width} height={parvis.height} rx="4" fill="#1a1f33" stroke="#d4a53a" strokeWidth="1.2" />
-      <text x={parvis.x + parvis.width / 2} y={parvis.y + parvis.height - 6} textAnchor="middle" fontSize="8" fill="#e8d8b0" fontWeight="700">PARVIS</text>
-      {/* Réseau de couloirs : rotonde, trois ailes, rotonde secondaire */}
-      {CORRIDOR_RECTS.map((r) => {
+      {floor === 0 && (
+        <>
+          <rect x={parvis.x} y={parvis.y} width={parvis.width} height={parvis.height} rx="4" fill="#1a1f33" stroke="#d4a53a" strokeWidth="1.2" />
+          <text x={parvis.x + parvis.width / 2} y={parvis.y + parvis.height - 6} textAnchor="middle" fontSize="8" fill="#e8d8b0" fontWeight="700">PARVIS</text>
+        </>
+      )}
+      {floor === 1 && (
+        <>
+          <rect x={mezz.x} y={mezz.y} width={mezz.width} height={mezz.height} rx="3" fill="rgba(143,123,255,0.22)" stroke="#8f7bff" strokeWidth="1.2" />
+          <text x={mezz.x + mezz.width / 2} y={mezz.y + mezz.height + 9} textAnchor="middle" fontSize="6.5" fill="#cfc6ff">MEZZANINE</text>
+          <rect x={shaft.x} y={shaft.y} width={shaft.width} height={shaft.height} rx="2" fill="#1a1f33" stroke="#8f7bff" strokeWidth="1.2" />
+          <text x={shaft.x + shaft.width / 2} y={shaft.y + shaft.height / 2 + 2} textAnchor="middle" fontSize="5" fill="#e8d8b0">ASC.</text>
+          <rect x={stair.x} y={stair.y} width={stair.width} height={stair.height} rx="2" fill="rgba(212,165,58,0.14)" stroke="#d4a53a" strokeWidth="1" strokeDasharray="2 1.5" />
+          <text x={stair.x + stair.width / 2} y={stair.y + stair.height / 2 + 2} textAnchor="middle" fontSize="5" fill="#ffe9a8">ESC.</text>
+        </>
+      )}
+      {/* Réseau de couloirs : rotonde, trois ailes, rotonde secondaire (rez) ou couloirs d'étage */}
+      {corridors.map((r) => {
         const box = rect(r);
         return (
           <g key={r.id}>
@@ -77,7 +95,7 @@ function BuildingSketch({ currentWing, currentRoom, lang }: { currentWing: WingI
       {/* Hall et salles, à leur position et orientation réelles */}
       <rect x={hallBox.x} y={hallBox.y} width={hallBox.width} height={hallBox.height} rx="4" fill="rgba(212,165,58,0.16)" stroke="#d4a53a" strokeWidth="1.6" />
       <text x={hallBox.x + hallBox.width / 2} y={hallBox.y + hallBox.height / 2 + 3} textAnchor="middle" fontSize="8" fill="#ffe9a8" fontWeight="700">HALL</text>
-      {ROOM_LIST.filter((r) => r.id !== 'hall').map((room) => {
+      {ROOM_LIST.filter((r) => r.id !== 'hall' && isUpperRoom(r.id) === (floor === 1)).map((room) => {
         const b = placedBounds(room);
         const box = rect(b);
         const wing = WINGS.find((w) => w.id === wingOfZone(room.id).id)!;
@@ -102,17 +120,23 @@ function BuildingSketch({ currentWing, currentRoom, lang }: { currentWing: WingI
         );
       })}
       {/* Repères des ailes */}
-      <text x={sx(-72)} y={sz(-9.4)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'machines')!.accent}>← AILE OUEST</text>
-      <text x={sx(36)} y={sz(-9.4)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'tables')!.accent}>AILE EST →</text>
-      <text x={sx(3.4)} y={sz(-40)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'prestige')!.accent}>↑ AILE NORD</text>
-      <text x={sx(0)} y={sz(-4.6)} textAnchor="middle" fontSize="6.5" fill="#cfc6da">ROTONDE</text>
-      <text x={sx(0)} y={sz(-97)} textAnchor="middle" fontSize="6.5" fill="#cfc6da">ROTONDE SUD</text>
+      {floor === 0 ? (
+        <>
+          <text x={sx(-72)} y={sz(-9.4)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'machines')!.accent}>← AILE OUEST</text>
+          <text x={sx(36)} y={sz(-9.4)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'tables')!.accent}>AILE EST →</text>
+          <text x={sx(3.4)} y={sz(-40)} fontSize="8" fontWeight="700" fill={WINGS.find((w) => w.id === 'prestige')!.accent}>↑ AILE NORD</text>
+          <text x={sx(0)} y={sz(-4.6)} textAnchor="middle" fontSize="6.5" fill="#cfc6da">ROTONDE</text>
+          <text x={sx(0)} y={sz(-97)} textAnchor="middle" fontSize="6.5" fill="#cfc6da">ROTONDE SUD</text>
+        </>
+      ) : (
+        <text x={sx(0)} y={sz(-40)} textAnchor="middle" fontSize="8" fontWeight="700" fill="#8f7bff">{L(lang, 'ÉTAGE · COULOIR PRESTIGE', 'UPPER FLOOR · PRESTIGE CORRIDOR')}</text>
+      )}
       {/* Marqueur « vous êtes ici » */}
       <circle cx={here.x} cy={here.z} r="5" fill="#ff4d6d" stroke="#fff" strokeWidth="1.5" />
       <text x={here.x + 8} y={here.z - 7} fontSize="8" fill="#ffd6de" fontWeight="700">
         {L(lang, 'Vous êtes ici', 'You are here')}
       </text>
-      {HALL_NORTH_OPENING.maxX - HALL_NORTH_OPENING.minX > 0 && <rect x={sx(HALL_NORTH_OPENING.minX)} y={sz(3) - 2} width={(HALL_NORTH_OPENING.maxX - HALL_NORTH_OPENING.minX) * 2.85} height="4" fill="#d4a53a" opacity="0.8" />}
+      {floor === 0 && HALL_NORTH_OPENING.maxX - HALL_NORTH_OPENING.minX > 0 && <rect x={sx(HALL_NORTH_OPENING.minX)} y={sz(3) - 2} width={(HALL_NORTH_OPENING.maxX - HALL_NORTH_OPENING.minX) * 2.85} height="4" fill="#d4a53a" opacity="0.8" />}
     </svg>
   );
 }
@@ -136,6 +160,11 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
   const cercleUnlocked = balance >= CERCLE_MIN_BALANCE;
   const [lockedNotice, setLockedNotice] = useState('');
   const currentWing = wingOfZone(currentRoom).id;
+  // Étape 3 : deux niveaux — rez-de-chaussée et étage.
+  const [floor, setFloor] = useState<0 | 1>(() => (currentRoom && currentRoom !== 'corridor' && isUpperRoom(currentRoom) ? 1 : 0));
+  useEffect(() => {
+    if (currentRoom && currentRoom !== 'corridor' && isUpperRoom(currentRoom)) setFloor(1);
+  }, [currentRoom]);
 
   const pick = (roomId: RoomId) => {
     if (roomId === 'prestige' && !prestigeUnlocked && !vipArmed) {
@@ -196,7 +225,15 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
             'The welcome rotunda leads to the building’s three wings (west, east, north). Pick a room to go there right away, or explore on foot.')}
         </p>
 
-        <BuildingSketch currentWing={currentWing} currentRoom={currentRoom ?? null} lang={lang} />
+        <div style={{ display: 'flex', gap: 8, margin: '8px 0' }} role="tablist" aria-label={L(lang, 'Niveau', 'Floor')}>
+          <button type="button" role="tab" aria-selected={floor === 0} className={`btn${floor === 0 ? ' btn--gold' : ''}`} onClick={() => setFloor(0)}>
+            {L(lang, 'Rez-de-chaussée', 'Ground floor')}
+          </button>
+          <button type="button" role="tab" aria-selected={floor === 1} className={`btn${floor === 1 ? ' btn--gold' : ''}`} onClick={() => setFloor(1)}>
+            {L(lang, 'Étage', 'Upper floor')}
+          </button>
+        </div>
+        <BuildingSketch currentWing={currentWing} currentRoom={currentRoom ?? null} lang={lang} floor={floor} />
 
         <div className="casino-map casino-map--wings" role="group" aria-label={L(lang, 'Plan des salles par aile', 'Room map by wing')}>
           {WINGS.map((wing) => (
@@ -207,7 +244,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
               </h3>
               <p className="map-wing__tag">{L(lang, wing.tagline, wing.tagline)}</p>
               <div className="map-wing__rooms">
-                {roomsOfWing(wing.id).map((roomId) => {
+                {roomsOfWing(wing.id).filter((roomId) => isUpperRoom(roomId) === (floor === 1)).map((roomId) => {
                   const room = ROOM_LIST.find((r) => r.id === roomId);
                   if (!room) return null;
                   const locked = (room.id === 'prestige' && !prestigeUnlocked && !vipArmed) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked) || (room.id === 'encheres' && !encheresUnlocked) || (room.id === 'cercle' && !cercleUnlocked);
