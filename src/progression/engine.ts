@@ -3,6 +3,7 @@
  * missions, récompense quotidienne, filet de sécurité, boutique.
  * Aucun accès au stockage ni au DOM : le store et le serveur s'en servent.
  */
+import './studAchievements';
 import {
   ACHIEVEMENTS,
   DAILY_MISSIONS,
@@ -236,7 +237,7 @@ export function rollover(profile: ProfileData, now: number = Date.now()): Profil
 
 /** Contexte de succès à partir du profil et du solde courant. */
 export function achievementContext(profile: ProfileData, balance: number, extraXp = 0): AchievementContext {
-  return {
+  const ctx: AchievementContext & { studRoyalFlushes?: number; studLowPairWins?: number } = {
     ...profile.stats,
     gamesSeen: profile.gamesSeen,
     xp: profile.xp + extraXp,
@@ -322,7 +323,10 @@ export function achievementContext(profile: ProfileData, balance: number, extraX
     liveTournamentWinnings: getCareerSnapshot().liveTournamentWinnings,
     eventBonusesClaimed: getCareerSnapshot().eventBonusesClaimed,
     eventExclusivesClaimed: getCareerSnapshot().eventExclusivesClaimed,
+    studRoyalFlushes: getCareerSnapshot().studRoyalFlushes,
+    studLowPairWins: getCareerSnapshot().studLowPairWins,
   };
+  return ctx;
 }
 
 export interface AchievementCheck {
