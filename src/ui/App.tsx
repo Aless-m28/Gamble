@@ -53,6 +53,7 @@ const FortuneWheelOverlay = lazy(() => import('./fortunewheel/FortuneWheelOverla
 // Phase 33 — jeux et écrans lourds chargés au clic (le premier écran ne télécharge ni Three.js ni les jeux).
 const BankPanel = lazy(() => import('./bank/BankPanel').then((m) => ({ default: m.BankPanel })));
 const P29TableOverlay = lazy(() => import('./phase29/P29TablesGame').then((m) => ({ default: m.P29TableOverlay })));
+const StudTableOverlay = lazy(() => import('./stud/StudTableOverlay'));
 // Phase 34 — Grand Quiz du Royal et Blackjack Switch, chargés au clic.
 const StudioQuizOverlay = lazy(() => import('./studio/StudioQuizOverlay'));
 const SwitchOverlay = lazy(() => import('./studio/SwitchOverlay'));
@@ -104,10 +105,11 @@ export default function App() {
   const auctionOpen = useGameStore((s) => s.auction);
   const cascadesOpen = useGameStore((s) => s.cascades);
   const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
+  const studOpen = useGameStore((s) => s.stud !== null);
   const p41Open = useGameStore((s) => s.p41 !== null);
   // Phase 40 : en vue 3D d'une table spéciale, le HUD de la salle s'efface pour laisser
   // toute la place au tapis et au HUD transparent de la table.
-  const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || p41Open;
+  const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || studOpen || p41Open;
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const seat = useGameStore((s) => s.seat);
@@ -504,6 +506,7 @@ export default function App() {
             {auctionOpen && <AuctionOverlay onClose={() => useGameStore.getState().closeAuction()} />}
             {cascadesOpen && <CascadeSlotOverlay onClose={() => useGameStore.getState().closeCascades()} />}
             {baccaratRoyalOpen && <BaccaratRoyalOverlay onClose={() => useGameStore.getState().closeBaccaratRoyal()} />}
+            {studOpen && <StudTableOverlay />}
           </Suspense>
           {perfVisible && <PerfOverlay />}
           <Suspense fallback={null}><NoticeToast /></Suspense>
