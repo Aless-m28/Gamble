@@ -162,3 +162,35 @@ Mesures en ligne (`window.__royalePerf.snapshot()`, qualité Élevée puis Faibl
 
 - Élevée : 5 salles sur 6 tiennent les deux budgets ; blackjack reste à 154 649 (4 649 triangles de trop).
 - Faible : triangles tous sous 70 000 ; appels inchangés (le marquage `p32LowHide` n'est pas encore posé sur les salles de table et les machines).
+
+## 15. Phase 48 — Le Stud (22e salle) : Three Card Poker et Let It Ride jouables en 3D
+
+Salle Art déco nuit bleue et or (`stud`, bounds `{120,132, 3,22}`, porte sud `x = 126`, entrée du plan colonne 12 ligne 2), comptoir, enseigne « LE STUD », croupier, tables `stud-threecard-1` et `stud-letitride-1`. Le plan, le voyage rapide et les portes la relient aux 21 autres salles. Aucune règle, aucun montant ni aucun solde des jeux existants n'est modifié.
+
+### Règles et stratégie simple (fiches d'aide rapide `threecard` et `letitride`)
+
+- **Three Card Poker** : Ante + Play (mise Play = Ante), cote 1:1 ; le croupier se qualifie avec Dame ou mieux (croupier non qualifié : le Play paie 1:1 et l'Ante est rendu). Fold : l'Ante est perdu. Pair Plus optionnel : paire 1:1, couleur 4:1, suite 6:1, brelan 30:1, quinte flush 40:1. Bonus Ante standard **5-4-1** (si le joueur joue) : quinte flush 5:1, brelan 4:1, suite 1:1. **Stratégie simple : jouer avec Dame-6-4 ou mieux, sinon se coucher.**
+- **Let It Ride** : trois mises égales, la mise 1 reste toujours ; retrait de la mise 2 après les 3 premières cartes, retrait de la mise 3 après la 1re carte du croupier (2 cartes du croupier partagées, main payée sur 5 cartes). Table standard : paire de 10 ou mieux 1:1, deux paires 2:1, brelan 3:1, suite 5:1, couleur 8:1, full 11:1, carré 50:1, quinte flush 200:1, quinte flush royale 1000:1. **Stratégie simple : retirer la mise 2 sans paire de 10 ni mieux, retirer la mise 3 sans paire ou mieux.**
+- Limites : 5–500 RC par mise ; soldes via la banque Royal Chips existante (`bankStake`, `bankRefund`, `bankCredit`), jetons 5/10/25/50/100 RC.
+- Raccourcis (rappel et fiche d'aide) : `Espace` action principale (distribuer / jouer / garder la mise / main suivante), `F` se coucher au Three Card Poker, `1`–`5` valeur du jeton, `V` vue de dessus / vue au siège, `T` voyage rapide, `Échap` quitter ou fermer l'aide.
+
+### RTP mesurés (simulation déterministe, 100 000 donnes, stratégie optimale)
+
+| Table | Mise de référence | RTP mesuré | Détail |
+| --- | --- | --- | --- |
+| Three Card Poker | Ante + Play, sans Pair Plus | **97,94 %** du total misé · **96,54 %** par Ante | 67 384 mains jouées, 32 616 plis (graine 4801) |
+| Let It Ride | 3 mises égales, 2 retraits | **97,18 %** | 122 218 mises conservées au total sur 100 000 mains (graine 4803) |
+
+### Budgets de la salle
+
+- Mesures en ligne (`window.__royalePerf.snapshot()`, version `mxzgs91c-twvaz1`) : **qualité élevée 90 appels / 138 225 triangles** (deux relevés identiques, budgets ≤ 150 / ≤ 150 000) ; **qualité faible 57 appels / 34 456 triangles** (sous 60 appels).
+- Test statique de la salle : 33 maillages, 21 914 triangles, 2 lumières, 26 matériaux (budgets ≤ 55 / ≤ 50 000 / ≤ 2 / ≤ 55).
+
+### Succès
+
+| Identifiant | Nom | Condition | XP / RC |
+| --- | --- | --- | --- |
+| `ach-p48-stud-royal-flush` | Quinte flush royale | Obtenir une quinte flush royale au Let It Ride du Stud | 180 XP / 500 RC |
+| `ach-p48-stud-low-pair` | Paire modeste, main gagnante | Gagner une main avec une paire de 10 ou moins au Three Card Poker du Stud | 100 XP / 200 RC |
+
+Succès définis dans `src/progression/studAchievements.ts` (ajoutés à la liste `ACHIEVEMENTS`), compteurs `studRoyalFlushes` et `studLowPairWins` tenus par `src/games/stud/studCareer.ts` (instantané carrière lu par le moteur, appelé par `studTableStore`), affichés dans Profil → Succès avec toast de déblocage ; identifiants déclarés aussi côté serveur pour la synchronisation du compte.
