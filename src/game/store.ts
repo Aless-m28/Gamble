@@ -9,6 +9,7 @@ import { isDemoActive } from '../economy/bank';
 import { barDrink, DEFAULT_DRINK_ID, type BarDrinkId } from './barDrinks';
 import { SUNBED_SPOTS } from './seatSpots';
 import { careerXpMultiplierAt, drinkPriceAt, isHappyHour } from '../events/casinoEvents';
+import { recordSoireesEvent } from '../events/soireesCareer';
 
 export interface P12OpenState {
   game: P12GameId;
@@ -348,6 +349,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
       const eff = drink.effect.kind === 'xp' ? `, XP de carrière +${xpPercent} % pendant ${drink.effect.minutes} min${happyHour ? ' (Happy Hour : bonus doublé)' : ''}` : '';
       const buff = drink.effect.kind === 'xp' ? { percent: xpPercent, until: now + drink.effect.minutes * 60_000, drinkName: drink.name } : s.drinkXpBuff;
       set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman vous offre votre verre (verre offert de la Boutique) : ambiance +1${eff} (${n} verre${n > 1 ? 's' : ''} au total).` });
+      // Étape 3 — succès « Rendez-vous au bar » : boisson pendant un Happy Hour.
+      if (happyHour) recordSoireesEvent('happyDrinks');
       return true;
     }
     if (useWallet.getState().balance < price) {
@@ -369,6 +372,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
       const hh = happyHour ? ' (Happy Hour : prix à moitié)' : '';
       set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1${hh} (${n} verre${n > 1 ? 's' : ''}).` });
     }
+    // Étape 3 — succès « Rendez-vous au bar » : boisson pendant un Happy Hour.
+    if (happyHour) recordSoireesEvent('happyDrinks');
     return true;
   },
   applyDrinkXp: (xpGained, now = Date.now()) => {
