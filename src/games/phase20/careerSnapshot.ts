@@ -87,6 +87,9 @@ export interface CareerSnapshot {
   liveTournamentWinnings: number;
   eventBonusesClaimed: number;
   eventExclusivesClaimed: number;
+  // Phase 48 — Le Stud : quinte flush royale au Let It Ride, paire de 10 ou moins gagnante au Three Card Poker.
+  studRoyalFlushes: number;
+  studLowPairWins: number;
 }
 
 const initial: CareerSnapshot = {
@@ -167,6 +170,8 @@ const initial: CareerSnapshot = {
   liveTournamentWinnings: 0,
   eventBonusesClaimed: 0,
   eventExclusivesClaimed: 0,
+  studRoyalFlushes: 0,
+  studLowPairWins: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };

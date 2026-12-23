@@ -5,6 +5,11 @@ import { createRng } from '../../slots/rng';
 import { settleThreeCard } from '../threeCardPoker';
 import { settleLetItRide } from '../letItRide';
 import { setStudRng, studAdvice, studRenderState, useStudTableStore } from '../stud/studTableStore';
+import { achievementDef } from '../../progression/catalog';
+import { defaultProfile } from '../../progression/engine';
+import { useProfile } from '../../progression/profileStore';
+import { getStudCounters, resetStudCounters } from '../stud/studCareer';
+import { QUICK_HELP } from '../../ui/table/tableHelp';
 
 const balance = () => useWallet.getState().balance;
 
@@ -136,5 +141,67 @@ describe('Phase 48 — Le Stud : Three Card Poker et Let It Ride branchés sur l
     expect(useStudTableStore.getState().stage).toBe('betting');
     expect(useStudTableStore.getState().notice).toMatch(/insuffisant/i);
     expect(balance()).toBe(5);
+  });
+});
+
+describe('Phase 48 — Le Stud : aide des tables et succès', () => {
+  it('aide rapide des deux tables : règles, tables de paiement, stratégie simple et raccourcis', () => {
+    const tc = QUICK_HELP.threecard;
+    expect(tc.titleFr).toContain('Three Card Poker');
+    expect(tc.rulesFr.join(' ')).toContain('Dame-6-4');
+    expect(tc.rulesFr.join(' ')).toContain('5-4-1');
+    expect(tc.rulesFr.join(' ')).toContain('Pair Plus optionnel : paire 1:1');
+    expect(tc.rulesEn.join(' ')).toContain('Queen-6-4');
+    expect(tc.shortcuts.map((s) => s.keys[0])).toEqual(expect.arrayContaining(['Espace', 'F']));
+    const lir = QUICK_HELP.letitride;
+    expect(lir.titleFr).toContain('Let It Ride');
+    expect(lir.rulesFr.join(' ')).toContain('quinte flush royale 1000:1');
+    expect(lir.rulesFr.join(' ')).toContain('retirer la mise 2');
+    expect(lir.rulesFr.join(' ')).toContain('retirer la mise 3');
+    expect(lir.rulesEn.join(' ')).toContain('royal flush 1000:1');
+    expect(lir.shortcuts.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('succès Stud : quinte flush royale au Let It Ride et paire de 10 ou moins gagnante au Three Card Poker', () => {
+    expect(achievementDef('ach-p48-stud-royal-flush')?.progress).toBeTypeOf('function');
+    expect(achievementDef('ach-p48-stud-low-pair')?.progress).toBeTypeOf('function');
+    useProfile.setState({ profile: defaultProfile('Test'), demoProfile: defaultProfile('Test'), toasts: [] });
+    resetStudCounters();
+
+    // Three Card Poker : paire de 10 gagnante, puis le succès se débloque vraiment.
+    useStudTableStore.setState({
+      game: 'threecard',
+      tableId: 'stud-threecard-1',
+      stage: 'decision',
+      ante: 25,
+      pairPlus: 0,
+      playerCards: [{ rank: '10', suit: '♥' }, { rank: '10', suit: '♣' }, { rank: '2', suit: '♦' }],
+      dealerCards: [{ rank: 'K', suit: '♠' }, { rank: '9', suit: '♦' }, { rank: '4', suit: '♣' }],
+    });
+    useWallet.setState({ balance: 10_000 });
+    useStudTableStore.getState().playThreeCard();
+    expect((useStudTableStore.getState().settled as { result?: string } | null)?.result).toBe('win');
+    expect(getStudCounters().lowPairWins).toBe(1);
+    expect(useProfile.getState().profile.achievements['ach-p48-stud-low-pair']).toBeDefined();
+
+    // Let It Ride : quinte flush royale A-K-Q / J-10 de pique.
+    useStudTableStore.setState({
+      game: 'letitride',
+      tableId: 'stud-letitride-1',
+      stage: 'decision2',
+      ante: 25,
+      pairPlus: 0,
+      keepSecond: true,
+      playerCards: [{ rank: 'A', suit: '♠' }, { rank: 'K', suit: '♠' }, { rank: 'Q', suit: '♠' }],
+      dealerCards: [{ rank: 'J', suit: '♠' }, { rank: '10', suit: '♠' }],
+      dealerRevealed: 1,
+    });
+    useWallet.setState({ balance: 10_000 });
+    useStudTableStore.getState().keepThirdBet(true);
+    expect(useStudTableStore.getState().settled?.net).toBeGreaterThan(0);
+    expect(getStudCounters().royalFlushes).toBe(1);
+    expect(useProfile.getState().profile.achievements['ach-p48-stud-royal-flush']).toBeDefined();
+    // Les succès s'affichent dans la liste existante (définitions présentes).
+    expect(useProfile.getState().toasts.some((t) => t.kind === 'achievement' && t.text.includes('Quinte flush royale'))).toBe(true);
   });
 });
