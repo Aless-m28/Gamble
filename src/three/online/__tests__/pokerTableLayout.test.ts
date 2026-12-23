@@ -24,14 +24,14 @@ describe('Phase 53 — table de poker 3D « entre amis » (repères)', () => {
     for (let i = 0; i < BOARD_CARD_POSITIONS.length; i++) {
       const p = BOARD_CARD_POSITIONS[i]!;
       // Même ligne (z constant) : jamais empilées ni tournées à 90°.
-      expect(p.z).toBeCloseTo(-0.28, 6);
-      expect(p.x).toBeCloseTo((i - 2) * 0.3, 6);
+      expect(p.z).toBeCloseTo(-0.36, 6);
+      expect(p.x).toBeCloseTo((i - 2) * 0.4, 6);
       expect(p.y).toBeGreaterThan(POKER3D_TOP);
       if (i > 0) {
         const prev = BOARD_CARD_POSITIONS[i - 1]!;
         const gap = p.x - prev.x - CARD_W;
         expect(gap).toBeGreaterThan(0.04);
-        expect(p.x - prev.x).toBeCloseTo(0.3, 6);
+        expect(p.x - prev.x).toBeCloseTo(0.4, 6);
       }
     }
   });

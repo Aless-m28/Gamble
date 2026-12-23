@@ -91,6 +91,15 @@
   cursor: pointer;
 }
 
+.p3d__toggle-camera {
+  pointer-events: auto;
+  margin-left: auto;
+}
+
+.p3d__toggle-camera + .p3d__toggle-result {
+  margin-left: 0;
+}
+
 .p3d__toggle-result[aria-pressed='true'] {
   border-color: var(--g-gold, #d4af37);
   color: var(--g-gold-light, #f7dc8a);
