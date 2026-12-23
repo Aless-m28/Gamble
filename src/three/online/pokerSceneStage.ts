@@ -115,31 +115,35 @@ export function buildRoom(h: StageHost): void {
     sign.position.set(0, 3.95, -5.43);
     scene.add(sign);
 
-    // Lumière d'ambiance + suspension au-dessus de la table.
-    h.scene.add(new THREE.HemisphereLight(0x36456e, 0x120a12, 0.55));
+    // Lumière d'ambiance + suspension au-dessus de la table (assez claire pour la vue du dessus).
+    h.scene.add(new THREE.HemisphereLight(0x4a5d8f, 0x1a1018, 0.8));
 
     const lampX = 0;
     const lampZ = 0.05;
+    // La suspension est masquée en vue du dessus pour ne jamais cacher le tapis ni les cartes.
+    const lamp = new THREE.Group();
+    lamp.name = 'PokerLamp';
+    scene.add(lamp);
     const cord = new THREE.Mesh(h.track(new THREE.CylinderGeometry(0.014, 0.014, 2.2, 8)), h.mat({ color: 0x0e0d12, roughness: 0.7 }));
     cord.position.set(lampX, 3.7, lampZ);
-    scene.add(cord);
+    lamp.add(cord);
     const shadeMat = h.mat({ color: 0x0f4a38, roughness: 0.4, metalness: 0.25, emissive: 0x062018, emissiveIntensity: 0.4, side: THREE.DoubleSide });
     const shade = new THREE.Mesh(h.track(new THREE.CylinderGeometry(0.16, 0.66, 0.42, 28, 1, true)), shadeMat);
     shade.position.set(lampX, 2.38, lampZ);
     if (!h.low) shade.castShadow = true;
-    scene.add(shade);
+    lamp.add(shade);
     const rim = new THREE.Mesh(h.track(new THREE.TorusGeometry(0.66, 0.028, 8, 32)), goldMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.set(lampX, 2.17, lampZ);
-    scene.add(rim);
+    lamp.add(rim);
     const bulb = new THREE.Mesh(
       h.track(new THREE.SphereGeometry(0.15, 16, 12)),
       new THREE.MeshBasicMaterial({ color: 0xfff0c8, toneMapped: false }),
     );
     bulb.position.set(lampX, 2.25, lampZ);
-    scene.add(bulb);
+    lamp.add(bulb);
 
-    const spot = new THREE.SpotLight(0xffe8c4, 95, 15, 0.82, 0.8, 1.45);
+    const spot = new THREE.SpotLight(0xffe8c4, 95, 16, 1.02, 0.75, 1.45);
     spot.position.set(lampX, 2.9, lampZ + 0.2);
     spot.target.position.set(0, POKER3D_TOP, 0.05);
     if (!h.low) {
@@ -154,8 +158,8 @@ export function buildRoom(h: StageHost): void {
     scene.add(spot);
     scene.add(spot.target);
 
-    const fill = new THREE.PointLight(0xffc98a, 14, 12, 1.7);
-    fill.position.set(0, 2.1, 0.3);
+    const fill = new THREE.PointLight(0xffc98a, 22, 14, 1.7);
+    fill.position.set(0, 2.6, 0.3);
     scene.add(fill);
   }
 

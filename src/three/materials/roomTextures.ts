@@ -419,9 +419,19 @@ export function createCardTexture(face: 'back' | 'ace' | 'king' = 'back', backPa
 /** Dimensions et tailles de police de la texture de carte 3D (nettes et lisibles de près). */
 export const PLAYING_CARD_TEXTURE = { width: 256, height: 360, rankFont: 62, suitFont: 44, centerFont: 140 } as const;
 
+export interface PlayingCardTextStyle {
+  rankFont?: number;
+  suitFont?: number;
+  centerFont?: number;
+}
+
 /** Carte à jouer dynamique (rang + couleur) pour les mains de blackjack, baccarat et poker. */
-export function createPlayingCardTexture(rank: string, suit: string): THREE.CanvasTexture {
-  const { width: w, height: h, rankFont, suitFont, centerFont } = PLAYING_CARD_TEXTURE;
+export function createPlayingCardTexture(rank: string, suit: string, style: PlayingCardTextStyle = {}): THREE.CanvasTexture {
+  const w = PLAYING_CARD_TEXTURE.width;
+  const h = PLAYING_CARD_TEXTURE.height;
+  const rankFont = style.rankFont ?? PLAYING_CARD_TEXTURE.rankFont;
+  const suitFont = style.suitFont ?? PLAYING_CARD_TEXTURE.suitFont;
+  const centerFont = style.centerFont ?? PLAYING_CARD_TEXTURE.centerFont;
   const { c, ctx } = makeCanvas(w, h);
   const red = suit === '♥' || suit === '♦';
   ctx.fillStyle = '#fbf7ec';
@@ -443,9 +453,9 @@ export function createPlayingCardTexture(rank: string, suit: string): THREE.Canv
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.font = `700 ${rankFont}px Georgia, serif`;
-    ctx.fillText(rank, 24, 22);
+    ctx.fillText(rank, 24, 20);
     ctx.font = `700 ${suitFont}px Georgia, serif`;
-    ctx.fillText(suit, 27, 88);
+    ctx.fillText(suit, 27, 20 + rankFont * 1.06);
     ctx.restore();
   };
   drawCorner(false);
