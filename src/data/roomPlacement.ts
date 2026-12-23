@@ -57,29 +57,29 @@ export interface TransformableNpc {
 /** Placement de chaque salle. Étape 1 : identité (les salles ne bougent pas encore). */
 export const ROOM_PLACEMENT: Readonly<Record<RoomId, RoomPlacement>> = {
   hall: { x: 0, z: 0, rotation: 0 },
-  slots: { x: 0, z: 0, rotation: 0 },
-  blackjack: { x: 0, z: 0, rotation: 0 },
-  poker: { x: 0, z: 0, rotation: 0 },
-  roulette: { x: 0, z: 0, rotation: 0 },
-  craps: { x: 0, z: 0, rotation: 0 },
-  tournaments: { x: 0, z: 0, rotation: 0 },
-  vip: { x: 0, z: 0, rotation: 0 },
-  bar: { x: 0, z: 0, rotation: 0 },
-  social: { x: 0, z: 0, rotation: 0 },
-  astral: { x: 0, z: 0, rotation: 0 },
-  taverne: { x: 0, z: 0, rotation: 0 },
-  prestige: { x: 0, z: 0, rotation: 0 },
-  cabaret: { x: 0, z: 0, rotation: 0 },
-  belvedere: { x: 0, z: 0, rotation: 0 },
-  lagoon: { x: 0, z: 0, rotation: 0 },
-  studio: { x: 0, z: 0, rotation: 0 },
-  encheres: { x: 0, z: 0, rotation: 0 },
-  neon80: { x: 0, z: 0, rotation: 0 },
-  vista: { x: 0, z: 0, rotation: 0 },
-  highroller: { x: 0, z: 0, rotation: 0 },
-  stud: { x: 0, z: 0, rotation: 0 },
-  turf: { x: 0, z: 0, rotation: 0 },
-  cercle: { x: 0, z: 0, rotation: 0 },
+  slots: { x: -35, z: -5, rotation: 0 },
+  blackjack: { x: 27, z: -5, rotation: 0 },
+  poker: { x: 27, z: -5, rotation: 0 },
+  roulette: { x: 27, z: -5, rotation: 0 },
+  craps: { x: 27, z: -5, rotation: 0 },
+  tournaments: { x: 0, z: 25, rotation: 180 },
+  vip: { x: 0, z: 25, rotation: 180 },
+  social: { x: -3, z: -30, rotation: 180 },
+  bar: { x: -99, z: -5, rotation: 0 },
+  astral: { x: -32, z: -24, rotation: 270 },
+  taverne: { x: -101, z: 25, rotation: 180 },
+  prestige: { x: -60.5, z: -52.5, rotation: 270 },
+  cabaret: { x: -115, z: -5, rotation: 0 },
+  lagoon: { x: -101, z: -5, rotation: 0 },
+  belvedere: { x: -91, z: -41, rotation: 90 },
+  studio: { x: -103, z: -30, rotation: 180 },
+  encheres: { x: -75, z: -61, rotation: 270 },
+  neon80: { x: -151, z: -5, rotation: 0 },
+  vista: { x: -99, z: -37, rotation: 270 },
+  highroller: { x: -120.5, z: -88.5, rotation: 270 },
+  stud: { x: -80, z: -5, rotation: 0 },
+  turf: { x: -111, z: -49, rotation: 270 },
+  cercle: { x: -80, z: 25, rotation: 180 },
 };
 
 export const IDENTITY_PLACEMENT: RoomPlacement = { x: 0, z: 0, rotation: 0 };
@@ -169,12 +169,20 @@ export function placedBounds(room: RoomDef): RoomBounds {
 
 /* ------------------------------------------------------------------ PORTES */
 
+/** Direction, depuis le couloir, vers le côté où se trouve la salle (repère local). */
 const SIDE_DIR: Record<RoomDoor['side'], [number, number]> = {
   north: [0, -1],
   south: [0, 1],
   west: [-1, 0],
   east: [1, 0],
 };
+
+/** Normale sortante d'une porte (de la salle vers le couloir), en repère local. */
+export function doorOutwardNormal(side: RoomDoor['side'], rotation: number): [number, number] {
+  const d = SIDE_DIR[side];
+  const v = rotateVector(d[0], d[1], rotation);
+  return [-v.x, -v.z];
+}
 
 function sideFromDir(dx: number, dz: number): RoomDoor['side'] {
   if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 'east' : 'west';
@@ -186,7 +194,8 @@ function sideFromDir(dx: number, dz: number): RoomDoor['side'] {
  * le mur nord/sud), largeur conservée, côté tourné comme la salle.
  */
 export function transformDoor(room: RoomDef, placement: RoomPlacement): WorldDoor {
-  const wallZ = room.door.side === 'north' ? room.bounds.minZ : room.bounds.maxZ;
+  // Une salle « north » est au nord du couloir : sa porte est sur son mur sud (maxZ).
+  const wallZ = room.door.side === 'north' ? room.bounds.maxZ : room.bounds.minZ;
   const world = transformPointAroundCenter(room.bounds, room.door.x, wallZ, placement);
   const [dx, dz] = SIDE_DIR[room.door.side];
   const dir = rotateVector(dx, dz, placement.rotation);

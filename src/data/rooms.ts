@@ -1,10 +1,11 @@
 /**
- * Plan du Royale Casino : données pures des 24 salles et du couloir central.
+ * Plan du Royale Casino : données pures des 16 salles (10 historiques + Astral, Taverne, Prestige, Cabaret d'Or et Belvédère) et du couloir central.
  * Aucun import Three.js / React : utilisable par les tests, la carte du menu et la scène 3D.
  *
  * Repère : X vers l'est (droite), Z vers le sud (le joueur regarde vers -Z au départ).
- * Les bornes, portes et spawns sont définis en repère local puis placés dans le monde
- * par la table ROOM_PLACEMENT (src/data/roomPlacement.ts). Étape 1 : table identité.
+ * - Couloir « Avenue Royale » : Z de -3 à 3, X de -40 à 40.
+ * - Salles nord : Z de -27 à -3 (porte sur le mur z = -3).
+ * - Salles sud : Z de 3 à 22 (porte sur le mur z = 3).
  */
 
 import { placedBounds, placedSpawn, placementFor } from './roomPlacement';
@@ -70,9 +71,9 @@ export interface RoomDef {
 }
 
 export const BUILDING = {
-  minX: -40,
+  minX: -100,
   maxX: 144,
-  minZ: -27,
+  minZ: -110,
   maxZ: 22,
   roomHeight: 6.5,
   corridorHeight: 4.8,
@@ -397,13 +398,48 @@ export function getRoom(id: RoomId): RoomDef {
   return ROOM_MAP[id];
 }
 
+/* ------------------------------------------------------------------ COQUE ÉTAPE 2
+ * Rotonde d'accueil au nord du hall, trois ailes perpendiculaires (ouest, est,
+ * nord) et une rotonde secondaire au bout de l'aile nord. Aucun couloir ne
+ * traverse le bâtiment d'un bout à l'autre.
+ */
+
+export interface CorridorRect {
+  id: 'hub' | 'west' | 'east' | 'north' | 'rotunda';
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** Rotonde d'accueil : prolonge le hall vers le nord et distribue les trois ailes. */
+export const HUB: CorridorRect = { id: 'hub', minX: -7, maxX: 7, minZ: -13, maxZ: 3 };
+/** Ailes : couloir ouest (gauche), est (droite), nord (tout droit). */
+export const WING_CORRIDORS: readonly CorridorRect[] = [
+  { id: 'west', minX: -83, maxX: -7, minZ: -8, maxZ: -2 },
+  { id: 'east', minX: 7, maxX: 64, minZ: -8, maxZ: -2 },
+  { id: 'north', minX: -3, maxX: 3, minZ: -88, maxZ: -13 },
+];
+/** Rotonde secondaire, au bout de l'aile nord. */
+export const SECOND_ROTUNDA: CorridorRect = { id: 'rotunda', minX: -7, maxX: 7, minZ: -102, maxZ: -88 };
+export const CORRIDOR_RECTS: readonly CorridorRect[] = [HUB, ...WING_CORRIDORS, SECOND_ROTUNDA];
+/** Ouverture du hall vers la rotonde d'accueil (mur nord du hall, z = 3). */
+export const HALL_NORTH_OPENING = { minX: -3, maxX: 3 } as const;
+
+export function corridorRectAt(x: number, z: number): CorridorRect | null {
+  for (const r of CORRIDOR_RECTS) {
+    if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return r;
+  }
+  return null;
+}
+
 /** Renvoie la salle (ou le couloir) qui contient le point, ou null hors du bâtiment. */
 export function getZoneAt(x: number, z: number): RoomZone | null {
   for (const room of ROOM_LIST) {
     const b = placedBounds(room);
     if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) return room.id;
   }
-  if (x >= CORRIDOR.minX && x <= CORRIDOR.maxX && z >= CORRIDOR.minZ && z <= CORRIDOR.maxZ) return 'corridor';
+  if (corridorRectAt(x, z)) return 'corridor';
   // Parvis extérieur devant la façade du hall (même zone que le couloir pour le HUD et l'ambiance).
   if (x >= PARVIS.minX && x <= PARVIS.maxX && z > PARVIS.minZ && z <= PARVIS.maxZ) return 'corridor';
   return null;
