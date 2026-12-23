@@ -86,6 +86,8 @@ export interface GameUiState {
   p29: { game: 'paigow' | 'chemin'; tableId: string } | null;
   /** Phase 48 — table du Stud (Three Card Poker ou Let It Ride) ouverte en 3D. */
   stud: { game: 'threecard' | 'letitride'; tableId: string } | null;
+  /** Étape 2 — table du Cercle (Caribbean Stud ou Casino War) ouverte en 3D. */
+  cercle: { game: 'caribbeanstud' | 'casinowar'; tableId: string } | null;
   /** Phase 31 — guichet de la Banque Royale ouvert. */
   bank: boolean;
   /** Phase 34 — Grand Quiz du Royal (Studio) et Blackjack Switch (salle des tables). */
@@ -147,6 +149,8 @@ export interface GameUiState {
   closeP29: () => void;
   openStud: (game: 'threecard' | 'letitride', tableId: string) => void;
   closeStud: () => void;
+  openCercle: (game: 'caribbeanstud' | 'casinowar', tableId: string) => void;
+  closeCercle: () => void;
   openBank: () => void;
   closeBank: () => void;
   openQuiz: () => void;
@@ -207,6 +211,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   fortuneWheel: false,
   p29: null,
   stud: null,
+  cercle: null,
   bank: false,
   quiz: false,
   bjSwitch: false,
@@ -227,7 +232,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   setScreen: (screen) => set({ screen }),
   setLoading: (loadingProgress, loadingLabel) => set({ loadingProgress, loadingLabel }),
   enterGame: () => set({ screen: 'playing', paused: false, panel: null }),
-  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, stud: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false, p41: null, seat: null, poolRelax: false, seatMessage: null }),
+  goToMenu: () => set({ screen: 'menu', paused: false, panel: null, prompt: null, phase4: null, p12: null, astral: null, fortuneWheel: false, p29: null, stud: null, cercle: null, bank: false, quiz: false, bjSwitch: false, auction: false, cascades: false, baccaratRoyal: false, p41: null, seat: null, poolRelax: false, seatMessage: null }),
   setPaused: (paused) =>
     set((s) => ({
       paused,
@@ -244,7 +249,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   toggleFastTravel: () => {
     const s = get();
     // Un jeu ou un panneau plein écran (banque, quiz, table Phase 12, roue…) garde la priorité : T n'ouvre pas le plan par-dessus.
-    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.cercle || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set(s.panel === 'map' ? { panel: null, paused: false } : { panel: 'map', paused: true, mapOrigin: 'direct' });
   },
   setPrompt: (prompt) => {
@@ -270,6 +275,8 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   openPhase4: (phase4) => set({ phase4, paused: true }),
   openStud: (game, tableId) => set({ stud: { game, tableId }, paused: true, panel: null }),
   closeStud: () => set({ stud: null, paused: false }),
+  openCercle: (game, tableId) => set({ cercle: { game, tableId }, paused: true, panel: null }),
+  closeCercle: () => set({ cercle: null, paused: false }),
   openBank: () => set({ bank: true, paused: true, panel: null }),
   closeBank: () => set({ bank: false, paused: false }),
   openQuiz: () => set({ quiz: true, paused: true, panel: null }),
@@ -296,17 +303,17 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   notifyRoomSwitch: (prepMs) => set((st) => ({ roomFadeToken: st.roomFadeToken + 1, lastRoomPrepMs: Math.max(0, prepMs) })),
   sitAtBar: (spot) => {
     const s = get();
-    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.cercle || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set({ seat: 'bar', seatSpot: Math.max(0, Math.min(2, Math.round(spot))), poolRelax: false, seatMessage: null, paused: false, panel: null });
   },
   enterPool: () => {
     const s = get();
-    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.cercle || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set({ seat: 'pool', poolRelax: false, seatMessage: null, paused: false, panel: null });
   },
   sitAtSunbed: (spot) => {
     const s = get();
-    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
+    if (s.bank || s.phase4 || s.p12 || s.astral || s.fortuneWheel || s.p29 || s.stud || s.cercle || s.quiz || s.bjSwitch || s.auction || s.cascades || s.baccaratRoyal || s.p41) return;
     set({
       seat: 'sunbed',
       seatSpot: Math.max(0, Math.min(SUNBED_SPOTS.length - 1, Math.round(spot))),
@@ -346,9 +353,9 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     const n = s.barDrinks + 1;
     if (drink.effect.kind === 'xp') {
       const buff: DrinkXpBuff = { percent: drink.effect.percent, until: Date.now() + drink.effect.minutes * 60_000, drinkName: drink.name };
-      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min (${n} verre${n > 1 ? 's' : ''}).` });
+      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min (${n} verre${n > 1 ? 's' : ''} au total).` });
     } else {
-      set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1 (${n} verre${n > 1 ? 's' : ''}).` });
+      set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1 (${n} verre${n > 1 ? 's' : ''} au total).` });
     }
     return true;
   },
