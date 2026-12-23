@@ -57,6 +57,7 @@ const FortuneWheelOverlay = lazy(() => import('./fortunewheel/FortuneWheelOverla
 const BankPanel = lazy(() => import('./bank/BankPanel').then((m) => ({ default: m.BankPanel })));
 const P29TableOverlay = lazy(() => import('./phase29/P29TablesGame').then((m) => ({ default: m.P29TableOverlay })));
 const StudTableOverlay = lazy(() => import('./stud/StudTableOverlay'));
+const CercleTableOverlay = lazy(() => import('./cercle/CercleTableOverlay'));
 // Phase 34 — Grand Quiz du Royal et Blackjack Switch, chargés au clic.
 const StudioQuizOverlay = lazy(() => import('./studio/StudioQuizOverlay'));
 const SwitchOverlay = lazy(() => import('./studio/SwitchOverlay'));
@@ -109,11 +110,14 @@ export default function App() {
   const cascadesOpen = useGameStore((s) => s.cascades);
   const baccaratRoyalOpen = useGameStore((s) => s.baccaratRoyal);
   const studOpen = useGameStore((s) => s.stud !== null);
+  const cercleOpen = useGameStore((s) => s.cercle !== null);
   const p41Open = useGameStore((s) => s.p41 !== null);
   const turfShopOpen = useTurfRoomStore((s) => s.shopOpen);
   // Phase 40 : en vue 3D d'une table spéciale, le HUD de la salle s'efface pour laisser
   // toute la place au tapis et au HUD transparent de la table.
   const specialOpen = quizOpen || switchOpen || auctionOpen || cascadesOpen || baccaratRoyalOpen || studOpen || p41Open;
+  // Étape 2 — Le Cercle masque le HUD de la salle comme les autres tables spéciales.
+  const hudHidden = specialOpen || cercleOpen;
   const roomFadeToken = useGameStore((s) => s.roomFadeToken);
   const room = useGameStore((s) => s.room);
   const seat = useGameStore((s) => s.seat);
@@ -401,8 +405,8 @@ export default function App() {
 
       <EventAmbiance />
       <LiveTournamentClock />
-      <CasinoLifeTicker visible={!error && screen === 'playing' && !specialOpen && (room === 'hall' || room === 'bar')} />
-      <LiveTournamentTicker visible={!error && screen === 'playing' && !specialOpen && (room === 'hall' || room === 'tournaments')} />
+      <CasinoLifeTicker visible={!error && screen === 'playing' && !hudHidden && (room === 'hall' || room === 'bar')} />
+      <LiveTournamentTicker visible={!error && screen === 'playing' && !hudHidden && (room === 'hall' || room === 'tournaments')} />
 
       {error && (
         <div className="fatal-error" role="alert">
@@ -444,8 +448,8 @@ export default function App() {
       )}
       {!error && <ProgressToasts />}
       {!error && screen === 'playing' && <SessionBar />}
-      {!error && screen === 'playing' && !specialOpen && <DayNightBadge />}
-      {!error && screen === 'playing' && !specialOpen && <GrandSoirBanner />}
+      {!error && screen === 'playing' && !hudHidden && <DayNightBadge />}
+      {!error && screen === 'playing' && !hudHidden && <GrandSoirBanner />}
       {!error && <VfxLayer />}
 
       {!error && screen === 'playing' && (
@@ -461,11 +465,11 @@ export default function App() {
           ) : (
             <>
               {!specialOpen && <Hud />}
-              {room === 'turf' && !seat && !specialOpen && <TurfLivePanel />}
-              {room === 'turf' && !seat && !specialOpen && turfShopOpen && <TurfBetPanel />}
+              {room === 'turf' && !seat && !hudHidden && <TurfLivePanel />}
+              {room === 'turf' && !seat && !hudHidden && turfShopOpen && <TurfBetPanel />}
               {seat && <SeatOverlay />}
               <Suspense fallback={null}><OnlineBar /></Suspense>
-              {isTouch && panel === null && !phase4 && !bankOpen && !seat && !specialOpen && <TouchControls />}
+              {isTouch && panel === null && !phase4 && !bankOpen && !seat && !hudHidden && <TouchControls />}
             </>
           )}
           {panel === 'pause' && (
@@ -513,6 +517,7 @@ export default function App() {
             {cascadesOpen && <CascadeSlotOverlay onClose={() => useGameStore.getState().closeCascades()} />}
             {baccaratRoyalOpen && <BaccaratRoyalOverlay onClose={() => useGameStore.getState().closeBaccaratRoyal()} />}
             {studOpen && <StudTableOverlay />}
+            {cercleOpen && <CercleTableOverlay />}
           </Suspense>
           {perfVisible && <PerfOverlay />}
           <Suspense fallback={null}><NoticeToast /></Suspense>
