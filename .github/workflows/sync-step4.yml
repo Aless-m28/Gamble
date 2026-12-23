@@ -1,9 +1,6 @@
 name: sync-step4
 on:
   workflow_dispatch:
-    inputs:
-      patch:
-        required: true
 permissions:
   contents: write
 jobs:
@@ -15,13 +12,9 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Appliquer le patch etape 4
-        env:
-          PATCH: ${{ inputs.patch }}
         run: |
-          python3 - <<'EOF'
-          import os, gzip, base64
-          open('/tmp/p.patch','wb').write(gzip.decompress(base64.b64decode(os.environ['PATCH'])))
-          EOF
+          curl -fsSL --retry 3 -o /tmp/p.patch.gz https://tmpfiles.org/dl/wRAImPe1tnim/.step4.patch.gz
+          gzip -dc /tmp/p.patch.gz > /tmp/p.patch
           git apply --whitespace=nowarn /tmp/p.patch
           git config user.name "Freebuff"
           git config user.email "freebuff@users.noreply.github.com"
