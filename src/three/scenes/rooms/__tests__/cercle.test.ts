@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { BUILDING, CERCLE_MIN_BALANCE, CORRIDOR, ROOM_LIST, ROOM_MAP, getRoom, getZoneAt } from '../../../../data/rooms';
+import { placedBounds } from '../../../../data/roomPlacement';
 import { TABLE_LIST, getTable, tablePromptLabel, tablesInRoom } from '../../../../data/tables';
 import { MaterialLibrary } from '../../../materials/MaterialLibrary';
 import { SceneKit } from '../kit';
@@ -121,7 +122,7 @@ describe('Étape 2 — Le Cercle, 24e salle (club privé années 20)', () => {
     expect(BUILDING.maxX).toBe(144);
     expect(CORRIDOR.maxX).toBe(144);
     expect(CERCLE_MIN_BALANCE).toBe(500);
-    expect(getZoneAt(138, -15)).toBe('cercle');
+    expect(getZoneAt(58, 10)).toBe('cercle');
     expect(ROOM_MAP.cercle).toBe(room);
     expect(ROOM_SIGN.cercle.main).toBe('LE CERCLE');
     expect(ROOM_ART.cercle.accent).toBe(room.accent);
@@ -150,7 +151,7 @@ describe('Étape 2 — Le Cercle, 24e salle (club privé années 20)', () => {
     expect(defs.length).toBeGreaterThanOrEqual(4);
     expect(defs.filter((d) => d.role === 'dealer')).toHaveLength(2);
     expect(defs.some((d) => d.role === 'host')).toBe(true);
-    const b = getRoom('cercle').bounds;
+    const b = placedBounds(getRoom('cercle'));
     const scene = buildScene();
     for (const n of defs) {
       expect(n.position, n.id).toBeDefined();

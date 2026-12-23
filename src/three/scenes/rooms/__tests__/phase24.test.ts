@@ -3,6 +3,8 @@ import { createNpcDefs } from '../npcDefs';
 import { TABLE_LIST } from '../../../../data/tables';
 import { ALL_SLOT_ROOM_PLACEMENTS } from '../../../../data/machines/placements';
 import { MODEL_NAMES } from '../../../assets/ModelLibrary';
+import { getRoom } from '../../../../data/rooms';
+import { placementFor, transformPointAroundCenter } from '../../../../data/roomPlacement';
 
 interface Rect {
   label: string;
@@ -120,8 +122,10 @@ describe('Phase 24 — les gens du casino : placement, rôles et collisions', ()
     );
     expect(required.length).toBeGreaterThanOrEqual(9);
     for (const table of required) {
+      const room = getRoom(table.room);
+      const tw = transformPointAroundCenter(room.bounds, table.position[0], table.position[1], placementFor(table.room));
       const near = dealers.filter(
-        (d) => d.room === table.room && d.position && Math.hypot(d.position[0] - table.position[0], d.position[1] - table.position[1]) < 2.6,
+        (d) => d.room === table.room && d.position && Math.hypot(d.position[0] - tw.x, d.position[1] - tw.z) < 2.6,
       );
       expect(near.length, `croupier pour ${table.id}`).toBeGreaterThanOrEqual(1);
     }
