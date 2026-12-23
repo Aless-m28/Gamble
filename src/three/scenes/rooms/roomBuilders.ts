@@ -261,9 +261,10 @@ function createFortuneWheelTexture(): THREE.CanvasTexture | null {
 /** Grande Roue de la Fortune 3D du hall : 54 secteurs, décor, pointeur et animation de lancer. */
 function addFortuneWheel(kit: SceneKit): void {
   const mats = kit.mats;
-  const x = -10.8;
-  const z = 7.2;
-  const yaw = 1.02; // tournée vers le centre du hall et l'arrivée des visiteurs
+  // Étape 3 : déplacée dans l'angle sud-ouest pour libérer l'accès de l'ascenseur.
+  const x = -11.8;
+  const z = 18.4;
+  const yaw = 2.08; // tournée vers le centre du hall et l'arrivée des visiteurs
   const g = kit.group(x, 0, z, yaw);
   const hubY = 2.75;
   const wheelR = 2.12;
