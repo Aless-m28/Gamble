@@ -66,6 +66,8 @@ export function addVitrine(kit: SceneKit, x: number, z: number, rotY = 0): void 
   kit.box(1.6, 0.9, 0.8, kit.mats.blackMarble, 0, 0.45, 0, { parent: g });
   kit.box(1.66, 0.06, 0.86, kit.mats.gold, 0, 0.93, 0, { parent: g });
   const glassMat = kit.track(kit.mats.glass.clone());
+  // Vitrine : transparence simple (la transmission déclencherait un second rendu complet de la scène).
+  glassMat.transmission = 0;
   kit.box(1.46, 1.15, 0.64, glassMat, 0, 1.55, 0, { parent: g, cast: false });
   kit.box(1.6, 0.08, 0.78, kit.mats.gold, 0, 2.16, 0, { parent: g });
   kit.box(1.4, 0.04, 0.6, kit.glow('#ffe9b0', 1.1), 0, 2.105, 0, { parent: g, cast: false });
