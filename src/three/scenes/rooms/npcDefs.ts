@@ -352,5 +352,12 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'turf-punter-3', room: 'turf', pose: 'stand', palette: 1, variant: 6, position: [122.6, -8.4], yaw: look(122.6, -8.4, 124.5, -12.0), phase: 2.3 });
   add({ id: 'turf-host', room: 'turf', pose: 'stand', role: 'host', palette: 0, variant: 3, position: [122.6, -6.4], yaw: look(122.6, -6.4, 121.0, -6.2), phase: 3.1 });
 
+  // ---------------------------------------------------------------- Le Cercle (étape 2)
+  // Hôte à l'accueil, croupiers des deux tables, un membre du club près des tables.
+  add({ id: 'cercle-host', room: 'cercle', pose: 'stand', role: 'host', palette: 0, variant: 3, position: [135.6, -7.6], yaw: look(135.6, -7.6, 138, -5.5), phase: 0.4 });
+  add({ id: 'cercle-dealer-caribbean', room: 'cercle', pose: 'stand', role: 'dealer', palette: 2, position: [135.4, -18.65], yaw: FACE_SOUTH, phase: 1.0 });
+  add({ id: 'cercle-dealer-war', room: 'cercle', pose: 'stand', role: 'dealer', palette: 1, position: [140.6, -18.65], yaw: FACE_SOUTH, phase: 1.9 });
+  add({ id: 'cercle-guest', room: 'cercle', pose: 'drink', palette: 4, variant: 6, position: [141.3, -9.4], yaw: look(141.3, -9.4, 139.6, -12.2), phase: 2.6 });
+
   return defs;
 }
