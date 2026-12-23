@@ -34,8 +34,8 @@ export function createNpcDefs(): NpcDef[] {
   void getRoom;
 
   // ---------------------------------------------------------------- Couloir
-  add({ id: 'corridor-a', room: 'corridor', pose: 'walk', palette: 0, variant: 1, path: [[-33, 0], [33, 0]], speed: 1.25, phase: 0 });
-  add({ id: 'corridor-b', room: 'corridor', pose: 'walk', palette: 3, variant: 4, path: [[24, 1.3], [-24, 1.3]], speed: 0.95, phase: 1.7 });
+  add({ id: 'corridor-a', room: 'corridor', pose: 'walk', palette: 0, variant: 1, path: [[-74, -5], [-12, -5]], speed: 1.25, phase: 0 });
+  add({ id: 'corridor-b', room: 'corridor', pose: 'walk', palette: 3, variant: 4, path: [[12, -3.6], [58, -3.6]], speed: 0.95, phase: 1.7 });
 
   // ---------------------------------------------------------------- Hall
   // Visiteurs qui circulent autour du tapis central (cols ±5.6, réception z 20.3 et roue x -10.8).
@@ -267,8 +267,8 @@ export function createNpcDefs(): NpcDef[] {
   // ---------------------------------------------------------------- Phase 28 : foule supplémentaire
   // Marcheurs « crowd » : affichés selon l'affluence (cycle jour/nuit).
   // Ils réutilisent les chemins déjà validés (aucun obstacle traversé).
-  add({ id: 'crowd-corridor-c', room: 'corridor', pose: 'walk', palette: 1, variant: 5, path: [[-33, 0], [33, 0]], speed: 1.1, phase: 2.2, crowd: true });
-  add({ id: 'crowd-corridor-d', room: 'corridor', pose: 'walk', palette: 4, variant: 2, path: [[24, 1.3], [-24, 1.3]], speed: 1.0, phase: 3.1, crowd: true });
+  add({ id: 'crowd-corridor-c', room: 'corridor', pose: 'walk', palette: 1, variant: 5, path: [[-2, -20], [-2, -80]], speed: 1.1, phase: 2.2, crowd: true });
+  add({ id: 'crowd-corridor-d', room: 'corridor', pose: 'walk', palette: 4, variant: 2, path: [[-2, 2], [-2, -12]], speed: 1.0, phase: 3.1, crowd: true });
   add({
     id: 'crowd-hall-walker-4',
     room: 'hall',
