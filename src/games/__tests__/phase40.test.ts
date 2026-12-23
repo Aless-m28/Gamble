@@ -20,7 +20,7 @@ import {
 } from '../../pwa/version';
 
 const src = (path: string) => readFileSync(path, 'utf8');
-const IDS: QuickHelpId[] = ['roulette', 'blackjack', 'baccarat', 'poker', 'craps', 'quiz', 'switch', 'auction', 'cascades', 'baccarat-royal', 'machine'];
+const IDS: QuickHelpId[] = ['roulette', 'blackjack', 'baccarat', 'poker', 'craps', 'quiz', 'switch', 'auction', 'cascades', 'baccarat-royal', 'machine', 'threecard', 'letitride'];
 
 describe('Phase 40 — tables spéciales jouables en vue 3D', () => {
   it('la caméra de table reconnaît le Studio, les Enchères, le Baccarat Royal et les Cascades', () => {
@@ -149,7 +149,7 @@ describe('Phase 40 — aide rapide, raccourcis et retour au hall', () => {
       expect(reminderShortcuts(id).length).toBeLessThanOrEqual(4);
     }
     // Action principale : Espace partout où il y a une action de jeu.
-    for (const id of ['roulette', 'blackjack', 'baccarat', 'poker', 'craps', 'quiz', 'switch', 'auction', 'cascades', 'baccarat-royal', 'machine'] as QuickHelpId[]) {
+    for (const id of ['roulette', 'blackjack', 'baccarat', 'poker', 'craps', 'quiz', 'switch', 'auction', 'cascades', 'baccarat-royal', 'machine', 'threecard', 'letitride'] as QuickHelpId[]) {
       expect(quickHelpFor(id).shortcuts.some((s) => s.keys[0] === 'Espace'), id).toBe(true);
     }
     expect(shortcutKeysLabel({ keys: ['1', '…', '6'], fr: '', en: '' })).toBe('1–6');
