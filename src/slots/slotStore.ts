@@ -10,6 +10,7 @@ import { useCasinoLifeStore } from '../games/phase19/casinoLifeStore';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { useEvents41Store } from '../games/phase41/events41Store';
 import { jackpotHourBonus } from '../events/casinoEvents';
+import { recordSoireesEvent } from '../events/soireesCareer';
 import { useProfile } from '../progression/profileStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
@@ -178,6 +179,8 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       bank().creditChips(jackpotBonus, 'Bonus Heure du Jackpot (+25 %)', 'bonus');
       useSessionStore.getState().record(0, jackpotBonus);
       useProfile.getState().pushToast({ kind: 'reward', icon: '🎰', text: `Heure du Jackpot : +${jackpotBonus} RC bonus sur le jackpot (+25 %)` });
+      // Étape 3 — succès « Jackpot à l’heure pile » : jackpot progressif remporté pendant l'Heure du Jackpot.
+      recordSoireesEvent('jackpotHourWins');
     }
     useCareerStore.getState().recordSlots({ win: outcome.totalWin + hallBonus, bet: outcome.bet, jackpot: outcome.jackpotHit || hallBonus > 0 });
     // Phase 41 — chaque tour compte pour l'objectif « Week-end Machines ».

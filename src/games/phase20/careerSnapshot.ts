@@ -98,6 +98,11 @@ export interface CareerSnapshot {
   cercleCaribbeanRoyals: number;
   cercleCaribbeanQualifiedWins: number;
   cercleWarBestStreak: number;
+  // Étape 3 — Les Soirées du Cercle : boisson au Happy Hour, jackpot à l'Heure du Jackpot, Défi éclair, oiseau de nuit.
+  soireesHappyDrinks: number;
+  soireesJackpotHourWins: number;
+  soireesFlashDone: number;
+  soireesNightOwlPlays: number;
 }
 
 const initial: CareerSnapshot = {
@@ -186,6 +191,10 @@ const initial: CareerSnapshot = {
   cercleCaribbeanRoyals: 0,
   cercleCaribbeanQualifiedWins: 0,
   cercleWarBestStreak: 0,
+  soireesHappyDrinks: 0,
+  soireesJackpotHourWins: 0,
+  soireesFlashDone: 0,
+  soireesNightOwlPlays: 0,
 };
 
 let snapshot: CareerSnapshot = { ...initial };
