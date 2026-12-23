@@ -35,7 +35,9 @@ export type TableKind =
   | 'cascades'
   | 'baccarat-royal'
   | 'threecard'
-  | 'letitride';
+  | 'letitride'
+  | 'caribbeanstud'
+  | 'casinowar';
 
 export interface TableDef {
   id: string;
@@ -584,6 +586,26 @@ export const TABLE_LIST: readonly TableDef[] = [
     position: [128.6, 13.4],
     rotationY: 0,
   },
+
+  // ---------------------------------------------------------------- Étape 2 : Le Cercle
+  {
+    id: 'cercle-caribbeanstud-1',
+    room: 'cercle',
+    kind: 'caribbeanstud',
+    name: 'Caribbean Stud Poker · Le Cercle',
+    rules: 'Ante, relance 2× ou abandon ; croupier qualifié à As-Roi ; la relance paie selon la table.',
+    position: [135.4, -16.6],
+    rotationY: 0,
+  },
+  {
+    id: 'cercle-casinowar-1',
+    room: 'cercle',
+    kind: 'casinowar',
+    name: 'Casino War · Le Cercle',
+    rules: 'Une carte chacun, la plus haute gagne 1:1 ; égalité : abandon (moitié) ou bataille ; égalité 10:1.',
+    position: [140.6, -16.6],
+    rotationY: 0,
+  },
 ];
 
 export function getTable(id: string): TableDef | null {
@@ -642,6 +664,8 @@ export function tablePromptLabel(table: TableDef): string {
   if (table.kind === 'baccarat-royal') return `Jouer au Baccarat Royal — ${table.name} : ${table.rules}`;
   if (table.kind === 'threecard') return `Jouer au Three Card Poker — ${table.name} : ${table.rules}`;
   if (table.kind === 'letitride') return `Jouer au Let It Ride — ${table.name} : ${table.rules}`;
+  if (table.kind === 'caribbeanstud') return `Jouer au Caribbean Stud Poker — ${table.name} : ${table.rules}`;
+  if (table.kind === 'casinowar') return `Jouer au Casino War — ${table.name} : ${table.rules}`;
   if (isPlayableTable(table) || isArcadeTableKind(table.kind)) return `Jouer à « ${table.name} » — ${table.rules}`;
   return `${table.name} — ${table.rules}`;
 }
