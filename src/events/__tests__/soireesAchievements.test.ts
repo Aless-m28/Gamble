@@ -244,6 +244,28 @@ describe('Étape 3 — Les Soirées du Cercle : quatre succès', () => {
   });
 
   it('Oiseau de nuit : jouer entre 2 h et 4 h du matin débloque le succès ; à midi non', () => {
+    // Stockage local simulé : le profil sauvegardé doit contenir le succès et l'XP (pas l'instantané d'avant).
+    const store = new Map<string, string>();
+    const storageMock = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      clear: () => store.clear(),
+      key: () => null,
+      length: 0,
+    } as unknown as Storage;
+    const g = globalThis as { window?: { localStorage?: Storage } };
+    const prevWindow = g.window;
+    g.window = { localStorage: storageMock };
+    try {
+      runNightOwlChecks(store);
+    } finally {
+      if (prevWindow === undefined) delete g.window;
+      else g.window = prevWindow;
+    }
+  });
+
+  function runNightOwlChecks(store: Map<string, string>): void {
     expect(isNightOwlTime(at(1, 59))).toBe(false);
     expect(isNightOwlTime(at(2, 0))).toBe(true);
     expect(isNightOwlTime(at(3, 59))).toBe(true);
@@ -258,6 +280,10 @@ describe('Étape 3 — Les Soirées du Cercle : quatre succès', () => {
     expect(profile.achievements['ach-p52-soirees-night-owl']).toBeDefined();
     expect(useWallet.getState().ledger.some((e) => e.amount === 150 && e.label.includes('Oiseau de nuit'))).toBe(true);
     expect(getSoireesCounters().nightOwlPlays).toBe(1);
+    // Le profil persisté contient bien le succès et l'XP gagnés pendant recordGame.
+    const saved = JSON.parse(store.get('royale-casino:v2:profile') ?? '{}') as { xp?: number; achievements?: Record<string, number> };
+    expect(saved.achievements?.['ach-p52-soirees-night-owl']).toBeDefined();
+    expect(saved.xp).toBe(profile.xp);
 
     // À midi, une partie ne compte pas.
     resetSoireesCounters();
@@ -268,7 +294,7 @@ describe('Étape 3 — Les Soirées du Cercle : quatre succès', () => {
     useProfile.getState().recordGame({ game: 'roulette', label: 'Roulette', bet: 10, win: 0, detail: '', at: noon, source: 'solo' });
     expect(useProfile.getState().profile.achievements['ach-p52-soirees-night-owl']).toBeUndefined();
     expect(getSoireesCounters().nightOwlPlays).toBe(0);
-  });
+  }
 
   it('les compteurs sont des compteurs carrière : un événement sans succès encore verrouillé ne crédite rien', () => {
     const t = at(14, 5);
