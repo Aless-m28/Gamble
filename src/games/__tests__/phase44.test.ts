@@ -611,9 +611,13 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
     expect(live).toContain('key={`${hand.handNumber}-c-${i}`}');
     expect(live).toContain('key={`${hand.handNumber}-sm-${k}`}');
     const online = src('src/ui/online/OnlineTable.tsx');
-    expect(online).toContain('key={`${handNo}-h-${i}`}');
-    expect(online).toContain('key={`${poker.handNo ?? 0}-b-${i}`}');
-    expect(online).toContain('handNo={poker.handNo ?? 0}');
+    expect(online).toContain('<Poker3DTable');
+    // Phase 53 : les cartes du poker multi sont rendues en 3D ; leurs clés
+    // portent le numéro de main et les cartes sont purgées à chaque nouvelle main.
+    const online3d = src('src/three/online/OnlinePokerScene.ts');
+    expect(online3d).toContain('`h-${holeHandNo}-${seat.id}-${j}`');
+    expect(online3d).toContain('`b-${poker.handNo}-${i}`');
+    expect(online3d).toContain('this.clearCards();');
     const t3d = src('src/ui/table/Table3DView.tsx');
     expect(t3d).toContain('key={`${pokerHand.handNumber}-${i}`}');
     expect(t3d).toContain('is-compact');
