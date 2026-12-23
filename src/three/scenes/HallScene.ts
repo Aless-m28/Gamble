@@ -97,6 +97,7 @@ private readonly roomAnimations: Array<{ roomId: string; fn: (dt: number, elapse
 private readonly boutiqueEntries = new Map<string, { sig: string; group: THREE.Group }>();
 private readonly roomCache = new RoomBuildCache<RoomGroup>();
 private shellGroup: THREE.Group | null = null;
+private roomShells: Array<{ id: string; group: THREE.Group }> = [];
 private corridorLights: THREE.PointLight[] = [];
 private reflectorsByZone: SceneKit['reflectorsByZone'] = [];
 private shellMs = 0;
@@ -118,6 +119,7 @@ const t0 = clock(); const shellGroup = new THREE.Group(); shellGroup.name = 'She
 const shellKit = new SceneKit({ ...this.shared, root: shellGroup, lightBudget: 6 });
 buildShell(shellKit, this.renderer);
 this.corridorLights = shellKit.corridorLights; this.reflectorsByZone = shellKit.reflectorsByZone;
+this.roomShells = shellKit.roomShells;
 mergeStaticMeshes(shellGroup, this.geos); this.shellGroup = shellGroup; this.shellMs = clock() - t0;
 }
 buildRoom(roomId: RoomId): void {
@@ -204,6 +206,10 @@ if (!shared) shared = mat;
 else if (mat !== shared) m.material = shared;
 }
 }
+// La coque de la salle (sol, plafond, caissons) est rattachée à son groupe :
+// elle suit sa visibilité et fusionne avec les matériaux de la salle.
+const shellPart = this.roomShells.find((s) => s.id === room.id);
+if (shellPart && shellPart.group.parent !== group) group.add(shellPart.group);
 mergeStaticMeshes(group, this.geos);
 for (const machine of kit.machines) mergeStaticMeshes(machine.group, this.geos);
 if (room.id === 'blackjack') mergeNamedMeshes(group, ['static-card'], this.geos);
@@ -218,6 +224,10 @@ finalize(): HallBuild {
 if (this.finalized) return this.finalized;
 const t0 = clock(); if (!this.shellGroup) this.buildShell();
 const tableGames = new TableGames3D(this.roulettes); this.root.add(tableGames.group);
+// Lumière ambiante globale (hors coque) : les salles restent éclairées même sans ombres.
+const ambient = new THREE.HemisphereLight(0xfff0dc, 0x2b2329, 0.55);
+ambient.name = 'CasinoAmbient';
+this.root.add(ambient);
 const baseEnter = tableGames.enter.bind(tableGames);
 const baseLeave = tableGames.leave.bind(tableGames);
 let hiddenTableDecor: THREE.Object3D[] = [];
@@ -241,6 +251,18 @@ const npcStaticGroups = this.root.children.filter((child) => child.name.startsWi
 for (const npcGroup of npcStaticGroups) {
 mergeStaticMeshes(npcGroup, this.geos);
 if (npcGroup.name === 'NpcStatic_encheres') { npcGroup.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = false; }); }
+}
+// Qualité faible : version figée et fusionnée des PNJ fixes (1 à 2 appels par salle)
+// pour qu'ils restent visibles et colorés sans dépasser le budget de 60 appels.
+const npcLowGroups: THREE.Group[] = [];
+for (const npcGroup of npcStaticGroups) {
+const lowGroup = npcGroup.clone(true) as THREE.Group;
+lowGroup.name = npcGroup.name.replace('NpcStatic_', 'NpcStaticLow_');
+lowGroup.traverse((o) => { if (o.userData) { delete o.userData.dynamic; delete o.userData.keepSeparate; } });
+lowGroup.visible = false;
+this.root.add(lowGroup);
+mergeStaticMeshes(lowGroup, this.geos);
+npcLowGroups.push(lowGroup);
 }
 const countMeshes = (obj: THREE.Object3D): number => { let count = 0; obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) count += 1; }); return count; };
 const meshCounts: Record<string, number> = { shell: countMeshes(this.shellGroup!) };
@@ -281,14 +303,22 @@ for (const r of roomGroups) {
 let visible: boolean;
 if (zone === 'corridor') { const doorX = ROOM_LIST.find((room) => room.id === r.id)?.door.x ?? 0; visible = Math.abs(doorX - x) <= CORRIDOR_VIEW_RANGE; } else { visible = r.id === zone; }
 r.group.visible = visible; if (visible) visibleRooms.add(r.id);
+for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = visible;
 for (const light of r.lights) light.visible = zone === r.id;
 }
 for (const light of corridorLights) light.visible = zone === 'corridor';
 if (zone === 'corridor') { for (const room of ROOM_LIST) { if (warmed.has(room.id) || Math.abs(room.door.x - x) > CORRIDOR_VIEW_RANGE) continue; warmed.add(room.id); warmRooms(room.id, false); } }
 for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && zone !== null && ref.zones.includes(zone); }
 npcs.setZone(zone);
+syncNpcVisibility(zone);
+// Qualité faible : hors du couloir, la coque du couloir et les murs porteurs sont masqués ;
+// les sols, plafonds et caissons de la salle courante restent visibles via RoomShell_*.
 if (lowQuality && this.shellGroup) this.shellGroup.visible = zone === 'corridor';
 };
+function syncNpcVisibility(zone: string | null): void {
+for (const g of npcStaticGroups) { const room = g.name.slice('NpcStatic_'.length); g.visible = !lowQuality && room === zone && room !== hiddenNpcRoom; }
+for (const g of npcLowGroups) { const room = g.name.slice('NpcStaticLow_'.length); g.visible = lowQuality && room === zone && room !== hiddenNpcRoom; }
+}
 const warmRooms = (roomId: RoomId, includeNeighbors: boolean): void => {
 const target = ROOM_LIST.find((r) => r.id === roomId); if (!target) return;
 const ids = new Set<string>([roomId]);
@@ -316,10 +346,17 @@ const warmed = new Set<string>(); let hiddenNpcRoom: string | null = null;
 const setQuality = (next: QualityRuntime) => {
 this.runtime.floorReflection = next.floorReflection; this.runtime.reflectionInterval = next.reflectionInterval;
 const low = !next.floorReflection && next.reflectionInterval >= 8; lowQuality = low;
+// Verre : la transmission déclenche une passe de rendu complète de la scène.
+// En qualité faible, on la remplace par une transparence simple (même aspect, sans surcoût).
+const glass = this.mats.glass;
+const glassTransmission = low ? 0 : 0.94;
+if (glass.transmission !== glassTransmission) {
+  glass.transmission = glassTransmission;
+  glass.needsUpdate = true;
+}
 for (const r of roomGroups) { r.group.traverse((o) => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; const mat = mesh.material as THREE.Material | undefined; if (mat && !Array.isArray(mat) && mat.userData && mat.userData.p32LowHide) mesh.visible = !low; }); }
 for (let mi = 0; mi < this.machines.length; mi++) this.machines[mi]!.group.visible = !low || mi >= 8;
 for (const d of this.dustMotes) d.points.visible = !low;
-for (const g of npcStaticGroups) g.visible = !low && g.name !== `NpcStatic_${hiddenNpcRoom}`;
 if (low) npcs.setCrowd(0); if (low) garland.visible = false;
 if (this.shellGroup) this.shellGroup.visible = !low || getZoneAt(lastX, lastZ) === 'corridor';
 updateVisibility(lastX, lastZ, true);
@@ -334,7 +371,7 @@ this.root.add(garland);
 const setGrandSoir = (active: boolean): void => { garland.visible = active; };
 const setCrowd = (factor: number): void => npcs.setCrowd(factor);
 const nodDealers = (kind: 'win' | 'lose' | 'push'): void => npcs.nodDealers(kind);
-const setRoomNpcsHidden = (room: string, hidden: boolean): void => { hiddenNpcRoom = hidden ? room : hiddenNpcRoom === room ? null : hiddenNpcRoom; for (const g of npcStaticGroups) { if (g.name === `NpcStatic_${room}`) g.visible = hidden ? false : !lowQuality; } };
+const setRoomNpcsHidden = (room: string, hidden: boolean): void => { hiddenNpcRoom = hidden ? room : hiddenNpcRoom === room ? null : hiddenNpcRoom; syncNpcVisibility(visZone); };
 const update = (dt: number, elapsed: number, playerX?: number, playerZ?: number) => {
 if (playerX !== undefined && playerZ !== undefined) updateVisibility(playerX, playerZ);
 for (const m of this.machines) m.update(dt, elapsed);
