@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { BUILD_PRESET, QUALITY_PRESETS, type QualityLevel, type QualityPreset, type QualityRuntime } from '../config/settings';
 import { useWallet } from '../economy/walletStore';
-import { ROOM_LIST, type RoomZone } from '../data/rooms';
+import { CERCLE_MIN_BALANCE, ROOM_LIST, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore, type TableGameKind } from '../games/tableStore';
 import { studRenderState, useStudTableStore, type StudGame } from '../games/stud/studTableStore';
+import { cercleRenderState, useCercleTableStore, type CercleGame } from '../games/cercle/cercleTableStore';
 import { getTable } from '../data/tables';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
@@ -31,6 +32,7 @@ import { initGrandSoirFromUrl } from '../games/phase29/grandSoir';
 import { useRankStore } from '../games/phase26/rankStore';
 import { isBelvedereUnlocked, BELVEDERE_RANK_REQUIRED } from '../games/phase26/rank';
 import { useProfile } from '../progression/profileStore';
+import { bankBalance } from '../economy/bank';
 import { CollisionSystem } from './systems/CollisionSystem';
 import { PlayerController } from './systems/PlayerController';
 
@@ -83,6 +85,22 @@ export function pushStudioLockedNotice(): void {
     text: L(lang,
       `Le Studio ouvre après les ${STUDIO_CHAPTERS_REQUIRED} chapitres des saisons 1 à 4 (${useCareerStore.getState().completed.length}/${STUDIO_CHAPTERS_REQUIRED}).`,
       `The Studio opens after the ${STUDIO_CHAPTERS_REQUIRED} chapters from seasons 1 to 4 (${useCareerStore.getState().completed.length}/${STUDIO_CHAPTERS_REQUIRED}).`),
+  });
+}
+
+/** Étape 2 — accès au Cercle : solde minimum de 500 RC. */
+export function cercleUnlockedNow(): boolean {
+  return bankBalance() >= CERCLE_MIN_BALANCE;
+}
+
+export function pushCercleLockedNotice(): void {
+  const lang = usePolish.getState().lang;
+  useProfile.getState().pushToast({
+    kind: 'info',
+    icon: '🎩',
+    text: L(lang,
+      `Le Cercle est réservé aux membres : solde minimum ${CERCLE_MIN_BALANCE} RC (votre solde : ${Math.floor(bankBalance())} RC).`,
+      `Le Cercle is for members only: minimum balance ${CERCLE_MIN_BALANCE} RC (your balance: ${Math.floor(bankBalance())} RC).`),
   });
 }
 
@@ -185,6 +203,7 @@ export abstract class GameBase {
   protected readonly unsubscribeSlot: () => void;
   protected readonly unsubscribeTable: () => void;
   protected unsubscribeStud: () => void = () => {};
+  protected unsubscribeCercle: () => void = () => {};
   protected readonly unsubscribeWallet: () => void;
   protected unsubscribeDecor: () => void = () => {};
   protected unsubscribeBoutique: () => void = () => {};
@@ -225,7 +244,7 @@ export abstract class GameBase {
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
       if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
-      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank || state.quiz !== prev.quiz || state.bjSwitch !== prev.bjSwitch || state.auction !== prev.auction || state.cascades !== prev.cascades || state.baccaratRoyal !== prev.baccaratRoyal || state.stud !== prev.stud) this.syncFocusRelease();
+      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank || state.quiz !== prev.quiz || state.bjSwitch !== prev.bjSwitch || state.auction !== prev.auction || state.cascades !== prev.cascades || state.baccaratRoyal !== prev.baccaratRoyal || state.stud !== prev.stud || state.cercle !== prev.cercle) this.syncFocusRelease();
       if (state.seat !== prev.seat || state.seatSpot !== prev.seatSpot) this.handleSeatChange(state.seat, state.seatSpot, prev.seat);
       // Phase 38 — verre commandé : le barman acquiesce et le verre tinte ; détente : accord doux.
       if (state.barDrinks !== prev.barDrinks) {
@@ -258,6 +277,17 @@ export abstract class GameBase {
       if (!state.tableId || !state.game) return;
       if (state.roundKey !== prev.roundKey) this.hall.tableGames.shuffle();
       this.hall.tableGames.syncStud(studRenderState(state));
+    });
+
+    this.unsubscribeCercle = useCercleTableStore.subscribe((state, prev) => {
+      if (state.tableId !== prev.tableId || state.game !== prev.game) {
+        this.handleCercleChange(state.tableId, state.game);
+        if (state.tableId && state.game) this.hall.tableGames.syncCercle(cercleRenderState(state));
+        return;
+      }
+      if (!state.tableId || !state.game) return;
+      if (state.roundKey !== prev.roundKey) this.hall.tableGames.shuffle();
+      this.hall.tableGames.syncCercle(cercleRenderState(state));
     });
 
     this.unsubscribeTable = useTableStore.subscribe((state, prev) => {
@@ -444,6 +474,39 @@ export abstract class GameBase {
   // ============================================================ JEUX DE TABLE (Phase 4a)
   /** Phase 48 — Le Stud : entre dans la table 3D (caméra de dessus) ou en sort. */
   protected handleStudChange(tableId: string | null, game: StudGame | null): void {
+    if (tableId && game) {
+      const def = getTable(tableId);
+      if (def) {
+        const camKind = tableCameraKindFor(def.kind);
+        if (this.activeTableRoom && this.activeTableRoom !== def.room) this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
+        this.activeTableRoom = def.room;
+        this.hall.setRoomNpcsHidden(def.room, true);
+        if (camKind) {
+          this.tableCamera.focus({
+            kind: camKind,
+            x: def.position[0],
+            z: def.position[1],
+            rotationY: def.rotationY,
+            view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
+            aspect: this.camera.aspect,
+          });
+        }
+        this.tableCamera.setMood('none');
+        this.hall.tableGames.enter(tableId, game, def.position[0], def.position[1], def.rotationY);
+      }
+    } else {
+      this.hall.tableGames.leave();
+      if (this.activeTableRoom) {
+        this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
+        this.activeTableRoom = null;
+      }
+      this.syncFocusRelease();
+    }
+    this.syncInputEnabled();
+  }
+
+  /** Étape 2 — Le Cercle : entre dans la table 3D (caméra de dessus) ou en sort. */
+  protected handleCercleChange(tableId: string | null, game: CercleGame | null): void {
     if (tableId && game) {
       const def = getTable(tableId);
       if (def) {
@@ -833,6 +896,7 @@ export abstract class GameBase {
     this.unsubscribeSlot();
     this.unsubscribeTable();
     this.unsubscribeStud();
+    this.unsubscribeCercle();
     this.unsubscribeWallet();
     this.unsubscribeDecor();
     this.unsubscribeBoutique();
