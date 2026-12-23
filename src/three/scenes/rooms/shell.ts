@@ -3,7 +3,6 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { BUILDING, CORRIDOR_RECTS, HALL_NORTH_OPENING, HUB, ROOM_LIST, type RoomDef, type RoomId } from '../../../data/rooms';
 import { doorOutwardNormal, placedBounds, placementFor, transformDoor } from '../../../data/roomPlacement';
 import { createFeltTexture } from '../../materials/roomTextures';
-import { createChandelier } from '../../models/Chandelier';
 import type { SceneKit } from './kit';
 import { roomArt } from './artDirection';
 import { buildBuildingUpgrades } from './buildingDecor';
@@ -379,11 +378,42 @@ export function buildShell(kit: SceneKit, renderer: THREE.WebGLRenderer): void {
     [0, -74],
     [0, -95],
   ];
+  // Lustres de couloir allégés : deux couronnes dorées et des bulbes, sans le GLB
+  // détaillé (12 700 triangles chacun) pour tenir le budget de triangles du bâtiment.
+  const pendantGeo = {
+    ring: new THREE.TorusGeometry(0.62, 0.045, 6, 20),
+    smallRing: new THREE.TorusGeometry(0.4, 0.04, 6, 16),
+    rod: new THREE.CylinderGeometry(0.035, 0.035, 1.15, 8),
+    bulb: new THREE.SphereGeometry(0.075, 8, 6),
+  };
+  kit.extras.push({ dispose: () => Object.values(pendantGeo).forEach((g) => g.dispose()) });
   for (const [x, z] of chandelierSpots) {
-    const ch = createChandelier(mats, { topRadius: 0.68, tiers: 2 });
-    ch.group.position.set(x, CH - 1.25, z);
-    kit.add(ch.group);
-    kit.extras.push(...ch.disposables);
+    const g = new THREE.Group();
+    g.name = 'CorridorPendant';
+    g.position.set(x, CH - 1.25, z);
+    const ring = new THREE.Mesh(pendantGeo.ring, mats.gold);
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+    const small = new THREE.Mesh(pendantGeo.smallRing, mats.gold);
+    small.rotation.x = Math.PI / 2;
+    small.position.y = -0.5;
+    g.add(small);
+    const rod = new THREE.Mesh(pendantGeo.rod, mats.gold);
+    rod.position.y = 0.7;
+    g.add(rod);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const bulb = new THREE.Mesh(pendantGeo.bulb, mats.warmGlow);
+      bulb.position.set(Math.cos(a) * 0.62, 0.16, Math.sin(a) * 0.62);
+      g.add(bulb);
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      const bulb = new THREE.Mesh(pendantGeo.bulb, mats.warmGlow);
+      bulb.position.set(Math.cos(a) * 0.4, -0.34, Math.sin(a) * 0.4);
+      g.add(bulb);
+    }
+    kit.add(g);
     const light = kit.pointLight(0xffe4c0, 5.6, 16, x, CH - 1.55, z);
     if (light) corridorLights.push(light);
   }
