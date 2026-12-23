@@ -75,7 +75,7 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
   poker: { eyeY: 1.76, dist: 2.75, lookY: 0.88, lookZ: -0.48, fov: 58 },
   baccarat: { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 },
   roulette: { eyeY: 1.72, dist: 2.8, lookY: 0.88, lookZ: -0.4, fov: 58, offsetX: 0.2 },
-  craps: { eyeY: 1.76, dist: 3.1, lookY: 0.9, lookZ: -0.42, fov: 58 },
+  craps: { eyeY: 1.76, dist: 3.1, lookY: 0.9, lookZ: -0.42, fov: 58, offsetX: 0.25 },
   p12: { eyeY: 1.72, dist: 2.8, lookY: 0.95, lookZ: -0.38, fov: 58 },
   machine: { eyeY: 1.6, dist: 2.35, lookY: 1.3, fov: 60 },
   kiosk: { eyeY: 1.7, dist: 2.6, lookY: 1.05, fov: 58 },
