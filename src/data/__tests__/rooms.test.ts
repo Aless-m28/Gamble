@@ -7,13 +7,13 @@ import {
   CORRIDOR,
   ROOM_LIST,
   ROOM_MAP,
-  doorCorridorPoint,
   getRoom,
   getZoneAt,
   zoneName,
   type RoomDef,
 } from '../rooms';
 import { isArcadeTableKind, isPlayableTable, playableKind, TABLE_LIST, tablePromptLabel, tablesInRoom } from '../tables';
+import { doorOutwardNormal, placedSpawn, placementFor, transformDoor } from '../roomPlacement';
 
 const ROOM_IDS: RoomDef['id'][] = [
   'hall',
@@ -103,9 +103,10 @@ describe('données des salles', () => {
       expect(width, room.id).toBeGreaterThanOrEqual(3.2);
       expect(x - width / 2, room.id).toBeGreaterThan(room.bounds.minX + 0.5);
       expect(x + width / 2, room.id).toBeLessThan(room.bounds.maxX - 0.5);
-      const p = doorCorridorPoint(room);
-      const inCorridor = p.z + (room.door.side === 'north' ? 0.2 : -0.2);
-      expect(getZoneAt(p.x, inCorridor), room.id).toBe('corridor');
+      const placement = placementFor(room.id);
+      const door = transformDoor(room, placement);
+      const n = doorOutwardNormal(room.door.side, placement.rotation);
+      expect(getZoneAt(door.x + n[0] * 0.6, door.z + n[1] * 0.6), room.id).toBe('corridor');
     }
   });
 
@@ -157,14 +158,16 @@ describe('données des salles', () => {
 
   it('getZoneAt distingue salles, couloir et extérieur', () => {
     for (const room of ROOM_LIST) {
-      expect(getZoneAt(room.spawn.x, room.spawn.z)).toBe(room.id);
+      const ps = placedSpawn(room);
+      expect(getZoneAt(ps.x, ps.z)).toBe(room.id);
     }
-    expect(getZoneAt(0, 0)).toBe('corridor');
-    expect(getZoneAt(-39.5, 2.5)).toBe('corridor');
-    expect(getZoneAt(118, 0)).toBe('corridor');
-    expect(getZoneAt(130, 0)).toBe('corridor');
-    expect(getZoneAt(126, 10)).toBe('stud');
-    expect(getZoneAt(138, -15)).toBe('cercle');
+    expect(getZoneAt(0, -5)).toBe('corridor');
+    expect(getZoneAt(-30, -5)).toBe('corridor');
+    expect(getZoneAt(30, -5)).toBe('corridor');
+    expect(getZoneAt(0, -50)).toBe('corridor');
+    expect(getZoneAt(0, -95)).toBe('corridor');
+    expect(getZoneAt(46, 7)).toBe('stud');
+    expect(getZoneAt(58, 10)).toBe('cercle');
     expect(getZoneAt(146, 0)).toBeNull();
     expect(getZoneAt(0, 30)).toBeNull();
     expect(zoneName('corridor')).toBe('Avenue Royale');
