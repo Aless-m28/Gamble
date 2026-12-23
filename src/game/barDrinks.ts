@@ -3,6 +3,7 @@
  * donne un petit effet temporaire d'ambiance ou d'XP de carrière. Aucun effet
  * ne touche aux règles des jeux, aux cotes, aux mises minimales ni aux gains.
  */
+import { careerXpMultiplierAt, drinkPriceAt, isHappyHour } from '../events/casinoEvents';
 
 export type BarDrinkId = 'cocktail' | 'cafe' | 'mocktail' | 'champagne' | 'jus';
 
@@ -62,6 +63,29 @@ export const BAR_DRINKS: readonly BarDrink[] = [
 
 export function barDrink(id: BarDrinkId): BarDrink {
   return BAR_DRINKS.find((d) => d.id === id) ?? BAR_DRINKS[0]!;
+}
+
+/** Affichage du prix d'une boisson à l'instant `now` (Happy Hour : prix barré + prix réduit). */
+export interface BarDrinkPriceView {
+  /** Prix effectivement débité. */
+  price: number;
+  /** Prix normal de la carte (barré pendant le Happy Hour). */
+  originalPrice: number;
+  /** Vrai pendant le Happy Hour : prix à moitié et bonus d'XP de carrière doublé. */
+  discounted: boolean;
+  /** Effet affiché, avec le bonus d'XP doublé pendant le Happy Hour. */
+  effectLabel: string;
+}
+
+export function barDrinkPriceView(drink: BarDrink, now: number): BarDrinkPriceView {
+  const discounted = isHappyHour(now);
+  const price = drinkPriceAt(drink.price, now);
+  let effectLabel = drink.effectLabel;
+  if (discounted && drink.effect.kind === 'xp') {
+    const percent = Math.round(drink.effect.percent * careerXpMultiplierAt('bar', now));
+    effectLabel = `XP de carrière +${percent} % pendant ${drink.effect.minutes} min`;
+  }
+  return { price, originalPrice: drink.price, discounted, effectLabel };
 }
 
 /** Durée restante lisible (m:ss) pour un bonus d'XP temporaire. */
