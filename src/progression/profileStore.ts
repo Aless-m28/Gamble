@@ -204,7 +204,9 @@ export const useProfile = create<ProfileState>((set, get) => ({
     const extraXp = eventXp + bonusXp + (drinkXp?.bonus ?? 0) + jackpotXpBonus;
     const nextProfile = extraXp > 0 ? { ...res.profile, xp: res.profile.xp + extraXp } : res.profile;
     set(profilePatch(nextProfile));
-    persist(nextProfile, demo);
+    // Un abonné au profil (succès « Oiseau de nuit ») peut avoir mis à jour le profil
+    // pendant `set` : on persiste l'état courant, pas l'instantané d'avant.
+    persist(currentProfile(get()), demo);
     if (eventXp > 0) {
       get().pushToast({ kind: 'info', icon: '⚡', text: `Événement : +${eventXp} XP bonus (XP ×${eventXpMultiplier(now)})` });
     }
