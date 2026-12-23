@@ -31,6 +31,9 @@ export interface Interactable {
   /** Phase 48 — table du Stud (Three Card Poker ou Let It Ride) jouée en 3D. */
   studGame?: 'threecard' | 'letitride';
   studTableId?: string;
+  /** Étape 2 — tables du Cercle (Caribbean Stud ou Casino War) jouées en 3D. */
+  cercleGame?: 'caribbeanstud' | 'casinowar';
+  cercleTableId?: string;
   /** Phase 31 — guichet de la Banque Royale du hall. */
   bank?: boolean;
   /** Phase 38 — tabouret de bar où s'asseoir (0..2). */

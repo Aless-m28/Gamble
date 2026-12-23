@@ -121,7 +121,7 @@
 
 .casino-map__row {
   display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-columns: repeat(15, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
