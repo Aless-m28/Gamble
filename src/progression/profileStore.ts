@@ -27,6 +27,7 @@ import { useLeagueStore } from '../games/phase21/leagueStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
 import { applyEventXpMultiplier, eventXpMultiplier } from '../games/phase41/events41';
 import { applyCareerXpBonus, JACKPOT_SLOT_XP_MULTIPLIER } from '../events/casinoEvents';
+import { setSoireesRefreshHandler } from '../events/soireesCareer';
 import { useGameStore } from '../game/store';
 
 export const PROFILE_STORAGE_KEY = 'royale-casino:v2:profile';
@@ -557,6 +558,10 @@ export const useProfile = create<ProfileState>((set, get) => ({
 export function displayTitle(profile: ProfileData): string {
   return titleLabel(profile.equipped.title);
 }
+
+// Étape 3 — Les Soirées du Cercle : les succès dédiés lisent l'instantané carrière
+// (events/soireesCareer) ; le profil lui fournit son rafraîchissement des succès.
+setSoireesRefreshHandler(() => useProfile.getState().refreshAchievements());
 
 // ------------------------------------------------------------------ ENREGISTREMENT AUTOMATIQUE DES PARTIES SOLO
 // Le portefeuille enregistre les parties (machines, tables). Dès qu'une nouvelle entrée apparaît,
