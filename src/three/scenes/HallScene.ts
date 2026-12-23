@@ -122,7 +122,7 @@ buildShell(shellKit, this.renderer);
 this.corridorLights = shellKit.corridorLights; this.reflectorsByZone = shellKit.reflectorsByZone;
 this.roomShells = shellKit.roomShells;
 const exterior = shellGroup.getObjectByName('CasinoExterior') as THREE.Group | undefined;
-if (exterior) { mergeStaticMeshes(exterior, this.geos); this.exteriorGroup = exterior; }
+if (exterior) { this.root.add(exterior); mergeStaticMeshes(exterior, this.geos); this.exteriorGroup = exterior; }
 mergeStaticMeshes(shellGroup, this.geos); this.shellGroup = shellGroup; this.shellMs = clock() - t0;
 }
 buildRoom(roomId: RoomId): void {
@@ -311,14 +311,14 @@ for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible 
 for (const light of r.lights) light.visible = zone === r.id;
 }
 for (const light of corridorLights) light.visible = zone === 'corridor' && !outside;
-if (this.exteriorGroup) { this.exteriorGroup.visible = outside; if (outside) for (const r of roomGroups) if (Math.abs((ROOM_LIST.find((room) => room.id === r.id)?.door.x ?? 0) - x) > 24) r.group.visible = false; }
+if (this.exteriorGroup) { this.exteriorGroup.visible = outside; if (outside) for (const r of roomGroups) { const keep = r.id === 'hall'; r.group.visible = keep; for (const shell of this.roomShells) if (shell.id === r.id) shell.group.visible = keep; if (keep) visibleRooms.add(r.id); } }
 if (zone === 'corridor') { for (const room of ROOM_LIST) { if (warmed.has(room.id) || Math.abs(room.door.x - x) > CORRIDOR_VIEW_RANGE) continue; warmed.add(room.id); warmRooms(room.id, false); } }
 for (const ref of reflectorsByZone) { ref.object.visible = this.runtime.floorReflection && zone !== null && !outside && ref.zones.includes(zone); }
 npcs.setZone(zone);
 syncNpcVisibility(zone);
-// Qualité faible : hors du couloir, la coque du couloir et les murs porteurs sont masqués ;
-// les sols, plafonds et caissons de la salle courante restent visibles via RoomShell_*.
-if (lowQuality && this.shellGroup) this.shellGroup.visible = zone === 'corridor' && !outside;
+// Dehors (parvis) : seule la façade est rendue avec le hall ; la coque du couloir et les autres salles sont masquées.
+// Qualité faible : hors du couloir, la coque est masquée ; les sols, plafonds et caissons de la salle courante restent visibles via RoomShell_*.
+if (this.shellGroup) this.shellGroup.visible = !outside && zone !== null && (!lowQuality || zone === 'corridor');
 };
 function syncNpcVisibility(zone: string | null): void {
 for (const g of npcStaticGroups) { const room = g.name.slice('NpcStatic_'.length); g.visible = !lowQuality && room === zone && room !== hiddenNpcRoom; }
