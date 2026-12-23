@@ -30,6 +30,7 @@ import { buildHighrollerDecor, buildNeon80Decor, buildVistaDecor } from './p39De
 import { buildStudDecor } from './studDecor';
 import { BAR_STOOL_X, BAR_STOOL_ZS } from '../../../game/seatSpots';
 import { buildTurfDecor } from './turfDecor';
+import { buildCercleDecor } from './cercleDecor';
 import { useFortuneWheelStore } from '../../../games/fortunewheel/fortuneWheelStore';
 import {
   FORTUNE_SECTORS,
@@ -71,6 +72,8 @@ const ROOM_BUILDERS: Record<RoomId, (kit: SceneKit, room: RoomDef) => void> = {
   highroller: buildHighrollerRoom,
   stud: buildStudRoom,
   turf: buildTurfRoom,
+  // Étape 2 — Le Cercle : club privé années 20, Caribbean Stud et Casino War.
+  cercle: buildCercleRoom,
 };
 
 /** Phase 39 — Néon 80 : piste shader, DJ, jukebox interactif et tables roulette + High Card. */
@@ -106,6 +109,13 @@ function buildTurfRoom(kit: SceneKit, room: RoomDef): void {
   artLights(kit, room, -17.8);
   roomSign(kit, room, 'LE TURF', 'HIPPODROME · 8 PARTANTS · DÉPART CHAQUE MINUTE', undefined, 5.2);
   buildTurfDecor(kit, room);
+}
+
+/** Étape 2 — Le Cercle : club feutré années 20, boiseries, cuir vert, laiton et deux tables jouables. */
+function buildCercleRoom(kit: SceneKit, room: RoomDef): void {
+  artLights(kit, room, -16.6);
+  roomSign(kit, room, 'LE CERCLE', 'CLUB PRIVÉ · CARIBBEAN STUD · CASINO WAR', undefined, 5.2);
+  buildCercleDecor(kit, room);
 }
 
 /** Construit la salle demandée (tables jouables, pièce signature, lumière). */
