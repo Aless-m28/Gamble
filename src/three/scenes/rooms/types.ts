@@ -28,6 +28,9 @@ export interface Interactable {
   /** Phase 30 — table 3D Pai Gow / Chemin de fer : ouvre le jeu par-dessus la scène. */
   p29Game?: 'paigow' | 'chemin';
   p29TableId?: string;
+  /** Phase 48 — table du Stud (Three Card Poker ou Let It Ride) jouée en 3D. */
+  studGame?: 'threecard' | 'letitride';
+  studTableId?: string;
   /** Phase 31 — guichet de la Banque Royale du hall. */
   bank?: boolean;
   /** Phase 38 — tabouret de bar où s'asseoir (0..2). */

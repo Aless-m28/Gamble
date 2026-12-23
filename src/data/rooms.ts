@@ -29,7 +29,8 @@ export type RoomId =
   | 'encheres'
   | 'neon80'
   | 'vista'
-  | 'highroller';
+  | 'highroller'
+  | 'stud';
 
 export type RoomZone = RoomId | 'corridor';
 
@@ -67,7 +68,7 @@ export interface RoomDef {
 
 export const BUILDING = {
   minX: -40,
-  maxX: 120,
+  maxX: 132,
   minZ: -27,
   maxZ: 22,
   roomHeight: 6.5,
@@ -80,7 +81,7 @@ export const CORRIDOR = {
   id: 'corridor' as const,
   name: 'Avenue Royale',
   minX: -40,
-  maxX: 120,
+  maxX: 132,
   minZ: -3,
   maxZ: 3,
 } as const;
@@ -332,6 +333,19 @@ export const ROOM_LIST: readonly RoomDef[] = [
     spawn: { x: 108, z: 5.5, yaw: Math.PI },
     map: { col: 10, row: 2, span: 2 },
     fog: { color: '#0b0810', density: 0.015 },
+  },
+  // Phase 48 — 22e salle : Le Stud, écrin Art déco nuit bleue et or (Three Card Poker et Let It Ride).
+  {
+    id: 'stud',
+    name: 'Le Stud',
+    shortName: 'Le Stud',
+    tagline: 'Écrin Art déco nuit bleue et or : Three Card Poker et Let It Ride au comptoir.',
+    accent: '#e6c15c',
+    bounds: { minX: 120, maxX: 132, minZ: 3, maxZ: 22 },
+    door: { x: 126, width: 4, side: 'south' },
+    spawn: { x: 126, z: 5.5, yaw: Math.PI },
+    map: { col: 12, row: 2, span: 1 },
+    fog: { color: '#060b1a', density: 0.014 },
   },
 ];
 

@@ -108,6 +108,8 @@ const AMBIENCE_THEMES: Record<string, AmbienceTheme> = {
   neon80: { pad: [146.83, 220.0, 293.66, 440.0], wave: 'triangle', airHz: 640, gain: 0.34, events: [{ type: 'bell', freq: 880 }, { type: 'bell', freq: 1318.51 }, { type: 'chip', freq: 3000 }, { type: 'tone', freq: 587.33 }] },
   vista: { pad: [130.81, 196.0, 261.63, 392.0], wave: 'sine', airHz: 300, gain: 0.34, events: [{ type: 'glass', freq: 2093 }, { type: 'bell', freq: 1046.5 }, { type: 'tone', freq: 523.25 }] },
   highroller: { pad: [98.0, 146.83, 196.0, 293.66], wave: 'sine', airHz: 280, gain: 0.36, events: [{ type: 'bell', freq: 1567.98 }, { type: 'glass', freq: 2349.32 }, { type: 'chip', freq: 2400 }, { type: 'tone', freq: 392 }] },
+  // Phase 48 — Le Stud : velours bleu nuit, cuivres et cartes.
+  stud: { pad: [110.0, 164.81, 220.0, 329.63], wave: 'sine', airHz: 420, gain: 0.38, events: [{ type: 'chip', freq: 2600 }, { type: 'bell', freq: 1174.66 }, { type: 'tone', freq: 440 }, { type: 'glass', freq: 1975.53 }] },
 };
 
 /** Revêtement foulé par le joueur : change le bruit de pas (marbre, bois, moquette, eau). */
@@ -136,6 +138,7 @@ const STEP_SURFACES: Record<string, StepSurface> = {
   neon80: 'carpet',
   vista: 'wood',
   highroller: 'carpet',
+  stud: 'carpet',
 };
 
 /** Revêtement d'une salle (repli : marbre du couloir). */
