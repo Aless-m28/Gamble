@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { CORRIDOR, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
+import { CERCLE_MIN_BALANCE, CORRIDOR, ROOM_LIST, type RoomId, type RoomZone } from '../data/rooms';
+import { useBankBalance } from '../economy/bank';
+import { formatChips } from '../economy/walletStore';
 import { ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED, isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked } from '../games/phase20/career';
 import { useCareerStore } from '../games/phase20/careerStore';
 import { BELVEDERE_RANK_REQUIRED, isBelvedereUnlocked } from '../games/phase26/rank';
@@ -7,6 +9,7 @@ import { useRankStore } from '../games/phase26/rankStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
+import { useCercleUnlocked } from '../games/cercle/cercleTableStore';
 
 interface MapModalProps {
   currentRoom?: RoomZone | null;
@@ -15,7 +18,7 @@ interface MapModalProps {
 }
 
 /**
- * Plan du casino : les 23 salles et l'Avenue Royale sur une grille 14 × 3.
+ * Plan du casino : les 24 salles et l'Avenue Royale sur une grille 15 × 3.
  * Un clic sur une salle y téléporte le joueur.
  */
 export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps) {
@@ -28,6 +31,8 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
   const studioUnlocked = isStudioUnlocked(completedCount);
   const encheresUnlocked = isEncheresUnlocked(completedCount);
   const vipArmed = useShop39Store((s) => s.vipArmed);
+  const balance = useBankBalance();
+  const cercleUnlocked = useCercleUnlocked();
   const [lockedNotice, setLockedNotice] = useState('');
   const pick = (roomId: RoomId) => {
     if (roomId === 'prestige' && !prestigeUnlocked && !vipArmed) {
@@ -62,6 +67,14 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
       );
       return;
     }
+    if (roomId === 'cercle' && !cercleUnlocked) {
+      setLockedNotice(
+        L(lang,
+          `Le Cercle est réservé aux membres : solde minimum ${formatChips(CERCLE_MIN_BALANCE)} RC (votre solde : ${formatChips(balance)} RC).`,
+          `Le Cercle is for members only: minimum balance ${formatChips(CERCLE_MIN_BALANCE)} RC (your balance: ${formatChips(balance)} RC).`),
+      );
+      return;
+    }
     setLockedNotice('');
     onPick(roomId);
   };
@@ -91,7 +104,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                 ROOM_LIST.filter((room) => room.map.row === row)
                   .sort((a, b) => a.map.col - b.map.col)
                   .map((room) => {
-                    const locked = (room.id === 'prestige' && !prestigeUnlocked && !vipArmed) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked) || (room.id === 'encheres' && !encheresUnlocked);
+                    const locked = (room.id === 'prestige' && !prestigeUnlocked && !vipArmed) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked) || (room.id === 'encheres' && !encheresUnlocked) || (room.id === 'cercle' && !cercleUnlocked);
                     return (
                       <button
                         key={room.id}
@@ -115,7 +128,9 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
                                 ? L(lang, '60 chapitres terminés requis', '60 completed chapters required')
                                 : room.id === 'encheres'
                                   ? L(lang, '70 chapitres terminés requis', '70 completed chapters required')
-                                  : L(lang, 'Niveau 5 ou 2 chapitres de carrière', 'Level 5 or 2 career chapters')}
+                                  : room.id === 'cercle'
+                                    ? L(lang, `Solde minimum ${formatChips(CERCLE_MIN_BALANCE)} RC`, `Minimum balance ${formatChips(CERCLE_MIN_BALANCE)} RC`)
+                                    : L(lang, 'Niveau 5 ou 2 chapitres de carrière', 'Level 5 or 2 career chapters')}
                           </span>
                         )}
                         {currentRoom === room.id && <span className="casino-map__you">{L(lang, 'Vous êtes ici', 'You are here')}</span>}

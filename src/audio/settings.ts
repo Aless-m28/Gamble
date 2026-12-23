@@ -112,6 +112,8 @@ const AMBIENCE_THEMES: Record<string, AmbienceTheme> = {
   stud: { pad: [110.0, 164.81, 220.0, 329.63], wave: 'sine', airHz: 420, gain: 0.38, events: [{ type: 'chip', freq: 2600 }, { type: 'bell', freq: 1174.66 }, { type: 'tone', freq: 440 }, { type: 'glass', freq: 1975.53 }] },
   // Étape 2 — Le Turf : galop lointain, cloche du départ et rumeur des tribunes.
   turf: { pad: [174.61, 261.63, 349.23, 523.25], wave: 'triangle', airHz: 480, gain: 0.42, events: [{ type: 'bell', freq: 880 }, { type: 'tone', freq: 392 }, { type: 'chip', freq: 2300 }, { type: 'hum', freq: 87.31 }] },
+  // Étape 2 — Le Cercle : club feutré, boiseries et laiton.
+  cercle: { pad: [92.5, 138.59, 185.0, 277.18], wave: 'sine', airHz: 350, gain: 0.36, events: [{ type: 'glass', freq: 1244.51 }, { type: 'chip', freq: 2500 }, { type: 'tone', freq: 369.99 }, { type: 'bell', freq: 739.99 }] },
 };
 
 /** Revêtement foulé par le joueur : change le bruit de pas (marbre, bois, moquette, eau). */
@@ -142,6 +144,7 @@ const STEP_SURFACES: Record<string, StepSurface> = {
   highroller: 'carpet',
   stud: 'carpet',
   turf: 'carpet',
+  cercle: 'carpet',
 };
 
 /** Revêtement d'une salle (repli : marbre du couloir). */
