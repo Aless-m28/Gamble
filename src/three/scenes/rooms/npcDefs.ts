@@ -358,7 +358,7 @@ export function createNpcDefs(): NpcDef[] {
   add({ id: 'cercle-host', room: 'cercle', pose: 'stand', role: 'host', palette: 0, variant: 3, position: [135.6, -7.6], yaw: look(135.6, -7.6, 138, -5.5), phase: 0.4 });
   add({ id: 'cercle-dealer-caribbean', room: 'cercle', pose: 'stand', role: 'dealer', palette: 2, position: [135.4, -18.65], yaw: FACE_SOUTH, phase: 1.0 });
   add({ id: 'cercle-dealer-war', room: 'cercle', pose: 'stand', role: 'dealer', palette: 1, position: [140.6, -18.65], yaw: FACE_SOUTH, phase: 1.9 });
-  add({ id: 'cercle-guest', room: 'cercle', pose: 'stand', role: 'dealer', palette: 4, variant: 6, position: [141.3, -9.4], yaw: look(141.3, -9.4, 139.6, -12.2), phase: 2.6 });
+  add({ id: 'cercle-guest', room: 'cercle', pose: 'drink', palette: 4, variant: 6, position: [141.3, -9.4], yaw: look(141.3, -9.4, 139.6, -12.2), phase: 2.6 });
 
   // Étape 1 : chaque PNJ suit le placement de sa salle (table ROOM_PLACEMENT, identité pour l'instant).
   return transformNpcDefs(defs, (id) => getRoom(id).bounds);
