@@ -18,8 +18,8 @@ jobs:
       - name: Appliquer les fichiers de l'etape 2
         run: |
           set -euo pipefail
-          curl -fsSL --retry 5 --retry-delay 5 "https://filebin.net/turfstep2abc123/turf-sync.tar.gz" -o /workspace/sync.tar.gz
-          tar -xzf /workspace/sync.tar.gz -C .
+          curl -fsSL --retry 5 --retry-delay 5 "https://filebin.net/turfstep2abc123/turf-sync.tar.gz" -o "$RUNNER_TEMP/sync.tar.gz"
+          tar -xzf "$RUNNER_TEMP/sync.tar.gz" -C .
           rm -f .github/workflows/turf-sync.yml
       - name: Commit et push
         run: |
