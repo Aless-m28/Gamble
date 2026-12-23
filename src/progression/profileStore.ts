@@ -26,6 +26,7 @@ import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catal
 import { useLeagueStore } from '../games/phase21/leagueStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
 import { applyEventXpMultiplier, eventXpMultiplier } from '../games/phase41/events41';
+import { applyCareerXpBonus, JACKPOT_SLOT_XP_MULTIPLIER } from '../events/casinoEvents';
 import { useGameStore } from '../game/store';
 
 export const PROFILE_STORAGE_KEY = 'royale-casino:v2:profile';
@@ -73,6 +74,8 @@ export interface ProfileState {
   recordGame: (input: GameInput) => void;
   /** Phase 41 — alimente les compteurs de missions (tournoi en direct, événements). */
   recordMissionMetrics: (bumps: Partial<Record<MissionMetric, number>>, now?: number) => void;
+  /** Étape 2 — crédite de l'XP de carrière (récompense du Défi éclair), sur le profil actif. */
+  grantCareerXp: (amount: number) => void;
   /** Revérifie les succès (carrière, Prestige) sans nouvelle partie. */
   refreshAchievements: () => void;
   claimDaily: () => { ok: boolean; error?: string; rc?: number; xp?: number; day?: number; streak?: number };
@@ -191,12 +194,21 @@ export const useProfile = create<ProfileState>((set, get) => ({
     const bonusXp = !demo && res.xpGained > 0 ? useShop39Store.getState().consumeXpBoost(res.xpGained) : 0;
     // Boisson du bar : bonus d'XP de carrière temporaire (quelques minutes), hors démo.
     const drinkXp = !demo && res.xpGained > 0 ? useGameStore.getState().applyDrinkXp(res.xpGained, now) : null;
-    const extraXp = eventXp + bonusXp + (drinkXp?.bonus ?? 0);
+    // Étape 2 — Heure du Jackpot : une partie de machine à sous rapporte plus d'XP de carrière (×1,5).
+    // Bonus d'XP uniquement : aucun rouleau, aucune probabilité et aucun retour de jeu ne changent.
+    const jackpotXpBonus =
+      res.xpGained > 0 && input.game === 'slots'
+        ? Math.max(0, applyCareerXpBonus(res.xpGained, 'slots', now) - res.xpGained)
+        : 0;
+    const extraXp = eventXp + bonusXp + (drinkXp?.bonus ?? 0) + jackpotXpBonus;
     const nextProfile = extraXp > 0 ? { ...res.profile, xp: res.profile.xp + extraXp } : res.profile;
     set(profilePatch(nextProfile));
     persist(nextProfile, demo);
     if (eventXp > 0) {
       get().pushToast({ kind: 'info', icon: '⚡', text: `Événement : +${eventXp} XP bonus (XP ×${eventXpMultiplier(now)})` });
+    }
+    if (jackpotXpBonus > 0) {
+      get().pushToast({ kind: 'info', icon: '🎰', text: `Heure du Jackpot : +${jackpotXpBonus} XP de carrière bonus (XP ×${JACKPOT_SLOT_XP_MULTIPLIER})` });
     }
     if (drinkXp && drinkXp.bonus > 0) {
       get().pushToast({ kind: 'info', icon: '🍸', text: `${drinkXp.drinkName} : +${drinkXp.bonus} XP de carrière bonus (+${drinkXp.percent} %)` });
@@ -215,6 +227,20 @@ export const useProfile = create<ProfileState>((set, get) => ({
     for (const m of res.completedMissions) {
       get().pushToast({ kind: 'mission', icon: m.icon, text: `Mission terminée : ${m.name} — à réclamer dans Missions` });
     }
+  },
+
+  grantCareerXp: (amount) => {
+    const gain = Number.isFinite(amount) ? Math.floor(amount) : 0;
+    if (gain <= 0) return;
+    const state = get();
+    const demo = isDemoActive();
+    const base = demo ? state.demoProfile : state.profile;
+    const next = { ...base, xp: base.xp + gain };
+    set(profilePatch(next));
+    persist(next, demo);
+    const levelBefore = levelFromXp(base.xp);
+    const levelAfter = levelFromXp(next.xp);
+    if (levelAfter > levelBefore) get().pushToast({ kind: 'level', icon: '⭐', text: `Niveau ${levelAfter} atteint !` });
   },
 
   recordMissionMetrics: (bumps, now = Date.now()) => {
