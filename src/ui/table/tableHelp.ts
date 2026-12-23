@@ -5,7 +5,7 @@ import type { TableGameKind } from '../../games/tableStore';
  * et rappel des raccourcis clavier cohérents (Espace = action principale,
  * H = tirer, S = rester, chiffres = jetons ou choix, V = cadrage, T = plan).
  */
-export type QuickHelpId = TableGameKind | 'quiz' | 'switch' | 'auction' | 'cascades' | 'baccarat-royal' | 'machine';
+export type QuickHelpId = TableGameKind | 'quiz' | 'switch' | 'auction' | 'cascades' | 'baccarat-royal' | 'machine' | 'threecard' | 'letitride';
 
 export interface QuickShortcut {
   /** Touches affichées (ex. ['Espace'], ['H'], ['1', '…', '6']). */
@@ -230,6 +230,55 @@ export const QUICK_HELP: Record<QuickHelpId, QuickHelpDef> = {
     ],
     shortcuts: [
       { keys: ['Espace'], fr: 'Distribuer la main', en: 'Deal the hand' },
+      { keys: ['1', '…', '5'], fr: 'Choisir la valeur du jeton', en: 'Pick the chip value' },
+      SHARED_TOP,
+      GLOBAL_HELP,
+    ],
+  },
+  threecard: {
+    titleFr: 'Three Card Poker · Le Stud',
+    titleEn: 'Three Card Poker · Le Stud',
+    rulesFr: [
+      'Ante + Play (mise Play = Ante), cote 1:1 ; le croupier se qualifie avec Dame ou mieux.',
+      'Croupier non qualifié : le Play paie 1:1 et l’Ante est rendu. Fold : l’Ante est perdu.',
+      'Pair Plus optionnel : paire 1:1, couleur 4:1, suite 6:1, brelan 30:1, quinte flush 40:1.',
+      'Bonus Ante 5-4-1 (si vous jouez) : quinte flush 5:1, brelan 4:1, suite 1:1.',
+      'Stratégie simple : jouer avec Dame-6-4 ou mieux, sinon se coucher.',
+    ],
+    rulesEn: [
+      'Ante + Play (Play bet = Ante), 1:1 payout; the dealer qualifies with Queen or better.',
+      'Dealer not qualified: Play pays 1:1 and the Ante is returned. Fold: the Ante is lost.',
+      'Optional Pair Plus: pair 1:1, flush 4:1, straight 6:1, three of a kind 30:1, straight flush 40:1.',
+      '5-4-1 ante bonus (when you play): straight flush 5:1, three of a kind 4:1, straight 1:1.',
+      'Simple strategy: play with Queen-6-4 or better, otherwise fold.',
+    ],
+    shortcuts: [
+      { keys: ['Espace'], fr: 'Distribuer / jouer (Play)', en: 'Deal / play' },
+      { keys: ['F'], fr: 'Se coucher (Fold)', en: 'Fold' },
+      { keys: ['1', '…', '5'], fr: 'Choisir la valeur du jeton', en: 'Pick the chip value' },
+      SHARED_TOP,
+      GLOBAL_HELP,
+    ],
+  },
+  letitride: {
+    titleFr: 'Let It Ride · Le Stud',
+    titleEn: 'Let It Ride · Le Stud',
+    rulesFr: [
+      'Trois mises égales ; la mise 1 reste toujours, deux retraits possibles.',
+      'Retrait de la mise 2 après vos 3 cartes, puis de la mise 3 après la 1re carte du croupier.',
+      'Le croupier reçoit 2 cartes partagées ; votre main de 5 cartes est payée selon la table.',
+      'Table : paire de 10 ou mieux 1:1, deux paires 2:1, brelan 3:1, suite 5:1, couleur 8:1, full 11:1, carré 50:1, quinte flush 200:1, quinte flush royale 1000:1.',
+      'Stratégie simple : retirer la mise 2 sans paire de 10 ni mieux, retirer la mise 3 sans paire ou mieux.',
+    ],
+    rulesEn: [
+      'Three equal bets; bet 1 always stays, two withdrawals are possible.',
+      'Withdraw bet 2 after your 3 cards, then bet 3 after the dealer’s 1st card.',
+      'The dealer gets 2 shared cards; your 5-card hand pays according to the paytable.',
+      'Paytable: pair of tens or better 1:1, two pair 2:1, three of a kind 3:1, straight 5:1, flush 8:1, full house 11:1, four of a kind 50:1, straight flush 200:1, royal flush 1000:1.',
+      'Simple strategy: withdraw bet 2 without a pair of tens or better, withdraw bet 3 without a pair or better.',
+    ],
+    shortcuts: [
+      { keys: ['Espace'], fr: 'Distribuer / garder la mise / main suivante', en: 'Deal / keep bet / next hand' },
       { keys: ['1', '…', '5'], fr: 'Choisir la valeur du jeton', en: 'Pick the chip value' },
       SHARED_TOP,
       GLOBAL_HELP,
