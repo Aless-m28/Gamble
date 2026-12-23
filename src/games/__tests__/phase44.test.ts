@@ -391,7 +391,7 @@ describe('Phase 44 — machine à sous : les 3 rangées restent visibles', () =>
     expect(machine).toContain('releasePaylines(): void');
     expect(machine).toContain('this.group.remove(this.paylines.group)');
     expect(machine).toContain('this.releasePaylines();');
-    const game = src('src/game/Game.ts');
+    const game = src('src/game/Game.ts') + src('src/game/GameBase.ts');
     expect(game).toContain('previous?.releasePaylines();');
     // Les barres ne sont créées qu'à l'entrée dans la machine (budget de la salle inchangé).
     expect(machine).toContain('private ensurePaylines(): SlotPaylineOverlay');
@@ -542,7 +542,7 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
     expect(game).toContain('Aucune ligne gagnante');
     expect(game).toContain('const shownLines = settledOutcome?.activeLines ?? activeLines;');
     expect(game).toContain('${shownLines} ligne');
-    const mainGame = src('src/game/Game.ts');
+    const mainGame = src('src/game/Game.ts') + src('src/game/GameBase.ts');
     expect(mainGame).toContain('state.outcome.activeLines');
     expect(mainGame).toContain('slot.outcome.activeLines');
     expect(game).toContain('showGrid');
@@ -621,7 +621,7 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
   });
 
   it('le cadrage 3D du poker transmet le ratio de l’écran à la caméra', () => {
-    const game = src('src/game/Game.ts');
+    const game = src('src/game/Game.ts') + src('src/game/GameBase.ts');
     const matches = game.match(/aspect: this\.camera\.aspect/g)?.length ?? 0;
     expect(matches).toBeGreaterThanOrEqual(3);
     expect(game).toContain('this.tableCamera.setAspect(this.camera.aspect)');
