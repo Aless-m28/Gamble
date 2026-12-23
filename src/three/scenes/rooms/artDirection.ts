@@ -409,6 +409,23 @@ export const ROOM_ART: Record<RoomId, RoomArt> = {
     signColor: '#f2d27a',
     signSubColor: '#a8e0bb',
   },
+  // Étape 2 — Le Cercle : club privé années 20, noyer, cuir vert et laiton.
+  cercle: {
+    name: 'Cercle années 20',
+    fogColor: 0x07100c,
+    fogDensity: 0.014,
+    wainscot: 'wood',
+    wainscotTint: 0x3a2417,
+    upper: 0x0a0706,
+    accent: '#c9a24b',
+    accent2: '#1d6b4a',
+    accentGlow: 0.38,
+    keyLight: 0xffe2b0,
+    fillLight: 0xc9a24b,
+    floor: { kind: 'wood', color: '#1c120c' },
+    signColor: '#e8c66a',
+    signSubColor: '#b8ddc4',
+  },
 };
 
 /** Budgets visuels par salle (après fusion statique, hors PNJ et machines à sous dynamiques). */
