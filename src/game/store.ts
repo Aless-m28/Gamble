@@ -8,6 +8,7 @@ import { useShop39Store } from '../games/phase39/shop39Store';
 import { isDemoActive } from '../economy/bank';
 import { barDrink, DEFAULT_DRINK_ID, type BarDrinkId } from './barDrinks';
 import { SUNBED_SPOTS } from './seatSpots';
+import { careerXpMultiplierAt, drinkPriceAt, isHappyHour } from '../events/casinoEvents';
 
 export interface P12OpenState {
   game: P12GameId;
@@ -284,7 +285,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
   openSwitch: () => set({ bjSwitch: true, paused: true, panel: null }),
   closeSwitch: () => set({ bjSwitch: false, paused: false }),
   openAuction: () => set({ auction: true, paused: true, panel: null }),
-  closeAuction: () => set({ auction: false, paused: false }),
+  closeAuction: () => set({ auction: true, paused: false, panel: null }),
   openCascades: () => set({ cascades: true, paused: true, panel: null }),
   closeCascades: () => set({ cascades: false, paused: false }),
   openBaccaratRoyal: () => set({ baccaratRoyal: true, paused: true, panel: null }),
@@ -333,29 +334,40 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     const s = get();
     if (s.seat !== 'bar') return false;
     const drink = barDrink(drinkId);
+    const now = Date.now();
+    // Étape 2 — Happy Hour : le prix des boissons est divisé par deux, et le bonus
+    // d'XP de carrière de la boisson est doublé. Hors événement, rien ne change.
+    const happyHour = isHappyHour(now);
+    const price = drinkPriceAt(drink.price, now);
+    const xpPercent = drink.effect.kind === 'xp'
+      ? Math.round(drink.effect.percent * careerXpMultiplierAt('bar', now))
+      : 0;
     // Phase 39 — verre offert acheté à la boutique : le barman sert sans débiter les RC (jamais en démo).
     if (drink.id === DEFAULT_DRINK_ID && !isDemoActive() && useShop39Store.getState().consumeKind('verre')) {
       const n = s.barDrinks + 1;
-      const eff = drink.effect.kind === 'xp' ? `, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min` : '';
-      const buff = drink.effect.kind === 'xp' ? { percent: drink.effect.percent, until: Date.now() + drink.effect.minutes * 60_000, drinkName: drink.name } : s.drinkXpBuff;
+      const eff = drink.effect.kind === 'xp' ? `, XP de carrière +${xpPercent} % pendant ${drink.effect.minutes} min${happyHour ? ' (Happy Hour : bonus doublé)' : ''}` : '';
+      const buff = drink.effect.kind === 'xp' ? { percent: xpPercent, until: now + drink.effect.minutes * 60_000, drinkName: drink.name } : s.drinkXpBuff;
       set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman vous offre votre verre (verre offert de la Boutique) : ambiance +1${eff} (${n} verre${n > 1 ? 's' : ''} au total).` });
       return true;
     }
-    if (useWallet.getState().balance < drink.price) {
-      set({ seatMessage: `Solde insuffisant : ${drink.name} coûte ${drink.price} RC.` });
+    if (useWallet.getState().balance < price) {
+      set({ seatMessage: `Solde insuffisant : ${drink.name} coûte ${price} RC.` });
       return false;
     }
-    const paid = useWallet.getState().spendChips(drink.price, `Verre au bar — ${drink.name}`, 'purchase');
+    const label = happyHour ? `Verre au bar (Happy Hour) — ${drink.name}` : `Verre au bar — ${drink.name}`;
+    const paid = useWallet.getState().spendChips(price, label, 'purchase');
     if (!paid) {
       set({ seatMessage: 'La commande n’a pas pu être réglée.' });
       return false;
     }
     const n = s.barDrinks + 1;
     if (drink.effect.kind === 'xp') {
-      const buff: DrinkXpBuff = { percent: drink.effect.percent, until: Date.now() + drink.effect.minutes * 60_000, drinkName: drink.name };
-      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${drink.effect.percent} % pendant ${drink.effect.minutes} min (${n} verre${n > 1 ? 's' : ''}).` });
+      const buff: DrinkXpBuff = { percent: xpPercent, until: now + drink.effect.minutes * 60_000, drinkName: drink.name };
+      const hh = happyHour ? ' (Happy Hour : prix à moitié, bonus doublé)' : '';
+      set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${xpPercent} % pendant ${drink.effect.minutes} min${hh} (${n} verre${n > 1 ? 's' : ''}).` });
     } else {
-      set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1 (${n} verre${n > 1 ? 's' : ''}).` });
+      const hh = happyHour ? ' (Happy Hour : prix à moitié)' : '';
+      set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1${hh} (${n} verre${n > 1 ? 's' : ''}).` });
     }
     return true;
   },
