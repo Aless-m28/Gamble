@@ -44,13 +44,22 @@ export function mergeStaticMeshes(root: THREE.Object3D, geosOut: THREE.BufferGeo
       if (geo && geo.attributes.position && !mesh.userData.keepSeparate) {
         before += 1;
         const g: THREE.BufferGeometry = geo.index ? geo.toNonIndexed() : geo.clone();
+        // Les personnages segmentés portent leurs couleurs par sommet (`color`) :
+        // il faut les conserver à la fusion, sinon tout le PNJ devient noir.
+        const keepColor = (mat as THREE.Material & { vertexColors?: boolean }).vertexColors === true;
         for (const name of Object.keys(g.attributes)) {
-          if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+          if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(keepColor && name === 'color')) g.deleteAttribute(name);
         }
         if (!g.attributes.normal) g.computeVertexNormals();
         if (!g.attributes.uv) {
           const count = g.getAttribute('position').count;
           g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+        }
+        if (keepColor && !g.attributes.color) {
+          const count = g.getAttribute('position').count;
+          const colors = new Float32Array(count * 3);
+          colors.fill(1);
+          g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
         }
         g.morphAttributes = {};
         g.clearGroups();
