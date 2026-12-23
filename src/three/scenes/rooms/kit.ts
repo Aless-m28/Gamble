@@ -44,6 +44,8 @@ export class SceneKit {
   corridorLights: THREE.PointLight[] = [];
   /** Reflets au sol : affichés uniquement dans leur zone (économie de rendu). */
   reflectorsByZone: Array<{ zones: string[]; object: THREE.Object3D }> = [];
+  /** Coque propre à chaque salle (sol, plafond, caissons) : visible seulement dans sa zone. */
+  roomShells: Array<{ id: string; group: THREE.Group }> = [];
   /** Lumières de la zone (points et projecteurs coniques, activées uniquement quand la zone est visible). */
   readonly lights: Array<THREE.PointLight | THREE.SpotLight> = [];
   readonly lightBudget: number;
