@@ -20,6 +20,7 @@ import GrandSoirBanner from './phase29/GrandSoirBanner';
 import CasinoLifeTicker from './phase19/CasinoLifeTicker';
 import EventAmbiance from './phase41/EventAmbiance';
 import LiveTournamentTicker, { LiveTournamentClock } from './phase41/LiveTournamentTicker';
+import CasinoEventsBanner from './events/CasinoEventsBanner';
 import { useLoyaltyStore } from '../games/phase19/loyaltyStore';
 import { useSessionStore, DEMO_RELOAD_AMOUNT } from '../economy/session';
 import { usePolish } from '../polish/polishStore';
@@ -38,6 +39,7 @@ import '../styles/phase38.css';
 import '../styles/phase39.css';
 import '../styles/phase40.css';
 import '../styles/phase41.css';
+import '../styles/casinoEvents.css';
 import SeatOverlay from './seat/SeatOverlay';
 import UpdateBanner from './UpdateBanner';
 import TurfLivePanel from './TurfLivePanel';
@@ -405,8 +407,27 @@ export default function App() {
 
       <EventAmbiance />
       <LiveTournamentClock />
-      <CasinoLifeTicker visible={!error && screen === 'playing' && !hudHidden && (room === 'hall' || room === 'bar')} />
-      <LiveTournamentTicker visible={!error && screen === 'playing' && !hudHidden && (room === 'hall' || room === 'tournaments')} />
+      <CasinoLifeTicker visible={!error && screen === 'playing' && !hudHidden && !inMachine && !inTable && (room === 'hall' || room === 'bar')} />
+      <LiveTournamentTicker visible={!error && screen === 'playing' && !hudHidden && !inMachine && !inTable && (room === 'hall' || room === 'tournaments')} />
+      {/* Étape 2 — bandeau des Soirées du Cercle : hall et salles, masqué en mode table et en machine. */}
+      <CasinoEventsBanner
+        visible={
+          !error &&
+          screen === 'playing' &&
+          !hudHidden &&
+          !inMachine &&
+          !inTable &&
+          !onlineTable &&
+          panel === null &&
+          !bankOpen &&
+          !phase4 &&
+          !p12 &&
+          !astral &&
+          !fortuneWheel &&
+          !p29 &&
+          !seat
+        }
+      />
 
       {error && (
         <div className="fatal-error" role="alert">
