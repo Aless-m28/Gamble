@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { bankCredit, bankRefund, bankStake } from '../../economy/bank';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
-import type { Card } from '../poker';
+import { evaluateFive, type Card } from '../poker';
+import { recordStudHand } from './studCareer';
 import {
   dealThreeCard,
   evaluateThreeCards,
@@ -226,6 +227,10 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       dealerRevealed: 3,
       notice: resultNotice('threecard', settled, s.ante),
     });
+    // Phase 48 — succès « paire de 10 ou moins gagnante » : main gagnée avec une paire de 2 à 10.
+    const playerValue = evaluateThreeCards(s.playerCards);
+    const lowPairWin = settled.result === 'win' && playerValue.category === 1 && (playerValue.tiebreak[0] ?? 99) <= 10;
+    recordStudHand({ game: 'threecard', won: settled.result === 'win', staked: settled.wagered, net: settled.net, lowPairWin });
   },
 
   foldThreeCard: () => {
@@ -239,6 +244,7 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       dealerRevealed: 3,
       notice: resultNotice('threecard', settled, s.ante),
     });
+    recordStudHand({ game: 'threecard', won: false, staked: settled.wagered, net: settled.net });
   },
 
   keepSecondBet: (keep) => {
@@ -271,6 +277,9 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       stage: 'result',
       notice: resultNotice('letitride', settled, s.ante),
     });
+    // Phase 48 — succès « quinte flush royale » au Let It Ride (catégorie 9 de l'évaluateur 5 cartes).
+    const royalFlush = settled.multiplier > 0 && evaluateFive([...s.playerCards, ...s.dealerCards]).category === 9;
+    recordStudHand({ game: 'letitride', won: settled.net > 0, staked: settled.wagered, net: settled.net, royalFlush });
   },
 
   nextHand: () => {
