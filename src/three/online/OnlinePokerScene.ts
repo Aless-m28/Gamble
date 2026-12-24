@@ -974,7 +974,7 @@ export class OnlinePokerScene implements StageHost {
 
   /** Place la caméra selon la vue et le ratio de l'écran (aucun lacet ni roulis en vue du dessus). */
   private applyCamera(): void {
-    const pose = onlineCameraPose(this.cameraMode, this.camera.aspect || 1.6);
+    const pose = onlineCameraPose(this.cameraMode, this.camera.aspect || 1.6, 'poker');
     this.camera.fov = pose.fov;
     this.camera.up.set(pose.up.x, pose.up.y, pose.up.z);
     this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);

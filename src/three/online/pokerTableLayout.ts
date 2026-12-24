@@ -293,7 +293,7 @@ export interface OnlineCameraPose {
   up: { x: number; y: number; z: number };
 }
 
-export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number): OnlineCameraPose {
+export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number, game: 'poker' | 'blackjack' = 'poker'): OnlineCameraPose {
   const aspect = Math.max(0.35, Number.isFinite(aspectRaw) && aspectRaw > 0 ? aspectRaw : 1.6);
   if (view === 'top') {
     const fov = 45;
@@ -301,8 +301,8 @@ export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number): Onlin
     // Lot 14 : cadrage large sur bureau (salle, moquette et joueurs entiers),
     // plus serré sur mobile pour que la table occupe la largeur disponible.
     const wide = aspect >= 1.45;
-    const halfH = wide ? 1.75 : 1.95;
-    const halfW = wide ? 2.95 : 2.65;
+    const halfH = wide ? 1.9 : 1.85;
+    const halfW = wide ? 2.95 : 2.3;
     const lookZ = wide ? -0.25 : -0.25;
     const dist = Math.max(halfH / tan, halfW / (tan * aspect));
     return {
@@ -312,16 +312,16 @@ export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number): Onlin
       up: { x: 0, y: 0, z: -1 },
     };
   }
-  const look = { x: 0, y: 0.96, z: -0.32 };
-  const base = { x: 0, y: 2.7, z: 3.65 };
-  const k = Math.max(1, 1.42 / aspect);
+  // Lot 15 : vue au siège identique à la table solo (profils de tableCamera.ts) :
+  // œil à hauteur d'assise côté joueur, regard sur le tapis et vers le croupier.
+  const seat =
+    game === 'blackjack'
+      ? { eyeY: 1.72, dist: 2.55, lookY: 0.88, lookZ: -0.48, fov: 58 }
+      : { eyeY: 1.76, dist: 2.75, lookY: 0.88, lookZ: -0.48, fov: 58 };
+  const look = { x: 0, y: seat.lookY, z: seat.lookZ };
   return {
-    fov: 46,
-    position: {
-      x: 0,
-      y: look.y + (base.y - look.y) * k,
-      z: look.z + (base.z - look.z) * k,
-    },
+    fov: seat.fov,
+    position: { x: 0, y: seat.eyeY, z: seat.dist },
     look,
     up: { x: 0, y: 1, z: 0 },
   };

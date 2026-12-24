@@ -194,3 +194,28 @@ Salle Art déco nuit bleue et or (`stud`, bounds `{120,132, 3,22}`, porte sud `x
 | `ach-p48-stud-low-pair` | Paire modeste, main gagnante | Gagner une main avec une paire de 10 ou moins au Three Card Poker du Stud | 100 XP / 200 RC |
 
 Succès définis dans `src/progression/studAchievements.ts` (ajoutés à la liste `ACHIEVEMENTS`), compteurs `studRoyalFlushes` et `studLowPairWins` tenus par `src/games/stud/studCareer.ts` (instantané carrière lu par le moteur, appelé par `studTableStore`), affichés dans Profil → Succès avec toast de déblocage. Les deux identifiants sont aussi ajoutés à `ACH_RAW` dans `server/src/progression.js` en local, mais ce fichier (42 Ko) n'a pas pu être transféré : la synchro compte de ces deux succès reste à faire côté serveur.
+
+## 16. Lot 15 — table entre amis : lisibilité des sièges, vues et mise en page
+
+Version déployée : voir `version.json` (section mise à jour après déploiement).
+
+### Changements
+
+- **Étiquettes de siège sans chevauchement** (`src/ui/online/seatLabelLayout.ts`, `Poker3DTable.tsx`, `Blackjack3DTable.tsx`) : les largeurs réelles des étiquettes sont mesurées dans la scène, puis `packSeatLabels` range les adversaires en rangées centrées sous le HUD (une étiquette qui ne tient plus passe à la rangée suivante) et garde l'étiquette du joueur local en bas, décalée si elle touche une autre. Toutes les étiquettes restent dans le cadre et commencent sous le bord bas mesuré du HUD (`hudRef`), donc jamais sous les boutons « Vue au siège » / « Sièges ».
+- **Vue au siège identique à la table solo** (`onlineCameraPose` dans `src/three/online/pokerTableLayout.ts`) : reprise exacte des profils de `tableCamera.ts` (poker : œil 1,76 m, recul 2,75 m, regard 0,88 m / −0,48 m, fov 58° ; blackjack : œil 1,72 m, recul 2,55 m). `OnlinePokerScene` et `OnlineBlackjackScene` transmettent leur jeu, le bouton et la touche V basculent vue de dessus ↔ vue au siège.
+- **Mobile 390×844 sans zone vide** (`src/styles/poker3d.css`) : le panneau de table occupe `100dvh`, la scène 3D grandit jusqu'à remplir la place disponible (`flex: 1`), le dock reste en bas. La scène est étirée sur toute la largeur (`align-items: stretch`, largeur 378 px mesurée) et le cadrage de dessus étroit est resserré (`halfW 2,3`, `halfH 1,85`) pour une table plus grande. Le titre `♠ ROYALE POKER` / `♣ ROYALE BLACKJACK` reste affiché dans le HUD à 0,62 rem.
+- **1024×768 sans défilement** : sur bureau, la carte de table fait `calc(100vh - 16px)` en colonne flex ; la scène se réduit pour laisser visibles le pot, les boutons Se coucher / Parole-Suivre / Tapis, le champ « Relancer à (JT) » et le bouton Relancer. En paysage mobile (≤ 520 px de haut), la scène garde 200 px (poker) ou 150 px (blackjack), et 150 px en poker quand le panneau de résultat est affiché.
+- **Blackjack paysage** : le correctif CSS du lot 14 (scène 150 px) est conservé et repris dans le bloc paysage du lot 15 ; capture refaite à 844×390 après redéploiement.
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 99 fichiers, 1045 tests verts (dont `src/net/__tests__/lot15.test.ts` : cadrage siège identique au solo pour les deux jeux, étiquettes sans chevauchement sur 6 sièges en 667×369, 378×596 et 560×200, règles CSS mobile/bureau).
+- `npm run build` : vert.
+- Vérification locale (1024×768, 390×844, 844×390) : aucun scroll de page à 1024×768 (`scrollHeight = innerHeight = 768`), dock entièrement dans la fenêtre (bas à 745 px), scène 390×844 de 378×596 px avec panneau de résultat et boutons Rejouer / Copier le lien visibles, aucun débordement horizontal.
+- Vérification déployée : deux onglets (hôte + `?join=CODE`) jusqu'à une main terminée, panneau de résultat sous la table avec Rejouer et Copier le lien, vue de dessus et vue au siège, captures `shots/lot15-*`.
+
+### Limites
+
+- Les étiquettes restent dans la scène et peuvent recouvrir une partie du décor (croupier ou joueurs) en vue au siège ; elles ne recouvrent ni les cartes en vue de dessus ni le HUD.
+- En vue au siège, un jeton au premier plan peut passer devant le tableau à l'écran (même cadrage que la table solo) ; les positions au sol restent disjointes.

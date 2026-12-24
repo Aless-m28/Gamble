@@ -884,3 +884,232 @@
     min-height: 150px !important;
   }
 }
+
+/* ============================================================
+   Lot 15 — lisibilité des sièges, cadrage 1024×768 et mobile plein écran
+   ============================================================ */
+
+/* Bureau : la table, le pot, les boutons et le champ de mise tiennent dans la
+   hauteur de la fenêtre (1024×768 notamment), sans défilement de la page. */
+@media (min-width: 901px) {
+  .online-table--poker,
+  .online-table--blackjack {
+    padding: 8px;
+    overflow: hidden;
+  }
+  .online-table--poker .online-table__card,
+  .online-table--blackjack .online-table__card {
+    height: calc(100vh - 16px);
+    max-height: calc(100vh - 16px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px 14px;
+  }
+  .online-table--poker .online-table__head,
+  .online-table--blackjack .online-table__head,
+  .online-table--poker .p2p-table-note,
+  .online-table--blackjack .p2p-table-note {
+    flex: none;
+  }
+  .online-table--poker .p2p-table-note,
+  .online-table--blackjack .p2p-table-note {
+    margin: 2px 0 6px;
+  }
+  .online-table--poker .online-table__body,
+  .online-table--blackjack .online-table__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .online-table--poker .online-table__game,
+  .online-table--blackjack .online-table__game {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+  .online-table--poker .online-table__side,
+  .online-table--blackjack .online-table__side {
+    min-height: 0;
+    overflow: auto;
+  }
+  .online-table--poker .p3d,
+  .online-table--blackjack .p3d {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 8px;
+  }
+  .online-table--poker .p3d__stage,
+  .online-table--blackjack .p3d__stage {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 200px;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+  .online-table--poker .p3d__dock,
+  .online-table--blackjack .p3d__dock {
+    flex: none;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .online-table--poker .online-result-panel,
+  .online-table--blackjack .online-result-panel {
+    flex: none;
+  }
+  .online-table--poker .p3d__logo,
+  .online-table--blackjack .p3d__logo {
+    flex: none;
+  }
+}
+
+/* Étiquettes de siège : jamais sous le HUD, jamais hors cadre. Le placement
+   précis (largeur réelle mesurée) est calculé par useSeatLabelPositions. */
+.p3d__seat {
+  box-sizing: border-box;
+  max-width: min(190px, 31%);
+}
+
+@media (max-width: 900px) {
+  /* Mobile portrait : le panneau occupe toute la hauteur utile, la scène 3D
+     grandit et le hall ne dépasse plus sous le panneau. */
+  .online-table--poker,
+  .online-table--blackjack {
+    padding: 0;
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .online-table--poker .online-table__card,
+  .online-table--blackjack .online-table__card {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 5px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  .online-table--poker .online-table__head,
+  .online-table--blackjack .online-table__head,
+  .online-table--poker .p2p-table-note,
+  .online-table--blackjack .p2p-table-note,
+  .online-table--poker .online-result-panel,
+  .online-table--blackjack .online-result-panel {
+    flex: none;
+  }
+  .online-table--poker .online-table__body,
+  .online-table--blackjack .online-table__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .online-table--poker .online-table__game,
+  .online-table--blackjack .online-table__game {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .online-table--poker .p3d,
+  .online-table--blackjack .p3d {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 5px;
+  }
+  .online-table--poker .p3d__stage,
+  .online-table--blackjack .p3d__stage {
+    flex: 1 1 auto;
+    height: auto !important;
+    min-height: 160px !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+  .online-table--poker .p3d__dock,
+  .online-table--blackjack .p3d__dock {
+    flex: none;
+  }
+  /* Le titre de la table reste lisible dans le cadre, même à 390 px. */
+  .online-table--poker .p3d__logo,
+  .online-table--blackjack .p3d__logo {
+    display: inline-block;
+    flex: none;
+    font-size: 0.62rem;
+    letter-spacing: 0.05em;
+  }
+  .online-table--poker .p3d__hud .online-game__status,
+  .online-table--blackjack .p3d__hud .online-game__status {
+    font-size: 0.58rem;
+    line-height: 1.1;
+  }
+  .online-table--poker .p3d__toggle-result,
+  .online-table--blackjack .p3d__toggle-result {
+    min-height: 25px;
+    padding: 0 6px;
+    font-size: 0.58rem;
+  }
+  .online-table--poker .p3d__hud,
+  .online-table--blackjack .p3d__hud {
+    gap: 3px;
+    padding: 4px 5px;
+  }
+}
+
+/* Mobile paysage : la scène garde sa hauteur fixe et le dock reste visible. */
+@media (max-width: 900px) and (max-height: 520px) {
+  .online-table--poker .online-table__card,
+  .online-table--blackjack .online-table__card {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding: 3px 6px 5px;
+    gap: 3px;
+  }
+  .online-table--poker .online-table__body,
+  .online-table--blackjack .online-table__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .online-table--poker .online-table__game,
+  .online-table--blackjack .online-table__game {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+  .online-table--poker .p3d,
+  .online-table--blackjack .p3d {
+    flex: none;
+    height: auto;
+    gap: 3px;
+  }
+  .online-table--poker .p3d__stage,
+  .online-table--blackjack .p3d__stage {
+    flex: none;
+  }
+  .online-table--poker .p3d__stage {
+    height: 200px !important;
+    min-height: 200px !important;
+  }
+  .online-table--blackjack .p3d__stage {
+    height: 150px !important;
+    min-height: 150px !important;
+  }
+  .online-table--poker .online-table__card:has(.online-result-panel) .p3d__stage {
+    height: 150px !important;
+    min-height: 150px !important;
+  }
+  .online-table--poker .p3d__logo,
+  .online-table--blackjack .p3d__logo {
+    font-size: 0.56rem;
+    letter-spacing: 0.03em;
+  }
+}

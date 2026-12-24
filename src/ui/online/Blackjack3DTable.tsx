@@ -9,6 +9,7 @@ import { OnlineBlackjackScene, type BjAnchor, type BjCameraView } from '../../th
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
 import { AvatarBadge, copyToClipboard, levelLabel } from './parts';
+import { useSeatLabelPositions } from './seatLabelLayout';
 
 function handTotal(cards: Card[]): number {
   let total = 0;
@@ -59,8 +60,10 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   const low = useGameStore((s) => s.quality === 'low');
   const action = useOnlineStore((s) => s.action);
   const mountRef = useRef<HTMLDivElement>(null);
+  const hudRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OnlineBlackjackScene | null>(null);
   const [anchors, setAnchors] = useState<BjAnchor[]>([]);
+  const labelPositions = useSeatLabelPositions(anchors, mountRef, hudRef);
   const [cameraView, setCameraView] = useState<BjCameraView>('top');
   const [bet, setBet] = useState(50);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -161,7 +164,7 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   return (
     <div className="p3d p3d--bj" data-p2p-game="blackjack" data-testid="p2p-bj-3d">
       <div className={`p3d__stage${phase === 'result' ? ' p3d__stage--result' : ''}`} ref={mountRef}>
-        <div className="p3d__hud">
+        <div className="p3d__hud" ref={hudRef}>
           <span className="p3d__logo">♣ ROYALE BLACKJACK</span>
           <span className="online-game__status" data-testid="p2p-bj-status">
             {statusText}
@@ -187,6 +190,7 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
           const slot = slotForSeat(pos, myIndex, occupiedCount);
           const a = anchors.find((x) => x.slot === slot);
           if (!a) return null;
+          const lp = labelPositions[slot] ?? a;
           const hand = seat.id ? bj.hands[seat.id] : undefined;
           const isTurn = bj.phase === 'player' && bj.actor === seat.id;
           const won = bj.phase === 'result' && !!hand && (hand.outcome === 'win' || hand.outcome === 'blackjack');
@@ -200,7 +204,7 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
             .filter(Boolean)
             .join(' ');
           return (
-            <div key={seat.id ?? seat.index} className={cls} style={{ left: `${a.x}px`, top: `${a.y}px` }} data-testid={`p2p-bj-seat-${seat.name}`}>
+            <div key={seat.id ?? seat.index} className={cls} style={{ left: `${lp.x}px`, top: `${lp.y}px` }} data-seat-label={slot} data-testid={`p2p-bj-seat-${seat.name}`}>
               <div className="p3d__seat-name">
                 <AvatarBadge avatar={seat.avatar} size={18} />
                 {seat.name}

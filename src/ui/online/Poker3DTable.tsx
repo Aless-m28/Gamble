@@ -9,6 +9,7 @@ import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../t
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
 import { copyToClipboard, levelLabel } from './parts';
+import { useSeatLabelPositions } from './seatLabelLayout';
 
 function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
   return (
@@ -55,9 +56,11 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const action = useOnlineStore((s) => s.action);
 
   const mountRef = useRef<HTMLDivElement>(null);
+  const hudRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OnlinePokerScene | null>(null);
   const latest = useRef({ poker, meId });
   const [anchors, setAnchors] = useState<SeatAnchor[]>([]);
+  const labelPositions = useSeatLabelPositions(anchors, mountRef, hudRef);
   const [floatResult, setFloatResult] = useState(false);
   const [cameraView, setCameraView] = useState<PokerCameraView>('top');
   const [linkCopied, setLinkCopied] = useState(false);
@@ -147,7 +150,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   return (
     <div className="p3d" data-p2p-game="poker" data-testid="p2p-poker-3d">
       <div className={`p3d__stage${result ? ' p3d__stage--result' : ''}`} ref={mountRef}>
-        <div className="p3d__hud">
+        <div className="p3d__hud" ref={hudRef}>
           <span className="p3d__logo">♠ ROYALE POKER</span>
           <span className="online-game__status" data-testid="p2p-poker-status">
             {pokerPhaseText(lang, poker)} · {L(lang, 'Main', 'Hand')} #{poker.handNo} · {L(lang, 'Pot', 'Pot')} {jt(poker.pot)}
@@ -183,6 +186,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
           const a = anchors.find((x) => x.slot === slot);
           const tag = blindTags(n, poker.button)[seat.seat] ?? null;
           if (!a) return null;
+          const lp = labelPositions[slot] ?? a;
           const isTurn = poker.phase === 'betting' && poker.actor === seat.seat;
           const won = poker.phase === 'complete' && winnerIds.has(seat.id);
           const cls = [
@@ -199,7 +203,8 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
             <div
               key={seat.id}
               className={cls}
-              style={{ left: `${a.x}px`, top: `${a.y}px` }}
+              style={{ left: `${lp.x}px`, top: `${lp.y}px` }}
+              data-seat-label={slot}
               data-testid={`p2p-seat-${seat.seat}`}
               data-seat-id={seat.id}
               data-slot={slot}

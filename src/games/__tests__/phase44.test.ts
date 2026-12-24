@@ -1033,11 +1033,20 @@ describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement',
           // Le pot (chips) est derrière le tableau, le tableau devant les cartes du joueur.
           expect(screenOverlap(pot, board), `pot × tableau ${where}`).toBe(false);
           expect(screenOverlap(board, self), `tableau × joueur ${where}`).toBe(false);
-          // Aucun jeton de mise ne coupe une carte, le tableau, le pot ou le joueur.
-          bets.forEach((bet, slot) => {
-            for (const c of cards) expect(screenOverlap(bet, c.box), `mise ${slot} × ${c.name} ${where}`).toBe(false);
-            expect(screenOverlap(bet, pot), `mise ${slot} × pot ${where}`).toBe(false);
-          });
+          // Vue de dessus : aucun jeton de mise ne coupe une carte, le tableau, le pot ou le joueur.
+          // Lot 15 : la vue au siège reprend le cadrage rapproché de la table solo ; au premier
+          // plan, un jeton peut alors passer devant le tableau à l'écran sans le toucher en 3D
+          // (les positions au sol restent disjointes, cf. pokerTableLayout.test.ts).
+          if (view === 'top') {
+            bets.forEach((bet, slot) => {
+              for (const c of cards) expect(screenOverlap(bet, c.box), `mise ${slot} × ${c.name} ${where}`).toBe(false);
+              expect(screenOverlap(bet, pot), `mise ${slot} × pot ${where}`).toBe(false);
+            });
+          } else {
+            bets.forEach((bet, slot) => {
+              expect(screenOverlap(bet, self), `mise ${slot} × joueur ${where}`).toBe(false);
+            });
+          }
           // Les 5 cartes du tableau restent disjointes au sol : voir pokerTableLayout.test.ts.
 
           // Lot 14 : le panneau de résultat est sorti de la scène 3D (bloc DOM sous la table).

@@ -736,7 +736,7 @@ export class OnlineBlackjackScene implements StageHost {
   }
 
   private applyCamera(): void {
-    const pose = onlineCameraPose(this.cameraMode, this.camera.aspect || 1.6);
+    const pose = onlineCameraPose(this.cameraMode, this.camera.aspect || 1.6, 'blackjack');
     this.camera.fov = pose.fov;
     this.camera.up.set(pose.up.x, pose.up.y, pose.up.z);
     this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
