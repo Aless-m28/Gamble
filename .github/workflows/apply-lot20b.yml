@@ -1,0 +1,28 @@
+name: apply-lot20b
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply lot 20b patch
+        run: |
+          cat lot20b_parts/q*.txt | base64 -d > /tmp/lot20b.patch.xz
+          xz -t /tmp/lot20b.patch.xz
+          xz -d -c /tmp/lot20b.patch.xz > /tmp/lot20b.patch
+          git apply --index /tmp/lot20b.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm -r lot20b_parts .github/workflows/apply-lot20b.yml
+          git commit -m 'lot 20: delai de choix du siege, docs section 21 et captures'
+          git push
