@@ -1,0 +1,30 @@
+name: apply-lot17
+on:
+  push:
+    paths:
+      - 'tmp-l17-p*.b64'
+      - '.github/workflows/apply-lot17.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Apply lot17 patch
+        run: |
+          set -euo pipefail
+          cat tmp-l17-p0.b64 tmp-l17-p1.b64 tmp-l17-p2.b64 tmp-l17-p3.b64 > /tmp/l17.raw
+          if xz -t /tmp/l17.raw 2>/dev/null; then
+            xz -d -c /tmp/l17.raw > /tmp/l17.patch
+          else
+            base64 -d /tmp/l17.raw | xz -d -c > /tmp/l17.patch
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --index --whitespace=nowarn /tmp/l17.patch
+          git rm -f tmp-l17-p0.b64 tmp-l17-p1.b64 tmp-l17-p2.b64 tmp-l17-p3.b64 .github/workflows/apply-lot17.yml
+          git commit -m "lot 17: compteur reel, copie persistante, cadrage mobile, cartes montrees et dernieres mains"
+          git push origin HEAD:main
