@@ -708,6 +708,76 @@ summary,
   }
 }
 
+/* Machines à sous 2D sur téléphone : en-tête en grille (titre à gauche, jackpot à droite),
+   la bascule FR/EN fixe reste au-dessus de tout, les boutons du haut font 44 px. */
+@media (max-width: 700px) {
+  .slot {
+    padding-bottom: calc(0.5rem + var(--safe-bottom)) !important;
+  }
+  .slot .slot__top {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'title jackpot' 'actions actions';
+    gap: 6px 8px !important;
+    padding-top: 4px;
+  }
+  .slot .slot__top .slot__title {
+    grid-area: title;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-right: 102px;
+  }
+  .slot .slot__top .slot__title .slot__name {
+    font-size: 1rem !important;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal !important;
+  }
+  .slot .slot__top .slot__eyebrow,
+  .slot .slot__top .slot__tagline,
+  .slot .slot__event {
+    display: none;
+  }
+  .slot .slot__jackpot {
+    grid-area: jackpot;
+    align-self: start;
+    max-width: 128px;
+    padding: 4px 8px;
+    font-size: 0.62rem;
+  }
+  .slot .slot__jackpot-unit {
+    display: none;
+  }
+  .slot .slot__actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .slot .slot__actions .slot-icon-btn,
+  .slot .slot__actions .quick-help-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+    flex: 0 1 auto;
+  }
+  .slot .slot__actions .wallet-pill--slot {
+    min-height: 44px;
+  }
+  .slot .slot__view-toggle,
+  .slot .btn {
+    min-height: 44px;
+  }
+  .slot .slot__reels {
+    max-height: none;
+  }
+}
+
 /* ---------- 9. Téléphone : pas de flou coûteux, animations légères ---------- */
 @media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
   html:not([data-perf='high']) .menu,
