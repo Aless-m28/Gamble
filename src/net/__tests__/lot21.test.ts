@@ -156,6 +156,31 @@ describe('Lot 21 — registre des joueurs et choix de siège', () => {
     expect(guestFinal.poker?.seats).toHaveLength(5);
   });
 
+  it('une reconnexion du même invité remplace son ancien lien sans perdre son siège', async () => {
+    const engine = new HostEngine({ roomCode: 'LOT21X', game: 'poker', host: HOST, rng: createRng(22), clock: () => 10_000 });
+    const hostSession = new HostSession({ engine });
+    const guestStates: Array<ReturnType<HostEngine['stateFor']>> = [];
+    const notices: string[] = [];
+    const makeGuest = () => new GuestSession({ me: GUEST, onState: (s) => guestStates.push(s), onHostLeft: () => undefined, onNotice: (t) => notices.push(t) });
+    const [h1, g1] = pair();
+    hostSession.attach(h1);
+    makeGuest().attach(g1);
+    await flush();
+    expect(engine.connectedHumans()).toBe(2);
+    const seatBefore = engine.stateFor(GUEST.id).seats.findIndex((s) => s?.id === engine.stateFor(GUEST.id).you);
+    // Deuxième lien du même invité (reconnexion après lien mort).
+    const [h2, g2] = pair();
+    hostSession.attach(h2);
+    makeGuest().attach(g2);
+    await flush();
+    expect(notices).toEqual([]);
+    expect(engine.connectedHumans()).toBe(2);
+    const after = engine.stateFor(GUEST.id);
+    expect(after.seats.filter(Boolean)).toHaveLength(2);
+    expect(after.seats.findIndex((s) => s?.id === after.you)).toBe(seatBefore);
+    expect(hostSession.guestCount).toBe(1);
+  });
+
   it('la fenêtre de choix passe à 45 s et le lancement auto attend un choix ou « laisser faire »', () => {
     const store = src('src/net/onlineStore.ts');
     expect(store).toContain('AUTO_START_GRACE_MS = 45000');
@@ -182,12 +207,18 @@ describe('Lot 21 — registre des joueurs et choix de siège', () => {
   it('un lien perdu côté invité affiche un bandeau clair avec bouton de reprise', () => {
     const table = src('src/ui/online/OnlineTable.tsx');
     expect(table).toContain('data-testid="p2p-link-lost-banner"');
-    expect(table).toContain('data-testid="p2p-link-refresh"');
+    expect(table).toContain('data-testid="p2p-link-reconnect"');
     expect(table).toContain("L(lang, 'Lien avec l’hôte perdu. La table peut avancer sans toi.'");
-    expect(table).toContain("L(lang, 'Se remettre à jour', 'Refresh now')");
+    expect(table).toContain("L(lang, 'Se reconnecter', 'Reconnect')");
+    expect(table).toContain('reconnectGuest()');
     const store = src('src/net/onlineStore.ts');
     expect(store).toContain('hostSession?.broadcastState()');
     expect(store).toContain('lastStateBroadcastAt');
+    expect(store).toContain('GUEST_LINK_TIMEOUT_MS = 5000');
+    expect(store).toContain('lastHostStateAt = Date.now()');
+    expect(store).toContain('set({ linkLost: true })');
+    expect(store).toContain('window.setInterval(checkGuestLink, 1000)');
+    expect(store).toContain('reconnectGuest:');
   });
 });
 

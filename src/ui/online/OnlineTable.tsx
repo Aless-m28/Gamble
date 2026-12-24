@@ -94,6 +94,8 @@ export default function OnlineTable() {
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const resync = useOnlineStore((s) => s.resync);
   const resyncTable = useOnlineStore((s) => s.resyncTable);
+  const linkLost = useOnlineStore((s) => s.mode === 'guest' && (s.linkLost || s.p2pStatus !== 'connected'));
+  const reconnectGuest = useOnlineStore((s) => s.reconnectGuest);
   const [shareOpen, setShareOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -116,8 +118,7 @@ export default function OnlineTable() {
   const isTournament = table.game === 'poker' && !!table.tournament?.enabled;
   const mySeat = table.seats.find((s) => s?.id === table.you) ?? null;
   const game: P2PGame = table.game;
-  const disconnected = mode === 'guest' && p2pStatus !== 'connected';
-  const linkLost = mode === 'guest' && p2pStatus !== 'connected';
+  const disconnected = mode === 'guest' && (p2pStatus !== 'connected' || linkLost);
   const finished = table.phase === 'finished';
   const occupied = table.seats.filter((s): s is NonNullable<typeof s> => !!s);
   const spectators = occupied.filter((s) => s.connected === false);
@@ -214,8 +215,8 @@ export default function OnlineTable() {
             <span>
               {L(lang, 'Lien avec l’hôte perdu. La table peut avancer sans toi.', 'Connection to the host lost. The table may move on without you.')}
             </span>
-            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-link-refresh" onClick={() => resyncTable()}>
-              {L(lang, 'Se remettre à jour', 'Refresh now')}
+            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-link-reconnect" onClick={() => void reconnectGuest()}>
+              {L(lang, 'Se reconnecter', 'Reconnect')}
             </button>
           </div>
         )}

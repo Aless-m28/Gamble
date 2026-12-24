@@ -165,8 +165,8 @@ export interface OnlineState {
   tableChat: ChatMessage[];
   /** Lot 20 — état de la resynchronisation au retour sur l'onglet (invité). */
   resync: ResyncState;
-  /** Lot 21 — lien avec l'hôte perdu côté invité (bandeau en plus du message de fin). */
-  linkLost?: boolean;
+  /** Lot 21 — lien avec l'hôte perdu côté invité (silence prolongé ou fermeture). */
+  linkLost: boolean;
   notice: Notice | null;
   fillBots: boolean;
   /** Lot 13 — options de table (mémorisées dans le navigateur de l'hôte). */
@@ -197,6 +197,7 @@ export interface OnlineState {
   startTable: () => Promise<{ ok: boolean; error?: string; bots?: number }>;
   action: (action: string, payload?: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
   resyncTable: () => void;
+  reconnectGuest: () => Promise<{ ok: boolean; error?: string }>;
   sendTableChat: (payload: { text?: string; quick?: string; emote?: string }) => void;
   leaveTable: () => void;
   clearHostLeft: () => void;
@@ -237,6 +238,9 @@ let resyncTimer: number | null = null;
 /** Lot 20/21 — fenêtre de 45 s en salle pour laisser l'invité choisir son siège ; le lancement auto attend aussi son accord explicite. */
 let autoStartAt = 0;
 let lastStateBroadcastAt = 0;
+/** Lot 21 — dernier état reçu de l'hôte par l'invité (détection du lien mort sans événement close). */
+let lastHostStateAt = 0;
+const GUEST_LINK_TIMEOUT_MS = 5000;
 const AUTO_START_GRACE_MS = 45000;
 
 function storageGet(key: string): string {
@@ -313,6 +317,7 @@ function resetSessions(): void {
   clearResyncTimer();
   autoStartAt = 0;
   lastStateBroadcastAt = 0;
+  lastHostStateAt = 0;
   const session = hostSession;
   const transport = hostTransport;
   const manualHost = hostManual;
@@ -362,11 +367,12 @@ function resetSessions(): void {
 
 function resetTransient(): Pick<
   OnlineState,
-  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'resync' | 'autoStart'
+  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'resync' | 'linkLost' | 'autoStart'
 > {
   return {
     autoStart: false,
     resync: 'idle',
+    linkLost: false,
     mode: 'idle',
     game: null,
     roomCode: '',
@@ -428,6 +434,17 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       return true;
     }
     return false;
+  }
+
+  /** Lot 21 — silence prolongé de l'hôte : le lien est probablement mort sans événement close. */
+  function checkGuestLink(): void {
+    const s = get();
+    if (s.mode !== 'guest' || !s.table || s.hostLeft) return;
+    if (lastHostStateAt === 0 || Date.now() - lastHostStateAt <= GUEST_LINK_TIMEOUT_MS) return;
+    if (s.linkLost) return;
+    set({ linkLost: true });
+    // Tente une resynchronisation immédiate ; si le lien répond, onState efface linkLost.
+    s.resyncTable();
   }
 
   function syncHostState(): void {
@@ -534,6 +551,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         clearGuestWelcomeTimer();
         // Lot 20 — toute réponse de l'hôte (dont table:sync) vaut resynchronisation réussie.
         clearResyncTimer();
+        lastHostStateAt = Date.now();
         const prev = get().table;
         set((s) => ({
           table: state,
@@ -542,6 +560,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           p2pStatus: 'connected',
           p2pError: null,
           resync: 'idle',
+          linkLost: false,
           tableChat: prev && prev.id !== state.id ? [] : s.tableChat,
           manual: { ...s.manual, active: false, phase: 'done' },
         }));
@@ -560,6 +579,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           hostLeftReason: reason,
           p2pStatus: 'host-left',
           resync: 'idle',
+          linkLost: true,
           manual: { ...get().manual, active: false },
         });
       },
@@ -647,6 +667,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     hostLeftReason: '',
     tableChat: [],
     resync: 'idle',
+    linkLost: false,
     notice: null,
     connectAttempt: 0,
     connectAttempts: 3,
@@ -691,6 +712,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
             if (document.visibilityState === 'visible') resyncOnReturn();
           });
         }
+        // Lot 21 — chien de garde : un lien WebRTC mort sans événement close est détecté par silence.
+        window.setInterval(checkGuestLink, 1000);
       }
     },
 
@@ -1017,6 +1040,14 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         resyncTimer = null;
         if (get().mode === 'guest' && get().resync === 'syncing') set({ resync: 'failed' });
       }, 3500);
+    },
+
+    reconnectGuest: async () => {
+      const s = get();
+      if (s.mode !== 'guest' || !s.roomCode) return { ok: false, error: 'Aucune salle à rejoindre.' };
+      const res = await get().joinByCode(s.roomCode);
+      if (!res.ok) get().pushNotice(res.error ?? 'Reconnexion impossible.', 'error');
+      return res;
     },
 
     sendTableChat: (payload) => {

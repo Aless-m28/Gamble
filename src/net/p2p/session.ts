@@ -60,6 +60,20 @@ export class HostSession {
     if (msg.t === 'hello') {
       const fallbackId = `guest-${Math.random().toString(36).slice(2, 10)}`;
       const player = sanitizeIdentity(msg.player, fallbackId);
+      // Lot 21 — une reconnexion du même joueur remplace son ancien lien AVANT le hello :
+      // sinon l'ancien siège encore marqué connecté refuserait le nouveau lien.
+      const stale = [...this.links.entries()].filter(([, id]) => id === player.id);
+      if (stale.length > 0) {
+        for (const [other] of stale) {
+          this.links.delete(other);
+          try {
+            other.close();
+          } catch {
+            // rien
+          }
+        }
+        this.engine.disconnectHuman(player.id);
+      }
       const res = this.engine.joinOrReconnect(player);
       if (!res.ok) {
         this.send(link, { t: 'notice', text: res.error ?? 'Impossible de rejoindre la table.' });
