@@ -1045,9 +1045,57 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     reconnectGuest: async () => {
       const s = get();
       if (s.mode !== 'guest' || !s.roomCode) return { ok: false, error: 'Aucune salle à rejoindre.' };
-      const res = await get().joinByCode(s.roomCode);
-      if (!res.ok) get().pushNotice(res.error ?? 'Reconnexion impossible.', 'error');
-      return res;
+      // Lot 21 — on garde la table affichée pendant la reconnexion : joinByCode remettrait
+      // table à null et l'écran retomberait sur le hall sans interface de reconnexion.
+      clearGuestWelcomeTimer();
+      clearResyncTimer();
+      lastHostStateAt = 0;
+      const oldSession = guestSession;
+      guestSession = null;
+      try {
+        oldSession?.leave();
+      } catch {
+        // rien
+      }
+      try {
+        guestTransport?.close();
+      } catch {
+        // rien
+      }
+      guestTransport = null;
+      set({
+        p2pStatus: 'connecting',
+        p2pError: null,
+        linkLost: true,
+        resync: 'idle',
+        connectAttempt: 0,
+        connectAttempts: 3,
+      });
+      const code = s.roomCode;
+      const transport = connectPeerGuest(code, {
+        attempts: 3,
+        attemptTimeoutMs: 14000,
+        retryDelayMs: 1500,
+        onAttempt: (attempt, total) => {
+          if (guestTransport !== transport || get().table) return;
+          set({ p2pStatus: 'connecting', p2pError: null, linkLost: true, connectAttempt: attempt, connectAttempts: total });
+        },
+        onLink: (link) => {
+          if (guestTransport !== transport) {
+            link.close();
+            return;
+          }
+          startGuestLink(link);
+        },
+        onFatal: (error) => {
+          if (guestTransport !== transport) return;
+          guestTransport = null;
+          set({ p2pStatus: 'error', p2pError: error, linkLost: true, resync: 'failed' });
+          get().pushNotice(`${error} Reconnexion impossible.`, 'error');
+        },
+      });
+      guestTransport = transport;
+      return { ok: true };
     },
 
     sendTableChat: (payload) => {
