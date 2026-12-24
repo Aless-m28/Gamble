@@ -15,9 +15,9 @@ import { animateDealer, animatePokerBots, animateRoulettePunter, type TableAnimH
 import { reconcileCards, syncBlackjack, syncBaccarat, syncPoker, type CardSlot, type TableSyncHost } from './tableSync';
 import type { StudRenderState } from '../../games/stud/studTableStore';
 import type { CercleRenderState } from '../../games/cercle/cercleTableStore';
-import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, pokerCardPositions } from './tableSync';
+import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, POKER_POT_CHIP_RADIUS, POKER_POT_LOW_SCALE, pokerCardPositions } from './tableSync';
 import { animCounters } from '../../game/perf/animCounters';
-export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, pokerCardPositions };
+export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, POKER_POT_CHIP_RADIUS, POKER_POT_LOW_SCALE, pokerCardPositions };
 const BOT_LOOKS: readonly SegmentedLook[] = ['navy', 'dress', 'burgundy', 'shirt'];
 export interface RouletteRef extends RouletteSpin {
 tableId?: string;
@@ -170,7 +170,7 @@ return { x: sx / len + jitter, z: sz / len + jitter * 0.6 };
 export class TableGames3D {
 readonly group = new THREE.Group();
 private readonly cardGeo = new THREE.PlaneGeometry(0.3, 0.42);
-private readonly chipGeo = new THREE.CylinderGeometry(0.058, 0.058, 0.024, 18);
+private readonly chipGeo = new THREE.CylinderGeometry(POKER_POT_CHIP_RADIUS, POKER_POT_CHIP_RADIUS, 0.024, 18);
 private readonly backTex: THREE.CanvasTexture;
 private readonly backMat: THREE.MeshBasicMaterial;
 private readonly frontMats = new Map<string, THREE.MeshBasicMaterial>();

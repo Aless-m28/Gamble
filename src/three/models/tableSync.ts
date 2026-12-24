@@ -29,6 +29,9 @@ export const POKER_BOARD_SPACING = 0.31;
 export const POKER_BOARD_Z = 0.14;
 /** Étape 8 — pot placé derrière le tableau (côté croupier). */
 export const POKER_POT_Z = -0.42;
+/** Étape 10 — rayon d'un jeton du pot (m) et agrandissement en qualité faible. */
+export const POKER_POT_CHIP_RADIUS = 0.058;
+export const POKER_POT_LOW_SCALE = 1.45;
 /** Étape 8 — décalage latéral des cartes des sièges 1 et 4 pour ne pas toucher le tableau. */
 const POKER_SIDE_CARD_SHIFT = 0.06;
 
@@ -206,7 +209,7 @@ for (let k = 0; k < potStack; k++) {
 const chip = new THREE.Mesh(h.chipGeo, mat);
 chip.position.set(0.05 + (k % 2) * 0.04, TABLE_TOP + 0.012 + k * 0.026, POKER_POT_Z);
 // Qualité faible : un seul jeton de pot, légèrement agrandi pour rester lisible.
-if (lowQ) chip.scale.setScalar(1.45);
+if (lowQ) chip.scale.setScalar(POKER_POT_LOW_SCALE);
 h.activeGroup.add(chip);
 h.chips.push(chip);
 }

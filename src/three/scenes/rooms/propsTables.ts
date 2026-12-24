@@ -12,6 +12,7 @@ import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary'
 import { tableFelt3D } from '../../../games/social/social';
 import { shop39Dice, shop39FeltColor } from '../../../games/phase39/shop39Store';
 import type { SceneKit } from './kit';
+import { stripPokerCenterMedallion } from './pokerMedallion';
 import {
   POKER_NPC_PALETTES,
   addCard,
@@ -42,6 +43,9 @@ export function addFeltsTable(
   if (glbTable) g.add(glbTable);
   const isPoker = kind === 'poker';
   const isBaccarat = kind === 'baccarat';
+  // Étape 10 : le médaillon central du GLB de poker passait sous/par-dessus la carte
+  // centrale du tableau ; on le retire pour que le pot (jetons + étiquette) reste seul.
+  if (glbTable && isPoker) stripPokerCenterMedallion(glbTable);
   const radius = isPoker ? 1.5 : isBaccarat ? 1.45 : 1.3;
   const feltColor = roomFelt(kind);
   const feltTex = kit.track(createFeltTexture(feltColor));

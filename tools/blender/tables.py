@@ -239,10 +239,12 @@ def _felts(kind: str, suffix: str = "", palette: str = "classic") -> None:
     c.torus("liseré_haut", radius - 0.105, 0.016, "gold", loc=(0, 0, 0.978), parent=root, major_segments=24, minor_segments=4)
     c.torus("feutre_lisere", radius - 0.17, 0.008, "gold", loc=(0, 0, 0.921), parent=root, major_segments=24, minor_segments=3)
     _studs(root, 16, radius + 0.082, 0.94, "brass", 0.015, prefix="clou_rail")
-    # Motif central : médaillon tourné et losange doré.
-    c.lathe("medaillon", [(0.0, 0.0), (0.3, 0.0), (0.31, 0.006), (0.28, 0.012), (0.0, 0.012)], wood if palette == "classic" else "gold", loc=(0, 0, 0.921), parent=root, segments=16)
-    c.torus("medaillon_or", 0.3, 0.012, "gold", loc=(0, 0, 0.932), parent=root, major_segments=16, minor_segments=3)
-    c.prism("medaillon_losange", [(-0.16, 0), (0, -0.11), (0.16, 0), (0, 0.11)], 0.008, "gold_bright" if palette == "classic" else "ivory", loc=(0, 0, 0.938), parent=root, bevel=0.003)
+    # Étape 10 : pas de médaillon central au poker — le tableau reste libre et
+    # le pot (jetons + étiquette) est posé derrière, sans jamais toucher les cartes.
+    if kind != "poker":
+        c.lathe("medaillon", [(0.0, 0.0), (0.3, 0.0), (0.31, 0.006), (0.28, 0.012), (0.0, 0.012)], wood if palette == "classic" else "gold", loc=(0, 0, 0.921), parent=root, segments=16)
+        c.torus("medaillon_or", 0.3, 0.012, "gold", loc=(0, 0, 0.932), parent=root, major_segments=16, minor_segments=3)
+        c.prism("medaillon_losange", [(-0.16, 0), (0, -0.11), (0.16, 0), (0, 0.11)], 0.008, "gold_bright" if palette == "classic" else "ivory", loc=(0, 0, 0.938), parent=root, bevel=0.003)
 
     # ---- Accessoires de table : cendriers, porte-verres, pupitre du croupier.
     _cup_and_ashtray(root, -0.55, -radius + 0.3, 0.921)

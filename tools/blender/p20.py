@@ -273,9 +273,11 @@ def _prestige_felt(kind: str) -> None:
     for i in range(20):
         a = (i / 20) * math.tau
         c.sphere(f"clou_rail_{i}", 0.016, "gold_bright", loc=(math.cos(a) * (radius + 0.085), math.sin(a) * (radius + 0.085), 0.94), parent=root, segments=8, rings=5)
-    c.lathe("medaillon", [(0.0, 0.0), (0.32, 0.0), (0.33, 0.006), (0.3, 0.014), (0.0, 0.014)], "gold", loc=(0, 0, 0.922), parent=root, segments=22)
-    c.torus("medaillon_or", 0.32, 0.013, "gold_bright", loc=(0, 0, 0.936), parent=root, major_segments=22, minor_segments=4)
-    c.prism("medaillon_losange", [(-0.17, 0), (0, -0.12), (0.17, 0), (0, 0.12)], 0.009, "ivory", loc=(0, 0, 0.944), parent=root, bevel=0.003)
+    # Étape 10 : le poker prestige n'a pas non plus de médaillon sous le tableau.
+    if kind != "poker":
+        c.lathe("medaillon", [(0.0, 0.0), (0.32, 0.0), (0.33, 0.006), (0.3, 0.014), (0.0, 0.014)], "gold", loc=(0, 0, 0.922), parent=root, segments=22)
+        c.torus("medaillon_or", 0.32, 0.013, "gold_bright", loc=(0, 0, 0.936), parent=root, major_segments=22, minor_segments=4)
+        c.prism("medaillon_losange", [(-0.17, 0), (0, -0.12), (0.17, 0), (0, 0.12)], 0.009, "ivory", loc=(0, 0, 0.944), parent=root, bevel=0.003)
 
     # Pupitre de croupier et accessoires.
     c.box("pupitre", (0.6, 0.32, 0.095), "wood_ebony", loc=(0, -radius + 0.13, 0.965), rot=(0.14, 0, 0), parent=root, bevel=0.028, bevel_segments=2)

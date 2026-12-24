@@ -14,6 +14,8 @@ import {
   POKER_BOARD_Z,
   POKER_HOLE_SPACING,
   POKER_POT_Z,
+  POKER_POT_CHIP_RADIUS,
+  POKER_POT_LOW_SCALE,
   POKER_SEAT_POS,
   pokerCardPositions,
   TableGames3D,
@@ -123,6 +125,56 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     expect(selfLeft).toBeLessThan(-0.3);
     expect(selfRight).toBeGreaterThan(0.3);
     expect(POKER_SEAT_POS[0]!.x).toBe(0);
+  });
+
+
+  it('étape 10 — la boîte du pot et celle du tableau ne se coupent jamais, dans les deux vues', () => {
+    const TABLE_TOP = 0.925;
+    const board = {
+      x0: -2 * POKER_BOARD_SPACING - CARD_W / 2,
+      x1: 2 * POKER_BOARD_SPACING + CARD_W / 2,
+      z0: POKER_BOARD_Z - CARD_H / 2,
+      z1: POKER_BOARD_Z + CARD_H / 2,
+    };
+    // Le tableau de 5 cartes reste entièrement devant le pot, avec une marge franche.
+    expect(POKER_POT_Z).toBeLessThan(board.z0);
+    for (const low of [false, true]) {
+      const r = POKER_POT_CHIP_RADIUS * (low ? POKER_POT_LOW_SCALE : 1);
+      const pot = { x0: -r, x1: r, z0: POKER_POT_Z - r, z1: POKER_POT_Z + r };
+      // 1) Boîtes au sol : aucune intersection, même avec le jeton agrandi en faible.
+      expect(overlaps(pot, board), `boîte ${low ? 'faible' : 'élevée'}`).toBe(false);
+      expect(board.z0 - pot.z1).toBeGreaterThan(0.2);
+      // 2) Boîtes projetées à l'écran : vue de dessus et vue au siège, bureau et mobile.
+      for (const view of ['top', 'seat'] as const) {
+        for (const aspect of [16 / 9, 390 / 844]) {
+          const potPts = [-1, 0, 1].flatMap((sx) =>
+            [-1, 0, 1].map((sz) => rawProject({ x: sx * r, y: TABLE_TOP + 0.012, z: POKER_POT_Z + sz * r }, aspect, view)),
+          );
+          const boardPts = [board.x0, board.x1].flatMap((x) =>
+            [board.z0, board.z1].map((z) => rawProject({ x, y: TABLE_TOP + 0.008, z }, aspect, view)),
+          );
+          const boxOf = (pts: { x: number; y: number }[]) => ({
+            x0: Math.min(...pts.map((p) => p.x)),
+            x1: Math.max(...pts.map((p) => p.x)),
+            y0: Math.min(...pts.map((p) => p.y)),
+            y1: Math.max(...pts.map((p) => p.y)),
+          });
+          const pa = boxOf(potPts);
+          const ba = boxOf(boardPts);
+          const screenOverlap = pa.x0 < ba.x1 && pa.x1 > ba.x0 && pa.y0 < ba.y1 && pa.y1 > ba.y0;
+          expect(screenOverlap, `écran ${view} ${low ? 'faible' : 'élevée'} aspect ${aspect.toFixed(2)}`).toBe(false);
+          // Le pot projeté reste entièrement d'un côté du tableau (aucune frange commune).
+          expect(Math.max(ba.y0 - pa.y1, pa.y0 - ba.y1), `marge écran ${view} ${low ? 'faible' : 'élevée'}`).toBeGreaterThan(0.002);
+        }
+      }
+    }
+  });
+
+  it('étape 10 — le médaillon central des GLB de poker est retiré (aucun anneau sous le tableau)', () => {
+    const props = src('src/three/scenes/rooms/propsTables.ts');
+    expect(props).toContain('stripPokerCenterMedallion(glbTable)');
+    const blender = src('tools/blender/tables.py');
+    expect(blender).toContain('if kind != "poker":');
   });
 
   it('la caméra de table se recadre quand l’écran change de ratio (rotation mobile)', () => {
