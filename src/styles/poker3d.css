@@ -597,3 +597,12 @@
     white-space: nowrap;
   }
 }
+
+/* Lot 13 : sur mobile, les badges/avatars ne doivent pas élargir ni rogner les étiquettes. */
+@media (max-width: 900px) {
+  .p3d__seat .p3d__seat-name .online-seat__tag,
+  .p3d__seat .p3d__seat-name .online-avatar,
+  .p3d__seat .p3d__seat-blind {
+    display: none;
+  }
+}
