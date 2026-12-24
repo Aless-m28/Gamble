@@ -95,9 +95,11 @@ export function addFeltsTable(
     const faces: Array<'back' | 'ace' | 'king'> = prestige ? ['ace'] : ['ace', 'king', 'back', 'ace', 'king'];
     faces.forEach((face, i) => addCard(kit, g, -0.36 + i * 0.18, topY + 0.006 + i * 0.001, 0, 0, face));
     if (!prestige) {
-      addChipStack(kit, g, 0.7, topY, 0.3, 2, 5);
-      addChipStack(kit, g, -0.75, topY, -0.25, 1, 4);
-      addChipStack(kit, g, 0.62, topY, -0.45, 0, 3);
+      // Lot 11 : piles décoratives placées au bord du feutre, hors des cartes du
+      // tableau, des cartes du joueur, des mises et du pot dans les deux vues.
+      addChipStack(kit, g, -1.05, topY, -0.72, 2, 5);
+      addChipStack(kit, g, 1.05, topY, -0.72, 1, 4);
+      addChipStack(kit, g, 1.18, topY, -0.08, 0, 3);
     }
     // Quatre PNJ assis autour de la table (les adversaires du joueur).
     // En Salle Prestige, le croupier privé remplace ces adversaires statiques

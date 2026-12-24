@@ -385,6 +385,11 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     expect(sync).toContain('export const POKER_SELF_CARD_Z');
     expect(sync).toContain('pokerBetSpot(p.index)');
     expect(sync).toContain('POKER_BET_SPOTS');
+    // Les piles de jetons décoratives de la table de poker sont aussi hors des cartes.
+    const tables = src('src/three/scenes/rooms/propsTables.ts');
+    expect(tables).toContain('addChipStack(kit, g, -1.05, topY, -0.72, 2, 5)');
+    expect(tables).toContain('addChipStack(kit, g, 1.05, topY, -0.72, 1, 4)');
+    expect(tables).toContain('addChipStack(kit, g, 1.18, topY, -0.08, 0, 3)');
   });
 
   it('la projection de l’interface (tableScreenPoint) suit le même recul sur mobile', () => {
