@@ -1,0 +1,31 @@
+name: apply-lot18
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-lot18.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply lot 18 patch
+        run: |
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          cat tmp-l18-p0 tmp-l18-p1 tmp-l18-p2 tmp-l18-p3 > /tmp/l18.raw
+          if head -c 8 /tmp/l18.raw | grep -q 'Td6WFo'; then
+            tr -d ' \n\r\t' < /tmp/l18.raw | base64 -d > /tmp/l18.xz
+          else
+            cp /tmp/l18.raw /tmp/l18.xz
+          fi
+          xz -t /tmp/l18.xz
+          xz -d -c /tmp/l18.xz > /tmp/l18.patch
+          git apply --index /tmp/l18.patch
+          git rm -q tmp-l18-p0 tmp-l18-p1 tmp-l18-p2 tmp-l18-p3 .github/workflows/apply-lot18.yml
+          git commit -m "lot 18: correctifs table entre amis, tournoi, cosmetiques, messages et resume de session"
+          git push origin HEAD:main
