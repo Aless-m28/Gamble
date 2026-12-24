@@ -953,17 +953,26 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
       <>
         {seats.map((p) => {
           const pos = POKER_SEAT[p.index] ?? POKER_SEAT[0]!;
-          // Phase 37 : en vue de dessus, les étiquettes des sièges sont reculées vers l'extérieur pour laisser voir les cartes.
-          const seatK = cameraView === 'top' ? (Math.abs(pos.x) > 0.6 ? 1.65 : 1.55) : 1.16;
+          // Phase 37 / étape 8 : les étiquettes sont reculées vers l'extérieur pour laisser voir les cartes
+          // (une seule carte par adversaire, tableau centré) dans les deux vues.
+          const sideSeat = Math.abs(pos.x) > 0.6;
+          // En vue au siège, les adversaires du fond ont leur carte devant eux : leur étiquette
+          // est reculée derrière la chaise pour ne pas masquer cette carte.
+          const seatK = cameraView === 'top' ? (sideSeat ? 1.8 : 1.55) : sideSeat ? 1.32 : 1.75;
           const projected = pt(pos.x * seatK, pos.z * seatK);
           // Écran étroit : les sièges latéraux sont ramenés dans le cadre pour qu'aucun texte ne soit coupé.
           const narrowTop = cameraView === 'top' && aspect < 0.68;
-          const at = narrowTop
-            ? {
-                x: pos.x < -0.1 ? 0.16 : pos.x > 0.1 ? 0.84 : 0.5,
-                y: Math.abs(pos.x) > 0.6 ? Math.min(0.66, projected.y + 0.05) : projected.y,
-              }
-            : projected;
+          // Vue au siège : les étiquettes des deux adversaires du fond sont placées de part et
+          // d'autre de leur carte pour ne jamais la masquer.
+          const seatTopLabel = cameraView === 'seat' && !sideSeat;
+          const at = seatTopLabel
+            ? { x: pos.x < 0 ? 0.335 : 0.665, y: 0.43 }
+            : narrowTop
+              ? {
+                  x: pos.x < -0.1 ? 0.16 : pos.x > 0.1 ? 0.84 : 0.5,
+                  y: Math.abs(pos.x) > 0.6 ? Math.min(0.66, projected.y + 0.05) : projected.y,
+                }
+              : projected;
           const style: CSSProperties = { left: `${(at.x * 100).toFixed(2)}%`, top: `${(at.y * 100).toFixed(2)}%` };
           const won = (pokerHand.outcome?.winnings[p.index] ?? 0) > 0;
           return (

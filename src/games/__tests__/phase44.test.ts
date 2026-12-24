@@ -15,6 +15,7 @@ import {
   POKER_HOLE_SPACING,
   POKER_POT_Z,
   POKER_SEAT_POS,
+  pokerCardPositions,
   TableGames3D,
 } from '../../three/models/TableGames3D';
 import {
@@ -55,16 +56,16 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.x0 < b.x1 - eps && a.x1 > b.x0 + eps && a.z0 < b.z1 - eps && a.z1 > b.z0 + eps;
 }
 
-/** Grille de cartes du poker telle que placée par `syncPoker` (board de 5 + 2 cartes par siège). */
-function pokerCardRects(): { name: string; rect: Rect }[] {
+/** Grille de cartes du poker telle que placée par `syncPoker` (board de 5 + 2 cartes joueur + 1 carte cachée par adversaire). */
+function pokerCardRects(revealed = false): { name: string; rect: Rect }[] {
   const cards: { name: string; rect: Rect }[] = [];
   for (let i = 0; i < 5; i++) {
     const x = (i - 2) * POKER_BOARD_SPACING;
     cards.push({ name: `board-${i}`, rect: cardRect(x, POKER_BOARD_Z) });
   }
-  POKER_SEAT_POS.forEach((pos, seat) => {
-    cards.push({ name: `seat-${seat}-0`, rect: cardRect(pos.x - POKER_HOLE_SPACING, pos.z) });
-    cards.push({ name: `seat-${seat}-1`, rect: cardRect(pos.x + POKER_HOLE_SPACING, pos.z) });
+  POKER_SEAT_POS.forEach((_pos, seat) => {
+    const slots = pokerCardPositions(seat, seat === 0 || revealed);
+    slots.forEach((slot, j) => cards.push({ name: `seat-${seat}-${j}`, rect: cardRect(slot.x, slot.z) }));
   });
   return cards;
 }
@@ -92,15 +93,32 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     expect(collisions).toEqual([]);
   });
 
+  it('un adversaire masqué n’a qu’une carte, et l’abattage ne crée aucun chevauchement', () => {
+    // Une seule carte cachée par adversaire (en plus des 2 cartes du joueur et du board de 5).
+    expect(pokerCardRects().filter((c) => c.name.startsWith('seat-'))).toHaveLength(2 + 4);
+    for (const revealed of [false, true]) {
+      const cards = pokerCardRects(revealed);
+      const collisions: string[] = [];
+      for (let i = 0; i < cards.length; i++) {
+        for (let j = i + 1; j < cards.length; j++) {
+          if (overlaps(cards[i]!.rect, cards[j]!.rect)) collisions.push(`${cards[i]!.name} × ${cards[j]!.name}`);
+        }
+      }
+      expect(collisions, `révélé=${revealed}`).toEqual([]);
+    }
+  });
+
   it('le board, le pot et les cartes du joueur sont sur des lignes distinctes', () => {
     const board = cardRect(0, POKER_BOARD_Z);
     const self0 = cardRect(-POKER_HOLE_SPACING, POKER_SEAT_POS[0]!.z);
     const self1 = cardRect(POKER_HOLE_SPACING, POKER_SEAT_POS[0]!.z);
     const selfLeft = Math.min(self0.x0, self1.x0);
     const selfRight = Math.max(self0.x1, self1.x1);
-    // Le pot (rayon d'un jeton 0,058 m) tient entre le bas du board et le haut des cartes du joueur.
-    expect(board.z1).toBeLessThanOrEqual(POKER_POT_Z - 0.058 + 1e-9);
-    expect(POKER_POT_Z + 0.058).toBeLessThanOrEqual(self0.z0 + 1e-9);
+    // Étape 8 : le pot (rayon d'un jeton 0,058 m) est derrière le board, lui-même devant les cartes du joueur.
+    expect(POKER_POT_Z + 0.058).toBeLessThanOrEqual(board.z0 + 1e-9);
+    expect(board.z1).toBeLessThanOrEqual(self0.z0 + 1e-9);
+    // Le board est centré sur le tapis.
+    expect(POKER_BOARD_Z).toBeGreaterThan(0);
     // Les deux cartes du joueur sont centrées et espacées.
     expect(selfLeft).toBeLessThan(-0.3);
     expect(selfRight).toBeGreaterThan(0.3);
@@ -148,9 +166,9 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
       const x = (i - 2) * POKER_BOARD_SPACING;
       corners.push({ x: x - CARD_W / 2, z: POKER_BOARD_Z - CARD_H / 2 }, { x: x + CARD_W / 2, z: POKER_BOARD_Z + CARD_H / 2 });
     }
-    POKER_SEAT_POS.forEach((pos) => {
-      for (const dx of [-POKER_HOLE_SPACING, POKER_HOLE_SPACING]) {
-        corners.push({ x: pos.x + dx - CARD_W / 2, z: pos.z - CARD_H / 2 }, { x: pos.x + dx + CARD_W / 2, z: pos.z + CARD_H / 2 });
+    POKER_SEAT_POS.forEach((_pos, seat) => {
+      for (const slot of pokerCardPositions(seat, false)) {
+        corners.push({ x: slot.x - CARD_W / 2, z: slot.z - CARD_H / 2 }, { x: slot.x + CARD_W / 2, z: slot.z + CARD_H / 2 });
       }
     });
     for (const c of corners) {
@@ -159,7 +177,7 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
       expect(Math.abs(ndc.y)).toBeLessThanOrEqual(0.98);
     }
     // Les cartes des sièges latéraux sont entièrement cadrées : demi-largeur nécessaire respectée.
-    expect((0.88 + POKER_HOLE_SPACING + CARD_W / 2) / POKER_TOP_MIN_HALF_WIDTH).toBeLessThan(1);
+    expect((Math.abs(pokerCardPositions(1, false)[0]!.x) + CARD_W / 2) / POKER_TOP_MIN_HALF_WIDTH).toBeLessThan(1);
     // Le rappel des cartes du joueur (y = 0,68) est sous ses cartes et au-dessus du dock mobile.
     const cardBottom = rawProject({ x: 0, y: 0.936, z: POKER_SEAT_POS[0]!.z + CARD_H / 2 }, mobile);
     const cardBottomPx = ((1 - cardBottom.y) / 2) * 844;
@@ -245,7 +263,8 @@ describe('Phase 44 — les cartes 3D se mettent à jour à chaque main', () => {
     const second = cardMap(games);
     // Les clés de l'ancienne main ont disparu, celles de la nouvelle existent.
     expect([...second.keys()].some((k) => k.startsWith('c-1-') || k.startsWith('h-1-'))).toBe(false);
-    expect([...second.keys()]).toEqual(expect.arrayContaining(['c-2-0', 'c-2-1', 'c-2-2', 'h-2-0-0', 'h-2-4-1']));
+    expect([...second.keys()]).toEqual(expect.arrayContaining(['c-2-0', 'c-2-1', 'c-2-2', 'h-2-0-0', 'h-2-4-0']));
+    expect([...second.keys()]).not.toContain('h-2-4-1');
     const newBoard = second.get('c-2-0')!;
     const newHole = second.get('h-2-0-0')!;
     expect(newBoard.card).toMatchObject({ rank: '4', suit: '♥' });
@@ -263,7 +282,7 @@ describe('Phase 44 — les cartes 3D se mettent à jour à chaque main', () => {
     expect(xs[1]).toBeCloseTo(0, 5);
     expect(xs[2]).toBeGreaterThan(0);
     // Les cartes des bots non révélées montrent toujours le dos.
-    const botCard = second.get('h-2-4-1')!;
+    const botCard = second.get('h-2-4-0')!;
     expect(botCard.hidden).toBe(true);
     expect(botCard.mesh.material).toBe(botCard.back);
   });
@@ -305,6 +324,10 @@ describe('Phase 44 — les cartes 3D se mettent à jour à chaque main', () => {
     const revealed = map.get(botKey)!;
     expect(revealed.mesh.material).toBe(revealed.front);
     expect(revealed.mesh.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+    // À l'abattage, la seconde carte du bot révélé réapparaît, alignée sans chevauchement.
+    const secondCard = map.get('h-3-1-1')!;
+    expect(secondCard.hidden).toBe(false);
+    expect(Math.abs(secondCard.z - revealed.z)).toBeGreaterThanOrEqual(CARD_H + 0.01);
 
     // Même main rejouée sans abattage : la carte redevient masquée (dos visible).
     games.syncPoker(makeHand(3, [['2', '♣']], [[['K', '♦'], ['Q', '♦']], ...hiddenSeats.slice(1)]));

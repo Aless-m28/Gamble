@@ -656,7 +656,9 @@ function buildBlackjackRoom(kit: SceneKit, room: RoomDef): void {
 
 // ============================================================ POKER
 function buildPokerRoom(kit: SceneKit, room: RoomDef): void {
-  decorateWalls(kit, room, {});
+  // Étape 8 : supprime la bande bleu-violet + marbre rouge au-dessus des tables ;
+  // le mur haut descend jusqu'à la baguette dorée, sans rupture visuelle.
+  decorateWalls(kit, room, { noLowAccent: true, flushUpper: true });
   dressP32TableRoom(kit, room, { tint: 0x8a8aa6, shade: 0x14223e, seed: 21 });
   for (const table of tablesInRoom('poker')) {
     addP32TablePendant(kit, table.position[0], table.position[1] + 0.4, 0x17335e, 0.5);

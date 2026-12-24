@@ -78,10 +78,10 @@ export function headGeometry(pal: SegmentedPalette, hairStyle: number, facialHai
     { geo: box(0.108, 0.018, 0.024), color: mix(skin, hair, 0.18), pos: [0, 0.213, 0.109], rot: [0.18, 0, 0] },
     { geo: sph(0.028, 10, 6), color: mix(skin, hair, 0.12), pos: [-0.048, 0.191, 0.101], scale: [1.12, 0.62, 0.36] },
     { geo: sph(0.028, 10, 6), color: mix(skin, hair, 0.12), pos: [0.048, 0.191, 0.101], scale: [1.12, 0.62, 0.36] },
-    { geo: sph(0.03, 10, 8), color: skinDark, pos: [-0.118, 0.168, 0.0], scale: [0.5, 0.85, 0.85] },
-    { geo: sph(0.03, 10, 8), color: skinDark, pos: [0.118, 0.168, 0.0], scale: [0.5, 0.85, 0.85] },
-    { geo: sph(0.015, 8, 6), color: shade(skin, 0.8), pos: [-0.124, 0.166, 0.01], scale: [0.4, 0.7, 0.7] },
-    { geo: sph(0.015, 8, 6), color: shade(skin, 0.8), pos: [0.124, 0.166, 0.01], scale: [0.4, 0.7, 0.7] },
+    { geo: sph(0.032, 10, 8), color: skin, pos: [-0.123, 0.166, 0.004], scale: [0.55, 0.95, 0.9] },
+    { geo: sph(0.032, 10, 8), color: skin, pos: [0.123, 0.166, 0.004], scale: [0.55, 0.95, 0.9] },
+    { geo: sph(0.016, 8, 6), color: shade(skin, 0.8), pos: [-0.131, 0.164, 0.014], scale: [0.4, 0.7, 0.7] },
+    { geo: sph(0.016, 8, 6), color: shade(skin, 0.8), pos: [0.131, 0.164, 0.014], scale: [0.4, 0.7, 0.7] },
     { geo: cap(0.012, 0.04, 8), color: skinDark, pos: [0, 0.176, 0.118], rot: [0.24, 0, 0] },
     { geo: sph(0.024, 12, 8), color: skinDark, pos: [0, 0.155, 0.124], scale: [0.72, 1.15, 0.95] },
     { geo: sph(0.01, 8, 6), color: shade(skin, 0.82), pos: [-0.012, 0.141, 0.122], scale: [1, 0.7, 0.8] },
@@ -108,7 +108,8 @@ export function headGeometry(pal: SegmentedPalette, hairStyle: number, facialHai
     pieces.push({ geo: box(0.024, 0.05, 0.014), color: hair, pos: [-0.024, 0.124, 0.114], rot: [0, 0, 0.35] });
     pieces.push({ geo: box(0.024, 0.05, 0.014), color: hair, pos: [0.024, 0.124, 0.114], rot: [0, 0, -0.35] });
   }
-  pieces.push({ geo: sph(0.132, 22, 12, Math.PI * 0.52), color: hair, pos: [0, 0.19, 0.0], rot: [-0.17, 0, 0] });
+  // Étape 8 : calotte limitée au crâne (au-dessus des sourcils) pour dégager le visage.
+  pieces.push({ geo: sph(0.132, 22, 12, Math.PI * 0.34), color: hair, pos: [0, 0.19, 0.0], rot: [-0.04, 0, 0] });
   pieces.push({ geo: sph(0.112, 16, 10), color: hair, pos: [0, 0.195, -0.036], scale: [1.04, 0.86, 0.78] });
   pieces.push({ geo: box(0.02, 0.06, 0.05), color: hair, pos: [-0.112, 0.2, 0.018] });
   pieces.push({ geo: box(0.02, 0.06, 0.05), color: hair, pos: [0.112, 0.2, 0.018] });
@@ -140,7 +141,10 @@ export function lowHeadGeometry(pal: SegmentedPalette, hairStyle: number, facial
     { geo: box(0.056, 0.012, 0.014), color: hair, pos: [-0.05, 0.232, 0.111], rot: [0, 0, -0.14] },
     { geo: box(0.056, 0.012, 0.014), color: hair, pos: [0.05, 0.232, 0.111], rot: [0, 0, 0.14] },
     { geo: box(0.056, 0.013, 0.012), color: mix(skin, 0xb04a4a, 0.55), pos: [0, 0.104, 0.113] },
-    { geo: sph(0.132, 8, 4, Math.PI * 0.52), color: hair, pos: [0, 0.19, 0], rot: [-0.17, 0, 0] },
+    { geo: sph(0.03, 6, 4), color: skin, pos: [-0.123, 0.166, 0.004], scale: [0.55, 0.95, 0.9] },
+    { geo: sph(0.03, 6, 4), color: skin, pos: [0.123, 0.166, 0.004], scale: [0.55, 0.95, 0.9] },
+    // Étape 8 : calotte au-dessus des sourcils, le visage reste lisible.
+    { geo: sph(0.132, 8, 4, Math.PI * 0.34), color: hair, pos: [0, 0.19, 0], rot: [-0.04, 0, 0] },
     { geo: sph(0.112, 6, 4), color: hair, pos: [0, 0.195, -0.036], scale: [1.04, 0.86, 0.78] },
   ];
   if (hairStyle === 1) {

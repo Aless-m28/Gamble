@@ -15,6 +15,10 @@ export interface WallScheme {
   wainscotH?: number;
   /** Intensité de la baguette lumineuse. */
   accentGlow?: number;
+  /** Étape 8 — masque la baguette lumineuse basse (au-dessus des tables). */
+  noLowAccent?: boolean;
+  /** Étape 8 — prolonge le mur haut jusqu'à la baguette dorée (supprime la bande de marbre exposée). */
+  flushUpper?: boolean;
 }
 
 /**
@@ -52,7 +56,7 @@ export function decorateWalls(kit: SceneKit, room: RoomDef, _scheme: WallScheme 
   const accentMat = kit.glow(art.accent, Math.min(0.55, art.accentGlow));
   const railMat = mats.gold;
   const upperTop = H - 0.55;
-  const upperBottom = wainH + 0.22;
+  const upperBottom = _scheme.flushUpper ? wainH + 0.04 : wainH + 0.22;
 
   const xMin = b.minX + T / 2;
   const xMax = b.maxX - T / 2;
@@ -77,7 +81,7 @@ export function decorateWalls(kit: SceneKit, room: RoomDef, _scheme: WallScheme 
       };
       place(wainH, wainH / 2, 0.06, wainMat, 0.03);
       place(0.07, wainH + 0.035, 0.1, railMat, 0.05);
-      place(0.05, wainH + 0.5, 0.05, accentMat, 0.025);
+      if (!_scheme.noLowAccent) place(0.05, wainH + 0.5, 0.05, accentMat, 0.025);
       // Phase 32 : plinthe dorée et corniche lumineuse de plafond sur chaque mur.
       place(0.18, 0.09, 0.1, railMat, 0.06);
       place(0.045, H - 0.56, 0.05, accentMat, 0.03);

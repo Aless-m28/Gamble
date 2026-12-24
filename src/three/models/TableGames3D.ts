@@ -15,9 +15,9 @@ import { animateDealer, animatePokerBots, animateRoulettePunter, type TableAnimH
 import { reconcileCards, syncBlackjack, syncBaccarat, syncPoker, type CardSlot, type TableSyncHost } from './tableSync';
 import type { StudRenderState } from '../../games/stud/studTableStore';
 import type { CercleRenderState } from '../../games/cercle/cercleTableStore';
-import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z } from './tableSync';
+import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, pokerCardPositions } from './tableSync';
 import { animCounters } from '../../game/perf/animCounters';
-export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z };
+export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, pokerCardPositions };
 const BOT_LOOKS: readonly SegmentedLook[] = ['navy', 'dress', 'burgundy', 'shirt'];
 export interface RouletteRef extends RouletteSpin {
 tableId?: string;
@@ -317,7 +317,7 @@ this.hiddenStatics.push(obj);
 }
 if (kind === 'blackjack') this.shoePos.set(0.72, TABLE_TOP + 0.07, -0.35);
 if (kind === 'baccarat') this.shoePos.set(0.9, TABLE_TOP + 0.07, -0.55);
-if (kind === 'poker') this.shoePos.set(-0.95, TABLE_TOP + 0.08, -0.15);
+if (kind === 'poker') this.shoePos.set(-0.78, TABLE_TOP + 0.08, -0.55);
 if (kind === 'craps') this.setupCraps();
 this.setupDealer(kind);
 this.lastPokerComplete = false;
@@ -460,10 +460,13 @@ this.activeGroup.add(this.shuffleB);
 const a = this.shuffleA;
 const b = this.shuffleB;
 if (a && b) {
-a.visible = true;
-b.visible = true;
-a.position.set(this.shoePos.x - 0.18, TABLE_TOP + 0.02, this.shoePos.z - 0.05);
-b.position.set(this.shoePos.x + 0.02, TABLE_TOP + 0.02, this.shoePos.z - 0.05);
+// Étape 8 : en qualité faible, le paquet n'est pas dessiné (2 appels économisés, < 60 draw calls).
+const lowQ = useGameStore.getState().quality === 'low';
+a.visible = !lowQ;
+b.visible = !lowQ;
+// Étape 8 : le paquet est empilé près du croupier (plus de deux cartes qui se chevauchent à gauche du pot).
+a.position.set(this.shoePos.x, TABLE_TOP + 0.02, this.shoePos.z);
+b.position.set(this.shoePos.x + 0.012, TABLE_TOP + 0.024, this.shoePos.z + 0.008);
 for (const m of [a, b]) {
 m.rotation.set(-Math.PI / 2, 0, 0);
 m.scale.set(0.8, 0.8, 0.8);

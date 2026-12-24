@@ -14,16 +14,40 @@ const TABLE_TOP = 0.925;
 const DEAL_TIME = 0.72;
 const COLLECT_TIME = 0.85;
 export const POKER_SEAT_POS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: 0.56 },
+  { x: 0, z: 0.66 },
   { x: -0.88, z: 0.36 },
   { x: -0.46, z: -0.78 },
   { x: 0.46, z: -0.78 },
   { x: 0.88, z: 0.36 },
 ];
-export const POKER_HOLE_SPACING = 0.19;
-export const POKER_BOARD_SPACING = 0.33;
-export const POKER_BOARD_Z = -0.06;
-export const POKER_POT_Z = 0.25;
+/** Étape 8 — écart entre les deux cartes du joueur (0,30 m de large : pas de chevauchement). */
+export const POKER_HOLE_SPACING = 0.17;
+/** Étape 8 — écart entre les cartes du tableau (0,30 m de large : 0,01 m de marge). */
+export const POKER_BOARD_SPACING = 0.31;
+/** Étape 8 — tableau centré devant le pot, au-dessus du HUD dans les deux vues. */
+export const POKER_BOARD_Z = 0.2;
+/** Étape 8 — pot placé derrière le tableau (côté croupier). */
+export const POKER_POT_Z = -0.1;
+/** Étape 8 — décalage latéral des cartes des sièges 1 et 4 pour ne pas toucher le tableau. */
+const POKER_SIDE_CARD_SHIFT = 0.06;
+
+/**
+ * Étape 8 — positions des cartes d'un siège :
+ * - joueur (siège 0) : deux cartes face visible devant lui ;
+ * - adversaire masqué : une seule carte face cachée devant lui ;
+ * - adversaire révélé : deux cartes face visible, sans chevauchement ni collision avec le tableau.
+ */
+export function pokerCardPositions(seat: number, revealed: boolean): Array<{ x: number; z: number }> {
+  const pos = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
+  if (seat === 0) {
+    return [-POKER_HOLE_SPACING, POKER_HOLE_SPACING].map((dx) => ({ x: pos.x + dx, z: pos.z }));
+  }
+  const side = Math.abs(pos.x) > 0.6;
+  const ax = side ? pos.x + Math.sign(pos.x) * POKER_SIDE_CARD_SHIFT : pos.x;
+  if (!revealed) return [{ x: ax, z: pos.z }];
+  if (side) return [{ x: ax, z: pos.z - 0.22 }, { x: ax, z: pos.z + 0.22 }];
+  return [{ x: ax - POKER_HOLE_SPACING, z: pos.z }, { x: ax + POKER_HOLE_SPACING, z: pos.z }];
+}
 
 export interface CardSlot {
   mesh: THREE.Mesh;
@@ -161,11 +185,13 @@ desired.set(`c-${handKey}-${i}`, { card, hidden: false, x: offset, z: POKER_BOAR
 });
 const reveal = new Set(hand.outcome?.reveal ?? []);
 hand.players.forEach((p, seat) => {
-const pos = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
+const isRevealed = seat === 0 || reveal.has(seat);
+const slots = pokerCardPositions(seat, isRevealed);
 p.cards.forEach((card, j) => {
-const hidden = seat !== 0 && !reveal.has(seat);
-const dx = j === 0 ? -POKER_HOLE_SPACING : j === 1 ? POKER_HOLE_SPACING : (j - 1) * POKER_HOLE_SPACING * 2;
-desired.set(`h-${handKey}-${seat}-${j}`, { card, hidden, x: pos.x + dx, z: pos.z });
+// Étape 8 : un adversaire masqué n'a qu'une seule carte devant lui (pas de tas près du pot).
+if (seat !== 0 && !isRevealed && j > 0) return;
+const slot = slots[j] ?? slots[slots.length - 1]!;
+desired.set(`h-${handKey}-${seat}-${j}`, { card, hidden: seat !== 0 && !isRevealed, x: slot.x, z: slot.z });
 });
 });
 reconcileCards(h, desired);
@@ -184,7 +210,7 @@ hand.players.forEach((p) => {
 const prev = h.lastSeatBets[p.index] ?? 0;
 if (p.bet > prev && !complete) {
 const seat = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
-const source = p.index === 0 ? { x: 0.46, z: 0.56 } : { x: seat.x * 0.55, z: seat.z * 0.55 };
+const source = p.index === 0 ? { x: 0.46, z: 0.66 } : { x: seat.x * 0.55, z: seat.z * 0.55 };
 const n = Math.min(4, Math.max(1, Math.round((p.bet - prev) / 40)));
 for (let k = 0; k < n; k++) {
 spawnFlyingChip(h, 
@@ -211,7 +237,7 @@ bot.winner = complete && (hand.outcome?.winnings[p.index] ?? 0) > 0;
 for (const p of hand.players) {
 if (p.bet <= 0) continue;
 const pos = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
-const spot = p.index === 0 ? { x: 0.46, z: 0.56 } : { x: pos.x * 0.55, z: pos.z * 0.55 };
+const spot = p.index === 0 ? { x: 0.46, z: 0.66 } : { x: pos.x * 0.55, z: pos.z * 0.55 };
 const stack = Math.min(4, Math.max(1, Math.round(p.bet / 40)));
 const m = h.chipMat(chipColorFor(Math.max(20, p.bet)));
 for (let k = 0; k < stack; k++) {
@@ -228,7 +254,7 @@ if (entries.length > 0 && h.payT !== undefined) h.payT = Math.max(h.payT, 0.9);
 entries.forEach(([idx], w) => {
 const winner = hand.players[Number(idx)];
 const seat = POKER_SEAT_POS[winner ? winner.index : 0] ?? POKER_SEAT_POS[0]!;
-const dest = winner && winner.index === 0 ? { x: 0.46, z: 0.56 } : { x: seat.x * 0.72, z: seat.z * 0.72 };
+const dest = winner && winner.index === 0 ? { x: 0.46, z: 0.66 } : { x: seat.x * 0.72, z: seat.z * 0.72 };
 const stack = Math.min(8, potStack);
 for (let k = 0; k < stack; k++) {
 spawnFlyingChip(h, 
