@@ -211,6 +211,27 @@ const matLow = new THREE.MeshStandardMaterial({
   emissive: 0x14110e, emissiveIntensity: 0.32,
 });
 
+/** Matériaux assombris (même rendu, couleur multipliée) pour les personnages très éclairés. */
+const shadeCache = new Map<string, THREE.Material>();
+function materialFor(low: boolean, shade: number): THREE.Material {
+  const k = Math.max(0.1, Math.min(1, shade));
+  if (k >= 0.999) return low ? matLow : matDetailed;
+  const key = `${low ? 'l' : 'd'}:${k.toFixed(2)}`;
+  let mat = shadeCache.get(key);
+  if (!mat) {
+    if (low) {
+      mat = matLow.clone();
+    } else {
+      mat = matDetailed.clone();
+      mat.onBeforeCompile = matDetailed.onBeforeCompile;
+      mat.customProgramCacheKey = matDetailed.customProgramCacheKey;
+    }
+    (mat as THREE.MeshStandardMaterial).color.setScalar(k);
+    shadeCache.set(key, mat);
+  }
+  return mat;
+}
+
 function addMesh(geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, cast: boolean): THREE.Mesh {
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = cast;
@@ -234,6 +255,8 @@ export interface SegmentedOptions {
   /** Étape 6 — silhouette : corpulence (largeur, échelle 1 = référence) et hauteur (échelle 1 = référence). */
   girth?: number;
   height?: number;
+  /** Étape 7 — assombrissement de la tenue (0..1) pour rester sous le seuil de bloom des salles très éclairées. */
+  shade?: number;
 }
 
 /**
@@ -253,7 +276,7 @@ export function buildSegmentedCharacter(role: SegmentedRole, opts: SegmentedOpti
   if (opts.paletteOverride) pal = { ...pal, ...opts.paletteOverride };
   const overrideTag = opts.paletteOverride ? Object.entries(opts.paletteOverride).map(([k, v]) => `${k}${v}`).join('') : '';
   const geo = geometriesFor(role, look, pal, paletteIndex, variant, low, overrideTag);
-  const mat = low ? matLow : matDetailed;
+  const mat = materialFor(low, opts.shade ?? 1);
   const cast = role !== 'bot-sit';
   const sit = role === 'bot-sit';
   let segments = 0;

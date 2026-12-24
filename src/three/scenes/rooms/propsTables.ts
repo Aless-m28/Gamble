@@ -105,13 +105,23 @@ export function addFeltsTable(
     // En Salle Prestige, le croupier privé remplace ces adversaires statiques
     // pour rester dans le budget de 70 draw calls.
     if (!prestige) {
+      // Étape 7 : dans la salle de poker uniquement, les adversaires statiques sont
+      // regroupés par table (fusionnés par matériau) pour pouvoir les masquer quand
+      // la table devient jouable. Ailleurs, ils restent fusionnés dans le décor de la
+      // salle pour ne pas dépasser les budgets de maillages existants.
+      const npcParent = tableId?.startsWith('pk-') ? new THREE.Group() : g;
+      if (npcParent !== g) {
+        npcParent.name = 'StaticTableNpcs';
+        npcParent.userData.dynamic = true;
+        g.add(npcParent);
+      }
       const npcChairs = [0, 1, 2, 3];
       npcChairs.forEach((ci, k) => {
         const a = -Math.PI * 0.72 + (ci / 6) * Math.PI * 1.44;
         const cx = Math.cos(a) * (radius + 0.62);
         const cz = Math.sin(a) * (radius + 0.62) + 0.1;
         const pal = POKER_NPC_PALETTES[k % POKER_NPC_PALETTES.length]!;
-        addSeatedNpc(kit, g, cx, cz, Math.atan2(-cx, -cz), pal, k);
+        addSeatedNpc(kit, npcParent, cx, cz, Math.atan2(-cx, -cz), pal, k);
       });
     }
   } else {

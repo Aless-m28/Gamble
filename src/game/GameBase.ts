@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { BUILD_PRESET, QUALITY_PRESETS, type QualityLevel, type QualityPreset, type QualityRuntime } from '../config/settings';
 import { useWallet } from '../economy/walletStore';
-import { CERCLE_MIN_BALANCE, ROOM_LIST, roomFloorY, type RoomZone } from '../data/rooms';
+import { CERCLE_MIN_BALANCE, ROOM_LIST, type RoomZone } from '../data/rooms';
 import { useSlotStore } from '../slots/slotStore';
 import { useTableStore, type TableGameKind } from '../games/tableStore';
 import { studRenderState, useStudTableStore, type StudGame } from '../games/stud/studTableStore';
 import { cercleRenderState, useCercleTableStore, type CercleGame } from '../games/cercle/cercleTableStore';
-import { getTable } from '../data/tables';
+import { getTable, tableWorldPose } from '../data/tables';
 import { createCasinoEnvironment } from '../three/core/Environment';
 import { PostFX } from '../three/core/PostFX';
 import { createRenderer } from '../three/core/Renderer';
@@ -481,19 +481,20 @@ export abstract class GameBase {
         if (this.activeTableRoom && this.activeTableRoom !== def.room) this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
         this.activeTableRoom = def.room;
         this.hall.setRoomNpcsHidden(def.room, true);
+        const pose = tableWorldPose(def);
         if (camKind) {
           this.tableCamera.focus({
             kind: camKind,
-            x: def.position[0],
-            z: def.position[1],
-            rotationY: def.rotationY,
-            floorY: roomFloorY(def.room),
+            x: pose.x,
+            z: pose.z,
+            rotationY: pose.rotationY,
+            floorY: pose.floorY,
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
           });
         }
         this.tableCamera.setMood('none');
-        this.hall.tableGames.enter(tableId, game, def.position[0], def.position[1], def.rotationY);
+        this.hall.tableGames.enter(tableId, game, pose.x, pose.z, pose.rotationY);
       }
     } else {
       this.hall.tableGames.leave();
@@ -515,19 +516,20 @@ export abstract class GameBase {
         if (this.activeTableRoom && this.activeTableRoom !== def.room) this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
         this.activeTableRoom = def.room;
         this.hall.setRoomNpcsHidden(def.room, true);
+        const pose = tableWorldPose(def);
         if (camKind) {
           this.tableCamera.focus({
             kind: camKind,
-            x: def.position[0],
-            z: def.position[1],
-            rotationY: def.rotationY,
-            floorY: roomFloorY(def.room),
+            x: pose.x,
+            z: pose.z,
+            rotationY: pose.rotationY,
+            floorY: pose.floorY,
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
           });
         }
         this.tableCamera.setMood('none');
-        this.hall.tableGames.enter(tableId, game, def.position[0], def.position[1], def.rotationY);
+        this.hall.tableGames.enter(tableId, game, pose.x, pose.z, pose.rotationY);
       }
     } else {
       this.hall.tableGames.leave();
@@ -551,18 +553,19 @@ export abstract class GameBase {
         if (this.activeTableRoom && this.activeTableRoom !== def.room) this.hall.setRoomNpcsHidden(this.activeTableRoom, false);
         this.activeTableRoom = def.room;
         this.hall.setRoomNpcsHidden(def.room, true);
+        const pose = tableWorldPose(def);
         if (camKind) {
           this.tableCamera.focus({
             kind: camKind,
-            x: def.position[0],
-            z: def.position[1],
-            rotationY: def.rotationY,
-            floorY: roomFloorY(def.room),
+            x: pose.x,
+            z: pose.z,
+            rotationY: pose.rotationY,
+            floorY: pose.floorY,
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
           });
         }
-        this.hall.tableGames.enter(tableId, kind, def.position[0], def.position[1], def.rotationY);
+        this.hall.tableGames.enter(tableId, kind, pose.x, pose.z, pose.rotationY);
       }
       const ts = useTableStore.getState();
       // Phase 36 : plan de caméra initial propre à chaque table.
@@ -681,7 +684,7 @@ export abstract class GameBase {
   /** Phase 38 — caméra posée : au comptoir du bar (assise) ou dans le bassin du Lagon. */
   protected updateSeatCamera(seat: SeatKind, spot: number, relax: boolean): void {
     const t = this.elapsed;
-    let fov = HALL_FOV;
+    let fov: number;
     if (seat === 'bar') {
       const z = BAR_STOOL_ZS[Math.max(0, Math.min(BAR_STOOL_ZS.length - 1, spot))] ?? 12;
       const breathe = Math.sin(t * 0.9) * 0.006;

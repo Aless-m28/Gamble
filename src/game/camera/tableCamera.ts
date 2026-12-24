@@ -102,7 +102,9 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
  */
 const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: number; lookY: number; fov: number; lookZ?: number }>> = {
   blackjack: { eyeY: 4.2, lookY: 0.93, fov: 60 },
-  poker: { eyeY: 4.2, lookY: 0.93, fov: 60 },
+  // Étape 7 — cadrage élargi (84°) : les 4 adversaires autour de la table et le croupier
+  // tiennent entièrement dans le cadre (au-dessus du HUD), avec la salle autour de la table.
+  poker: { eyeY: 4.2, lookY: 0.93, fov: 84, lookZ: -0.3 },
   baccarat: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   roulette: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   craps: { eyeY: 4.2, lookY: 0.93, fov: 60 },
@@ -119,7 +121,7 @@ const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: n
 };
 
 /** Demi-largeur minimale (m) à cadrer en vue de dessus du poker (cartes des sièges latéraux). */
-export const POKER_TOP_MIN_HALF_WIDTH = 1.28;
+export const POKER_TOP_MIN_HALF_WIDTH = 2.25;
 
 /** Tables jouables qui disposent de la vue de dessus. */
 export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = [

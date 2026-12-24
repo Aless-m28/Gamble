@@ -221,7 +221,7 @@ export class HostEngine {
    * Ajoute un humain en lobby, ou reconnecte son siège s'il est déconnecté et
    * que le jeton privé correspond. Un siège encore connecté est refusé.
    */
-  joinOrReconnect(raw: P2PIdentity): { ok: boolean; error?: string; seat?: number; reconnected?: boolean } {
+  joinOrReconnect(raw: P2PIdentity): { ok: boolean; error?: string; seat?: number; reconnected?: boolean; spectator?: boolean } {
     const token = raw.id;
     const existing = this.seatByToken(token);
     if (existing) {
@@ -245,7 +245,8 @@ export class HostEngine {
     }
     if (this.phase === 'finished') return { ok: false, error: 'Cette session est terminée.' };
     const free = this.seats.findIndex((s) => s === null);
-    if (free < 0) return { ok: false, error: 'Table complète (6 joueurs maximum).' };
+    // Étape 7 : table pleine → l'invité est accepté comme spectateur (aucun siège, aucune action).
+    if (free < 0) return { ok: true, spectator: true };
     const clean: P2PIdentity = { id: token, name: sanitizePlayerName(raw.name), avatar: sanitizeAvatar(raw.avatar) };
     const seat = this.makeHumanSeat(clean, free);
     this.seats[free] = seat;

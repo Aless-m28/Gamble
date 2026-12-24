@@ -95,6 +95,8 @@ function buildRoomScene(mats: MaterialLibrary, roomId: string): { decor: Stats; 
   buildRoom(kit, room);
   for (const machine of kit.machines) root.remove(machine.group);
   mergeStaticMeshes(root, geos);
+  // Étape 7 : comme HallScene, fusionner les PNJ statiques de table poker par table.
+  root.traverse((o) => { if (o.name === 'StaticTableNpcs') mergeStaticMeshes(o, geos); });
   const decor = statsFor(root);
   for (const machine of kit.machines) {
     mergeStaticMeshes(machine.group, geos);

@@ -115,7 +115,7 @@ export default function OnlineTable() {
             )}
             {!mySeat && (
               <p className="online-muted p2p-spectators" data-testid="p2p-spectator-note">
-                {L(lang, 'Tu es spectateur : ta place se libère à la prochaine main.', 'You are spectating: your seat opens at the next hand.')}
+                {L(lang, 'Tu es spectateur : tu regardes la table sans jouer.', 'You are spectating: you are watching the table without playing.')}
               </p>
             )}
           </aside>

@@ -66,7 +66,8 @@ if (!idx) continue;
 for (let gi = 0; gi < geo.groups.length; gi++) {
 const gr = geo.groups[gi]!; const material = mat[gr.materialIndex ?? gi]; if (!material) continue;
 const sub = new THREE.BufferGeometry();
-for (const k of ['position', 'normal', 'uv'] as const) { const a = geo.getAttribute(k); if (!a) continue; const out = new Float32Array(gr.count * a.itemSize); for (let j = 0; j < gr.count; j++) { const vi = idx.getX(gr.start + j); for (let c = 0; c < a.itemSize; c++) out[j * a.itemSize + c] = (a as any).array[vi * a.itemSize + c]; } sub.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize)); }
+for (const k of ['position', 'normal', 'uv'] as const) { const a = geo.getAttribute(k); if (!a) continue; const out = new Float32Array(gr.count * a.itemSize); for (let j = 0; j < gr.count; j++) { const vi = idx.getX(gr.start + j); const src = a.array as ArrayLike<number>;
+for (let c = 0; c < a.itemSize; c++) out[j * a.itemSize + c] = src[vi * a.itemSize + c]!; } sub.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize)); }
 push(sub, material);
 }
 } else if (mat) push(geo, mat as THREE.Material);
@@ -250,6 +251,10 @@ else if (mat !== shared) m.material = shared;
 const shellPart = this.roomShells.find((s) => s.id === room.id);
 if (shellPart && shellPart.group.parent !== group) group.add(shellPart.group);
 mergeStaticMeshes(group, this.geos);
+// Étape 7 : PNJ statiques de table fusionnés par table (masqués quand on s'assoit).
+const staticNpcGroups: THREE.Group[] = [];
+group.traverse((o) => { if (o.name === 'StaticTableNpcs') staticNpcGroups.push(o as THREE.Group); });
+for (const npcGroup of staticNpcGroups) mergeStaticMeshes(npcGroup, this.geos);
 // Étape 4 — budget de l'angle le plus chargé du hall : les décors fondus de la salle
 // ne repassent plus dans la passe d'ombre (la coque, la mezzanine et les autres salles
 // conservent leurs ombres douces ; le hall garde les ombres de la coque et de l'étage).
@@ -277,6 +282,9 @@ let hiddenTableDecor: THREE.Object3D[] = [];
 tableGames.enter = (tableId, kind, x, z, rotY) => {
 baseEnter(tableId, kind, x, z, rotY);
 const tableRoot = tableGames.findTableRoot(tableId);
+if (tableRoot) {
+tableRoot.traverse((o) => { if (o.name === 'StaticTableNpcs' && o.visible) { o.visible = false; hiddenTableDecor.push(o); } });
+}
 const roomRoot = tableRoot?.parent;
 if (roomRoot) {
 roomRoot.traverse((o) => { if (o.name.startsWith('StaticTableDecor_') && o.visible) { o.visible = false; hiddenTableDecor.push(o); } });

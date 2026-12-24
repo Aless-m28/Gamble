@@ -22,19 +22,18 @@ function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState
 }
 
 function useRemaining(table: TableState): number {
-  const anchor = useRef({ at: Date.now(), table });
-  // eslint-disable-next-line react-hooks/purity, react-hooks/refs
-  if (anchor.current.table !== table) anchor.current = { at: Date.now(), table };
-  // eslint-disable-next-line react-hooks/purity
-  const [now, setNow] = useState(() => Date.now());
+  const [clock, setClock] = useState<{ table: TableState | null; at: number; now: number }>({ table: null, at: 0, now: 0 });
   useEffect(() => {
     if (table.deadline === null) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
+    const id = window.setInterval(() => {
+      const at = Date.now();
+      setClock((prev) => (prev.table === table ? { table, at: prev.at, now: at } : { table, at, now: at }));
+    }, 250);
     return () => window.clearInterval(id);
-  }, [table.deadline]);
+  }, [table]);
   if (table.deadline === null) return 0;
-  // eslint-disable-next-line react-hooks/refs
-  const elapsed = now - anchor.current.at;
+  if (clock.table !== table || clock.at === 0) return Math.max(0, Math.ceil((table.deadline - table.now) / 1000));
+  const elapsed = clock.now > clock.at ? clock.now - clock.at : 0;
   return Math.max(0, Math.ceil((table.deadline - (table.now + elapsed)) / 1000));
 }
 

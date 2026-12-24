@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BaccaratRoundResult } from '../../games/baccarat';
 import type { BlackjackRound, Card } from '../../games/blackjack';
 import type { PokerHand } from '../../games/poker';
@@ -343,8 +344,8 @@ private setupDealer(kind: 'roulette' | 'blackjack' | 'baccarat' | 'poker' | 'cra
 if (!this.activeGroup || this.dealerRig) return;
 const low = useGameStore.getState().quality === 'low';
 const palette = kind === 'roulette' ? 5 : kind === 'blackjack' ? 0 : kind === 'baccarat' ? 1 : kind === 'poker' ? 3 : kind === 'threecard' || kind === 'letitride' || kind === 'caribbeanstud' ? 2 : kind === 'casinowar' ? 1 : 4;
-const look: SegmentedLook = kind === 'poker' ? 'black' : 'vest';
-const rig = buildSegmentedCharacter('dealer', { palette, variant: palette, low, look });
+const look: SegmentedLook = 'vest';
+const rig = buildSegmentedCharacter('dealer', { palette, variant: palette, low, look, shade: 0.55 });
 const dealer = rig.group;
 if (kind === 'craps') {
 dealer.position.set(-2.55, 0, 0.05);
@@ -365,7 +366,7 @@ this.greetT = 1.6;
 if (kind === 'roulette' || kind === 'baccarat' || kind === 'craps') {
 // Phase 47 (lot 8/10) : joueur présent aussi en qualité faible (version allégée),
 // à la roulette, au baccara et aux craps ; il porte le geste de gain (punterRig).
-const punter = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2, low, look: 'shirt', girth: 1.04, height: 0.98 });
+const punter = buildSegmentedCharacter('bot-sit', { palette: 3, variant: 2, low, look: 'shirt', girth: 1.04, height: 0.98, shade: 0.55 });
 if (kind === 'roulette') {
 punter.group.position.set(-1.72, 0.02, 0.62);
 punter.group.rotation.y = Math.atan2(1.72, -0.62);
@@ -383,27 +384,64 @@ this.setupPokerBots(low);
 }
 private setupPokerBots(low: boolean): void {
 this.pokerBots = [];
-if (!this.activeGroup || this.activeKind !== 'poker' || low) return;
+if (!this.activeGroup || this.activeKind !== 'poker') return;
 for (let seat = 1; seat <= 4; seat++) {
 const p = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
 const len = Math.hypot(p.x, p.z) || 1;
-const rx = (p.x / len) * 1.66;
-const rz = (p.z / len) * 1.66;
+// Étape 7 : les adversaires sont assis sur les chaises autour de la table (rayon 2,12 m),
+// buste face au tapis, leurs cartes restent posées devant eux sur le feutre.
+const rx = (p.x / len) * 2.12;
+const rz = (p.z / len) * 2.12;
 const look: SegmentedLook = BOT_LOOKS[(seat - 1) % BOT_LOOKS.length]!;
 // Phase 47 (lot 8) : en vue de dessus les bots sont petits à l'écran → version allégée
 // (~11 000 triangles économisés par bot) pour rester sous le budget de 150 000 triangles.
 const rig = buildSegmentedCharacter('bot-sit', {
-  palette: 1 + ((seat * 2 + 1) % 7), variant: seat + 1, low: true, look,
+  palette: 1 + ((seat * 2 + 1) % 7), variant: seat + 1, low: true, look, shade: 0.55,
   girth: 0.94 + ((seat * 3) % 5) * 0.03, height: 0.965 + ((seat * 2) % 4) * 0.02,
 });
 rig.group.position.set(rx, 0.02, rz);
 rig.group.rotation.y = Math.atan2(-rx, -rz);
 const parts = rig.parts;
 parts.armL.rotation.set(-0.95, 0.12, -0.22);
-parts.armR.rotation.set(-0.95, -0.12, 0.22);
+parts.armR.rotation.set(-0.95, -0.12, 0.24);
 if (parts.foreL) parts.foreL.rotation.x = -1.05;
 if (parts.foreR) parts.foreR.rotation.x = -1.05;
 parts.head.rotation.x = 0.12;
+if (low) {
+  // Étape 7 — en qualité faible, chaque adversaire est fusionné en 1 seul maillage
+  // (4 draw calls au total) pour rester dans le budget 60 appels / 70 000 triangles.
+  rig.group.updateWorldMatrix(true, true);
+  const inv = rig.group.matrixWorld.clone().invert();
+  const geos: THREE.BufferGeometry[] = [];
+  let mat: THREE.Material | null = null;
+  rig.group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    if (!mat) mat = mesh.material as THREE.Material;
+    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    g.applyMatrix4(inv.clone().multiply(mesh.matrixWorld));
+    g.deleteAttribute('uv');
+    geos.push(g);
+  });
+  const merged = geos.length ? mergeGeometries(geos, false) : null;
+  for (const g of geos) g.dispose();
+  if (merged && mat) {
+    const botGroup = new THREE.Group();
+    botGroup.position.copy(rig.group.position);
+    botGroup.rotation.copy(rig.group.rotation);
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    botGroup.add(mesh);
+    this.activeGroup.add(botGroup);
+    const dummy = new THREE.Object3D();
+    const fakeRig = {
+      group: botGroup, role: 'bot-sit' as const, low: true, segments: 1,
+      parts: { head: dummy, torso: dummy, armL: dummy, armR: dummy, foreL: null, foreR: null, handL: null, handR: null },
+    } as unknown as SegmentedCharacter;
+    this.pokerBots.push({ rig: fakeRig, seat, gesture: 0, lastBet: 0, folded: false, out: false, turn: false, winner: false });
+    continue;
+  }
+}
 this.activeGroup.add(rig.group);
 this.pokerBots.push({ rig, seat, gesture: 0, lastBet: 0, folded: false, out: false, turn: false, winner: false });
 }

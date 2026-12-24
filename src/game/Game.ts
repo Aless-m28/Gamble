@@ -5,7 +5,7 @@ import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useStudTableStore } from '../games/stud/studTableStore';
 import { useCercleTableStore } from '../games/cercle/cercleTableStore';
-import { getTable } from '../data/tables';
+import { getTable, tableWorldPose } from '../data/tables';
 import { dayMomentAt } from '../games/phase28/dayNight';
 import { preloadModels } from '../three/assets/ModelLibrary';
 import { createHallAssembler, type BuildTimings, type HallBuild, type Interactable } from '../three/scenes/HallScene';
@@ -564,12 +564,13 @@ export class Game extends GameBase {
       const kind = tableCameraKindFor(def.kind === 'paigow' ? 'poker' : def.kind === 'cheminfer' ? 'baccarat' : def.kind);
       if (kind) {
         // Phase 37 : vue de dessus par défaut sur les tables jouables (siège en option).
+        const pose = tableWorldPose(def);
         this.tableCamera.focus({
           kind,
-          x: def.position[0],
-          z: def.position[1],
-          rotationY: def.rotationY,
-          floorY: roomFloorY(def.room),
+          x: pose.x,
+          z: pose.z,
+          rotationY: pose.rotationY,
+          floorY: pose.floorY,
           view: isTopCameraKind(kind) ? useTableStore.getState().cameraView : 'seat',
           aspect: this.camera.aspect,
         });
@@ -861,11 +862,13 @@ export class Game extends GameBase {
     if (!def) return false;
     const kind = tableCameraKindFor(def.kind);
     if (!kind) return false;
+    const pose = tableWorldPose(def);
     this.tableCamera.focus({
       kind,
-      x: def.position[0],
-      z: def.position[1],
-      rotationY: def.rotationY,
+      x: pose.x,
+      z: pose.z,
+      rotationY: pose.rotationY,
+      floorY: pose.floorY,
       view: isTopCameraKind(kind) ? useTableStore.getState().cameraView : 'seat',
       aspect: this.camera.aspect,
     });

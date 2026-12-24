@@ -1,4 +1,5 @@
-import type { RoomId } from './rooms';
+import { getRoom, roomFloorY, type RoomId } from './rooms';
+import { placementFor, transformPointAroundCenter, transformYaw } from './roomPlacement';
 import { P12_GAME_NAMES, type P12GameId } from '../games/p12/games';
 
 /**
@@ -610,6 +611,19 @@ export const TABLE_LIST: readonly TableDef[] = [
 
 export function getTable(id: string): TableDef | null {
   return TABLE_LIST.find((t) => t.id === id) ?? null;
+}
+
+/** Position monde d'une table : la salle est placée (translation + rotation) dans le bâtiment. */
+export function tableWorldPose(table: TableDef): { x: number; z: number; rotationY: number; floorY: number } {
+  const room = getRoom(table.room);
+  const placement = placementFor(table.room);
+  const p = transformPointAroundCenter(room.bounds, table.position[0], table.position[1], placement);
+  return {
+    x: p.x,
+    z: p.z,
+    rotationY: transformYaw(table.rotationY, placement.rotation),
+    floorY: roomFloorY(table.room),
+  };
 }
 
 export function tablesInRoom(room: RoomId): TableDef[] {

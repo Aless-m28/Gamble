@@ -750,14 +750,19 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     expect(total).toBe(6000 - bets + returned);
   });
 
-  it('ne peut pas dépasser 6 joueurs et n’accepte que l’hôte pour lancer', () => {
+  it('accepte un 7e invité comme spectateur et n’accepte que l’hôte pour lancer', () => {
     const engine = new HostEngine({ roomCode: 'ABC234', game: 'poker', host: HOST });
     for (let i = 0; i < 5; i++) {
       expect(engine.joinOrReconnect({ id: `guest-000${i}`, name: `J${i}`, avatar: 'fox' }).ok).toBe(true);
     }
     const full = engine.joinOrReconnect({ id: 'guest-extra', name: 'Extra', avatar: 'fox' });
-    expect(full.ok).toBe(false);
-    expect(full.error).toMatch(/complète/i);
+    // Étape 7 : la table est pleine, l'invité devient spectateur (aucun siège, aucune action).
+    expect(full.ok).toBe(true);
+    expect(full.spectator).toBe(true);
+    expect(full.seat).toBeUndefined();
+    expect(engine.stateFor('guest-extra').you).toBeNull();
+    expect(engine.stateFor('guest-extra').seats.filter(Boolean)).toHaveLength(6);
+    expect(engine.handleIntent('guest-extra', 'poker:call').ok).toBe(false);
     expect(engine.start(GUEST.id, { fillBots: true }).ok).toBe(false);
     expect(engine.start(HOST.id, { fillBots: false }).ok).toBe(true);
     expect(engine.start(HOST.id, { fillBots: false }).ok).toBe(false);

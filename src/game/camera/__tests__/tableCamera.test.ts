@@ -222,13 +222,16 @@ describe('Phase 37 — caméra vue de dessus (défaut des tables jouables)', () 
       expect(TOP_CAMERA_KINDS).toContain(kind);
       expect(isTopCameraKind(kind)).toBe(true);
       const pose = computeTablePose({ kind, x: 3, z: -12, rotationY: 0, view: 'top' });
+      // Étape 7 : le poker élargit le champ (84°) et décale le regard vers le croupier (-0,30 m)
+      // pour cadrer les quatre adversaires et le croupier.
+      const poker = kind === 'poker';
       expect(pose.eye.x).toBeCloseTo(3, 5);
-      expect(pose.eye.z).toBeCloseTo(-12, 5);
+      expect(pose.eye.z).toBeCloseTo(poker ? -12.3 : -12, 5);
       expect(pose.eye.y).toBeCloseTo(4.2, 5);
       expect(pose.look.x).toBeCloseTo(3, 5);
-      expect(pose.look.z).toBeCloseTo(-12, 5);
+      expect(pose.look.z).toBeCloseTo(poker ? -12.3 : -12, 5);
       expect(pose.look.y).toBeCloseTo(0.93, 5);
-      expect(pose.fov).toBe(60);
+      expect(pose.fov).toBe(poker ? 84 : 60);
       expect(pose.up.x).toBeCloseTo(0, 6);
       expect(pose.up.y).toBeCloseTo(0, 6);
       expect(pose.up.z).toBeCloseTo(-1, 6);
@@ -246,7 +249,7 @@ describe('Phase 37 — caméra vue de dessus (défaut des tables jouables)', () 
   it('tourne la vue de dessus avec la table et garde le tapis droit (aucun lacet)', () => {
     const ry = Math.PI / 2;
     const pose = computeTablePose({ kind: 'poker', x: 10, z: 5, rotationY: ry, view: 'top' });
-    expect(pose.eye.x).toBeCloseTo(10, 5);
+    expect(pose.eye.x).toBeCloseTo(9.7, 5);
     expect(pose.eye.z).toBeCloseTo(5, 5);
     expect(pose.eye.y).toBeCloseTo(4.2, 5);
     // -Z local tourné de 90° : le haut de l'image regarde vers -X monde.

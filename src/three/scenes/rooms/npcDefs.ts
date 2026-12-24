@@ -203,9 +203,9 @@ export function createNpcDefs(): NpcDef[] {
   {
     // Les trois tabourets du comptoir sont libres pour le joueur : les clients
     // trinquent sur le canapé ouest ou debout au bout du comptoir.
-    add({ id: 'bar-sitter-1', room: 'bar', pose: 'drink', palette: 4, variant: 2, position: [24.15, 13.0], yaw: Math.PI / 2, phase: 0.6 });
+    add({ id: 'bar-sitter-1', room: 'bar', pose: 'drink', palette: 4, variant: 2, position: [24.15, 13.0], yaw: Math.PI / 2, phase: 0.6, groundY: -0.025 });
     add({ id: 'bar-sitter-2', room: 'bar', pose: 'stand', palette: 2, variant: 5, position: [32.8, 7.3], yaw: -Math.PI / 2, phase: 1.3 });
-    add({ id: 'bar-sitter-3', room: 'bar', pose: 'drink', palette: 0, variant: 1, position: [24.15, 11.0], yaw: Math.PI / 2, phase: 2.4 });
+    add({ id: 'bar-sitter-3', room: 'bar', pose: 'drink', palette: 0, variant: 1, position: [24.15, 11.0], yaw: Math.PI / 2, phase: 2.4, groundY: -0.025 });
     add({ id: 'bar-bartender', room: 'bar', pose: 'stand', role: 'dealer', palette: 1, position: [37.4, 12.0], yaw: -Math.PI / 2, phase: 0.2 });
   }
 

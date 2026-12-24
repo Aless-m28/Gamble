@@ -129,13 +129,13 @@ export function buildRoom(kit: SceneKit, room: RoomDef): void {
 }
 
 /** Lumière clé conique + appoint doux : exactement 2 lumières par salle. */
-function artLights(kit: SceneKit, room: RoomDef, z?: number): void {
+function artLights(kit: SceneKit, room: RoomDef, z?: number, scale = 1): void {
   const art = roomArt(room.id);
   const b = room.bounds;
   const cx = (b.minX + b.maxX) / 2;
   const cz = z ?? (b.minZ + b.maxZ) / 2;
-  kit.spotLight(art.keyLight, 40, 28, cx, H - 0.7, cz, cx, cz + 1.2, { angle: 0.62, penumbra: 0.9 });
-  kit.pointLight(art.fillLight, 3.2, 19, cx, 3.4, cz + 4.2, { decay: 1.85 });
+  kit.spotLight(art.keyLight, 40 * scale, 28, cx, H - 0.7, cz, cx, cz + 1.2, { angle: 0.62, penumbra: 0.9 });
+  kit.pointLight(art.fillLight, 3.2 * scale, 19, cx, 3.4, cz + 4.2, { decay: 1.85 });
 }
 
 /** Lustre minimal : une tige, un anneau en laiton et une sphère chaude. */
@@ -662,7 +662,9 @@ function buildPokerRoom(kit: SceneKit, room: RoomDef): void {
     addP32TablePendant(kit, table.position[0], table.position[1] + 0.4, 0x17335e, 0.5);
   }
   roomSign(kit, room, 'POKER', 'TEXAS HOLD’EM · CARTES ET JETONS', undefined, 5.8);
-  artLights(kit, room, -15.5);
+  // Étape 7 : lumière de salle adoucie au-dessus des tables de poker pour que
+  // le croupier et les adversaires restent lisibles (visages, chemises, gilets).
+  artLights(kit, room, -15.5, 0.55);
 }
 
 // ============================================================ ROULETTE

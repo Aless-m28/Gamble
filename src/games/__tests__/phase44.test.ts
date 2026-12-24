@@ -113,7 +113,7 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     rig.update(0.05);
     const before = rig.update(0.016)!.pose;
     expect(before.eye.y).toBeCloseTo(4.2, 5);
-    expect(before.fov).toBeCloseTo(60, 5);
+    expect(before.fov).toBeGreaterThanOrEqual(84);
     // Passage du panneau 500×659 au mobile 390×844 : le champ s'élargit comme au premier cadrage.
     rig.setAspect(390 / 844);
     const after = rig.update(0.016)!.pose;
@@ -123,7 +123,7 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     expect(after.fov).toBeCloseTo(expected.fov, 5);
     // Un retour en paysage retrouve le cadrage de bureau.
     rig.setAspect(16 / 9);
-    expect(rig.update(0.016)!.pose.fov).toBeCloseTo(60, 5);
+    expect(rig.update(0.016)!.pose.fov).toBeCloseTo(84, 5);
   });
 
   it('en 390×844, la caméra reste sous les suspensions et toutes les cartes tiennent dans le cadre', () => {
@@ -133,15 +133,15 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     // du tapis est masquée) et c'est le champ vertical qui s'élargit.
     expect(pose.eye.y).toBeCloseTo(4.2, 5);
     expect(pose.eye.y).toBeLessThan(4.4);
-    expect(pose.fov).toBeGreaterThan(78);
-    expect(pose.fov).toBeLessThan(90);
+    expect(pose.fov).toBeGreaterThan(100);
+    expect(pose.fov).toBeLessThan(125);
     // La demi-largeur cadrée au niveau du tapis couvre les cartes latérales.
     const halfWidth = (pose.eye.y - 0.93) * Math.tan((pose.fov * Math.PI) / 360) * mobile;
     expect(halfWidth).toBeGreaterThanOrEqual(POKER_TOP_MIN_HALF_WIDTH - 1e-6);
-    // Desktop : cadrage inchangé.
+    // Desktop : cadrage élargi de l’étape 7 (70°, regard vers le croupier).
     const desktop = computeTablePose({ kind: 'poker', x: 0, z: 0, view: 'top', aspect: 16 / 9 });
     expect(desktop.eye.y).toBe(4.2);
-    expect(desktop.fov).toBe(60);
+    expect(desktop.fov).toBe(84);
     // Tous les coins des cartes (board 5 cartes, joueur, sièges latéraux et du fond) restent dans l'écran.
     const corners: Array<{ x: number; z: number }> = [];
     for (let i = 0; i < 5; i++) {

@@ -354,7 +354,7 @@ export function buildChips(h: StageHost): void {
 export function buildCharacters(h: StageHost): void {
     const low = h.low;
     // Croupier derrière la table (toujours animé : il distribue depuis le sabot).
-    const dealer = buildSegmentedCharacter('dealer', { palette: 3, variant: 3, low, look: 'black' });
+    const dealer = buildSegmentedCharacter('dealer', { palette: 3, variant: 3, low, look: 'vest' });
     dealer.group.position.set(DEALER_X, 0, DEALER_Z);
     dealer.group.rotation.y = 0;
     dealer.group.traverse((o) => {
