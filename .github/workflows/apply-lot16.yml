@@ -17,11 +17,9 @@ jobs:
         run: |
           set -euo pipefail
           xz -d -c tmp-lot16-patch.b64 > /tmp/l16.patch
-          if git -c safe.directory="$PWD" log -1 --format=%s | grep -q 'lot 16: cartes adverses'; then echo 'deja applique'; exit 0; fi
-          git -c safe.directory="$PWD" am --whitespace=nowarn /tmp/l16.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --index /tmp/l16.patch
           git rm -f tmp-lot16-patch.b64 .github/workflows/apply-lot16.yml
-          git config user.name "Aless-m28"
-          git config user.email "aless-m28@users.noreply.github.com"
-          git add -A
-          git commit -m "chore: nettoie le patch lot 16"
+          git commit -m "lot 16: cartes adverses par paires, etiquettes 390/844 et copie fiable"
           git push origin HEAD:main
