@@ -26,9 +26,24 @@ import {
   isBlackjack as isBjNatural,
   type Card as BjCard,
 } from '../../games/blackjack';
-import { createRng, randomSeed, type Rng } from '../../slots/rng';
+import {
+  addRouletteBet,
+  drawRouletteNumber,
+  evaluateRoulette,
+  isValidRouletteBet,
+  rouletteBetNumbers as rouletteNumbersFor,
+  totalRouletteBet,
+  type RouletteBet,
+  type RouletteBetType,
+  type RouletteLineResult,
+} from '../../games/roulette';
+import { createRng, randomInt, randomSeed, type Rng } from '../../slots/rng';
 import type {
   BjHand,
+  RouletteHistoryEntry,
+  RouletteLastResult,
+  RoulettePlayerTotal,
+  RouletteState,
   Card,
   P2PIdentity,
   P2PGame,
@@ -67,6 +82,12 @@ export const BJ_BETTING_MS = 15000;
 // (ou Copier le lien) avant la relance automatique.
 export const POKER_HANDOVER_MS = 12000;
 export const BJ_RESULT_MS = 12000;
+/** Lot 25 — roulette entre amis : durée du lancer de bille et d'affichage du résultat. */
+export const ROULETTE_SPIN_MS = 6000;
+export const ROULETTE_RESULT_MS = 9000;
+/** Lot 25 — mises de la roulette : temps de mise par défaut (secondes) et jeton minimal. */
+export const ROULETTE_DEFAULT_TIMER = 30;
+export const ROULETTE_MIN_CHIP = 5;
 export const DISCONNECT_GRACE_MS = 60000;
 /** Lot 24 — banque de temps : 30 s par joueur humain, utilisables à son tour. */
 export const TIME_BANK_MS = 30000;
@@ -126,6 +147,9 @@ export interface HostEngineOptions {
   soundVolume?: number;
   /** Lot 24 — straddle en partie libre (mise doublée à gauche du BB). */
   straddle?: boolean;
+  /** Lot 25 — roulette : temps de mise (15, 30 ou 60 s) et annonce des mises par le croupier. */
+  rouletteTimer?: number;
+  announceBets?: boolean;
 }
 
 export interface IntentResult {
@@ -187,7 +211,7 @@ export class HostEngine {
   private replayHandNo = 0;
   private lastPokerReplay: PokerReplay | null = null;
   private seats: Array<EngineSeat | null> = [];
-  private phase: 'lobby' | 'betting' | 'hand' | 'handover' | 'player' | 'dealer' | 'result' | 'finished' = 'lobby';
+  private phase: 'lobby' | 'betting' | 'hand' | 'handover' | 'player' | 'dealer' | 'spinning' | 'result' | 'finished' = 'lobby';
   private deadline: number | null = null;
   private nowMs: number;
   private roundId = 0;
@@ -220,7 +244,14 @@ export class HostEngine {
   /** Lot 21 — changements de siège demandés entre deux mains (jeton privé → siège cible). */
   private readonly pendingSeatChanges = new Map<string, number>();
   /** Lot 21 — réglages de table en attente d'application à la main suivante. */
-  private pendingSettings: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean; soundVolume?: number } | null = null;
+  private pendingSettings: {
+    tableName?: string;
+    tournamentSpeed?: string;
+    emotesEnabled?: boolean;
+    soundVolume?: number;
+    rouletteTimer?: number;
+    announceBets?: boolean;
+  } | null = null;
   private emotesEnabled = true;
   /** Lot 22 — volume des sons d'action (0 à 100) et dernière action de la main. */
   private soundVolume = 70;
@@ -230,13 +261,27 @@ export class HostEngine {
   private readonly timeBanks = new Map<string, number>();
   private readonly watchers = new Map<string, { id: string; name: string; avatar: string }>();
   private watcherSeq = 0;
+  /** Lot 25 — roulette : mises de la manche, numéro tiré, dernier résultat et historique. */
+  private rouletteCountdownSec: number = ROULETTE_DEFAULT_TIMER;
+  private announceBets = false;
+  private rouletteRoundNo = 0;
+  private readonly rouletteBets = new Map<string, RouletteBet[]>();
+  private rouletteResult: number | null = null;
+  private rouletteLastResult: RouletteLastResult | null = null;
+  private rouletteHistory: RouletteHistoryEntry[] = [];
 
   constructor(opts: HostEngineOptions) {
     this.roomCode = opts.roomCode;
     this.game = opts.game;
     this.hostToken = opts.host.id;
     this.maxSeats = P2P_MAX_SEATS;
-    this.name = opts.name ?? (opts.game === 'poker' ? 'Poker entre amis · entraînement' : 'Blackjack entre amis · entraînement');
+    this.name =
+      opts.name ??
+      (opts.game === 'poker'
+        ? 'Poker entre amis · entraînement'
+        : opts.game === 'roulette'
+          ? 'Roulette entre amis · entraînement'
+          : 'Blackjack entre amis · entraînement');
     this.rng = opts.rng ?? createRng(randomSeed());
     this.clock = opts.clock ?? Date.now;
     this.graceMs = opts.graceMs ?? DISCONNECT_GRACE_MS;
@@ -252,6 +297,8 @@ export class HostEngine {
     this.felt = TABLE_FELTS.includes(opts.felt as (typeof TABLE_FELTS)[number]) ? (opts.felt as string) : TABLE_FELTS[0];
     if (opts.soundVolume !== undefined) this.soundVolume = Math.max(0, Math.min(100, Math.round(Number(opts.soundVolume) || 0)));
     this.straddle = opts.straddle === true;
+    this.rouletteCountdownSec = this.validRouletteTimer(opts.rouletteTimer) ?? ROULETTE_DEFAULT_TIMER;
+    this.announceBets = opts.announceBets === true;
     this.nowMs = this.clock();
     for (let i = 0; i < this.maxSeats; i++) this.seats.push(null);
     this.seats[0] = this.makeHumanSeat(opts.host, 0);
@@ -267,6 +314,13 @@ export class HostEngine {
   private validBlind(value: unknown): number | null {
     const n = Number(value);
     return Number.isFinite(n) && n >= 1 && n <= 10000 ? Math.trunc(n) : null;
+  }
+
+  /** Lot 25 — temps de mise de la roulette : 15, 30 ou 60 s uniquement. */
+  private validRouletteTimer(value: unknown): number | null {
+    if (value === undefined || value === null) return null;
+    const n = Math.trunc(Number(value));
+    return n === 15 || n === 30 || n === 60 ? n : null;
   }
 
   private newPublicId(index: number): string {
@@ -541,7 +595,7 @@ export class HostEngine {
   private updateSettings(seat: EngineSeat, payload: Record<string, unknown>, now: number): IntentResult {
     if (seat.token !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut modifier les réglages de la table.' };
     if (this.phase === 'lobby' || this.phase === 'finished') return { ok: false, error: 'La partie n’est pas en cours.' };
-    const next: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean; soundVolume?: number } = {};
+    const next: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean; soundVolume?: number; rouletteTimer?: number; announceBets?: boolean } = {};
     if (typeof payload.tableName === 'string') next.tableName = sanitizeTableName(payload.tableName);
     if (typeof payload.tournamentSpeed === 'string') {
       const ms = tournamentIntervalMs(payload.tournamentSpeed);
@@ -553,6 +607,12 @@ export class HostEngine {
       const vol = Number(payload.soundVolume);
       if (Number.isFinite(vol)) next.soundVolume = Math.max(0, Math.min(100, Math.round(vol)));
     }
+    // Lot 25 — roulette : temps de mise (15/30/60 s) et annonce des mises par le croupier.
+    if (payload.rouletteTimer !== undefined && payload.rouletteTimer !== null) {
+      const timer = this.validRouletteTimer(payload.rouletteTimer);
+      if (timer !== null) next.rouletteTimer = timer;
+    }
+    if (typeof payload.announceBets === 'boolean') next.announceBets = payload.announceBets;
     if (Object.keys(next).length === 0) return { ok: false, error: 'Aucun réglage à modifier.' };
     this.pendingSettings = { ...(this.pendingSettings ?? {}), ...next };
     void now;
@@ -601,6 +661,8 @@ export class HostEngine {
       }
       const actor = this.pokerHand.toAct;
       if (actor < 0 || this.pokerHand.players[actor]?.id !== seat.id) return { ok: false, error: 'Ce n’est pas votre tour.' };
+    } else if (this.game === 'roulette') {
+      return { ok: false, error: 'Pas de banque de temps à la roulette : le compte à rebours de mise est commun.' };
     } else if (this.phase !== 'player' || this.bjActor !== seat.id) {
       return { ok: false, error: 'Ce n’est pas votre tour.' };
     }
@@ -632,6 +694,8 @@ export class HostEngine {
     if (next.tableName !== undefined) this.tableName = next.tableName;
     if (next.emotesEnabled !== undefined) this.emotesEnabled = next.emotesEnabled;
     if (next.soundVolume !== undefined) this.soundVolume = next.soundVolume;
+    if (next.rouletteTimer !== undefined) this.rouletteCountdownSec = next.rouletteTimer;
+    if (next.announceBets !== undefined) this.announceBets = next.announceBets;
     if (next.tournamentSpeed !== undefined) {
       const oldMs = tournamentIntervalMs(this.tournamentSpeed);
       const newMs = tournamentIntervalMs(next.tournamentSpeed);
@@ -683,6 +747,8 @@ export class HostEngine {
       felt?: string;
       soundVolume?: number;
       straddle?: boolean;
+      rouletteTimer?: number;
+      announceBets?: boolean;
     } = {},
   ): { ok: boolean; error?: string; bots?: number } {
     if (hostToken !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
@@ -703,6 +769,9 @@ export class HostEngine {
     if (TABLE_CARDBACKS.includes(opts.cardBack as (typeof TABLE_CARDBACKS)[number])) this.cardBack = opts.cardBack as string;
     if (TABLE_FELTS.includes(opts.felt as (typeof TABLE_FELTS)[number])) this.felt = opts.felt as string;
     if (opts.soundVolume !== undefined) this.soundVolume = Math.max(0, Math.min(100, Math.round(Number(opts.soundVolume) || 0)));
+    const rouletteTimer = this.validRouletteTimer(opts.rouletteTimer);
+    if (rouletteTimer !== null) this.rouletteCountdownSec = rouletteTimer;
+    if (opts.announceBets !== undefined) this.announceBets = opts.announceBets === true;
     // Les réglages choisis avant la partie s'appliquent à tous les sièges déjà assis.
     for (const seat of this.seats) if (seat) seat.stack = this.startingStack;
     const fillBots = opts.fillBots !== false;
@@ -761,6 +830,13 @@ export class HostEngine {
       this.handNo = 0;
       this.lastButtonSeat = -1;
       this.startNextPokerHand(now);
+    } else if (this.game === 'roulette') {
+      this.rouletteRoundNo = 0;
+      this.rouletteBets.clear();
+      this.rouletteResult = null;
+      this.rouletteLastResult = null;
+      this.rouletteHistory = [];
+      this.startRouletteBetting(now);
     } else {
       this.startBjBetting(now);
     }
@@ -1550,6 +1626,188 @@ export class HostEngine {
     return false;
   }
 
+  // ============================================================ ROULETTE (Lot 25)
+
+  /** Démarre une manche de mises : compte à rebours 15/30/60 s, mises remises à zéro, bots servis. */
+  private startRouletteBetting(now: number): void {
+    this.applyPendingSettings(now);
+    for (const seat of this.seats) {
+      if (seat && (seat.stack ?? 0) < ROULETTE_MIN_CHIP) seat.stack = this.startingStack;
+    }
+    this.phase = 'betting';
+    this.roundId++;
+    this.rouletteRoundNo++;
+    this.deadline = now + this.rouletteCountdownSec * 1000;
+    this.rouletteBets.clear();
+    this.rouletteResult = null;
+    this.rouletteLastResult = null;
+    for (const seat of this.seats) {
+      if (seat?.isBot) this.placeBotRouletteBets(seat);
+    }
+    this.touch();
+  }
+
+  /** Bots : une ou deux mises simples d'entraînement pour animer la table. */
+  private placeBotRouletteBets(seat: EngineSeat): void {
+    const amount = Math.min(50, Math.floor((seat.stack ?? 0) / 10) * 10);
+    if (amount < 10) return;
+    const simples: Array<{ type: RouletteBetType; numbers: number[] }> = [
+      { type: 'red', numbers: rouletteNumbersFor('red') },
+      { type: 'black', numbers: rouletteNumbersFor('black') },
+      { type: 'odd', numbers: rouletteNumbersFor('odd') },
+      { type: 'even', numbers: rouletteNumbersFor('even') },
+      { type: 'low', numbers: rouletteNumbersFor('low') },
+      { type: 'high', numbers: rouletteNumbersFor('high') },
+    ];
+    const pick = simples[randomInt(this.rng, simples.length)]!;
+    seat.stack -= amount;
+    let list = addRouletteBet(this.rouletteBets.get(seat.id) ?? [], pick.type, pick.numbers, amount);
+    // De temps en temps, un plein sur un numéro au hasard.
+    const straightAmount = Math.min(10, Math.floor(seat.stack / 5) * 5);
+    if (straightAmount >= 5 && randomInt(this.rng, 3) === 0) {
+      const n = randomInt(this.rng, 37);
+      seat.stack -= straightAmount;
+      list = addRouletteBet(list, 'straight', [n], straightAmount);
+    }
+    this.rouletteBets.set(seat.id, list);
+  }
+
+  private rouletteIntent(token: string, action: string, payload: Record<string, unknown>, now: number): IntentResult {
+    const seat = this.seatByToken(token);
+    if (!seat) return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
+    if (action === 'roulette:bet') {
+      if (this.phase !== 'betting') return { ok: false, error: 'Les mises sont fermées.' };
+      const type = String(payload.type ?? '') as RouletteBetType;
+      const types: RouletteBetType[] = ['straight', 'split', 'street', 'corner', 'red', 'black', 'odd', 'even', 'low', 'high', 'dozen', 'column'];
+      if (!types.includes(type)) return { ok: false, error: 'Type de mise invalide.' };
+      const numbers = Array.isArray(payload.numbers) ? payload.numbers.map((n) => clampInt(n, -1)) : [];
+      if (!isValidRouletteBet(type, numbers)) return { ok: false, error: 'Mise invalide sur le tapis.' };
+      const amount = clampInt(payload.amount, -1);
+      if (amount <= 0 || amount > 5000) return { ok: false, error: 'Montant de mise invalide.' };
+      if ((seat.stack ?? 0) < amount) return { ok: false, error: 'Jetons d’entraînement insuffisants.' };
+      const current = this.rouletteBets.get(seat.id) ?? [];
+      const next = addRouletteBet(current, type, numbers, amount);
+      seat.stack -= amount;
+      this.rouletteBets.set(seat.id, next);
+      this.touch();
+      return { ok: true };
+    }
+    if (action === 'roulette:undo') {
+      if (this.phase !== 'betting') return { ok: false, error: 'Les mises sont fermées.' };
+      const current = [...(this.rouletteBets.get(seat.id) ?? [])];
+      const last = current.pop();
+      if (!last) return { ok: false, error: 'Aucune mise à annuler.' };
+      seat.stack += last.amount;
+      if (current.length === 0) this.rouletteBets.delete(seat.id);
+      else this.rouletteBets.set(seat.id, current);
+      this.touch();
+      return { ok: true };
+    }
+    if (action === 'roulette:clear') {
+      if (this.phase !== 'betting') return { ok: false, error: 'Les mises sont fermées.' };
+      const current = this.rouletteBets.get(seat.id) ?? [];
+      if (current.length === 0) return { ok: true };
+      seat.stack += totalRouletteBet(current);
+      this.rouletteBets.delete(seat.id);
+      this.touch();
+      return { ok: true };
+    }
+    if (action === 'roulette:spin') {
+      if (seat.token !== this.hostToken) return { ok: false, error: 'Seul l’hôte (croupier) lance la bille.' };
+      if (this.phase !== 'betting') return { ok: false, error: 'La bille tourne déjà.' };
+      this.startRouletteSpin(now);
+      return { ok: true };
+    }
+    return { ok: false, error: 'Action inconnue.' };
+  }
+
+  /** Fin du compte à rebours (ou clic du croupier) : tirage du numéro et lancer de bille. */
+  private startRouletteSpin(now: number): void {
+    this.phase = 'spinning';
+    this.rouletteResult = drawRouletteNumber(this.rng);
+    this.deadline = now + ROULETTE_SPIN_MS;
+    this.touch();
+  }
+
+  /** Fin du lancer : gains calculés selon les règles européennes, jetons crédités, historique. */
+  private settleRoulette(now: number): void {
+    const result = this.rouletteResult ?? drawRouletteNumber(this.rng);
+    this.rouletteResult = result;
+    const lines: Record<string, RouletteLineResult[]> = {};
+    const returned: Record<string, number> = {};
+    const betTotals: Record<string, number> = {};
+    const players: RouletteHistoryEntry['players'] = [];
+    for (const [id, bets] of this.rouletteBets) {
+      if (bets.length === 0) continue;
+      const res = evaluateRoulette(bets, result);
+      lines[id] = res.lines;
+      returned[id] = res.totalReturned;
+      betTotals[id] = res.totalBet;
+      const seat = this.seatByPublicId(id);
+      if (seat) seat.stack += res.totalReturned;
+      players.push({ id, name: seat?.name ?? 'Joueur', bet: res.totalBet, returned: res.totalReturned, net: res.net });
+    }
+    const entry: RouletteHistoryEntry = { roundNo: this.rouletteRoundNo, result, players };
+    this.rouletteHistory = [entry, ...this.rouletteHistory].slice(0, 30);
+    this.rouletteLastResult = { result, lines, returned, bet: betTotals };
+    this.phase = 'result';
+    this.deadline = now + ROULETTE_RESULT_MS;
+    this.touch();
+  }
+
+  private rouletteTick(now: number): boolean {
+    if (this.phase === 'betting') {
+      if (this.deadline !== null && now >= this.deadline) {
+        this.startRouletteSpin(now);
+        return true;
+      }
+      return false;
+    }
+    if (this.phase === 'spinning') {
+      if (this.deadline !== null && now >= this.deadline) {
+        this.settleRoulette(now);
+        return true;
+      }
+      return false;
+    }
+    if (this.phase === 'result') {
+      if (this.deadline !== null && now >= this.deadline) {
+        this.startRouletteBetting(now);
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  /** État public de la roulette : toutes les mises de la manche et l'historique sont visibles. */
+  private publicRoulette(): RouletteState {
+    const bets: Record<string, RouletteBet[]> = {};
+    const totals: Record<string, number> = {};
+    const totalByPlayer: RoulettePlayerTotal[] = [];
+    for (const seat of this.seats) {
+      if (!seat) continue;
+      const list = this.rouletteBets.get(seat.id) ?? [];
+      if (list.length === 0) continue;
+      bets[seat.id] = list.map((b) => ({ ...b, numbers: [...b.numbers] }));
+      const total = totalRouletteBet(list);
+      totals[seat.id] = total;
+      totalByPlayer.push({ id: seat.id, name: seat.name, total });
+    }
+    return {
+      phase: this.phase,
+      roundNo: this.rouletteRoundNo,
+      countdownSec: this.rouletteCountdownSec,
+      announceBets: this.announceBets,
+      result: this.rouletteResult,
+      bets,
+      totals,
+      totalByPlayer,
+      lastResult: this.rouletteLastResult,
+      history: this.rouletteHistory.map((h) => ({ ...h, players: h.players.map((p) => ({ ...p })) })),
+    };
+  }
+
   // ============================================================ INTENTIONS / BOUCLE
 
   /** Nombre de joueurs humains actuellement connectés (hors bots). */
@@ -1625,10 +1883,15 @@ export class HostEngine {
         return { ok: true };
       }
       if (this.phase !== 'result') return { ok: false, error: 'La manche n’est pas encore terminée.' };
+      if (this.game === 'roulette') {
+        this.startRouletteBetting(now);
+        return { ok: true };
+      }
       this.startBjBetting(now);
       return { ok: true };
     }
     if (this.game === 'poker') return this.pokerIntent(token, action, payload, now);
+    if (this.game === 'roulette') return this.rouletteIntent(token, action, payload, now);
     return this.blackjackIntent(token, action, payload, now);
   }
 
@@ -1644,6 +1907,7 @@ export class HostEngine {
       }
     }
     if (this.game === 'poker') changed = this.pokerTick(now) || changed;
+    else if (this.game === 'roulette') changed = this.rouletteTick(now) || changed;
     else changed = this.blackjackTick(now) || changed;
     if (changed) this.touch();
     return changed;
@@ -1715,6 +1979,10 @@ export class HostEngine {
     };
     if (this.game === 'poker') {
       base.poker = this.publicPoker(viewerToken);
+      return base;
+    }
+    if (this.game === 'roulette') {
+      base.roulette = this.publicRoulette();
       return base;
     }
     base.blackjack = {

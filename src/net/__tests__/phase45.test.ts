@@ -343,7 +343,9 @@ describe('Phase 45 — protocole pair à pair', () => {
   it('valide la forme d’un état de table reçu (anti-crash sur message malformé)', () => {
     expect(isTableState(null)).toBe(false);
     expect(isTableState({ game: 'poker' })).toBe(false);
-    expect(isTableState({ game: 'roulette', seats: [], phase: 'lobby', code: null })).toBe(false);
+    expect(isTableState({ game: 'craps', seats: [], phase: 'lobby', code: null })).toBe(false);
+    // Lot 25 — la roulette est désormais un jeu de table entre amis valide.
+    expect(isTableState({ game: 'roulette', seats: [], phase: 'lobby', code: null })).toBe(true);
     expect(isTableState({ game: 'poker', seats: [], phase: 'lobby', code: 'ABC234' })).toBe(true);
   });
 });

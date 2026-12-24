@@ -163,7 +163,7 @@ export default function SlotGame() {
             {formatChips(pool)}
             {isGrandSoir() && (
               <small data-testid="slot-soir-x2" style={{ marginLeft: 6, fontSize: 11, color: '#ffd166' }}>
-                {L(lang, 'Grand Soir · contribution ×2', 'Grand Soir · contribution ×2')}
+                {L(lang, 'Grand Soir · contribution ×2', 'The Grand Soir · ×2 contribution')}
               </small>
             )}
           </span>

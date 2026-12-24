@@ -9,6 +9,8 @@ export const GRAND_SOIR_END_HOUR = 23;
 export const GRAND_SOIR_START_MS = GRAND_SOIR_START_HOUR * 3_600_000;
 export const GRAND_SOIR_END_MS = GRAND_SOIR_END_HOUR * 3_600_000;
 export const GRAND_SOIR_BANNER_FR = 'LE GRAND SOIR · 20 h – 23 h · lots doublés, jackpot ×2, table d’exhibition Hold’em';
+/** Lot 25 — même bandeau en anglais. */
+export const GRAND_SOIR_BANNER_EN = 'THE GRAND SOIR · 8 pm – 11 pm · double prizes, jackpot ×2, Hold’em exhibition table';
 export const GRAND_SOIR_EXHIBITION_BOTS = [
   { name: 'Sonia la Légende', style: 'mathematique', rating: 5 },
   { name: 'Marco « Lux »', style: 'agressif', rating: 5 },
@@ -73,4 +75,11 @@ export function nextGrandSoirText(now: Date = new Date()): string {
   if (isGrandSoir(now)) return 'En cours jusqu’à 23 h';
   const h = currentHour(now);
   return h < GRAND_SOIR_START_HOUR ? 'Ce soir dès 20 h' : 'Demain dès 20 h';
+}
+
+/** Lot 25 — version anglaise de l'état affiché par le bandeau du Grand Soir. */
+export function nextGrandSoirTextEn(now: Date = new Date()): string {
+  if (isGrandSoir(now)) return 'On now until 11 pm';
+  const h = currentHour(now);
+  return h < GRAND_SOIR_START_HOUR ? 'Tonight from 8 pm' : 'Tomorrow from 8 pm';
 }

@@ -14,6 +14,10 @@ export interface AudioSettings {
   effects: number;
   /** Ambiance sonore par salle (hall, tables, bar, VIP…). */
   ambience: number;
+  /** Lot 25 — effets des tables entre amis (cartes, jetons, bille de roulette). */
+  tables: number;
+  /** Lot 25 — voix / croupier (annonces parlées de la table). */
+  voice: number;
 }
 
 export interface AudioVolumes extends AudioSettings {
@@ -23,7 +27,7 @@ export interface AudioVolumes extends AudioSettings {
 export const AUDIO_STORAGE_KEY = 'royale-casino:v2:audio';
 
 // Phase 38 : volumes bas par défaut (ambiance discrète, jamais agressive).
-export const DEFAULT_AUDIO_SETTINGS: AudioSettings = { master: 0.6, music: 0.35, effects: 0.6, ambience: 0.45 };
+export const DEFAULT_AUDIO_SETTINGS: AudioSettings = { master: 0.6, music: 0.35, effects: 0.6, ambience: 0.45, tables: 0.7, voice: 0.7 };
 
 /** Borne une valeur dans [0, 1] avec deux décimales ; toute valeur invalide retombe sur le défaut. */
 export function clampVolume(value: unknown, fallback: number): number {
@@ -40,6 +44,8 @@ export function sanitizeAudioSettings(raw: unknown): AudioSettings {
     music: clampVolume(src.music, DEFAULT_AUDIO_SETTINGS.music),
     effects: clampVolume(src.effects, DEFAULT_AUDIO_SETTINGS.effects),
     ambience: clampVolume(src.ambience, DEFAULT_AUDIO_SETTINGS.ambience),
+    tables: clampVolume(src.tables, DEFAULT_AUDIO_SETTINGS.tables),
+    voice: clampVolume(src.voice, DEFAULT_AUDIO_SETTINGS.voice),
   };
 }
 
@@ -65,7 +71,9 @@ export function saveAudioSettings(storage: StorageLike | null, settings: AudioSe
 }
 
 /** Gain effectif d'une sortie : muet → 0, sinon volume général × volume du canal. */
-export function channelGain(volumes: AudioVolumes, channel: 'master' | 'music' | 'effects' | 'ambience'): number {
+export type AudioChannel = 'master' | 'music' | 'effects' | 'ambience' | 'tables' | 'voice';
+
+export function channelGain(volumes: AudioVolumes, channel: AudioChannel): number {
   if (volumes.muted) return 0;
   if (channel === 'master') return clampVolume(volumes.master, DEFAULT_AUDIO_SETTINGS.master);
   return clampVolume(volumes.master, DEFAULT_AUDIO_SETTINGS.master) * clampVolume(volumes[channel], DEFAULT_AUDIO_SETTINGS[channel]);

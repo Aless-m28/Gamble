@@ -4,7 +4,49 @@
  * les seuls jetons manipulés sont des jetons d'entraînement, remis à zéro à
  * chaque session de table.
  */
-export type P2PGame = 'poker' | 'blackjack';
+export type P2PGame = 'poker' | 'blackjack' | 'roulette';
+
+/** Lot 25 — roulette entre amis : mises synchronisées, bille, gains. */
+import type { RouletteBet, RouletteLineResult } from '../../games/roulette';
+
+export interface RoulettePlayerTotal {
+  id: string;
+  name: string;
+  total: number;
+}
+
+export interface RouletteHistoryEntry {
+  roundNo: number;
+  result: number;
+  players: Array<{ id: string; name: string; bet: number; returned: number; net: number }>;
+}
+
+export interface RouletteLastResult {
+  result: number;
+  /** Lignes gagnantes / perdantes par siège public. */
+  lines: Record<string, RouletteLineResult[]>;
+  returned: Record<string, number>;
+  bet: Record<string, number>;
+}
+
+export interface RouletteState {
+  phase: string;
+  roundNo: number;
+  /** Temps de mise de la manche (15, 30 ou 60 s). */
+  countdownSec: number;
+  /** Le croupier annonce les mises (panneau lisible + annonce vocale). */
+  announceBets: boolean;
+  /** Numéro tiré par l'hôte ; visible dès le lancer de la bille. */
+  result: number | null;
+  /** Mises de la manche en cours, par siège public. */
+  bets: Record<string, RouletteBet[]>;
+  /** Total misé dans la manche par siège public. */
+  totals: Record<string, number>;
+  totalByPlayer: RoulettePlayerTotal[];
+  lastResult: RouletteLastResult | null;
+  /** Historique des tirages de la session, du plus récent au plus ancien. */
+  history: RouletteHistoryEntry[];
+}
 
 export interface Card {
   r: string;
@@ -210,6 +252,8 @@ export interface TableState {
   history: Array<number | string>;
   prizePool: number | null;
   blackjack?: { actor: string | null; dealer: Card[]; hands: Record<string, BjHand>; phase: string };
+  /** Lot 25 — état de la roulette entre amis (mises synchronisées, bille, historique). */
+  roulette?: RouletteState | null;
   poker?: PokerState | null;
   /** Lot 18 — cosmétiques de table choisis à la création (catalogue boutique). */
   cosmetics?: { cardBack: string; felt: string };

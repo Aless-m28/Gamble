@@ -20,3 +20,5 @@ useAudioStore.subscribe((state, prev) => {
 export type { AudioEngine } from './AudioEngine';
 export { useAudioStore } from './audioStore';
 export * from './settings';
+// Lot 25 — mixage global exposé aux tables entre amis (src/net/p2p/sfx.ts).
+export { currentAudioMix, currentChannelGain, onAudioMixChange, type AudioMix } from './mix';

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { detectDefaultQuality, isTouchDevice, loadQualityMode, saveQualityMode, type QualityLevel, type QualityMode } from '../config/settings';
+import { L } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 import type { RoomZone } from '../data/rooms';
 import type { TableInfo } from '../three/scenes/rooms/types';
 import type { P12GameId } from '../games/p12/games';
@@ -351,7 +353,7 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     // Phase 39 — verre offert acheté à la boutique : le barman sert sans débiter les RC (jamais en démo).
     if (drink.id === DEFAULT_DRINK_ID && !isDemoActive() && useShop39Store.getState().consumeKind('verre')) {
       const n = s.barDrinks + 1;
-      const eff = drink.effect.kind === 'xp' ? `, XP de carrière +${xpPercent} % pendant ${drink.effect.minutes} min${happyHour ? ' (Happy Hour : bonus doublé)' : ''}` : '';
+      const eff = drink.effect.kind === 'xp' ? `, XP de carrière +${xpPercent} % pendant ${drink.effect.minutes} min${happyHour ? L(usePolish.getState().lang, ' (Happy Hour : bonus doublé)', ' (Happy Hour: double bonus)') : ''}` : '';
       const buff = drink.effect.kind === 'xp' ? { percent: xpPercent, until: now + drink.effect.minutes * 60_000, drinkName: drink.name } : s.drinkXpBuff;
       set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman vous offre votre verre (verre offert de la Boutique) : ambiance +1${eff} (${n} verre${n > 1 ? 's' : ''} au total).` });
       // Étape 3 — succès « Rendez-vous au bar » : boisson pendant un Happy Hour.
@@ -371,10 +373,10 @@ export const useGameStore = create<GameUiState>((set, get) => ({
     const n = s.barDrinks + 1;
     if (drink.effect.kind === 'xp') {
       const buff: DrinkXpBuff = { percent: xpPercent, until: now + drink.effect.minutes * 60_000, drinkName: drink.name };
-      const hh = happyHour ? ' (Happy Hour : prix à moitié, bonus doublé)' : '';
+      const hh = happyHour ? L(usePolish.getState().lang, ' (Happy Hour : prix à moitié, bonus doublé)', ' (Happy Hour: half price, double bonus)') : '';
       set({ barDrinks: n, drinkXpBuff: buff, seatMessage: `Le barman sert votre ${drink.name} : ambiance +1, XP de carrière +${xpPercent} % pendant ${drink.effect.minutes} min${hh} (${n} verre${n > 1 ? 's' : ''}).` });
     } else {
-      const hh = happyHour ? ' (Happy Hour : prix à moitié)' : '';
+      const hh = happyHour ? L(usePolish.getState().lang, ' (Happy Hour : prix à moitié)', ' (Happy Hour: half price)') : '';
       set({ barDrinks: n, barGiftDrinks: s.barGiftDrinks + 1, seatMessage: `Vous offrez une ${drink.name} au client voisin : il lève son verre, ambiance +1${hh} (${n} verre${n > 1 ? 's' : ''}).` });
     }
     // Étape 3 — succès « Rendez-vous au bar » : boisson pendant un Happy Hour.

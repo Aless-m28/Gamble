@@ -15,6 +15,10 @@ export const TABLE_BLINDS = [
 ] as const;
 export type TableBlinds = (typeof TABLE_BLINDS)[number]['id'];
 
+/** Lot 25 — temps de mise de la roulette entre amis (secondes). */
+export const TABLE_ROULETTE_TIMERS = [15, 30, 60] as const;
+export type TableRouletteTimer = (typeof TABLE_ROULETTE_TIMERS)[number];
+
 export const TABLE_BOT_COUNTS = [1, 2, 3, 4, 5] as const;
 export type TableBotCount = (typeof TABLE_BOT_COUNTS)[number];
 
@@ -79,6 +83,10 @@ export interface TableOptions {
   soundVolume: number;
   /** Lot 24 — straddle en partie libre : mise doublée à gauche du BB. */
   straddle: boolean;
+  /** Lot 25 — roulette : compte à rebours de mise (15, 30 ou 60 s). */
+  rouletteTimer: TableRouletteTimer;
+  /** Lot 25 — roulette : le croupier annonce les mises (lisibilité). */
+  announceBets: boolean;
 }
 
 export const DEFAULT_TABLE_OPTIONS: TableOptions = {
@@ -92,6 +100,8 @@ export const DEFAULT_TABLE_OPTIONS: TableOptions = {
   felt: 'felt-classique',
   soundVolume: 70,
   straddle: false,
+  rouletteTimer: 30,
+  announceBets: false,
 };
 
 export function sanitizeSoundVolume(raw: unknown): number {
@@ -132,6 +142,10 @@ export function sanitizeTableOptions(raw: unknown): TableOptions {
     felt,
     soundVolume: sanitizeSoundVolume(obj.soundVolume),
     straddle: obj.straddle === true,
+    rouletteTimer: TABLE_ROULETTE_TIMERS.includes(Number(obj.rouletteTimer) as TableRouletteTimer)
+      ? (Number(obj.rouletteTimer) as TableRouletteTimer)
+      : DEFAULT_TABLE_OPTIONS.rouletteTimer,
+    announceBets: obj.announceBets === true,
   };
 }
 

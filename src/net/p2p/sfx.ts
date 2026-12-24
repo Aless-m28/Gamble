@@ -2,10 +2,22 @@
  * Sons du multi « entre amis » (Phase 55) : cartes, jetons et ambiance de salle.
  * Synthèse Web Audio locale, sans fichier externe et sans aucun import du solo.
  */
+import { currentChannelGain, onAudioMixChange } from '../../audio/mix';
+
 type AudioCtxCtor = typeof AudioContext;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
+/** Lot 25 — gain de la catégorie « Effets des tables » (et muet global), appliqué au volume de table. */
+let categoryGain = 1;
+try {
+  onAudioMixChange(() => {
+    categoryGain = currentChannelGain('tables');
+    if (master) master.gain.value = currentVolume * categoryGain;
+  });
+} catch {
+  categoryGain = 1;
+}
 let noiseBuf: AudioBuffer | null = null;
 let ambTimer: number | null = null;
 let ambNodes: Array<{ stop?: () => void; disconnect: () => void }> = [];
@@ -24,7 +36,7 @@ function ensure(): AudioContext | null {
   try {
     ctx = new C();
     master = ctx.createGain();
-    master.gain.value = currentVolume;
+    master.gain.value = currentVolume * categoryGain;
     master.connect(ctx.destination);
     const len = Math.floor(ctx.sampleRate * 1.0);
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -45,7 +57,7 @@ export function setTableVolume(volume: number): void {
   currentVolume = v;
   const c = ensure();
   if (!c || !master) return;
-  master.gain.value = v;
+  master.gain.value = v * categoryGain;
 }
 
 /** À appeler sur un geste utilisateur (clic, touche) pour autoriser le son. */
@@ -179,7 +191,7 @@ export function tableSfx(kind: TableSfx): void {
 }
 
 /** Ambiance douce de salle de table : souffle, cliquetis lointains et nappe chaude. */
-export function startTableAmbience(game: 'poker' | 'blackjack'): void {
+export function startTableAmbience(game: 'poker' | 'blackjack' | 'roulette'): void {
   const c = ensure();
   if (!c || !master) return;
   stopTableAmbience();
@@ -200,7 +212,7 @@ export function startTableAmbience(game: 'poker' | 'blackjack'): void {
       ambNodes.push({ stop: () => src.stop(), disconnect: () => { src.disconnect(); filter.disconnect(); g.disconnect(); } });
     }
     let step = 0;
-    const base = game === 'poker' ? 110 : 98;
+    const base = game === 'poker' ? 110 : game === 'roulette' ? 123 : 98;
     const loop = () => {
       if (!ctx || !master || ctx.state !== 'running') return;
       if (step % 4 === 0) {

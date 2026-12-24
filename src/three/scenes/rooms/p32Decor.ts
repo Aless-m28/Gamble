@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { usePolish } from '../../../polish/polishStore';
 import type { RoomDef } from '../../../data/rooms';
 import { instantiateModel, instantiateVariant } from '../../assets/ModelLibrary';
 import { createPlanter, createReceptionDesk, createSofa } from '../../models/Furniture';
@@ -623,5 +624,80 @@ export function dressP32Hall(kit: SceneKit, room: RoomDef): void {
   for (const sx of [-1, 1]) {
     kit.torus(0.22, 0.04, mats.gold, sx * 2.62, 2.35, 3.3, { seg: 20, cast: false });
   }
+  // Lot 25 — enseigne lumineuse localisée du hall : « EN DIRECT · LAS VEGAS » en
+  // français, « LIVE · LAS VEGAS » en anglais. Le texte est redessiné dès que la
+  // langue change (réglage mémorisé sur l'appareil), même rendu néon doré.
+  addLocalizedHallMarquee(kit);
   void H0;
+}
+
+
+
+// ============================================================ ENSEIGNE LOCALISÉE (lot 25)
+
+/** Texte de l'enseigne décorative du hall selon la langue (FR par défaut). */
+export function hallMarqueeText(lang: 'fr' | 'en'): string {
+  return lang === 'en' ? 'LIVE · LAS VEGAS' : 'EN DIRECT · LAS VEGAS';
+}
+
+type MarqueeHandle = { draw: (lang: 'fr' | 'en') => void };
+const marqueeHandles = new Set<MarqueeHandle>();
+let marqueeSubscribed = false;
+
+function addLocalizedHallMarquee(kit: SceneKit): void {
+  if (typeof document === 'undefined') return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const tex = kit.track(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = kit.track(
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: 0xffffff,
+      emissiveIntensity: 1.05,
+      roughness: 0.4,
+      metalness: 0.1,
+      transparent: false,
+    }),
+  );
+  const mesh = new THREE.Mesh(kit.geo(new THREE.PlaneGeometry(5.4, 0.84)), mat);
+  mesh.position.set(0, 3.98, 3.3);
+  mesh.name = 'HallLiveMarquee';
+  kit.add(mesh);
+  const draw = (lang: 'fr' | 'en') => {
+    const w = canvas.width;
+    const h = canvas.height;
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#160b10');
+    bg.addColorStop(1, '#07050a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#d4a53a';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(4, 4, w - 8, h - 8);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = "700 82px 'Cinzel', Georgia, 'Times New Roman', serif";
+    const text = hallMarqueeText(lang);
+    ctx.shadowColor = '#ff7ab8';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#ffe9a8';
+    ctx.fillText(text, w / 2, h / 2 + 4);
+    ctx.shadowBlur = 0;
+    tex.needsUpdate = true;
+  };
+  draw(usePolish.getState().lang);
+  const handle: MarqueeHandle = { draw };
+  marqueeHandles.add(handle);
+  if (!marqueeSubscribed) {
+    marqueeSubscribed = true;
+    usePolish.subscribe((state, prev) => {
+      if (state.lang === prev.lang) return;
+      for (const h of marqueeHandles) h.draw(state.lang);
+    });
+  }
 }

@@ -5,6 +5,8 @@ import { SUNBED_SPOTS } from '../../game/seatSpots';
 import { casinoEventAt, isHappyHour } from '../../events/casinoEvents';
 import { useWallet } from '../../economy/walletStore';
 import { getCurrentGame } from '../../game/engineBridge';
+import { L } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 
 /**
  * Panneau du siège : assis au bar (carte des boissons, discuter, se lever),
@@ -23,6 +25,7 @@ export default function SeatOverlay() {
   const poolRelax = useGameStore((s) => s.poolRelax);
   const seatMessage = useGameStore((s) => s.seatMessage);
   const balance = useWallet((s) => s.balance);
+  const lang = usePolish((s) => s.lang);
   // Horloge locale (1 s) pour le bonus de boisson et le Happy Hour (prix barrés,
   // compte à rebours). Seul ce panneau se rafraîchit : le rendu 3D ne bouge pas.
   const [now, setNow] = useState(() => Date.now());
@@ -71,7 +74,7 @@ export default function SeatOverlay() {
       </header>
       {isBar && happyHour && (
         <p className="seat-overlay__happy" data-testid="seat-happy-hour" role="status">
-          🍸 Happy Hour : boissons à moitié prix et bonus d’XP de carrière doublé · {formatBuffRemaining(happyLeft)} restantes
+          {L(lang, `🍸 Happy Hour : boissons à moitié prix et bonus d’XP de carrière doublé · ${formatBuffRemaining(happyLeft)} restantes`, `🍸 Happy Hour: half-price drinks and double career XP bonus · ${formatBuffRemaining(happyLeft)} left`)}
         </p>
       )}
       {seatMessage && (

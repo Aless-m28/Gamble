@@ -103,7 +103,7 @@ export default function PauseMenu() {
             className="btn btn--ghost pause-map-btn"
             onClick={() => useGameStore.getState().openPanel('online')}
           >
-            {L(lang, 'Multi entre amis · poker & blackjack (entraînement)', 'Play with friends · poker & blackjack (practice)')}
+            {L(lang, 'Multi entre amis · poker, blackjack & roulette (entraînement)', 'Play with friends · poker, blackjack & roulette (practice)')}
           </button>
           <p className="pause-hint">
             {L(lang, 'Sans serveur ni compte : l’hôte ouvre la table dans son navigateur, les autres rejoignent par code court (ou code long). Jetons d’entraînement uniquement : le solde solo ne bouge pas.', 'No server, no account: the host opens the table in their browser, friends join with a short code (or a long code). Practice chips only: your solo balance never changes.')}

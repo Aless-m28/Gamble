@@ -36,6 +36,9 @@ export interface CasinoEventDef {
   durationMin: number;
   /** Résumé court affiché (français). */
   summary: string;
+  /** Lot 25 — nom et résumé en anglais, affichés quand la langue vaut « en ». */
+  nameEn: string;
+  summaryEn: string;
 }
 
 /** Durée d'un événement, en minutes. */
@@ -58,23 +61,29 @@ export const CASINO_EVENTS: readonly CasinoEventDef[] = [
   {
     id: 'happy-hour',
     name: 'Happy Hour',
+    nameEn: 'Happy Hour',
     icon: '🍸',
     durationMin: EVENT_DURATION_MIN,
     summary: 'Au bar : boissons à moitié prix et bonus d’XP de carrière doublé.',
+    summaryEn: 'At the bar: half-price drinks and double career XP bonus.',
   },
   {
     id: 'jackpot-hour',
     name: 'Heure du Jackpot',
+    nameEn: 'Jackpot Hour',
     icon: '🎰',
     durationMin: EVENT_DURATION_MIN,
     summary: 'Le jackpot progressif verse un bonus et les machines rapportent plus d’XP de carrière.',
+    summaryEn: 'The progressive jackpot pays a bonus and slots give more career XP.',
   },
   {
     id: 'flash-challenge',
     name: 'Défi éclair',
+    nameEn: 'Flash Challenge',
     icon: '⚡',
     durationMin: EVENT_DURATION_MIN,
     summary: 'Un objectif court à remplir en 10 minutes : RC et XP versés une seule fois.',
+    summaryEn: 'A short goal to finish in 10 minutes: RC and XP paid once only.',
   },
 ];
 
@@ -85,7 +94,9 @@ export type FlashMetric = 'slotSpins' | 'tableHands' | 'tableWinStreak';
 export interface FlashChallengeDef {
   id: string;
   title: string;
+  titleEn: string;
   description: string;
+  descriptionEn: string;
   metric: FlashMetric;
   target: number;
   /** Table visée par le défi (absent pour les machines à sous). */
@@ -101,7 +112,9 @@ export const FLASH_CHALLENGES: readonly FlashChallengeDef[] = [
   {
     id: 'flash-slots-10',
     title: 'Dix tours, ça tourne',
+    titleEn: 'Ten spins, go!',
     description: 'Jouez 10 tours à une machine à sous de la salle des machines.',
+    descriptionEn: 'Play 10 spins on a slot machine in the slots room.',
     metric: 'slotSpins',
     target: 10,
     reward: { rc: 120, xp: 80 },
@@ -109,7 +122,9 @@ export const FLASH_CHALLENGES: readonly FlashChallengeDef[] = [
   {
     id: 'flash-war-streak',
     title: 'Trois batailles d’affilée',
+    titleEn: 'Three wins in a row',
     description: 'Gagnez 3 mains d’affilée au Casino War (Le Cercle).',
+    descriptionEn: 'Win 3 hands in a row at Casino War (Le Cercle).',
     metric: 'tableWinStreak',
     target: 3,
     tableId: 'cercle-casinowar-1',
@@ -118,7 +133,9 @@ export const FLASH_CHALLENGES: readonly FlashChallengeDef[] = [
   {
     id: 'flash-caribbean-5',
     title: 'Cinq mains au Cercle',
+    titleEn: 'Five hands at Le Cercle',
     description: 'Jouez 5 mains de Caribbean Stud (Le Cercle).',
+    descriptionEn: 'Play 5 Caribbean Stud hands (Le Cercle).',
     metric: 'tableHands',
     target: 5,
     tableId: 'cercle-caribbeanstud-1',
@@ -127,7 +144,9 @@ export const FLASH_CHALLENGES: readonly FlashChallengeDef[] = [
   {
     id: 'flash-blackjack-5',
     title: 'La main du croupier',
+    titleEn: 'The dealer’s hand',
     description: 'Jouez 5 mains de blackjack à la table 1.',
+    descriptionEn: 'Play 5 blackjack hands at table 1.',
     metric: 'tableHands',
     target: 5,
     tableId: 'bj-1',

@@ -7,6 +7,7 @@ import {
   TABLE_CARDBACKS,
   TABLE_FELTS,
   TABLE_NAME_MAX,
+  TABLE_ROULETTE_TIMERS,
   TABLE_STARTING_STACKS,
   TABLE_TOURNAMENT_SPEEDS,
   TOURNAMENT_SPEED_MS,
@@ -97,7 +98,7 @@ function chipLabel(n: number): string {
 }
 
 /** Lot 13 — options de table, mémorisées dans le navigateur entre deux sessions. */
-function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
+function TableOptionsFields({ showBlinds, showRoulette = false }: { showBlinds: boolean; showRoulette?: boolean }) {
   const lang = usePolish((s) => s.lang);
   const options = useOnlineStore((s) => s.tableOptions);
   const setTableOptions = useOnlineStore((s) => s.setTableOptions);
@@ -274,6 +275,53 @@ function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
               })}
             </div>
           </div>
+        </>
+      )}
+      {showRoulette && (
+        <>
+          <div className="p2p-options__row">
+            <span className="p2p-options__label">{L(lang, 'Temps de mise', 'Betting time')}</span>
+            <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Temps de mise de la roulette', 'Roulette betting time')}>
+              {TABLE_ROULETTE_TIMERS.map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  className={`p2p-opt${options.rouletteTimer === sec ? ' p2p-opt--on' : ''}`}
+                  data-testid={`p2p-opt-roulette-timer-${sec}`}
+                  aria-pressed={options.rouletteTimer === sec}
+                  onClick={() => setTableOptions({ rouletteTimer: sec })}
+                >
+                  {sec} s
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="p2p-options__row">
+            <span className="p2p-options__label">{L(lang, 'Croupier', 'Dealer')}</span>
+            <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Annonce des mises par le croupier', 'Dealer calls the bets')}>
+              <button
+                type="button"
+                className={`p2p-opt${!options.announceBets ? ' p2p-opt--on' : ''}`}
+                data-testid="p2p-opt-announce-off"
+                aria-pressed={!options.announceBets}
+                onClick={() => setTableOptions({ announceBets: false })}
+              >
+                {L(lang, 'Annonce discrète', 'Quiet calls')}
+              </button>
+              <button
+                type="button"
+                className={`p2p-opt${options.announceBets ? ' p2p-opt--on' : ''}`}
+                data-testid="p2p-opt-announce"
+                aria-pressed={options.announceBets}
+                onClick={() => setTableOptions({ announceBets: true })}
+              >
+                📣 {L(lang, 'Le croupier annonce les mises', 'Dealer calls the bets')}
+              </button>
+            </div>
+          </div>
+          <p className="online-muted p2p-options__hint" data-testid="p2p-roulette-hint">
+            {L(lang, 'De 2 à 6 joueurs : l’hôte est le croupier (son navigateur lance la bille et tire le numéro). Roulette européenne à 37 cases, 0 inclus ; jetons d’entraînement uniquement.', '2 to 6 players: the host is the dealer (their browser spins the ball and draws the number). European roulette, 37 pockets including 0; practice chips only.')}
+          </p>
         </>
       )}
       <div className="p2p-options__row">
@@ -603,7 +651,7 @@ function RoomPanel() {
 
                 {isHost ? (
         <>
-          <TableOptionsFields showBlinds={table.game === 'poker'} />
+          <TableOptionsFields showBlinds={table.game === 'poker'} showRoulette={table.game === 'roulette'} />
           {tableOptions.tournament && humans.length + botsPlanned >= 2 && (
             <PrizeStructure buyIn={tableOptions.startingStack} players={humans.length + botsPlanned} compact />
           )}
@@ -745,8 +793,18 @@ function LobbyHome() {
             >
               ♣ {L(lang, 'Blackjack', 'Blackjack')}
             </button>
+            <button
+              type="button"
+              className={`p46-choice__btn${game === 'roulette' ? ' p46-choice__btn--on' : ''}`}
+              data-testid="p2p-create-roulette"
+              aria-pressed={game === 'roulette'}
+              disabled={busy}
+              onClick={() => setGame('roulette')}
+            >
+              🎡 {L(lang, 'Roulette', 'Roulette')}
+            </button>
           </div>
-          <TableOptionsFields showBlinds={game === 'poker'} />
+          <TableOptionsFields showBlinds={game === 'poker'} showRoulette={game === 'roulette'} />
           <button type="button" className="btn btn--gold p46-cta" disabled={busy} onClick={() => void create(game)}>
             {busy ? L(lang, 'Création…', 'Creating…') : L(lang, 'Créer la salle', 'Create the room')}
           </button>

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { audio } from '../audio';
+import { L } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 import { emitVfx } from '../vfx/vfxStore';
 import { getSlotConfig, ROOM_JACKPOT_KEY, sharedJackpot } from '../data/machines';
 import { usePersonalJackpot } from '../games/personalJackpot';
@@ -178,7 +180,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     if (jackpotBonus > 0) {
       bank().creditChips(jackpotBonus, 'Bonus Heure du Jackpot (+25 %)', 'bonus');
       useSessionStore.getState().record(0, jackpotBonus);
-      useProfile.getState().pushToast({ kind: 'reward', icon: '🎰', text: `Heure du Jackpot : +${jackpotBonus} RC bonus sur le jackpot (+25 %)` });
+      useProfile.getState().pushToast({ kind: 'reward', icon: '🎰', text: L(usePolish.getState().lang, `Heure du Jackpot : +${jackpotBonus} RC bonus sur le jackpot (+25 %)`, `Jackpot Hour: +${jackpotBonus} RC jackpot bonus (+25%)`) });
       // Étape 3 — succès « Jackpot à l’heure pile » : jackpot progressif remporté pendant l'Heure du Jackpot.
       recordSoireesEvent('jackpotHourWins');
     }

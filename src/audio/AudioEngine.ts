@@ -1,5 +1,5 @@
 import type { SlotMusicDef } from '../slots/types';
-import { ambienceTheme, channelGain, clampVolume, DEFAULT_AUDIO_SETTINGS, type AudioVolumes, type StepSurface } from './settings';
+import { ambienceTheme, channelGain, clampVolume, DEFAULT_AUDIO_SETTINGS, type AudioChannel, type AudioVolumes, type StepSurface } from './settings';
 import { soundscapeFor, winTierFor, type SoundscapeMix } from './phase28/soundscape';
 
 /**
@@ -22,6 +22,8 @@ export class AudioEngine {
   private musicGain: GainNode | null = null;
   private effectGain: GainNode | null = null;
   private ambienceGain: GainNode | null = null;
+  private tablesGain: GainNode | null = null;
+  private voiceGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted: boolean;
   private musicTimer: number | null = null;
@@ -33,6 +35,9 @@ export class AudioEngine {
   private musicVolume = 0.55;
   private effectsVolume = 0.8;
   private ambienceVolume = 0.5;
+  // Lot 25 — effets des tables entre amis et voix / croupier.
+  private tablesVolume = 0.7;
+  private voiceVolume = 0.7;
   // Ambiance de salle : un seul timer et une seule nappe de bruit, recyclés à chaque changement de salle.
   private ambienceTimer: number | null = null;
   private ambienceRoom: string | null = null;
@@ -52,20 +57,32 @@ export class AudioEngine {
       this.musicVolume = clampVolume(initial.music, DEFAULT_AUDIO_SETTINGS.music);
       this.effectsVolume = clampVolume(initial.effects, DEFAULT_AUDIO_SETTINGS.effects);
       this.ambienceVolume = clampVolume(initial.ambience, DEFAULT_AUDIO_SETTINGS.ambience);
+      this.tablesVolume = clampVolume(initial.tables, DEFAULT_AUDIO_SETTINGS.tables);
+      this.voiceVolume = clampVolume(initial.voice, DEFAULT_AUDIO_SETTINGS.voice);
     }
   }
 
   private volumes(): AudioVolumes {
-    return { muted: this.muted, master: this.masterVolume, music: this.musicVolume, effects: this.effectsVolume, ambience: this.ambienceVolume };
+    return {
+      muted: this.muted,
+      master: this.masterVolume,
+      music: this.musicVolume,
+      effects: this.effectsVolume,
+      ambience: this.ambienceVolume,
+      tables: this.tablesVolume,
+      voice: this.voiceVolume,
+    };
   }
 
-  /** Applique les volumes séparés (général, musique, effets, ambiance) et le muet. */
+  /** Applique les volumes séparés (général, musique, effets, ambiance, tables, voix) et le muet. */
   setVolumes(next: Partial<AudioVolumes>): void {
     if (typeof next.muted === 'boolean') this.muted = next.muted;
     if (next.master !== undefined) this.masterVolume = clampVolume(next.master, DEFAULT_AUDIO_SETTINGS.master);
     if (next.music !== undefined) this.musicVolume = clampVolume(next.music, DEFAULT_AUDIO_SETTINGS.music);
     if (next.effects !== undefined) this.effectsVolume = clampVolume(next.effects, DEFAULT_AUDIO_SETTINGS.effects);
     if (next.ambience !== undefined) this.ambienceVolume = clampVolume(next.ambience, DEFAULT_AUDIO_SETTINGS.ambience);
+    if (next.tables !== undefined) this.tablesVolume = clampVolume(next.tables, DEFAULT_AUDIO_SETTINGS.tables);
+    if (next.voice !== undefined) this.voiceVolume = clampVolume(next.voice, DEFAULT_AUDIO_SETTINGS.voice);
     this.applyVolumes();
   }
 
@@ -85,6 +102,8 @@ export class AudioEngine {
     set(this.musicGain, channelGain(v, 'music'));
     set(this.effectGain, channelGain(v, 'effects'));
     set(this.ambienceGain, channelGain(v, 'ambience'));
+    set(this.tablesGain, channelGain(v, 'tables'));
+    set(this.voiceGain, channelGain(v, 'voice'));
   }
 
   /** Crée / réveille le contexte audio. À appeler sur un geste utilisateur (clic, touche). */
@@ -99,7 +118,7 @@ export class AudioEngine {
         this.master = this.ctx.createGain();
         this.master.gain.value = channelGain(v, 'master');
         this.master.connect(this.ctx.destination);
-        const bus = (channel: 'music' | 'effects' | 'ambience') => {
+        const bus = (channel: 'music' | 'effects' | 'ambience' | 'tables' | 'voice') => {
           const g = this.ctx!.createGain();
           g.gain.value = channelGain(v, channel);
           g.connect(this.master!);
@@ -108,6 +127,8 @@ export class AudioEngine {
         this.musicGain = bus('music');
         this.effectGain = bus('effects');
         this.ambienceGain = bus('ambience');
+        this.tablesGain = bus('tables');
+        this.voiceGain = bus('voice');
         // Buffer de bruit blanc réutilisé pour les rouleaux et les percussions.
         const length = Math.floor(this.ctx.sampleRate * 1.2);
         const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
@@ -693,6 +714,91 @@ export class AudioEngine {
       }
       this.ambienceAir = null;
     }
+  }
+
+  /**
+   * Lot 25 — annonce du croupier : voix parlée (SpeechSynthesis si disponible),
+   * sinon un petit signal à deux tons sur le canal « voix ». Renvoie false si
+   * rien n'a pu être joué (muet, volume à zéro ou contexte indisponible).
+   */
+  announceDealer(text: string, lang: 'fr' | 'en' = 'fr'): boolean {
+    const v = this.volumes();
+    const gain = channelGain(v, 'voice');
+    if (gain <= 0) return false;
+    const w = typeof window !== 'undefined' ? (window as unknown as { speechSynthesis?: SpeechSynthesis; SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }) : undefined;
+    if (w?.speechSynthesis && w.SpeechSynthesisUtterance && typeof w.speechSynthesis.speak === 'function') {
+      try {
+        w.speechSynthesis.cancel();
+        const u = new w.SpeechSynthesisUtterance(text);
+        u.lang = lang === 'fr' ? 'fr-FR' : 'en-US';
+        u.volume = Math.max(0, Math.min(1, gain));
+        u.rate = 1;
+        u.pitch = 1;
+        w.speechSynthesis.speak(u);
+        return true;
+      } catch {
+        // synthèse vocale bloquée : on retombe sur le signal ci-dessous
+      }
+    }
+    if (!this.ctx || !this.voiceGain) return false;
+    // Repli : deux notes « voix » douces sur le bus voix.
+    this.tone({ freq: 392, duration: 0.16, type: 'triangle', gain: 0.16, dest: this.voiceGain });
+    this.tone({ freq: 523.25, duration: 0.22, type: 'triangle', gain: 0.16, when: 0.18, dest: this.voiceGain });
+    return true;
+  }
+
+  /**
+   * Lot 25 — bouton « Tester » d'une catégorie audio : lecture courte (moins de
+   * 2 s) dans le bus de la catégorie. `blocked` si le navigateur refuse l'audio.
+   */
+  testChannel(channel: Exclude<AudioChannel, 'master'> | 'master', lang: 'fr' | 'en' = 'fr'): 'played' | 'blocked' | 'muted' {
+    this.unlock();
+    if (!this.ctx || !this.master) return 'blocked';
+    if (this.muted) return 'muted';
+    const dest = {
+      music: this.musicGain,
+      effects: this.effectGain,
+      ambience: this.ambienceGain,
+      tables: this.tablesGain,
+      voice: this.voiceGain,
+    };
+    if (channel === 'voice') {
+      return this.announceDealer(lang === 'fr' ? 'Les jeux sont faits, rien ne va plus.' : 'No more bets, please.', lang) ? 'played' : 'muted';
+    }
+    if (channel === 'music') {
+      const music = dest.music ?? this.master;
+      [261.63, 329.63, 392.0, 523.25].forEach((freq, i) => {
+        this.tone({ freq, duration: 0.3, type: 'triangle', gain: 0.08, when: i * 0.14, dest: music });
+      });
+      return 'played';
+    }
+    if (channel === 'ambience') {
+      const amb = dest.ambience ?? this.master;
+      [130.81, 196.0, 261.63].forEach((freq, i) => {
+        this.tone({ freq, duration: 1.2, type: 'sine', gain: 0.07, when: i * 0.05, attack: 0.25, dest: amb });
+      });
+      this.noise({ duration: 0.9, gain: 0.05, freq: 420, q: 0.6, dest: amb });
+      return 'played';
+    }
+    if (channel === 'tables') {
+      const tab = dest.tables ?? this.master;
+      // Carte distribuée, jeton posé, bille de roulette.
+      this.noise({ duration: 0.09, gain: 0.1, freq: 2500, q: 1.2, dest: tab });
+      this.noise({ duration: 0.04, gain: 0.09, freq: 3300, q: 3, when: 0.24, dest: tab });
+      this.tone({ freq: 1760, duration: 0.08, type: 'triangle', gain: 0.08, when: 0.24, slideTo: 1320, dest: tab });
+      this.tone({ freq: 1100, duration: 0.06, type: 'triangle', gain: 0.1, when: 0.5, slideTo: 700, dest: tab });
+      this.tone({ freq: 1320, duration: 0.09, type: 'triangle', gain: 0.1, when: 0.62, slideTo: 880, dest: tab });
+      return 'played';
+    }
+    if (channel === 'effects') {
+      const eff = dest.effects ?? this.master;
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        this.tone({ freq, duration: 0.22, type: 'triangle', gain: 0.12, when: i * 0.09, dest: eff });
+      });
+      return 'played';
+    }
+    this.click();
+    return 'played';
   }
 
   get playingAmbience(): string | null {

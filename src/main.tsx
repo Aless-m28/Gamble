@@ -35,6 +35,7 @@ import './styles/phase46d.css';
 import './styles/phase46e.css';
 import './styles/turf.css';
 import './styles/poker3d.css';
+import './styles/lot25.css';
 import { registerSW } from './pwa/registerSW';
 import { installMapHotkey } from './ui/mapHotkey';
 

@@ -42,6 +42,8 @@ describe('réglages audio (settings.ts)', () => {
       music: DEFAULT_AUDIO_SETTINGS.music,
       effects: 0.3,
       ambience: DEFAULT_AUDIO_SETTINGS.ambience,
+      tables: DEFAULT_AUDIO_SETTINGS.tables,
+      voice: DEFAULT_AUDIO_SETTINGS.voice,
     });
     // Les valeurs par défaut restent dans [0, 1].
     for (const v of Object.values(DEFAULT_AUDIO_SETTINGS)) {
@@ -52,7 +54,7 @@ describe('réglages audio (settings.ts)', () => {
 
   it('persiste et recharge les réglages, avec repli silencieux si le stockage est corrompu ou absent', () => {
     const storage = memoryStorage();
-    const saved = { master: 0.9, music: 0.2, effects: 1, ambience: 0.35 };
+    const saved = { master: 0.9, music: 0.2, effects: 1, ambience: 0.35, tables: 0.8, voice: 0.65 };
     saveAudioSettings(storage, saved);
     const raw = storage.data.get(AUDIO_STORAGE_KEY);
     expect(raw).toBeTruthy();
@@ -74,7 +76,7 @@ describe('réglages audio (settings.ts)', () => {
   });
 
   it('calcule le gain effectif de chaque canal (muet → 0, sinon volume)', () => {
-    const v: AudioVolumes = { muted: false, master: 0.8, music: 0.5, effects: 0.6, ambience: 0.4 };
+    const v: AudioVolumes = { muted: false, master: 0.8, music: 0.5, effects: 0.6, ambience: 0.4, tables: 0.7, voice: 0.5 };
     expect(channelGain(v, 'master')).toBeCloseTo(0.8);
     expect(channelGain(v, 'music')).toBeCloseTo(0.4);
     expect(channelGain(v, 'effects')).toBeCloseTo(0.48);
@@ -214,7 +216,7 @@ describe('AudioEngine (bus, ambiances, réactions)', () => {
   it('crée quatre bus séparés (général, musique, effets, ambiance) et applique les volumes', () => {
     const fake = installFakeAudio();
     restore = fake.restore;
-    const engine = new AudioEngine({ muted: false, master: 0.7, music: 0.55, effects: 0.8, ambience: 0.5 });
+    const engine = new AudioEngine({ muted: false, master: 0.7, music: 0.55, effects: 0.8, ambience: 0.5, tables: 0.7, voice: 0.7 });
     engine.unlock();
     // 4 bus : master (0.7), music (0.7×0.55), effects (0.7×0.8), ambience (0.7×0.5).
     const initial = fake.gains.map((g) => g.gain.value);

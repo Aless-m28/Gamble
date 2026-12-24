@@ -76,7 +76,7 @@ export default function CasinoEventsBanner({ visible }: { visible: boolean }) {
         <>
           <span className="casino-events-banner__text" data-testid="casino-event-active">
             <span aria-hidden="true">{active.event.icon}</span>{' '}
-            {L(lang, active.event.name, active.event.name)} ·{' '}
+            {L(lang, active.event.name, active.event.nameEn)} ·{' '}
             <strong className="casino-events-banner__count">
               {formatBuffRemaining(schedule.msUntilEnd)} {L(lang, 'restantes', 'left')}
             </strong>
@@ -84,7 +84,7 @@ export default function CasinoEventsBanner({ visible }: { visible: boolean }) {
               <>
                 {' · '}
                 <span className="casino-events-banner__challenge">
-                  {L(lang, active.challenge.title, active.challenge.title)} ({flashProgress}/{flashTarget})
+                  {L(lang, active.challenge.title, active.challenge.titleEn)} ({flashProgress}/{flashTarget})
                 </span>
                 {flashRewarded && (
                   <span className="casino-events-banner__done" data-testid="casino-event-rewarded">
@@ -107,7 +107,7 @@ export default function CasinoEventsBanner({ visible }: { visible: boolean }) {
       ) : (
         <span className="casino-events-banner__text" data-testid="casino-event-next">
           {L(lang, 'Prochain :', 'Next:')} {schedule.next.event.icon}{' '}
-          {L(lang, schedule.next.event.name, schedule.next.event.name)}{' '}
+          {L(lang, schedule.next.event.name, schedule.next.event.nameEn)}{' '}
           {L(lang, 'à', 'at')} <strong className="casino-events-banner__count">{clockLabel(schedule.next.startAt)}</strong>
         </span>
       )}

@@ -3,6 +3,7 @@ import { bank, bankBalance, isDemoActive } from '../economy/bank';
 import { useWallet } from '../economy/walletStore';
 import { useDemoLedger } from '../economy/demoLedger';
 import { usePolish } from '../polish/polishStore';
+import { L } from '../polish/polish';
 import { audio } from '../audio';
 import { emitVfx } from '../vfx/vfxStore';
 import { browserStorage, type StorageLike } from '../economy/walletPersistence';
@@ -208,10 +209,10 @@ export const useProfile = create<ProfileState>((set, get) => ({
     // pendant `set` : on persiste l'état courant, pas l'instantané d'avant.
     persist(currentProfile(get()), demo);
     if (eventXp > 0) {
-      get().pushToast({ kind: 'info', icon: '⚡', text: `Événement : +${eventXp} XP bonus (XP ×${eventXpMultiplier(now)})` });
+      get().pushToast({ kind: 'info', icon: '⚡', text: L(usePolish.getState().lang, `Événement : +${eventXp} XP bonus (XP ×${eventXpMultiplier(now)})`, `Event: +${eventXp} bonus XP (XP ×${eventXpMultiplier(now)})`) });
     }
     if (jackpotXpBonus > 0) {
-      get().pushToast({ kind: 'info', icon: '🎰', text: `Heure du Jackpot : +${jackpotXpBonus} XP de carrière bonus (XP ×${JACKPOT_SLOT_XP_MULTIPLIER})` });
+      get().pushToast({ kind: 'info', icon: '🎰', text: L(usePolish.getState().lang, `Heure du Jackpot : +${jackpotXpBonus} XP de carrière bonus (XP ×${JACKPOT_SLOT_XP_MULTIPLIER})`, `Jackpot Hour: +${jackpotXpBonus} bonus career XP (XP ×${JACKPOT_SLOT_XP_MULTIPLIER})`) });
     }
     if (drinkXp && drinkXp.bonus > 0) {
       get().pushToast({ kind: 'info', icon: '🍸', text: `${drinkXp.drinkName} : +${drinkXp.bonus} XP de carrière bonus (+${drinkXp.percent} %)` });

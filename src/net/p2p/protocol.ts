@@ -172,7 +172,7 @@ export function serializeMessage(msg: P2PMessage): string {
 export function isTableState(raw: unknown): raw is TableState {
   if (!raw || typeof raw !== 'object') return false;
   const s = raw as Partial<TableState>;
-  if (s.game !== 'poker' && s.game !== 'blackjack') return false;
+  if (s.game !== 'poker' && s.game !== 'blackjack' && s.game !== 'roulette') return false;
   if (!Array.isArray(s.seats)) return false;
   if (typeof s.phase !== 'string') return false;
   if (s.code !== null && typeof s.code !== 'string') return false;

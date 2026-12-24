@@ -483,6 +483,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       felt: opt.felt,
       soundVolume: opt.soundVolume,
       straddle: opt.straddle,
+      rouletteTimer: opt.rouletteTimer,
+      announceBets: opt.announceBets,
     });
     if (started.ok) {
       hostSession?.broadcastState();
@@ -884,6 +886,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           felt: options.felt,
           soundVolume: options.soundVolume,
           straddle: options.straddle,
+          rouletteTimer: options.rouletteTimer,
+          announceBets: options.announceBets,
         });
       } catch (err) {
         return { ok: false, error: errorText(err, 'Impossible de créer la salle.') };
@@ -1092,6 +1096,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         felt: opt.felt,
         soundVolume: opt.soundVolume,
         straddle: opt.straddle,
+        rouletteTimer: opt.rouletteTimer,
+        announceBets: opt.announceBets,
       });
       if (res.ok) {
         hostSession?.broadcastState();

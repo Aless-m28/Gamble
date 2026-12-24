@@ -12,6 +12,7 @@ import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, copyToClipboard, hostLe
 import { ManualPanel } from './OnlineLobby';
 import Poker3DTable from './Poker3DTable';
 import Blackjack3DTable from './Blackjack3DTable';
+import Roulette3DTable from './Roulette3DTable';
 
 function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?: boolean; level?: string | null; connected?: boolean; sitOut?: boolean }; meId: string; hostId?: string | null; lang: Lang }) {
   return (
@@ -32,7 +33,55 @@ export function tableStatusText(lang: Lang, table: TableState): string {
   if (table.game === 'poker') {
     return L(lang, `Poker entre amis · ${n} joueur${n > 1 ? 's' : ''} · jetons d’entraînement`, `Poker with friends · ${n} player${n > 1 ? 's' : ''} · practice chips`);
   }
+  if (table.game === 'roulette') {
+    return L(lang, `Roulette entre amis · ${n} joueur${n > 1 ? 's' : ''} · jetons d’entraînement`, `Roulette with friends · ${n} player${n > 1 ? 's' : ''} · practice chips`);
+  }
   return L(lang, `Blackjack entre amis · ${n} joueur${n > 1 ? 's' : ''} · jetons d’entraînement`, `Blackjack with friends · ${n} player${n > 1 ? 's' : ''} · practice chips`);
+}
+
+/** Nom du jeu dans la langue active. */
+export function gameName(lang: Lang, game: P2PGame): string {
+  if (game === 'poker') return L(lang, 'Poker', 'Poker');
+  if (game === 'roulette') return L(lang, 'Roulette', 'Roulette');
+  return L(lang, 'Blackjack', 'Blackjack');
+}
+
+/** Lot 25 — résumé de session de la roulette : tours joués, total misé, gains et net. */
+function RouletteSummaryBlock({ table, lang }: { table: TableState; lang: Lang }) {
+  const r = table.roulette;
+  const history = r?.history ?? [];
+  let staked = 0;
+  let won = 0;
+  for (const h of history) {
+    for (const p of h.players) {
+      if (p.id === table.you) {
+        staked += p.bet;
+        won += p.returned;
+      }
+    }
+  }
+  const wins = history.filter((h) => h.result !== null).length;
+  return (
+    <div className="p2p-session-summary" data-testid="p2p-rl-summary">
+      <h3 className="online-h3">{L(lang, 'Résumé de la session de roulette', 'Roulette session summary')}</h3>
+      <dl className="p2p-session-summary__grid">
+        <div><dt>{L(lang, 'Tours joués', 'Rounds played')}</dt><dd data-testid="p2p-rl-summary-rounds">{history.length}</dd></div>
+        <div><dt>{L(lang, 'Tirages', 'Draws')}</dt><dd>{wins}</dd></div>
+        <div><dt>{L(lang, 'Jetons', 'Chips')}</dt><dd data-testid="p2p-rl-summary-chips">{jt(table.seats.find((s) => s?.id === table.you)?.stack ?? 0)}</dd></div>
+        {history.some((h) => h.players.some((p) => p.id === table.you)) && (
+          <div>
+            <dt>{L(lang, 'Misées / rendues', 'Staked / returned')}</dt>
+            <dd>{jt(staked)} / {jt(won)}</dd>
+          </div>
+        )}
+      </dl>
+      {history.length > 0 && (
+        <p className="online-muted" data-testid="p2p-rl-summary-history">
+          {L(lang, 'Derniers tirages', 'Latest draws')} : {history.slice(0, 8).map((h) => h.result).join(' · ')}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function StackCurve({ history, lang }: { history: number[]; lang: Lang }) {
@@ -129,6 +178,9 @@ export default function OnlineTable() {
   const [settingsSpeed, setSettingsSpeed] = useState('normal');
   const [settingsEmotes, setSettingsEmotes] = useState(true);
   const [settingsVolume, setSettingsVolume] = useState(70);
+  // Lot 25 — roulette : temps de mise et annonce des mises par le croupier.
+  const [settingsTimer, setSettingsTimer] = useState(30);
+  const [settingsAnnounce, setSettingsAnnounce] = useState(false);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [summaryState, setSummaryState] = useState<'idle' | 'ok' | 'manual'>('idle');
   const [handsState, setHandsState] = useState<'idle' | 'ok' | 'manual'>('idle');
@@ -161,7 +213,7 @@ export default function OnlineTable() {
       className={`online-table online-table--${game}`}
       role="dialog"
       aria-modal="true"
-      aria-label={L(lang, `Table entre amis : ${game === 'poker' ? 'Poker' : 'Blackjack'} (entraînement)`, `Table with friends: ${game === 'poker' ? 'Poker' : 'Blackjack'} (practice)`)}
+      aria-label={L(lang, `Table entre amis : ${game === 'poker' ? 'Poker' : game === 'roulette' ? 'Roulette' : 'Blackjack'} (entraînement)`, `Table with friends: ${game === 'poker' ? 'Poker' : game === 'roulette' ? 'Roulette' : 'Blackjack'} (practice)`)}
       data-p2p-table={game}
     >
       <div className="online-table__card">
@@ -217,6 +269,8 @@ export default function OnlineTable() {
                   setSettingsSpeed(table.tournament?.speed ?? 'normal');
                   setSettingsEmotes(table.emotesEnabled !== false);
                   setSettingsVolume(table.soundVolume ?? 70);
+                  setSettingsTimer(table.roulette?.countdownSec ?? 30);
+                  setSettingsAnnounce(!!table.roulette?.announceBets);
                   setSettingsSaved(false);
                   setSoundTest('idle');
                   setSettingsOpen(true);
@@ -288,7 +342,9 @@ export default function OnlineTable() {
         )}
         {table.watching ? (
           <div className="p2p-spectating-banner" role="status" data-testid="p2p-watching-banner">
-            👀 {L(lang, 'Spectateur : tu regardes la table sans siège ni jetons. Cartes communes, pot, tapis et chat sont visibles ; les cartes cachées restent masquées.', 'Spectator: you are watching the table with no seat and no chips. Community cards, pot, stacks and chat are visible; hidden cards stay hidden.')}
+            {game === 'roulette'
+              ? `👀 ${L(lang, 'Spectateur : tu regardes la roulette sans siège ni jetons. La bille, les mises des joueurs et l’historique des tirages sont visibles ; tu peux écrire dans le chat.', 'Spectator: you are watching roulette with no seat and no chips. The ball, players’ bets and draw history are visible; you can write in the chat.')}`
+              : `👀 ${L(lang, 'Spectateur : tu regardes la table sans siège ni jetons. Cartes communes, pot, tapis et chat sont visibles ; les cartes cachées restent masquées.', 'Spectator: you are watching the table with no seat and no chips. Community cards, pot, stacks and chat are visible; hidden cards stay hidden.')}`}
           </div>
         ) : table.spectating ? (
           <div className="p2p-spectating-banner" role="status" data-testid="p2p-spectating-banner">
@@ -302,6 +358,8 @@ export default function OnlineTable() {
               <Poker3DTable table={table} poker={table.poker} meId={table.you ?? ''} chat={tableChat} />
             ) : game === 'blackjack' && table.blackjack ? (
               <Blackjack3DTable table={table} meId={table.you ?? ''} />
+            ) : game === 'roulette' && table.roulette ? (
+              <Roulette3DTable table={table} meId={table.you ?? ''} />
             ) : (
               <p className="online-muted">{L(lang, 'En attente de la partie…', 'Waiting for the game…')}</p>
             )}
@@ -346,7 +404,7 @@ export default function OnlineTable() {
           <div className="p2p-overlay__card p2p-overlay__card--share" onClick={(e) => e.stopPropagation()}>
             <h2 className="online-title">{L(lang, 'Invite tes potes à la table', 'Invite your friends to the table')}</h2>
             <p className="online-muted">
-              {L(lang, `Partie de ${game === 'poker' ? 'poker Hold’em' : 'blackjack'} entre amis, sans compte ni serveur. Chacun ouvre le jeu dans son navigateur et rejoint la table.`, `Play ${game === 'poker' ? 'Hold’em poker' : 'blackjack'} with friends, no account or server. Everyone opens the game in their browser and joins the table.`)}
+              {L(lang, `Partie de ${game === 'poker' ? 'poker Hold’em' : game === 'roulette' ? 'roulette' : 'blackjack'} entre amis, sans compte ni serveur. Chacun ouvre le jeu dans son navigateur et rejoint la table.`, `Play ${game === 'poker' ? 'Hold’em poker' : game === 'roulette' ? 'roulette' : 'blackjack'} with friends, no account or server. Everyone opens the game in their browser and joins the table.`)}
             </p>
             <ShareCode code={table.code ?? ''} />
             <button type="button" className="btn btn--gold" data-testid="p2p-share-close" onClick={() => setShareOpen(false)}>
@@ -383,7 +441,7 @@ export default function OnlineTable() {
         <div className="p2p-overlay" role="dialog" aria-modal="true" aria-label={L(lang, 'Statistiques de session en direct', 'Live session stats')} data-testid="p2p-session-stats" onClick={() => setStatsOpen(false)}>
           <div className="p2p-overlay__card p2p-summary-card" onClick={(e) => e.stopPropagation()}>
             <h2 className="online-title">{L(lang, 'Stats de session en direct', 'Live session stats')}</h2>
-            <SessionSummaryBlock table={table} lang={lang} />
+            {game === 'roulette' ? <RouletteSummaryBlock table={table} lang={lang} /> : <SessionSummaryBlock table={table} lang={lang} />}
             <div className="online-actions">
               <button type="button" className="btn btn--gold" data-testid="p2p-session-stats-close" onClick={() => setStatsOpen(false)}>
                 {L(lang, 'Retour à la table', 'Back to the table')}
@@ -423,6 +481,32 @@ export default function OnlineTable() {
                   ))}
                 </select>
               </label>
+            )}
+            {game === 'roulette' && (
+              <>
+                <label className="online-field">
+                  <span>{L(lang, 'Temps de mise', 'Betting time')}</span>
+                  <select
+                    className="online-input"
+                    data-testid="p2p-table-settings-roulette-timer"
+                    value={settingsTimer}
+                    onChange={(e) => setSettingsTimer(Number(e.target.value))}
+                  >
+                    {[15, 30, 60].map((sec) => (
+                      <option key={sec} value={sec}>{sec} s</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="p2p-settings-toggle">
+                  <input
+                    type="checkbox"
+                    data-testid="p2p-table-settings-announce"
+                    checked={settingsAnnounce}
+                    onChange={(e) => setSettingsAnnounce(e.target.checked)}
+                  />
+                  <span>{L(lang, 'Le croupier annonce les mises', 'Dealer calls the bets')}</span>
+                </label>
+              </>
             )}
             <label className="p2p-settings-toggle">
               <input
@@ -491,6 +575,7 @@ export default function OnlineTable() {
                     tournamentSpeed: settingsSpeed,
                     emotesEnabled: settingsEmotes,
                     soundVolume: settingsVolume,
+                    ...(game === 'roulette' ? { rouletteTimer: settingsTimer, announceBets: settingsAnnounce } : {}),
                   }).then((res) => setSettingsSaved(res.ok));
                 }}
               >
@@ -508,7 +593,7 @@ export default function OnlineTable() {
         <div className="p2p-overlay" role="dialog" aria-modal="true" aria-label={L(lang, 'Résumé avant de quitter la table', 'Summary before leaving the table')} data-testid="p2p-leave-overlay" onClick={() => setSummaryOpen(false)}>
           <div className="p2p-overlay__card p2p-summary-card" onClick={(e) => e.stopPropagation()}>
             <h2 className="online-title">{L(lang, 'Quitter la table ?', 'Leave the table?')}</h2>
-            <SessionSummaryBlock table={table} lang={lang} />
+            {game === 'roulette' ? <RouletteSummaryBlock table={table} lang={lang} /> : <SessionSummaryBlock table={table} lang={lang} />}
             <div className="online-actions">
               <button type="button" className="btn btn--gold" data-testid="p2p-leave-confirm" onClick={() => leaveTable()}>
                 {L(lang, 'Quitter la table', 'Leave table')}

@@ -41,6 +41,8 @@ describe('Lot 13 — options de table mémorisées', () => {
       felt: 'felt-classique',
       soundVolume: 70,
       straddle: false,
+      rouletteTimer: 30,
+      announceBets: false,
     });
     expect(sanitizeTableOptions({ startingStack: 500, blinds: '10/20', bots: 1 })).toEqual({
       startingStack: 500,
@@ -53,6 +55,8 @@ describe('Lot 13 — options de table mémorisées', () => {
       felt: 'felt-classique',
       soundVolume: 70,
       straddle: false,
+      rouletteTimer: 30,
+      announceBets: false,
     });
   });
 
@@ -66,7 +70,7 @@ describe('Lot 13 — options de table mémorisées', () => {
     try {
       saveTableOptions({ startingStack: 2000, blinds: '25/50', bots: 4 });
       expect(mem.has('royale_p2p_table_options_v1')).toBe(true);
-      expect(loadTableOptions()).toEqual({ startingStack: 2000, blinds: '25/50', bots: 4, tournament: false, tournamentSpeed: 'normal', tableName: '', cardBack: 'cb-classique', felt: 'felt-classique', soundVolume: 70, straddle: false });
+      expect(loadTableOptions()).toEqual({ startingStack: 2000, blinds: '25/50', bots: 4, tournament: false, tournamentSpeed: 'normal', tableName: '', cardBack: 'cb-classique', felt: 'felt-classique', soundVolume: 70, straddle: false, rouletteTimer: 30, announceBets: false });
       mem.set('royale_p2p_table_options_v1', '{corrompu');
       expect(loadTableOptions()).toEqual(DEFAULT_TABLE_OPTIONS);
     } finally {
@@ -85,8 +89,9 @@ describe('Lot 13 — options de table mémorisées', () => {
     expect(lobby).toContain('p2p-opt-stack-');
     expect(lobby).toContain('p2p-opt-blinds-');
     expect(lobby).toContain('p2p-opt-bots');
-    expect(lobby).toContain('<TableOptionsFields showBlinds={game === \'poker\'} />');
-    expect(lobby).toContain('<TableOptionsFields showBlinds={table.game === \'poker\'} />');
+    // Lot 25 — les options de table acceptent aussi la roulette (troisième jeu du salon).
+    expect(lobby).toContain('<TableOptionsFields showBlinds={game === \'poker\'} showRoulette={game === \'roulette\'} />');
+    expect(lobby).toContain('<TableOptionsFields showBlinds={table.game === \'poker\'} showRoulette={table.game === \'roulette\'} />');
     // Le lien ?join=CODE est traité dès l'ouverture, sans clic.
     expect(src('src/ui/App.tsx')).toContain("new URLSearchParams(window.location.search).get('join')");
     expect(src('src/ui/App.tsx')).toContain("openPanel('online')");

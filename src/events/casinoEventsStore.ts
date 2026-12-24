@@ -8,6 +8,8 @@ import {
   type TableHistoryEntry,
 } from '../economy/walletPersistence';
 import { useProfile } from '../progression/profileStore';
+import { L } from '../polish/polish';
+import { usePolish } from '../polish/polishStore';
 import { isNightOwlTime, recordSoireesEvent } from './soireesCareer';
 import {
   activeFlashOccurrence,
@@ -70,12 +72,20 @@ export const useCasinoEventsStore = create<CasinoEventsRuntimeState>((set, get) 
     const claim = claimFlashReward(state, occ, now);
     if (!claim.ok) return state;
     const title = occ.challenge.title;
-    bank().creditChips(claim.rc, `Défi éclair — ${title}`, 'bonus');
+    // Lot 25 — libellés (journal, toast) dans la langue choisie sur l'appareil.
+    const lang = usePolish.getState().lang;
+    const labelFr = `Défi éclair — ${title}`;
+    const labelEn = `Flash Challenge — ${occ.challenge.titleEn}`;
+    bank().creditChips(claim.rc, L(lang, labelFr, labelEn), 'bonus');
     useProfile.getState().grantCareerXp(claim.xp);
     useProfile.getState().pushToast({
       kind: 'reward',
       icon: '⚡',
-      text: `Défi éclair réussi : ${title} — +${claim.rc} RC, +${claim.xp} XP`,
+      text: L(
+        lang,
+        `Défi éclair réussi : ${title} — +${claim.rc} RC, +${claim.xp} XP`,
+        `Flash Challenge complete: ${occ.challenge.titleEn} — +${claim.rc} RC, +${claim.xp} XP`,
+      ),
     });
     set({ lastClaim: { key: occ.key, title, rc: claim.rc, xp: claim.xp, at: now } });
     // Étape 3 — succès « Défi relevé » : un Défi éclair réellement réussi et payé.
