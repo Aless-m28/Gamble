@@ -57,6 +57,16 @@ export interface PokerSeatState {
   isBot: boolean;
   level: string | null;
   connected: boolean;
+  /** Lot 17 — cartes dévoilées publiquement (abattage ou bouton « Montrer mes cartes »). */
+  shown?: boolean;
+}
+
+export interface PokerRecentHand {
+  handNo: number;
+  board: Card[];
+  pot: number;
+  type: string;
+  winners: Array<{ id: string; name: string; amount: number }>;
 }
 
 export interface PokerState {
@@ -77,6 +87,8 @@ export interface PokerState {
     revealed: Array<{ id: string; hole: Card[]; hand: string }>;
     board: Card[];
   } | null;
+  /** Lot 17 — les 3 dernières mains de la session (reset en quittant la salle). */
+  recentHands: PokerRecentHand[];
 }
 
 /**

@@ -1,5 +1,6 @@
 import { useGameStore } from '../../game/store';
 import { useOnlineStore } from '../../net/onlineStore';
+import { countSeatedPlayers } from '../../net/onlineLogic';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 
@@ -19,7 +20,8 @@ export default function OnlineBar() {
   const label = active
     ? `${L(lang, 'Salle', 'Room')} ${roomCode || '…'} · ${L(lang, 'entraînement', 'practice')}`
     : L(lang, 'Entre amis · entraînement', 'Play with friends · practice');
-  const humans = table ? table.seats.filter((s) => s && !s.isBot).length : 0;
+  // Lot 17 : pastille = nombre réel de joueurs assis (humains et bots).
+  const humans = countSeatedPlayers(table);
   const openLobby = () => useGameStore.getState().openPanel('online');
   return (
     <button

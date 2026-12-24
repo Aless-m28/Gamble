@@ -60,14 +60,21 @@ export function hostLeftText(lang: Lang, reason: string): string {
 /** Copie un texte dans le presse-papiers, avec repli pour les navigateurs mobiles sans Clipboard API. */
 export async function copyToClipboard(text: string): Promise<boolean> {
   if (!text) return false;
-  try {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
+  const hasClipboardApi = typeof navigator !== 'undefined' && !!navigator.clipboard?.writeText;
+  if (hasClipboardApi) {
+    try {
+      // Lot 17 : si la permission est refusée ou reste bloquée, on passe au panneau
+      // manuel (champ sélectionnable + Copier) au lieu de masquer l'échec.
+      await Promise.race([
+        navigator.clipboard!.writeText(text),
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('clipboard-timeout')), 1200)),
+      ]);
       return true;
+    } catch {
+      return false;
     }
-  } catch {
-    // repli ci-dessous
   }
+  // Navigateur sans Clipboard API (http, ancien mobile) : dernier repli historique.
   if (typeof document === 'undefined') return false;
   try {
     const ta = document.createElement('textarea');
@@ -112,7 +119,8 @@ export function useCopyFeedback() {
   const markOk = (kind: 'link' | 'code' = 'link', value = '') => {
     clear();
     setState({ status: 'ok', kind, value });
-    timerRef.current = window.setTimeout(() => setState({ status: 'idle', kind, value }), 1800);
+    // Lot 17 : le message de succès reste affiché au moins 3,5 s.
+    timerRef.current = window.setTimeout(() => setState({ status: 'idle', kind, value }), 3500);
   };
   const markManual = (kind: 'link' | 'code' = 'link', value = '') => {
     clear();
@@ -132,10 +140,12 @@ export function CopyFeedback({
   state,
   testId,
   onCopied,
+  floating,
 }: {
   state: CopyFeedbackState;
   testId?: string;
   onCopied?: () => void;
+  floating?: boolean;
 }) {
   const lang = usePolish((s) => s.lang);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -148,14 +158,19 @@ export function CopyFeedback({
   if (state.status === 'idle') return null;
   const okLabel = state.kind === 'code' ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Lien copié ✓', 'Link copied ✓');
   if (state.status === 'ok') {
-    return (
-      <div className="online-copy-feedback online-copy-feedback--ok" role="status" aria-live="polite" data-testid={testId}>
+      return (
+    <div
+      className={`online-copy-feedback online-copy-feedback--ok${floating ? ' online-copy-feedback--floating' : ''}`}
+      role="status"
+      aria-live="polite"
+      data-testid={testId}
+    >
         {okLabel}
       </div>
     );
   }
   return (
-    <div className="online-copy-feedback online-copy-feedback--manual" data-testid={testId}>
+    <div className={`online-copy-feedback online-copy-feedback--manual${floating ? ' online-copy-feedback--floating' : ''}`} data-testid={testId}> 
       <input
         ref={inputRef}
         className="online-input"

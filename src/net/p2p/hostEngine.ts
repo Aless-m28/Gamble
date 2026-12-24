@@ -27,7 +27,7 @@ import {
   type Card as BjCard,
 } from '../../games/blackjack';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
-import type { BjHand, Card, P2PIdentity, P2PGame, PokerSeatState, PokerState, SeatInfo, TableState } from './types';
+import type { BjHand, Card, P2PIdentity, P2PGame, PokerRecentHand, PokerSeatState, PokerState, SeatInfo, TableState } from './types';
 import { sanitizeAvatar, sanitizeChatText, sanitizePlayerName } from './protocol';
 
 export const TRAINING_START_STACK = 1000;
@@ -142,6 +142,9 @@ export class HostEngine {
   private handNo = 0;
   private lastButtonSeat = -1;
   private lastPokerResult: NonNullable<PokerState['lastResult']> | null = null;
+  /** Lot 17 — cartes montrées volontairement pendant la main terminée, et 3 dernières mains. */
+  private shownThisHand = new Set<string>();
+  private recentPokerHands: PokerRecentHand[] = [];
   private actAt = 0;
 
   // Blackjack
@@ -425,6 +428,7 @@ export class HostEngine {
     );
     this.pokerHand = hand;
     this.lastPokerResult = null;
+    this.shownThisHand.clear();
     this.phase = 'hand';
     this.deadline = null;
     if (hand.phase === 'complete') {
@@ -495,6 +499,19 @@ export class HostEngine {
         payouts[p.id] = (payouts[p.id] ?? 0) + amount;
         pot += amount;
       }
+      // Lot 17 — mémorise la main pour la bande « Dernières mains » (3 max).
+      const summary: PokerRecentHand = {
+        handNo: this.handNo,
+        board: toUiCards(hand.community),
+        pot,
+        type: outcome.showdown ? 'showdown' : 'fold',
+        winners: winners.map((wid) => ({
+          id: wid,
+          name: hand.players.find((p) => p.id === wid)?.name ?? 'Joueur',
+          amount: payouts[wid] ?? 0,
+        })),
+      };
+      this.recentPokerHands = [summary, ...this.recentPokerHands].slice(0, 3);
       const revealed: Array<{ id: string; hole: Card[]; hand: string }> = outcome.showdown
         ? outcome.reveal.map((idx) => {
             const p = hand.players[idx];
@@ -517,9 +534,21 @@ export class HostEngine {
   }
 
   private pokerIntent(token: string, action: string, payload: Record<string, unknown>, now: number): IntentResult {
+    const seat = this.seatByToken(token);
+    // Lot 17 — « Montrer mes cartes » : optionnel, uniquement après la fin de la main.
+    if (action === 'poker:show') {
+      if (!seat) return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
+      if (!this.pokerHand || this.pokerHand.phase !== 'complete' || this.phase !== 'handover') {
+        return { ok: false, error: 'La main n’est pas encore terminée.' };
+      }
+      if (!this.shownThisHand.has(seat.id)) {
+        this.shownThisHand.add(seat.id);
+        this.touch();
+      }
+      return { ok: true };
+    }
     if (this.phase !== 'hand' || !this.pokerHand) return { ok: false, error: 'Aucune main en cours.' };
     if (action === 'poker:rebuy') return { ok: false, error: 'La recharge d’entraînement est automatique.' };
-    const seat = this.seatByToken(token);
     if (!seat) return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
     const actor = this.pokerHand.toAct;
     if (actor < 0) return { ok: false, error: 'Aucune action attendue.' };
@@ -585,14 +614,28 @@ export class HostEngine {
   private publicPoker(viewerToken: string): PokerState {
     const hand = this.pokerHand;
     if (!hand) {
-      return { handNo: this.handNo, button: 0, phase: 'waiting', actor: null, community: [], pot: 0, currentBet: 0, minRaise: 0, seats: [], lastResult: this.lastPokerResult };
+      return {
+        handNo: this.handNo,
+        button: 0,
+        phase: 'waiting',
+        actor: null,
+        community: [],
+        pot: 0,
+        currentBet: 0,
+        minRaise: 0,
+        seats: [],
+        lastResult: this.lastPokerResult,
+        recentHands: this.recentPokerHands,
+      };
     }
     const showdown = hand.phase === 'complete' && !!hand.outcome?.showdown;
     const viewerPublicId = this.seatByToken(viewerToken)?.id ?? '';
     const pot = hand.players.reduce((sum, p) => sum + p.totalBet, 0);
     const seats: PokerSeatState[] = hand.players.map((p, idx) => {
       const seat = this.seatByPublicId(p.id);
-      const showCards = p.id === viewerPublicId || (showdown && !p.folded);
+      const autoShown = showdown && !p.folded;
+      const shown = autoShown || this.shownThisHand.has(p.id);
+      const showCards = p.id === viewerPublicId || shown;
       return {
         id: p.id,
         name: p.name,
@@ -605,6 +648,7 @@ export class HostEngine {
         isBot: seat?.isBot ?? false,
         level: seat?.level ?? null,
         connected: seat?.connected ?? true,
+        shown,
       };
     });
     return {
@@ -618,6 +662,7 @@ export class HostEngine {
       minRaise: hand.currentBet + hand.minRaise,
       seats,
       lastResult: this.lastPokerResult,
+      recentHands: this.recentPokerHands,
     };
   }
 

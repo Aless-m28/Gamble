@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
-import { jt, joinShareLink } from '../../net/onlineLogic';
+import { countSeatedPlayers, jt, joinShareLink } from '../../net/onlineLogic';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { AvatarBadge, ChatBox, CopyFeedback, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
@@ -19,8 +19,9 @@ function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?:
   );
 }
 
-function tableStatusText(lang: Lang, table: TableState): string {
-  const n = table.seats.filter((s) => s && !s.isBot).length;
+export function tableStatusText(lang: Lang, table: TableState): string {
+  // Lot 17 : le titre compte tous les joueurs assis (hôte, invités et bots), pas seulement les humains.
+  const n = countSeatedPlayers(table);
   if (table.game === 'poker') {
     return L(lang, `Poker entre amis · ${n} joueur${n > 1 ? 's' : ''} · jetons d’entraînement`, `Poker with friends · ${n} player${n > 1 ? 's' : ''} · practice chips`);
   }
@@ -98,6 +99,7 @@ export default function OnlineTable() {
         <CopyFeedback
           state={copyFeedback.state}
           testId="p2p-copy-fallback-top"
+          floating
           onCopied={() => copyFeedback.markOk('link', inviteLink)}
         />
         <p className="online-muted p2p-table-note">

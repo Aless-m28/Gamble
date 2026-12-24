@@ -249,3 +249,37 @@ Version déployée : voir `version.json`.
 - `shots/lot16-poker-top-1024.png` (vue de dessus, 5 sièges), `shots/lot16-poker-seat-1024.png` (vue au siège)
 - `shots/lot16-poker-390.png`, `shots/lot16-poker-844x390.png`
 - `shots/lot16-table-zoom.png` (zoom du tapis avec les paires devant les sièges)
+
+## 18. Lot 17 — table entre amis : compteur réel, copie persistante, cadrage mobile, cartes montrées et dernières mains
+
+Version déployée : voir `version.json`.
+
+### Changements
+
+- **Compteur réel de joueurs** : `countSeatedPlayers` (`src/net/onlineLogic.ts`) compte tous les sièges occupés, humains et bots. Le titre de la table et la pastille `OnlineBar` affichent ce nombre et suivent les arrivées et départs (vérifié avec 5 sièges : hôte + invité + 3 bots).
+- **Copie toujours visible** : `useCopyFeedback` garde le message « Lien copié ✓ » / « Code copié ✓ » 3,5 s et `CopyFeedback` peut flotter au-dessus de la table (`online-copy-feedback--floating`) sans décaler la scène. Si la permission presse-papiers est refusée ou bloquée (délai 1,2 s), `copyToClipboard` renvoie un échec et un panneau sélectionnable (champ + bouton « Copier », focus et sélection automatiques) s'affiche. Même comportement pour le partage du code et les boutons de résultat.
+- **Cadrage 390×844** : en vue du dessus portrait, la caméra est rapprochée (`halfW = 2,02`) et recentrée vers le bas (`lookZ = -1,25`) pour que le tapis occupe la hauteur utile sans bande de sol vide sous la table.
+- **Cadrage 844×390** : en vue du dessus très large (`aspect ≥ 2,15`), la caméra utilise une focale plus longue (`fov = 36`, `halfH = 2,1`, `lookZ = -0,45`) qui garde le bord proche et le croupier entiers tout en agrandissant la table. La bande « Dernières mains » tient sur une ligne en paysage ; le dock reste sur une ligne avec Fold / Call / All-in, champ Raise et bouton Raise visibles sans scroll.
+- **« Montrer mes cartes »** : action `poker:show` dans `HostEngine`, acceptée uniquement après la fin de la main (`handover`), jamais automatique. Le bouton `p2p-poker-show` s'affiche dans le dock pour un joueur dont les cartes ne sont pas déjà dévoilées ; l'état `shown` diffuse les deux cartes aux autres joueurs (3D, panneau des sièges) et affiche l'indicateur « cartes montrées » sur son siège et dans le panneau, ainsi qu'une note « Tes cartes sont montrées aux autres joueurs ». Les joueurs non couchés restent dévoilés automatiquement à l'abattage par les règles du poker.
+- **Bande « Dernières mains »** : `PokerState.recentHands` contient les 3 dernières mains de la session (numéro, tableau final, gagnant(s) et montant, pot). Elle s'affiche sous le panneau de résultat (`p2p-recent-hands`) et repart vide à chaque nouvelle salle ou quand on quitte la table.
+
+### Tests
+
+- `src/net/__tests__/lot17.test.ts` : compteur avec bots et départ d'un invité, durée et panneau flottant de copie, projection du bord proche et du croupier dans les cadrages portrait/paysage, action `poker:show` refusée avant la fin de main puis cartes visibles pour l'autre onglet avec `shown`, historique limité à 3 mains avec tableau/gagnant/pot et remise à zéro.
+- Suites existantes mises à jour / conservées : `lot16.test.ts` (paires et couronne), `lot15.test.ts` (vue au siège), `phase45.test.ts` (moteur hôte et protocole).
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 101 fichiers, 1055 tests verts.
+- `npm run build` : vert.
+- Vérification locale (2 onglets, 5 sièges, hôte + invité + 3 bots) : titre « Poker entre amis · 5 joueurs » et pastille 5 joueurs ; abattage joué ; bouton « Montrer mes cartes » cliqué par le joueur couché → l'autre onglet voit ses cartes et le tag « cartes montrées » ; bande « Dernières mains » avec 3 mains (tableau, gagnant, pot).
+- Copie : permission `clipboard-write` refusée via le navigateur (`NotAllowedError`) → panneau flottant avec champ sélectionné (`[0, n]`), focus et bouton « Copier » visibles ; permission accordée → « Lien copié ✓ » encore affiché à 3,2 s.
+- Vérification déployée : deux onglets (hôte + `?join=CODE`), abattage, captures `shots/lot17-*`.
+
+### Captures
+
+- `shots/lot17-poker-top-1024.png` (1024×768, 5 sièges, main terminée et dernières mains)
+- `shots/lot17-poker-390.png` (390×844, tapis agrandi sans bande de sol)
+- `shots/lot17-poker-844x390.png` (844×390, table entière et dock complet)
+- `shots/lot17-copy-fallback.png` (panneau « lien de secours » quand le presse-papiers est refusé)

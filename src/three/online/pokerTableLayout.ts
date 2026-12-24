@@ -296,8 +296,37 @@ export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number, game: 
   if (view === 'top') {
     const fov = 45;
     const tan = Math.tan((Math.PI / 180) * (fov / 2));
-    // Lot 14 : cadrage large sur bureau (salle, moquette et joueurs entiers),
-    // plus serré sur mobile pour que la table occupe la largeur disponible.
+    // Lot 17 — cadrage adapté à la forme de la scène :
+    // - portrait mobile : tapis agrandi et recentré vers le bas, sans grande bande de sol vide ;
+    // - paysage mobile très large : toute la table (bord proche et croupier) tient dans la hauteur ;
+    // - bureau : cadrage large existant (salle, moquette et joueurs entiers).
+    if (aspect < 0.8) {
+      const halfW = 2.02;
+      const lookZ = -1.25;
+      const dist = Math.max(1.7 / tan, halfW / (tan * aspect));
+      return {
+        fov,
+        position: { x: 0, y: POKER3D_TOP + dist, z: lookZ },
+        look: { x: 0, y: POKER3D_TOP, z: lookZ },
+        up: { x: 0, y: 0, z: -1 },
+      };
+    }
+    if (aspect >= 2.15) {
+      // Focale plus longue : la table reste grande tout en gardant le bord proche
+      // et la tête du croupier entiers dans la scène.
+      const teleFov = 36;
+      const teleTan = Math.tan((Math.PI / 180) * (teleFov / 2));
+      const halfH = 2.1;
+      const halfW = 3.1;
+      const lookZ = -0.45;
+      const dist = Math.max(halfH / teleTan, halfW / (teleTan * aspect));
+      return {
+        fov: teleFov,
+        position: { x: 0, y: POKER3D_TOP + dist, z: lookZ },
+        look: { x: 0, y: POKER3D_TOP, z: lookZ },
+        up: { x: 0, y: 0, z: -1 },
+      };
+    }
     const wide = aspect >= 1.45;
     const halfH = wide ? 1.9 : 1.85;
     const halfW = wide ? 2.95 : 2.3;

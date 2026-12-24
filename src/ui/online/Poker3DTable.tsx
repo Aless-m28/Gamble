@@ -128,6 +128,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const actorSeat = poker.actor !== null ? poker.seats[poker.actor] : undefined;
   const result = poker.lastResult;
   const canReplay = !!result && (poker.phase === 'complete' || table.phase === 'handover');
+  const recentHands = poker.recentHands ?? [];
   const winnerIds = new Set(result?.winners ?? []);
   const n = poker.seats.length;
   const inviteLink =
@@ -216,6 +217,11 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
                 {isTurn && remaining > 0 && <span className="p3d__seat-bet">⏱ {remaining} s</span>}
                 {seat.folded && <span className="p3d__seat-bet">{L(lang, 'couché', 'folded')}</span>}
                 {seat.allIn && <span className="p3d__seat-bet">{L(lang, 'tapis', 'all-in')}</span>}
+                {seat.shown && (
+                  <span className="p3d__seat-bet p3d__seat-shown" data-testid={`p2p-seat-shown-${seat.seat}`}>
+                    {L(lang, 'cartes montrées', 'cards shown')}
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -259,6 +265,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
                 </span>
                 <span className="online-poker-seat__stack">{jt(seat.stack)}</span>
                 {seat.bet > 0 && <span className="p3d__seat-bet">{L(lang, 'Mise', 'Bet')} {jt(seat.bet)}</span>}
+                {seat.shown && <span className="p3d__seat-bet p3d__seat-shown">{L(lang, 'cartes montrées', 'cards shown')}</span>}
               </div>
             ))}
           </div>
@@ -294,6 +301,32 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
         </div>
       )}
 
+      {recentHands.length > 0 && (
+        <section className="online-recent-hands" data-testid="p2p-recent-hands" aria-label={L(lang, 'Dernières mains', 'Recent hands')}>
+          <strong className="online-recent-hands__title">{L(lang, 'Dernières mains', 'Recent hands')}</strong>
+          <ul className="online-recent-hands__list">
+            {recentHands.map((h) => (
+              <li key={h.handNo} className="online-recent-hands__row" data-testid={`p2p-recent-hand-${h.handNo}`}>
+                <span className="online-recent-hands__no">#{h.handNo}</span>
+                <span className="online-recent-hands__board">
+                  {h.board.length > 0
+                    ? h.board.map((c, i) => (
+                        <span key={i} className={`online-card online-recent-hands__card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
+                          {c.r}{c.s}
+                        </span>
+                      ))
+                    : '—'}
+                </span>
+                <span className="online-recent-hands__win">
+                  🏆 {h.winners.length > 0 ? h.winners.map((w) => `${w.name} +${jt(w.amount)}`).join(' · ') : L(lang, 'Sans gagnant', 'No winner')}
+                </span>
+                <span className="online-recent-hands__pot">{L(lang, 'Pot', 'Pot')} {jt(h.pot)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {mine && (
         <div className="online-poker-actions p3d__dock" data-testid="p2p-poker-actions">
           {canReplay && (
@@ -301,10 +334,20 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
               <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-replay" onClick={() => send('table:replay')}>
                 {L(lang, 'Rejouer', 'Replay')}
               </button>
+              {mine.hole.length >= 2 && !mine.shown && (
+                <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-show" onClick={() => send('poker:show')}>
+                  {L(lang, 'Montrer mes cartes', 'Show my cards')}
+                </button>
+              )}
               <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-copy-link" onClick={copyInviteLink}>
                 {copyFeedback.state.status === 'ok' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
               </button>
             </div>
+          )}
+          {canReplay && mine.shown && (
+            <p className="online-muted p2p-shown-note" data-testid="p2p-my-shown">
+              {L(lang, '🃏 Tes cartes sont montrées aux autres joueurs.', '🃏 Your cards are shown to the other players.')}
+            </p>
           )}
           {canReplay && (
             <CopyFeedback

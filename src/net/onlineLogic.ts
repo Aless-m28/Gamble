@@ -78,6 +78,14 @@ export function blindTags(count: number, button: number): BlindTag[] {
   return out;
 }
 
+/** Lot 17 — nombre réel de joueurs assis à la table (humains et bots, sièges occupés). */
+export function countSeatedPlayers(table: { seats: ReadonlyArray<unknown | null> } | null | undefined): number {
+  if (!table || !Array.isArray(table.seats)) return 0;
+  let n = 0;
+  for (const seat of table.seats) if (seat) n++;
+  return n;
+}
+
 /** Lien de partage d'une salle (le code est repris à l'ouverture du salon). */
 export function joinShareLink(origin: string, pathname: string, code: string): string {
   const clean = code.trim().toUpperCase();
