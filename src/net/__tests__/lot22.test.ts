@@ -132,7 +132,7 @@ describe('Lot 22 — reconnexion en cours de partie', () => {
     expect(table).toContain('p2p-catchup-banner');
     expect(table).toContain('Code d’invitation long');
     expect(table).toContain('Se reconnecter');
-    expect(table).toContain("const lang: Lang = 'fr'");
+    expect(table).toContain('usePolish((s) => s.lang)');
   });
 });
 
