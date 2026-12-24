@@ -400,7 +400,7 @@ Version déployée : voir `version.json`.
   - salle : « Choisir un siège » → « Siège 2 » à « Siège 6 », sélection du siège 4 (hôte) ;
   - tournoi turbo 1 bot terminé : podium avec « Revanche », « Nouvelle table », « Fermer la table » ; clic « Revanche » → Main #1, Lv 1, stack 500 JT, mêmes joueurs ;
   - table pleine 6 joueurs : invité reçu en spectateur avec bandeau « Spectateur · tu seras assis dès qu'un siège se libère. », sans bouton d'action, largeur 1024 sans scroll ;
-  - délai de 10 s en salle pour le choix du siège de l'invité : vérifié après le second déploiement (choix « Siège 3 » côté invité puis lancement automatique).
+  - délai de 10 s en salle pour le choix du siège : couvert par `lot20.test.ts` ; le parcours invité complet (choix du siège puis lancement automatique) n'a pas pu être rejoué après le second déploiement, le navigateur de test s'étant bloqué — à revérifier manuellement.
 
 ### Captures
 
