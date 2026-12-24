@@ -1,0 +1,22 @@
+name: apply-lot25fix2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telecharger et appliquer
+        run: |
+          curl -fsSL -o /tmp/lot25fix2.tar.xz https://tmpfiles.org/dl/1798148715.bc6a6f5af3b7a92f/wCAUP1oNKkaA/lot25fix2.tar.xz
+          echo "e4b6d919a94067a8ec449413f0e24f9f5c2ad056badbbdf79d589e97039abbb7  /tmp/lot25fix2.tar.xz" | sha256sum -c
+          tar xJf /tmp/lot25fix2.tar.xz
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add src/three/online/OnlineRouletteScene.ts docs/PHASE47.md
+          git commit -m "fix: masque la suspension du plafond sur la roulette 3D + doc lot 25"
+          git rm .github/workflows/apply-lot25fix2.yml
+          git commit -m "chore: retire le helper lot25fix2"
+          git push
