@@ -410,3 +410,48 @@ Version déployée : voir `version.json`.
 - `shots/lot20-podium.png` (podium, courbe de session, boutons Revanche / Nouvelle table / Fermer la table)
 - `shots/lot20-spectator.png` (table pleine, bandeau spectateur côté invité)
 - `shots/lot20-chat-desktop.png` (chat 1024 avec dernier message dans la bande)
+
+## 22. Lot 21 — table entre amis : registre des sièges, choix du siège à 45 s, reconnexion, changement de siège, historique complet et réglages hôte
+
+Version déployée finale : `my1s3tg5-g50bnx` (voir `version.json`).
+
+### Changements
+
+- **Registre des sièges (défaut 1)** : `HostEngine.moveSeat()` s'appuie sur `seats.indexOf(seat)` (et non `seat.index`) ; `repairRegistry()` répare le registre à chaque `table:sync` et à chaque action de salle ; un heartbeat d'état est diffusé toutes les 1 s par `hostTick` (`lastStateBroadcastAt`) pour que les deux côtés convergent. `table:chooseSeat` marque aussi l'invité comme prêt et ne fait plus perdre son siège. Une reconnexion du même joueur (même jeton) remplace son ancien lien avant le hello dans `HostSession` et retrouve son siège.
+- **Lien perdu côté invité** : un chien de garde (`checkGuestLink`, seuil `GUEST_LINK_TIMEOUT_MS = 5000`) détecte le silence de l'hôte même sans événement `close` WebRTC. Le bandeau `p2p-link-lost-banner` « Lien avec l’hôte perdu. La table peut avancer sans toi. » s'affiche avec le bouton `p2p-link-reconnect` « Se reconnecter » : il recharge proprement la page avec `?join=CODE`, rouvre une connexion PeerJS neuve et reprend le même siège. En cas de silence, une resynchronisation `table:sync` est tentée immédiatement ; le bandeau `p2p-resync-banner` garde aussi son bouton de remise à jour.
+- **Fenêtre de choix du siège (défaut 2)** : `AUTO_START_GRACE_MS` passe de 10 s à 45 s. Le lancement automatique exige désormais `now >= autoStartAt` ET `hostEngine.allGuestsReady()` : l'invité doit avoir choisi son siège (`table:chooseSeat`) ou explicitement laissé faire (`table:ready`, bouton « Laisser faire l’hôte »). L'hôte garde « Start the game » pour lancer immédiatement.
+- **Fichier manquant (défaut 3)** : `index.html` garde le filet `boot-error` (« The casino could not be displayed / an application file could not be loaded ») et `BootBoundary` ; `main.tsx` écoute aussi `unhandledrejection` pour les erreurs de chargement de chunk et appelle `window.__royaleBootFail`, afin qu'un fichier absent affiche ce message au lieu d'un écran noir.
+- **Changer de siège** : action `table:changeSeat` (payload `{seat}` ou `{seat: null}` pour annuler), valable seulement pendant la pause entre deux mains (`handover`) ; la réservation est stockée dans `pendingSeatChanges` puis appliquée par `applyPendingSeatChanges()` au début de la main suivante. Exposé par `TableState.pendingSeat` ; UI dans le panneau des sièges (`p2p-change-seat`, `p2p-change-seat-N`, `p2p-change-seat-confirm`, `p2p-change-seat-cancel`, `p2p-pending-seat`).
+- **Historique complet des mains** : `allPokerHands` (100 dernières) conserve `{ summary, replay }` ; exposé par `PokerState.handHistory`. Le bouton « All hands » (`p2p-all-hands-open`) à côté de « Recent hands » ouvre l'overlay `p2p-all-hands` (liste défilante `p2p-all-hands-list`, lignes `p2p-all-hand-N` avec numéro, tableau, gagnant, pot) ; un clic lance le replay de cette main via `openHandReplay()` (barre `p2p-replay-bar`).
+- **Réglages de table en cours de partie** : action hôte `table:updateSettings` (nom, vitesse des blindes, émotes on/off), stockée dans `pendingSettings` et appliquée par `applyPendingSettings()` au début de la main/manche suivante ; `TableState.emotesEnabled` bloque les émotes invité dans `HostSession` et `sendTableChat`. Panneau réservé à l'hôte (`p2p-table-settings-open/name/speed/emotes/save/close/saved`), visibilité chez l'invité (nom, puce de vitesse, `p2p-emotes-off` dans le chat).
+- **Fichiers** : `src/net/p2p/{types,hostEngine,session}.ts`, `src/net/onlineStore.ts`, `src/ui/online/{OnlineLobby,OnlineTable,Poker3DTable,parts}.tsx`, `src/main.tsx`, `src/styles/poker3d.css`, `src/net/__tests__/lot21.test.ts` et `lot20.test.ts`.
+
+### Tests
+
+- `src/net/__tests__/lot21.test.ts` (8 tests) : registre complet hôte/invité après `table:chooseSeat` (2 humains + 3 bots, 5 sièges des deux côtés), reconnexion du même invité qui remplace son ancien lien sans perdre son siège, délai de 45 s et attente de l'accord explicite de l'invité, changement de siège en handover appliqué à la main suivante, historique complet + replay, réglages hôte appliqués à la main suivante et émotes bloquées, chien de garde et bandeau de reconnexion.
+- `src/net/__tests__/lot20.test.ts` mis à jour (45 s et libellé « Ne démarre pas toute seule avant ta réponse »).
+- Suites existantes : `lot13`, `lot14`, `lot18`, `lot19`, `lot20`, `phase44`, `phase45` conservées vertes.
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 105 fichiers, 1085 tests verts.
+- `npm run build` : vert.
+- Vérification navigateur sur le déployé final `my1s3tg5-g50bnx` (1024×768) :
+  - salle `D7Q7C7` créée avec 3 bots (tournoi, tapis 2 000 JT, blindes 25/50, « Table lot 21 »), invité ouvert sur `?join=D7Q7C7` ;
+  - après 11 s sans choix côté invité : toujours en salle, hôte avec `p2p-wait-seat-choice`, invité avec « Choisir un siège » et « Laisser faire l’hôte » (aucun lancement automatique avant accord) ;
+  - clic « Siège 3 » → « ✓ Siège 3 validé. L’hôte peut lancer ; la partie démarre seule après 45 s. » ; côté hôte l'attente disparaît et le joueur est prêt ; clic sur « Start the game » : les deux côtés affichent « 5 joueurs » et 5 sièges (2 humains + 3 bots), l'invité est bien au siège 3 et la main #1 tourne normalement (les deux côtés voient le même pot et le même joueur à parler) ;
+  - perte de lien (onglet hôte bloqué plus de 9 s) : l'invité affiche le bandeau clair « Lien avec l’hôte perdu. La table peut avancer sans toi. » et « Se reconnecter » ; un clic recharge `?join=D7Q7C7` et ramène l'invité à la table, 5 joueurs des deux côtés, même siège, bandeau disparu, hôte aligné ;
+  - le même scénario complet a aussi été rejoué sur la version intermédiaire `my1qlwka-u6bsaa` (salle `YQ98ZH`) : 11 s sans lancement, siège 3 accepté, 5 joueurs des deux côtés, main #1 tourne ;
+  - « All hands » (version intermédiaire) : overlay ouvert avec les mains #1 à #3, défilement `overflow-y: auto`, clic sur la main #1 → barre « Replay main #1 · 1/11 » et étape « Distribution » ;
+  - réglages hôte : panneau ouvert, note « ✓ Enregistré : appliqué au début de la main suivante. », nom resté « Table lot 21 » sur la main en cours puis « Table du soir 21 » appliqué à la main suivante côté hôte (vitesse turbo et émotes off couvertes par les tests ; leur affichage chez l'invité n'a pas pu être rejoué jusqu'au bout à cause des coupures de lien de l'environnement de test) ;
+  - changement de siège : le bouton et la confirmation sont couverts par `lot21.test.ts` et le code est déployé, mais le parcours complet dans la pause entre deux mains n'a pas pu être rejoué sur le déployé (les onglets de test perdaient le lien WebRTC avant la fin de la main) — à revérifier manuellement ;
+  - fichier manquant : message et filet de sécurité vérifiés dans `index.html`, `BootBoundary` et `main.tsx` (tests/source), pas de test navigateur avec un asset bloqué.
+
+### Captures
+
+- `shots/lot21-guest-ready.png` (salle, « Choisir un siège » et siège 3 validé côté invité)
+- `shots/lot21-link-lost.png` (bandeau « Lien avec l’hôte perdu » et bouton « Se reconnecter »)
+- `shots/lot21-settings.png` (panneau « Réglages de table » réservé à l'hôte)
+- `shots/lot21-all-hands.png` (overlay « All hands » avec la liste des mains)
+- `shots/lot21-replay-history.png` (replay lancé depuis l'historique complet)
