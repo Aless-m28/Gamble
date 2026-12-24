@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'tmp-lot16-patch.b64'
+      - '.github/workflows/apply-lot16.yml'
 permissions:
   contents: write
 jobs:
@@ -15,7 +16,8 @@ jobs:
       - name: Apply lot16 patch
         run: |
           set -euo pipefail
-          base64 -d tmp-lot16-patch.b64 | xz -d > /tmp/l16.patch
+          xz -d -c tmp-lot16-patch.b64 > /tmp/l16.patch
+          if git -c safe.directory="$PWD" log -1 --format=%s | grep -q 'lot 16: cartes adverses'; then echo 'deja applique'; exit 0; fi
           git -c safe.directory="$PWD" am --whitespace=nowarn /tmp/l16.patch
           git rm -f tmp-lot16-patch.b64 .github/workflows/apply-lot16.yml
           git config user.name "Aless-m28"
