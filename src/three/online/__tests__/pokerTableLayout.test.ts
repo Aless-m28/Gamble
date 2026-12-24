@@ -117,7 +117,7 @@ describe('Phase 53 — table de poker 3D « entre amis » (repères)', () => {
     for (let i = 0; i < BOARD_CARD_POSITIONS.length; i++) {
       const p = BOARD_CARD_POSITIONS[i]!;
       // Même ligne (z constant) : jamais empilées ni tournées à 90°.
-      expect(p.z).toBeCloseTo(-0.36, 6);
+      expect(p.z).toBeCloseTo(0.14, 6);
       expect(p.x).toBeCloseTo((i - 2) * 0.4, 6);
       expect(p.y).toBeGreaterThan(POKER3D_TOP);
       if (i > 0) {
@@ -192,11 +192,12 @@ describe('Phase 53 — table de poker 3D « entre amis » (repères)', () => {
     for (const card of cards) {
       expect(polysOverlap(card.poly, pot), `${card.name} × pot`).toBe(false);
     }
-    // Les 5 cartes du tableau tiennent entre le haut du feutre et le pot.
+    // Lot 12 : le pot est derrière le tableau, le tableau devant les cartes du joueur.
     const boardTop = BOARD_CARD_POSITIONS[0]!.z - CARD_H / 2;
-    const boardBottom = BOARD_CARD_POSITIONS[0]!.z + CARD_H / 2;
     expect(boardTop).toBeGreaterThan(-FELT_RZ);
-    expect(boardBottom).toBeLessThan(POT_Z - POT_HALF.z);
+    expect(POT_Z + POT_HALF.z).toBeLessThan(boardTop);
+    const selfTop = holeCardPositions(0)[0]!.z - CARD_H / 2;
+    expect(BOARD_CARD_POSITIONS[0]!.z + CARD_H / 2).toBeLessThan(selfTop);
 
     // Mises et caves : piles compactes de jetons, jamais sur une carte ni sur le pot.
     for (let slot = 0; slot < SLOT_POSITIONS.length; slot++) {
@@ -274,7 +275,7 @@ describe('Phase 53 — table de poker 3D « entre amis » (repères)', () => {
       const sumX = spots.reduce((sum, p) => sum + p.x, 0);
       expect(Math.abs(sumX)).toBeLessThan(1e-6);
       for (let i = 0; i < spots.length; i++) {
-        expect(spots[i]!.z).toBeCloseTo(-0.36, 6);
+        expect(spots[i]!.z).toBeCloseTo(0.14, 6);
         if (i > 0) {
           expect(spots[i]!.x - spots[i - 1]!.x).toBeCloseTo(0.4, 6);
           expect(spots[i]!.x - spots[i - 1]!.x - CARD_W).toBeGreaterThan(0.03);

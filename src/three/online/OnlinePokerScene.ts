@@ -492,7 +492,7 @@ export class OnlinePokerScene implements StageHost {
         winnerIds2.forEach((wid, wi) => {
           const wIdx = seats.findIndex((s) => s.id === wid);
           const wSlot = wIdx >= 0 ? (this.slotBySeatIndex[wIdx] ?? 0) : 0;
-          const dest = stackSpot(wSlot);
+          const dest = betSpot(wSlot);
           const mine = potRecs.filter((_, k) => k % winnerIds2.length === wi);
           mine.forEach((rec, k) => {
             const off = stackOffset(k % 9);
@@ -1028,16 +1028,43 @@ export class OnlinePokerScene implements StageHost {
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
     const out: SeatAnchor[] = [];
+    // Lot 12 : sur écran étroit, les étiquettes occupent deux rangées en haut du tapis,
+    // le joueur local reste en bas à gauche : aucune étiquette ne recouvre une carte.
+    if (w < 520) {
+      const activeOpp = Array.from(new Set(this.slotBySeatIndex.filter((s) => s > 0)));
+      const order = [4, 3, 5, 1, 2];
+      const list = order.filter((s) => activeOpp.includes(s));
+      const row1 = list.slice(0, 3);
+      const row2 = list.slice(3);
+      const cols1 = row1.length <= 1 ? [0.5] : row1.length === 2 ? [0.28, 0.72] : [0.18, 0.5, 0.82];
+      const cols2 = row2.length === 1 ? [0.5] : [0.34, 0.66];
+      for (let slot = 0; slot < 7; slot++) {
+        if (slot === 0) {
+          out.push({ slot, x: Math.round(w * 0.18), y: Math.round(h - 26) });
+          continue;
+        }
+        const i1 = row1.indexOf(slot);
+        const i2 = row2.indexOf(slot);
+        if (i1 >= 0) out.push({ slot, x: Math.round(w * cols1[i1]!), y: Math.round(h * 0.16) });
+        else if (i2 >= 0) out.push({ slot, x: Math.round(w * cols2[i2]!), y: Math.round(h * 0.27) });
+        else out.push({ slot, x: Math.round(w * 0.5), y: Math.round(h * 0.16) });
+      }
+      this.anchors = out;
+      this.onAnchors?.(out);
+      return;
+    }
     for (let slot = 0; slot < 7; slot++) {
       if (slot === 0) {
         // Le joueur local est derrière la caméra : son étiquette va dans le coin bas-gauche,
         // à l'écart de ses deux cartes restées au centre.
-        out.push({ slot, x: 104, y: h - 38 });
+        out.push({ slot, x: 98, y: Math.round(h - 34) });
         continue;
       }
       const p = slotCenter(slot);
       const v = new THREE.Vector3(p.x * 1.12, 1.74, p.z * 1.12).project(this.camera);
-      const x = Math.max(92, Math.min(w - 92, (v.x * 0.5 + 1) * 0.5 * w));
+      // Lot 12 : projection NDC corrigée (x = (ndc + 1) / 2) : les étiquettes des côtés
+      // sortent vraiment de la table au lieu de retomber sur les cartes.
+      const x = Math.max(64, Math.min(w - 64, (v.x * 0.5 + 0.5) * w));
       const y = Math.max(36, Math.min(h - 36, (1 - (v.y * 0.5 + 0.5)) * h));
       out.push({ slot, x: Math.round(x), y: Math.round(y) });
     }

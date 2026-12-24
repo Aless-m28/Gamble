@@ -5,6 +5,8 @@
  */
 
 /** Hauteur du tapis (m), identique aux autres tables du casino. */
+import { POKER_BET_SPOTS, POKER_BOARD_Z, POKER_POT_Z, POKER_SELF_CARD_Z } from '../models/tableSync';
+
 export const POKER3D_TOP = 0.94;
 /** Demi-axes de l'ellipse du feutre (table agrandie pour que les 6 joueurs et le tableau tiennent sans chevauchement). */
 export const FELT_RX = 2.0;
@@ -27,7 +29,8 @@ export const OPPONENT_CARD_SCALE = 0.75;
  * espacées régulièrement, à leur place définitive dès la distribution.
  */
 export const BOARD_CARD_SPACING = 0.4;
-export const BOARD_CARD_Z = -0.36;
+/** Lot 12 : mêmes lignes que la table solo (pot derrière le tableau, cartes du joueur devant). */
+export const BOARD_CARD_Z = POKER_BOARD_Z;
 export const BOARD_CARD_POSITIONS: ReadonlyArray<{ x: number; z: number; y: number }> = [0, 1, 2, 3, 4].map((i) => ({
   x: (i - 2) * BOARD_CARD_SPACING,
   z: BOARD_CARD_Z,
@@ -49,7 +52,7 @@ export function boardCardSpots(count: number): Array<{ x: number; z: number; y: 
 }
 
 export const POT_X = 0;
-export const POT_Z = 0.16;
+export const POT_Z = POKER_POT_Z;
 /** Le sabot est devant le croupier, au centre nord du tapis, hors du tableau. */
 export const SHOE_X = 0.38;
 export const SHOE_Z = -0.92;
@@ -103,7 +106,7 @@ function radial(slot: number): { ux: number; uz: number } {
  * près de leur siège, hors du tableau, du pot et des mises.
  */
 const HOLE_CENTERS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: 0.9 }, // 0 : sud (grandes cartes du joueur local)
+  { x: 0, z: POKER_SELF_CARD_Z }, // 0 : sud (grandes cartes du joueur local)
   { x: 1.46, z: 0.56 }, // 1 : sud-est
   { x: 1.67, z: -0.07 }, // 2 : est
   { x: 1.34, z: -0.64 }, // 3 : nord-est
@@ -162,13 +165,13 @@ export function holeCardPositions(slot: number): Array<{ x: number; z: number }>
  * ses cartes et le pot, sans toucher le tableau, le pot ni les cartes.
  */
 const BET_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: 0.47 }, // 0 : sud
-  { x: 0.72, z: 0.56 }, // 1 : sud-est
-  { x: 0.9, z: 0.1 }, // 2 : est
-  { x: 1.02, z: -0.9 }, // 3 : nord-est (au-dessus du tableau, hors de la ligne du tableau)
-  { x: -1.02, z: -0.9 }, // 4 : nord-ouest
-  { x: -0.9, z: 0.1 }, // 5 : ouest
-  { x: -0.72, z: 0.56 }, // 6 : sud-ouest
+  POKER_BET_SPOTS[0]!, // 0 : sud (emplacement de la table solo)
+  POKER_BET_SPOTS[4]!, // 1 : sud-est
+  { x: 1.25, z: 0.1 }, // 2 : est (lot 12 : décalé pour ne pas passer devant le tableau ni les cartes)
+  POKER_BET_SPOTS[3]!, // 3 : nord-est
+  POKER_BET_SPOTS[2]!, // 4 : nord-ouest
+  POKER_BET_SPOTS[1]!, // 5 : ouest
+  { x: -1.25, z: 0.1 }, // 6 : sud-ouest (secours)
 ];
 
 export function betSpot(slot: number): { x: number; z: number } {
@@ -177,13 +180,13 @@ export function betSpot(slot: number): { x: number; z: number } {
 
 /** Zone de la pile de jetons (cave) du joueur : à côté de ses cartes, jamais dessous. */
 const STACK_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0.54, z: 0.86 }, // 0 : sud
-  { x: 0.72, z: 0.83 }, // 1 : sud-est
+  { x: -1.02, z: 0.86 }, // 0 : sud (cave à gauche, la mise est à droite)
+  { x: 0.86, z: 0.92 }, // 1 : sud-est
   { x: 1.44, z: 0.35 }, // 2 : est
   { x: 1.44, z: -0.28 }, // 3 : nord-est
   { x: -1.44, z: -0.28 }, // 4 : nord-ouest
   { x: -1.44, z: 0.35 }, // 5 : ouest
-  { x: -0.72, z: 0.83 }, // 6 : sud-ouest
+  { x: -0.86, z: 0.92 }, // 6 : sud-ouest
 ];
 
 export function stackSpot(slot: number): { x: number; z: number } {
@@ -204,6 +207,48 @@ export function stackOffset(index: number): { x: number; z: number; level: numbe
 /** Décalage d'un jeton d'une pile compacte (mise ou cave) : une seule colonne empilée. */
 export function pileOffset(index: number): { x: number; z: number; level: number } {
   return { x: 0, z: 0, level: Math.min(Math.max(0, index), 6) };
+}
+
+/** Blackjack en ligne : la mise du joueur local est devant ses cartes (main jusqu'à 5+ cartes). */
+export function bjBetSpot(slot: number): { x: number; z: number } {
+  if (slot === 0) return { x: 0.9, z: 0.56 };
+  // Les places nord-est / nord-ouest passent derrière la ligne du croupier (5 cartes).
+  if (slot === 3) return { x: 0.56, z: -1.28 };
+  if (slot === 4) return { x: -0.56, z: -1.28 };
+  return betSpot(slot);
+}
+
+/** Blackjack en ligne : lignes de cartes du croupier et des joueurs (lot 12). */
+export const BJ_DEALER_Z = -0.72;
+export const BJ_DEALER_SCALE = 0.92;
+export const BJ_DEALER_SPACING = 0.36;
+
+export function bjDealerSpots(count: number): Array<{ x: number; z: number; y: number; rot: number; scale: number }> {
+  const n = Math.max(0, Math.min(8, count));
+  return Array.from({ length: n }, (_, i) => ({
+    x: (i - (n - 1) / 2) * BJ_DEALER_SPACING,
+    z: BJ_DEALER_Z,
+    y: POKER3D_TOP + 0.009 + i * 0.0012,
+    rot: 0,
+    scale: BJ_DEALER_SCALE,
+  }));
+}
+
+/** Positions des cartes d'une main de blackjack : côte à côte, sans chevauchement même à 3+ cartes. */
+export function bjPlayerCardSpots(slot: number, count: number): Array<{ x: number; z: number; rot: number; scale: number }> {
+  const n = Math.max(0, Math.min(10, count));
+  const c = holeSpot(slot);
+  const scale = holeCardScale(slot) * (n > 2 ? 0.82 : 1);
+  const rot = holeCardRot(slot);
+  // Axe de largeur tangent au siège (identique à holeCardPositions).
+  const { ux, uz } = radial(slot);
+  const wx = slot === 0 ? 1 : uz;
+  const wz = slot === 0 ? 0 : -ux;
+  const spacing = CARD_W * scale + 0.02;
+  return Array.from({ length: n }, (_, i) => {
+    const off = (i - (n - 1) / 2) * spacing;
+    return { x: c.x + wx * off, z: c.z + wz * off, rot, scale };
+  });
 }
 
 /** Rotation Y pour qu'un personnage assis regarde le centre de la table. */

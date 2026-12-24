@@ -7,6 +7,7 @@ import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { OnlineBlackjackScene, type BjAnchor, type BjCameraView } from '../../three/online/OnlineBlackjackScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
+import { pokerHudAnchors } from '../table/pokerHudLayout';
 import { AvatarBadge, levelLabel } from './parts';
 
 function handTotal(cards: Card[]): number {
@@ -61,8 +62,10 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   const sceneRef = useRef<OnlineBlackjackScene | null>(null);
   const [anchors, setAnchors] = useState<BjAnchor[]>([]);
   const [cameraView, setCameraView] = useState<BjCameraView>('top');
+  const [aspect, setAspect] = useState(1.6);
   const [bet, setBet] = useState(50);
   const remaining = useRemaining(table);
+  const hud = pokerHudAnchors(cameraView, aspect, 'online');
   const bj = table.blackjack;
 
   useEffect(() => {
@@ -75,6 +78,16 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
       window.removeEventListener('keydown', unlock);
       stopTableAmbience();
     };
+  }, []);
+
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el) return;
+    const measure = () => setAspect(el.clientWidth / Math.max(1, el.clientHeight));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
@@ -205,8 +218,31 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
           );
         })}
 
+        {myHand && myHand.cards.length > 0 && (
+          <div
+            className={`p3d__hand p3d__hand--bj${hud.compact ? ' is-compact' : ''}`}
+            style={hud.compact ? { right: '2%', top: `${(hud.panel.y * 100).toFixed(2)}%` } : { left: `${(hud.panel.x * 100).toFixed(2)}%`, top: `${(hud.panel.y * 100).toFixed(2)}%` }}
+            data-testid="p2p-bj-hand"
+          >
+            <span className="p3d__hand-cards">
+              {myHand.cards.map((c, i) => (
+                <span key={`${table.roundId}-${i}`} className={`online-card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
+                  {c.r}{c.s}
+                </span>
+              ))}
+            </span>
+            <span className="p3d__hand-label">
+              <strong>{L(lang, 'Vous', 'You')}</strong> · {handTotal(myHand.cards)}
+            </span>
+          </div>
+        )}
+
         {phase === 'result' && (
-          <div className="online-poker-result p3d__result" data-testid="p2p-bj-result">
+          <div
+            className="online-poker-result p3d__result p3d__result--anchored"
+            style={{ left: `${(hud.result.x * 100).toFixed(2)}%`, top: `${(hud.result.y * 100).toFixed(2)}%` }}
+            data-testid="p2p-bj-result"
+          >
             <strong>
               {L(lang, 'Banque', 'Dealer')} : {dealerTotal}
               {dealerTotal > 21 ? ` — ${L(lang, 'la banque saute !', 'dealer busts!')}` : ''}

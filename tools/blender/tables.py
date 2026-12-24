@@ -249,10 +249,12 @@ def _felts(kind: str, suffix: str = "", palette: str = "classic") -> None:
     # ---- Accessoires de table : cendriers, porte-verres, pupitre du croupier.
     _cup_and_ashtray(root, -0.55, -radius + 0.3, 0.921)
     _cup_and_ashtray(root, 0.55, -radius + 0.3, 0.921)
-    c.box("pupitre", (0.55, 0.3, 0.09), wood, loc=(0, -radius + 0.12, 0.96), rot=(0.14, 0, 0), parent=root, bevel=0.028, bevel_segments=2)
-    c.box("pupitre_or", (0.58, 0.3, 0.022), "gold", loc=(0, -radius + 0.12, 1.012), rot=(0.14, 0, 0), parent=root, bevel=0.01)
-    c.box("pupitre_sabot", (0.3, 0.14, 0.07), "wood_dark", loc=(0.0, -radius + 0.15, 1.058), rot=(0.2, 0, 0), parent=root, bevel=0.022, bevel_segments=2)
-    c.box("pupitre_sabot_or", (0.33, 0.03, 0.025), "gold", loc=(0.0, -radius + 0.07, 1.092), rot=(0.2, 0, 0), parent=root, bevel=0.008)
+    # Lot 12 : pupitre et sabot reculés de 6 cm vers le croupier pour ne plus
+    # toucher le bas des deux cartes du joueur en vue au siège.
+    c.box("pupitre", (0.55, 0.3, 0.09), wood, loc=(0, -radius + 0.06, 0.96), rot=(0.14, 0, 0), parent=root, bevel=0.028, bevel_segments=2)
+    c.box("pupitre_or", (0.58, 0.3, 0.022), "gold", loc=(0, -radius + 0.06, 1.012), rot=(0.14, 0, 0), parent=root, bevel=0.01)
+    c.box("pupitre_sabot", (0.3, 0.14, 0.07), "wood_dark", loc=(0.0, -radius + 0.09, 1.058), rot=(0.2, 0, 0), parent=root, bevel=0.022, bevel_segments=2)
+    c.box("pupitre_sabot_or", (0.33, 0.03, 0.025), "gold", loc=(0.0, -radius + 0.01, 1.092), rot=(0.2, 0, 0), parent=root, bevel=0.008)
 
     # ---- Chaises autour de la table (deux styles alternés).
     _chair_ring(root, radius, 7 if kind == "poker" else 5, tall, fabric, (0, 1) if palette == "classic" else (1, 0), wood)

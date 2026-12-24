@@ -7,6 +7,7 @@ import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
+import { pokerHudAnchors } from '../table/pokerHudLayout';
 import { levelLabel } from './parts';
 
 function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
@@ -59,7 +60,9 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const [anchors, setAnchors] = useState<SeatAnchor[]>([]);
   const [floatResult, setFloatResult] = useState(false);
   const [cameraView, setCameraView] = useState<PokerCameraView>('top');
+  const [aspect, setAspect] = useState(1.6);
   const remaining = useRemaining(table);
+  const hud = pokerHudAnchors(cameraView, aspect, 'online');
 
   useEffect(() => {
     startTableAmbience('poker');
@@ -71,6 +74,16 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
       window.removeEventListener('keydown', unlock);
       stopTableAmbience();
     };
+  }, []);
+
+  useEffect(() => {
+    const el = mountRef.current;
+    if (!el) return;
+    const measure = () => setAspect(el.clientWidth / Math.max(1, el.clientHeight));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
@@ -205,8 +218,32 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
           );
         })}
 
+        {mine && mine.hole.length > 0 && (
+          <div
+            className={`p3d__hand${hud.compact ? ' is-compact' : ''}${mine.folded ? ' is-folded' : ''}`}
+            style={hud.compact ? { right: '2%', top: `${(hud.panel.y * 100).toFixed(2)}%` } : { left: `${(hud.panel.x * 100).toFixed(2)}%`, top: `${(hud.panel.y * 100).toFixed(2)}%` }}
+            data-testid="p2p-poker-hand"
+          >
+            <span className="p3d__hand-cards">
+              {mine.hole.map((c, i) => (
+                <span key={`${poker.handNo}-${i}`} className={`online-card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
+                  {c.r}{c.s}
+                </span>
+              ))}
+            </span>
+            <span className="p3d__hand-label">
+              <strong>{L(lang, 'Vous', 'You')}</strong> · {jt(mine.stack)}
+              {mine.bet > 0 && <> · {L(lang, 'Mise', 'Bet')} {jt(mine.bet)}</>}
+            </span>
+          </div>
+        )}
+
         {result && (
-          <div className="online-poker-result p3d__result" data-testid="p2p-poker-result">
+          <div
+            className="online-poker-result p3d__result p3d__result--anchored"
+            style={{ left: `${(hud.result.x * 100).toFixed(2)}%`, top: `${(hud.result.y * 100).toFixed(2)}%` }}
+            data-testid="p2p-poker-result"
+          >
             <strong>
               {result.type === 'fold'
                 ? L(lang, 'Victoire sans abattage', 'Win without showdown')

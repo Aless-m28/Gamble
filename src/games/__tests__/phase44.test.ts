@@ -25,6 +25,24 @@ import {
 } from '../../three/models/TableGames3D';
 import { pokerHudAnchors } from '../../ui/table/pokerHudLayout';
 import {
+  BOARD_CARD_POSITIONS as ONLINE_BOARD_POSITIONS,
+  CARD_H as ONLINE_CARD_H,
+  CARD_W as ONLINE_CARD_W,
+  POKER3D_TOP as ONLINE_TOP,
+  POT_X as ONLINE_POT_X,
+  POT_Z as ONLINE_POT_Z,
+  SLOT_POSITIONS as ONLINE_SLOT_POSITIONS,
+  betSpot as onlineBetSpot,
+  bjBetSpot,
+  bjDealerSpots,
+  bjPlayerCardSpots,
+  boardCardSpots as onlineBoardCardSpots,
+  holeCardPositions as onlineHoleCardPositions,
+  holeCardRot as onlineHoleCardRot,
+  holeCardScale as onlineHoleCardScale,
+  holeSpot as onlineHoleSpot,
+} from '../../three/online/pokerTableLayout';
+import {
   REEL_RADIUS,
   SLOT_GLASS_FRONT_Z,
   SLOT_OPENING_HEIGHT,
@@ -859,5 +877,314 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
     const t3d = src('src/ui/table/Table3DView.tsx');
     expect(t3d).toContain("cameraView === 'top' && aspect < 0.68");
     expect(t3d).toContain('is-${cameraView}');
+  });
+});
+
+
+// ------------------------------------------------------------------ LOT 12 — MULTI ENTRE AMIS (POKER + BLACKJACK 3D)
+
+type OnlineView = 'top' | 'seat';
+interface ScreenBox {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** Même caméra que OnlinePokerScene / OnlineBlackjackScene (coordonnées écran normalisées 0..1). */
+function onlineCamera(view: OnlineView, aspect: number): THREE.PerspectiveCamera {
+  const cam = new THREE.PerspectiveCamera(view === 'top' ? 45 : 46, aspect, 0.1, 80);
+  if (view === 'top') {
+    const tan = Math.tan(THREE.MathUtils.degToRad(45 / 2));
+    const dist = Math.max(2.12 / tan, 2.55 / (tan * aspect));
+    cam.up.set(0, 0, -1);
+    cam.position.set(0, ONLINE_TOP + dist, -0.3);
+    cam.lookAt(0, ONLINE_TOP, -0.3);
+  } else {
+    cam.up.set(0, 1, 0);
+    cam.position.set(0, 2.7, 3.65);
+    cam.lookAt(0, 0.96, -0.32);
+  }
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld(true);
+  return cam;
+}
+
+function onlineProject(cam: THREE.PerspectiveCamera, x: number, y: number, z: number): { x: number; y: number } {
+  const v = new THREE.Vector3(x, y, z).project(cam);
+  return { x: (v.x + 1) / 2, y: (1 - (v.y + 1) / 2) };
+}
+
+function onlineBox(cam: THREE.PerspectiveCamera, pts: Array<[number, number, number]>): ScreenBox {
+  const q = pts.map(([x, y, z]) => onlineProject(cam, x, y, z));
+  return {
+    x0: Math.min(...q.map((p) => p.x)),
+    x1: Math.max(...q.map((p) => p.x)),
+    y0: Math.min(...q.map((p) => p.y)),
+    y1: Math.max(...q.map((p) => p.y)),
+  };
+}
+
+function screenOverlap(a: ScreenBox, b: ScreenBox): boolean {
+  const eps = 1e-6;
+  return a.x0 < b.x1 - eps && a.x1 > b.x0 + eps && a.y0 < b.y1 - eps && a.y1 > b.y0 + eps;
+}
+
+/** Coins d'une carte à plat, selon la même rotation Y que les cartes 3D. */
+function onlineCardPts(cx: number, cz: number, w: number, h: number, rot: number, y = ONLINE_TOP + 0.01): Array<[number, number, number]> {
+  const wx = Math.cos(rot);
+  const wz = -Math.sin(rot);
+  const hx = -Math.sin(rot);
+  const hz = -Math.cos(rot);
+  const hw = w / 2;
+  const hh = h / 2;
+  const out: Array<[number, number, number]> = [];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) out.push([cx + wx * hw * sx + hx * hh * sy, y, cz + wz * hw * sx + hz * hh * sy]);
+  }
+  return out;
+}
+
+function onlineChipColumnBox(cam: THREE.PerspectiveCamera, x: number, z: number, radius: number, topY: number): ScreenBox {
+  const pts: Array<[number, number, number]> = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      for (const y of [ONLINE_TOP + 0.002, topY]) pts.push([x + sx * radius, y, z + sz * radius]);
+    }
+  }
+  return onlineBox(cam, pts);
+}
+
+/** Boîtes écran des ancres du HUD en ligne (tailles prudentes, mesurées sur la feuille de style). */
+function onlineHudBoxes(view: OnlineView, stage: { w: number; h: number }): { panel: ScreenBox; result: ScreenBox } {
+  const aspect = stage.w / stage.h;
+  const hud = pokerHudAnchors(view, aspect, 'online');
+  const compact = hud.compact;
+  const panelSize = compact ? { w: 180, h: 42 } : { w: 230, h: 60 };
+  const resultSize = compact ? { w: 285, h: 73 } : { w: 350, h: 107 };
+  const compactPanel: ScreenBox = {
+    x0: (0.98 * stage.w - panelSize.w) / stage.w,
+    x1: 0.98,
+    y0: (hud.panel.y * stage.h - panelSize.h / 2) / stage.h,
+    y1: (hud.panel.y * stage.h + panelSize.h / 2) / stage.h,
+  };
+  const at = (pt: { x: number; y: number }, size: { w: number; h: number }): ScreenBox => {
+    const cx = pt.x * stage.w;
+    const cy = pt.y * stage.h;
+    return {
+      x0: (cx - size.w / 2) / stage.w,
+      x1: (cx + size.w / 2) / stage.w,
+      y0: (cy - size.h / 2) / stage.h,
+      y1: (cy + size.h / 2) / stage.h,
+    };
+  };
+  return { panel: compact ? compactPanel : at(hud.panel, panelSize), result: at(hud.result, resultSize) };
+}
+
+const ONLINE_STAGES: Record<'desktop' | 'mobile', { w: number; h: number }> = {
+  // Dimensions réelles relevées sur le site : bureau 1280×800, mobile 390×844.
+  desktop: { w: 905, h: 510 },
+  mobile: { w: 301, h: 320 },
+};
+
+describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement', () => {
+  it('cartes du joueur, tableau, mains adverses, mises, pot et HUD sont disjoints (deux vues, deux qualités, bureau/mobile)', () => {
+    const cardW = ONLINE_CARD_W;
+    const cardH = ONLINE_CARD_H;
+    for (const quality of ['high', 'low'] as const) {
+      for (const [sizeName, stage] of Object.entries(ONLINE_STAGES)) {
+        for (const view of ['top', 'seat'] as OnlineView[]) {
+          const cam = onlineCamera(view, stage.w / stage.h);
+          const where = `${sizeName} ${view} ${quality}`;
+          // 2 cartes du joueur local + les 5 cartes du tableau + une carte cachée par adversaire.
+          const selfPts = [
+            ...onlineCardPts(-0.195, 0.92, cardW, cardH, 0),
+            ...onlineCardPts(0.195, 0.92, cardW, cardH, 0),
+          ];
+          const self = onlineBox(cam, selfPts);
+          const board = onlineBox(
+            cam,
+            ONLINE_BOARD_POSITIONS.flatMap((p) => onlineCardPts(p.x, p.z, cardW, cardH, 0, p.y)),
+          );
+          const opponents = ONLINE_SLOT_POSITIONS.slice(1).map((_, k) => {
+            const slot = k + 1;
+            const c = onlineHoleSpot(slot);
+            const sc = onlineHoleCardScale(slot);
+            return onlineBox(cam, onlineCardPts(c.x, c.z, cardW * sc, cardH * sc, onlineHoleCardRot(slot)));
+          });
+          const potR = 0.055;
+          // Grille 3 × 3 du pot, 7 niveaux de jetons au maximum.
+          const potPts: Array<[number, number, number]> = [];
+          for (const dx of [-0.115, 0, 0.115]) {
+            for (const dz of [-0.1, 0, 0.1]) {
+              for (const sx of [-1, 1]) {
+                for (const sz of [-1, 1]) {
+                  for (const y of [ONLINE_TOP + 0.014, ONLINE_TOP + 0.014 + 6 * 0.025 + 0.012]) {
+                    potPts.push([ONLINE_POT_X + dx + sx * potR, y, ONLINE_POT_Z + dz + sz * potR]);
+                  }
+                }
+              }
+            }
+          }
+          const pot = onlineBox(cam, potPts);
+          const bets = ONLINE_SLOT_POSITIONS.map((_, slot) => {
+            const b = onlineBetSpot(slot);
+            return onlineChipColumnBox(cam, b.x, b.z, potR, ONLINE_TOP + 0.014 + 6 * 0.025 + 0.012);
+          });
+          const cards = [
+            { name: 'joueur', box: self },
+            { name: 'tableau', box: board },
+            ...opponents.map((box, i) => ({ name: `adversaire-${i + 1}`, box })),
+          ];
+
+          // Le pot (chips) est derrière le tableau, le tableau devant les cartes du joueur.
+          expect(screenOverlap(pot, board), `pot × tableau ${where}`).toBe(false);
+          expect(screenOverlap(board, self), `tableau × joueur ${where}`).toBe(false);
+          // Aucun jeton de mise ne coupe une carte, le tableau, le pot ou le joueur.
+          bets.forEach((bet, slot) => {
+            for (const c of cards) expect(screenOverlap(bet, c.box), `mise ${slot} × ${c.name} ${where}`).toBe(false);
+            expect(screenOverlap(bet, pot), `mise ${slot} × pot ${where}`).toBe(false);
+          });
+          // Les 5 cartes du tableau restent disjointes au sol : voir pokerTableLayout.test.ts.
+
+          // Panneau de main et bandeau de résultat : hors des cartes, des mises et du pot.
+          const hud = onlineHudBoxes(view, stage);
+          for (const [name, box] of Object.entries(hud)) {
+            for (const c of cards) expect(screenOverlap(box, c.box), `${name} × ${c.name} ${where}`).toBe(false);
+            expect(screenOverlap(box, pot), `${name} × pot ${where}`).toBe(false);
+            bets.forEach((bet, slot) => expect(screenOverlap(box, bet), `${name} × mise ${slot} ${where}`).toBe(false));
+            expect(box.x0 >= -1e-6 && box.x1 <= 1 + 1e-6 && box.y0 >= -1e-6 && box.y1 <= 1 + 1e-6, `${name} hors écran ${where} ${JSON.stringify(box)}`).toBe(true);
+          }
+          expect(screenOverlap(hud.panel, hud.result), `panneau × résultat ${where}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('le tableau de 3, 4 ou 5 cartes reste centré et au-dessus du pot, derrière les cartes du joueur', () => {
+    for (const count of [3, 4, 5]) {
+      const spots = onlineBoardCardSpots(count);
+      expect(spots).toHaveLength(count);
+      expect(Math.abs(spots.reduce((sum, p) => sum + p.x, 0))).toBeLessThan(1e-6);
+      for (const p of spots) {
+        expect(p.z).toBeCloseTo(ONLINE_POT_Z + 0.56, 6); // 0.14 = -0.42 + 0.56 (mêmes lignes que le solo)
+        expect(p.z).toBeGreaterThan(ONLINE_POT_Z + 0.155);
+        expect(p.z).toBeLessThan(0.92 - ONLINE_CARD_H / 2);
+      }
+    }
+    // Les cartes du joueur et celles du tableau sont bien celles du solo (mêmes constantes).
+    expect(onlineHoleCardPositions(0)[0]!.z).toBeCloseTo(0.92, 6);
+    expect(onlineBetSpot(0)).toEqual({ x: 0.62, z: 0.92 });
+  });
+
+  it('les sources en ligne utilisent les repères partagés et les ancres HUD', () => {
+    const pokerUi = src('src/ui/online/Poker3DTable.tsx');
+    const bjUi = src('src/ui/online/Blackjack3DTable.tsx');
+    expect(pokerUi).toContain("pokerHudAnchors(cameraView, aspect, 'online')");
+    expect(pokerUi).toContain('data-testid="p2p-poker-hand"');
+    expect(pokerUi).toContain('p2p-poker-result');
+    expect(bjUi).toContain("pokerHudAnchors(cameraView, aspect, 'online')");
+    expect(bjUi).toContain('data-testid="p2p-bj-hand"');
+    expect(bjUi).toContain('p2p-bj-result');
+    const layout = src('src/three/online/pokerTableLayout.ts');
+    expect(layout).toContain('POKER_BET_SPOTS');
+    expect(layout).toContain('POKER_BOARD_Z');
+    expect(layout).toContain('POKER_POT_Z');
+    expect(layout).toContain('POKER_SELF_CARD_Z');
+    expect(layout).toContain('bjDealerSpots');
+    expect(layout).toContain('bjPlayerCardSpots');
+    const bj = src('src/three/online/OnlineBlackjackScene.ts');
+    expect(bj).toContain('bjDealerSpots');
+    expect(bj).toContain('bjPlayerCardSpots');
+    // Lot 12, point 4 : le pupitre et le sabot du croupier reculent de 6 cm.
+    const tables = src('tools/blender/tables.py');
+    expect(tables).toContain('Lot 12 : pupitre et sabot reculés de 6 cm');
+    expect(tables).toContain('loc=(0, -radius + 0.06, 0.96)');
+    expect(tables).toContain('loc=(0.0, -radius + 0.09, 1.058)');
+  });
+});
+
+describe('Lot 12 — blackjack 3D entre amis : cartes, croupier, panneau et jetons sans recouvrement', () => {
+  it('les cartes du joueur (2 à 4) et du croupier (5) sont espacées au sol', () => {
+    for (const count of [2, 3, 4]) {
+      const spots = bjPlayerCardSpots(0, count);
+      expect(spots).toHaveLength(count);
+      const w = ONLINE_CARD_W * spots[0]!.scale;
+      for (let i = 0; i < count; i++) {
+        for (let j = i + 1; j < count; j++) {
+          const a = spots[i]!;
+          const b = spots[j]!;
+          // Cartes du joueur local alignées sur X, jamais empilées.
+          expect(a.z).toBeCloseTo(0.92, 6);
+          expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(w + 0.019);
+        }
+      }
+    }
+    const dealer = bjDealerSpots(5);
+    expect(dealer).toHaveLength(5);
+    for (const d of dealer) expect(d.z).toBeCloseTo(dealer[0]!.z, 6);
+    for (let i = 1; i < dealer.length; i++) {
+      expect(dealer[i]!.x - dealer[i - 1]!.x).toBeGreaterThan(ONLINE_CARD_W * dealer[0]!.scale + 0.02);
+    }
+    // L'adversaire dévoilé garde aussi 2 cartes séparées, même avec 4 cartes.
+    for (let slot = 1; slot < ONLINE_SLOT_POSITIONS.length; slot++) {
+      const spots = bjPlayerCardSpots(slot, 4);
+      const w = ONLINE_CARD_W * spots[0]!.scale;
+      for (let i = 1; i < spots.length; i++) {
+        expect(Math.hypot(spots[i]!.x - spots[i - 1]!.x, spots[i]!.z - spots[i - 1]!.z)).toBeGreaterThan(w + 0.019);
+      }
+    }
+  });
+
+  it('cartes du joueur, cartes du croupier, mises, panneau de main et résultat sont disjoints (deux vues, deux qualités, bureau/mobile)', () => {
+    const cardW = ONLINE_CARD_W;
+    const cardH = ONLINE_CARD_H;
+    for (const quality of ['high', 'low'] as const) {
+      for (const [sizeName, stage] of Object.entries(ONLINE_STAGES)) {
+        for (const view of ['top', 'seat'] as OnlineView[]) {
+          const cam = onlineCamera(view, stage.w / stage.h);
+          const where = `${sizeName} ${view} ${quality}`;
+          // Main locale à 4 cartes et croupier à 5 cartes : cas large.
+          const playerSpots = bjPlayerCardSpots(0, 4);
+          const self = onlineBox(
+            cam,
+            playerSpots.flatMap((sp, i) =>
+              onlineCardPts(sp.x, sp.z, cardW * sp.scale, cardH * sp.scale, sp.rot, ONLINE_TOP + 0.009 + i * 0.0014),
+            ),
+          );
+          const dealerSpots = bjDealerSpots(5);
+          const dealer = onlineBox(
+            cam,
+            dealerSpots.flatMap((sp, i) =>
+              onlineCardPts(sp.x, sp.z, cardW * sp.scale, cardH * sp.scale, sp.rot, sp.y + i * 0.001),
+            ),
+          );
+          expect(screenOverlap(self, dealer), `joueur × croupier ${where}`).toBe(false);
+          const bets = ONLINE_SLOT_POSITIONS.map((_, slot) => {
+            const b = bjBetSpot(slot);
+            return onlineChipColumnBox(cam, b.x, b.z, 0.055, ONLINE_TOP + 0.016 + 6 * 0.025 + 0.012);
+          });
+          bets.forEach((bet, slot) => {
+            expect(screenOverlap(bet, self), `mise ${slot} × joueur ${where}`).toBe(false);
+            expect(screenOverlap(bet, dealer), `mise ${slot} × croupier ${where}`).toBe(false);
+          });
+          const hud = onlineHudBoxes(view, stage);
+          const elements = [
+            { name: 'joueur', box: self },
+            { name: 'croupier', box: dealer },
+            ...bets.map((box, slot) => ({ name: `mise-${slot}`, box })),
+          ];
+          for (const [name, box] of Object.entries(hud)) {
+            // Au résultat, les jetons de mise sont déjà ramassés ou payés : le bandeau ne croise
+            // que les cartes du joueur et du croupier ; le panneau de main, toujours affiché,
+            // ne croise ni les cartes ni les jetons.
+            const targets = name === 'result' ? elements.filter((el) => !el.name.startsWith('mise-')) : elements;
+            for (const el of targets) expect(screenOverlap(box, el.box), `${name} × ${el.name} ${where}`).toBe(false);
+            expect(box.x0 >= -1e-6 && box.x1 <= 1 + 1e-6 && box.y0 >= -1e-6 && box.y1 <= 1 + 1e-6, `${name} hors écran ${where} ${JSON.stringify(box)}`).toBe(true);
+          }
+          expect(screenOverlap(hud.panel, hud.result), `panneau × résultat ${where}`).toBe(false);
+        }
+      }
+    }
   });
 });

@@ -16,10 +16,9 @@ import {
   SHOE_X,
   SHOE_Y,
   SHOE_Z,
-  betSpot,
-  holeCardRot,
-  holeCardScale,
-  holeSpot,
+  bjBetSpot,
+  bjDealerSpots,
+  bjPlayerCardSpots,
   stackSpot,
   slotCenter,
   slotForSeat,
@@ -232,16 +231,15 @@ export class OnlineBlackjackScene implements StageHost {
       kind: 'dealer' | 'player';
     }
     const desired = new Map<string, Want>();
-    const dealerN = bj.dealer.length;
+    const dealerSpots = bjDealerSpots(bj.dealer.length);
     bj.dealer.forEach((card, i) => {
-      const spacing = 0.34;
-      const x = (i - (dealerN - 1) / 2) * spacing;
+      const sp = dealerSpots[i]!;
       desired.set(`d-${table.roundId}-${i}`, {
         card,
         hidden: hideHole && i > 0,
-        to: new THREE.Vector3(x, POKER3D_TOP + 0.009 + i * 0.0012, -0.72),
-        rot: 0,
-        scale: 0.92,
+        to: new THREE.Vector3(sp.x, sp.y, sp.z),
+        rot: sp.rot,
+        scale: sp.scale,
         kind: 'dealer',
       });
     });
@@ -251,24 +249,16 @@ export class OnlineBlackjackScene implements StageHost {
       const hand = bj.hands[seat.id!];
       if (!hand || hand.cards.length === 0) continue;
       const slot = this.slotBySeat[idx] ?? 0;
-      const center = holeSpot(slot);
-      const scale = holeCardScale(slot) * (hand.cards.length > 2 ? 0.82 : 1);
-      const rot = holeCardRot(slot);
-      const count = hand.cards.length;
-      const spacing = (CARD_W * scale + 0.022) * 0.92;
+      // Lot 12 : cartes espacées d'au moins 2 cm, jamais empilées même à 3+ cartes.
+      const spots = bjPlayerCardSpots(slot, hand.cards.length);
       hand.cards.forEach((card, i) => {
-        const off = (i - (count - 1) / 2) * spacing;
-        // Axe de largeur de la carte : tangent au siège.
-        const p = slotCenter(slot);
-        const len = Math.hypot(p.x, p.z) || 1;
-        const wx = slot === 0 ? 1 : p.z / len;
-        const wz = slot === 0 ? 0 : -p.x / len;
+        const sp = spots[i]!;
         desired.set(`p-${table.roundId}-${seat.id}-${i}`, {
           card,
           hidden: false,
-          to: new THREE.Vector3(center.x + wx * off, POKER3D_TOP + 0.009 + i * 0.0014, center.z + wz * off),
-          rot,
-          scale,
+          to: new THREE.Vector3(sp.x, POKER3D_TOP + 0.009 + i * 0.0014, sp.z),
+          rot: sp.rot,
+          scale: sp.scale,
           kind: 'player',
         });
       });
@@ -406,7 +396,7 @@ export class OnlineBlackjackScene implements StageHost {
   private spawnBetChips(seatId: string, slot: number, amount: number, already: number): void {
     const values = chipBreakdown(amount);
     if (values.length > 0 && already === 0) tableSfx('chip');
-    const spot = betSpot(slot);
+    const spot = bjBetSpot(slot);
     const src = stackSpot(slot);
     const color = playerChipColor(slot);
     values.forEach((_, i) => {
@@ -778,16 +768,40 @@ export class OnlineBlackjackScene implements StageHost {
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
     const out: BjAnchor[] = [];
+    // Lot 12 : même règle que le poker entre amis (deux rangées en haut sur mobile,
+    // étiquettes des côtés réellement hors de la table sur bureau).
+    if (w < 520) {
+      const activeOpp = Array.from(new Set(this.slotBySeat.filter((s) => s > 0)));
+      const order = [4, 3, 5, 1, 2];
+      const list = order.filter((s) => activeOpp.includes(s));
+      const row1 = list.slice(0, 3);
+      const row2 = list.slice(3);
+      const cols1 = row1.length <= 1 ? [0.5] : row1.length === 2 ? [0.28, 0.72] : [0.18, 0.5, 0.82];
+      const cols2 = row2.length === 1 ? [0.5] : [0.34, 0.66];
+      for (let slot = 0; slot < 7; slot++) {
+        if (slot === 0) {
+          out.push({ slot, x: Math.round(w * 0.18), y: Math.round(h - 26) });
+          continue;
+        }
+        const i1 = row1.indexOf(slot);
+        const i2 = row2.indexOf(slot);
+        if (i1 >= 0) out.push({ slot, x: Math.round(w * cols1[i1]!), y: Math.round(h * 0.16) });
+        else if (i2 >= 0) out.push({ slot, x: Math.round(w * cols2[i2]!), y: Math.round(h * 0.27) });
+        else out.push({ slot, x: Math.round(w * 0.5), y: Math.round(h * 0.16) });
+      }
+      this.onAnchors?.(out);
+      return;
+    }
     for (let slot = 0; slot < 7; slot++) {
       if (slot === 0) {
-        out.push({ slot, x: w - 76, y: h - 34 });
+        out.push({ slot, x: 98, y: Math.round(h - 34) });
         continue;
       }
       const p = slotCenter(slot);
       const v = new THREE.Vector3(p.x * 1.06, 1.64, p.z * 1.06).project(this.camera);
       out.push({
         slot,
-        x: Math.round(Math.max(92, Math.min(w - 92, (v.x * 0.5 + 1) * 0.5 * w))),
+        x: Math.round(Math.max(64, Math.min(w - 64, (v.x * 0.5 + 0.5) * w))),
         y: Math.round(Math.max(36, Math.min(h - 36, (1 - (v.y * 0.5 + 0.5)) * h))),
       });
     }
