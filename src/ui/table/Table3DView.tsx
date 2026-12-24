@@ -20,6 +20,7 @@ import { tableScreenPoint, type TableCameraKind, type TableCameraMood } from '..
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import ShortcutBar from './ShortcutBar';
+import { pokerHudAnchors } from './pokerHudLayout';
 
 const CHIP_STYLES: Record<number, string> = {
   5: 'chip--red',
@@ -949,6 +950,8 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   // ---------------------------------------------------------------- POKER
   if (kind === 'poker' && pokerHand) {
     const seats = pokerHand.players.slice(1);
+    // Lot 11 : panneau de main et bandeau de résultat hors des cartes (les deux vues, bureau et mobile).
+    const pkHud = pokerHudAnchors(cameraView, aspect);
     board = (
       <>
         {seats.map((p) => {
@@ -1005,18 +1008,10 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         </Hot>
 
         {pkHuman && !pkHuman.out && (() => {
-          const narrow = aspect < 0.9;
-          const selfAt =
-            cameraView === 'top'
-              ? narrow
-                ? { x: 0.5, y: 0.68 }
-                : { x: 0.72, y: 0.71 }
-              : narrow
-                ? { x: 0.5, y: 0.645 }
-                : pt(0, 0.98);
+          const narrow = pkHud.compact;
           return (
           <Hot
-            at={selfAt}
+            at={pkHud.panel}
             className={`t3d__cards-hot t3d__cards-hot--self is-${cameraView}${narrow ? ' is-compact' : ''}${pkLegal ? ' is-live' : ''}${pkPeek ? ' is-peek' : ''}`}
             label={pkLegal ? L(lang, 'Vos cartes — touchez pour parler ou suivre', 'Your cards — tap to check or call') : L(lang, 'Votre main — touchez pour agrandir', 'Your hand — tap to enlarge')}
             title={pkLegal ? L(lang, 'Touchez vos cartes = Parler / Suivre (C)', 'Tap your cards = Check / Call (C)') : L(lang, 'Agrandir vos cartes', 'Enlarge your cards')}
@@ -1046,7 +1041,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
         })()}
 
         {pokerComplete && pokerHand.outcome && (
-          <Hot at={pt(0, 0.05)} className="t3d__result" label={L(lang, 'Résultat de la main', 'Hand result')}>
+          <Hot at={pkHud.result} className="t3d__result" testId="poker-result" label={L(lang, 'Résultat de la main', 'Hand result')}>
             {pokerHand.outcome.showdown
               ? Object.entries(pokerHand.outcome.winnings)
                   .filter(([, amount]) => amount > 0)

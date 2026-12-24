@@ -17,9 +17,13 @@ import {
   POKER_POT_CHIP_RADIUS,
   POKER_POT_LOW_SCALE,
   POKER_SEAT_POS,
+  POKER_SELF_CARD_Z,
+  POKER_BET_SPOTS,
+  pokerBetSpot,
   pokerCardPositions,
   TableGames3D,
 } from '../../three/models/TableGames3D';
+import { pokerHudAnchors } from '../../ui/table/pokerHudLayout';
 import {
   REEL_RADIUS,
   SLOT_GLASS_FRONT_Z,
@@ -112,8 +116,8 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
 
   it('le board, le pot et les cartes du joueur sont sur des lignes distinctes', () => {
     const board = cardRect(0, POKER_BOARD_Z);
-    const self0 = cardRect(-POKER_HOLE_SPACING, POKER_SEAT_POS[0]!.z);
-    const self1 = cardRect(POKER_HOLE_SPACING, POKER_SEAT_POS[0]!.z);
+    const self0 = cardRect(-POKER_HOLE_SPACING, POKER_SELF_CARD_Z);
+    const self1 = cardRect(POKER_HOLE_SPACING, POKER_SELF_CARD_Z);
     const selfLeft = Math.min(self0.x0, self1.x0);
     const selfRight = Math.max(self0.x1, self1.x1);
     // Étape 8 : le pot (rayon d'un jeton 0,058 m) est derrière le board, lui-même devant les cartes du joueur.
@@ -230,10 +234,157 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     }
     // Les cartes des sièges latéraux sont entièrement cadrées : demi-largeur nécessaire respectée.
     expect((Math.abs(pokerCardPositions(1, false)[0]!.x) + CARD_W / 2) / POKER_TOP_MIN_HALF_WIDTH).toBeLessThan(1);
-    // Le rappel des cartes du joueur (y = 0,68) est sous ses cartes et au-dessus du dock mobile.
-    const cardBottom = rawProject({ x: 0, y: 0.936, z: POKER_SEAT_POS[0]!.z + CARD_H / 2 }, mobile);
+    // Lot 11 : les cartes du joueur sont près du bord côté joueur et le panneau compact
+    // (boîte sûre de 56 px de haut) commence sous elles, au-dessus du dock mobile.
+    const cardBottom = rawProject({ x: 0, y: 0.936, z: POKER_SELF_CARD_Z + CARD_H / 2 }, mobile);
     const cardBottomPx = ((1 - cardBottom.y) / 2) * 844;
-    expect(cardBottomPx).toBeLessThan(0.68 * 844 - 20);
+    const panelTopPx = (pokerHudAnchors('top', mobile).panel.y - 28 / 844) * 844;
+    expect(cardBottomPx).toBeLessThan(panelTopPx - 2);
+  });
+
+  it('lot 11 — panneau, résultat, jetons de mise et pot ne couvrent jamais les cartes (projection écran)', () => {
+    const TABLE_TOP = 0.925;
+    const BASE_Y = TABLE_TOP + 0.012;
+    const viewports = [
+      { name: 'bureau 1280×800', w: 1280, h: 800 },
+      { name: 'bureau 1280×720', w: 1280, h: 720 },
+      { name: 'mobile 390×844', w: 390, h: 844 },
+    ];
+    type ScreenBox = { x0: number; x1: number; y0: number; y1: number };
+    const boxOf = (pts: { x: number; y: number }[]): ScreenBox => ({
+      x0: Math.min(...pts.map((p) => p.x)),
+      x1: Math.max(...pts.map((p) => p.x)),
+      y0: Math.min(...pts.map((p) => p.y)),
+      y1: Math.max(...pts.map((p) => p.y)),
+    });
+    const screenW = (a: ScreenBox, b: ScreenBox) =>
+      Math.max(0, Math.max(a.x0 - b.x1, b.x0 - a.x1));
+    const screenH = (a: ScreenBox, b: ScreenBox) =>
+      Math.max(0, Math.max(a.y0 - b.y1, b.y0 - a.y1));
+    const hits = (a: ScreenBox, b: ScreenBox) => screenW(a, b) <= 1e-6 && screenH(a, b) <= 1e-6;
+    const margin = (a: ScreenBox, b: ScreenBox) => Math.max(screenW(a, b), screenH(a, b));
+    const hudRect = (point: { x: number; y: number }, wPx: number, hPx: number, w: number, h: number): ScreenBox => ({
+      x0: point.x - wPx / 2 / w,
+      x1: point.x + wPx / 2 / w,
+      y0: point.y - hPx / 2 / h,
+      y1: point.y + hPx / 2 / h,
+    });
+    const cardScreen = (x: number, z: number, view: 'top' | 'seat', aspect: number): ScreenBox =>
+      boxOf(
+        [-1, 1].flatMap((sx) =>
+          [-1, 1].map((sz) => {
+            const p = rawProject({ x: x + sx * CARD_W / 2, y: TABLE_TOP + 0.008, z: z + sz * CARD_H / 2 }, aspect, view);
+            return { x: (p.x + 1) / 2, y: (1 - p.y) / 2 };
+          }),
+        ),
+      );
+    const chipColumn = (
+      cx: number,
+      cz: number,
+      r: number,
+      topY: number,
+      view: 'top' | 'seat',
+      aspect: number,
+    ): ScreenBox => {
+      const pts: { x: number; y: number }[] = [];
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        for (const y of [BASE_Y, topY]) {
+          const p = rawProject({ x: cx + Math.cos(a) * r, y, z: cz + Math.sin(a) * r }, aspect, view);
+          pts.push({ x: (p.x + 1) / 2, y: (1 - p.y) / 2 });
+        }
+      }
+      return boxOf(pts);
+    };
+    const boardCards = Array.from({ length: 5 }, (_, i) => ({
+      name: `tableau-${i}`,
+      x: (i - 2) * POKER_BOARD_SPACING,
+      z: POKER_BOARD_Z,
+    }));
+    const selfCards = pokerCardPositions(0, true).map((slot, i) => ({
+      name: `joueur-${i}`,
+      x: slot.x,
+      z: slot.z,
+    }));
+    const cards = [...boardCards, ...selfCards];
+
+    for (const vp of viewports) {
+      const aspect = vp.w / vp.h;
+      for (const view of ['top', 'seat'] as const) {
+        const where = `${view} ${vp.name}`;
+        const hud = pokerHudAnchors(view, aspect);
+        const panel = hudRect(hud.panel, hud.compact ? 220 : 360, hud.compact ? 56 : 84, vp.w, vp.h);
+        const result = hudRect(hud.result, hud.compact ? 370 : 460, hud.compact ? 48 : 64, vp.w, vp.h);
+        const cardBoxes = cards.map((c) => ({ name: c.name, rect: cardScreen(c.x, c.z, view, aspect) }));
+
+        for (const c of cardBoxes) {
+          expect(hits(panel, c.rect), `panneau × ${c.name} (${where})`).toBe(false);
+          expect(margin(panel, c.rect), `marge panneau × ${c.name} (${where})`).toBeGreaterThan(0.001);
+          expect(hits(result, c.rect), `résultat × ${c.name} (${where})`).toBe(false);
+          expect(margin(result, c.rect), `marge résultat × ${c.name} (${where})`).toBeGreaterThan(0.001);
+        }
+        expect(hits(panel, result), `panneau × résultat (${where})`).toBe(false);
+        expect(margin(panel, result), `marge panneau × résultat (${where})`).toBeGreaterThan(0.001);
+
+        // Jetons de mise (5 sièges) et jeton du pot : élevée (pile) et faible (jeton agrandi).
+        for (const low of [false, true]) {
+          const quality = low ? 'faible' : 'élevée';
+          const potChips = low
+            ? [
+                chipColumn(
+                  0.05,
+                  POKER_POT_Z,
+                  POKER_POT_CHIP_RADIUS * POKER_POT_LOW_SCALE,
+                  BASE_Y + 0.024 * POKER_POT_LOW_SCALE,
+                  view,
+                  aspect,
+                ),
+              ]
+            : [0.05, 0.09].map((cx) =>
+                chipColumn(cx, POKER_POT_Z, POKER_POT_CHIP_RADIUS, BASE_Y + 6 * 0.026, view, aspect),
+              );
+          const potBox = boxOf(
+            potChips.flatMap((b) => [
+              { x: b.x0, y: b.y0 },
+              { x: b.x1, y: b.y1 },
+            ]),
+          );
+          for (const c of cardBoxes) {
+            expect(hits(potBox, c.rect), `pot × ${c.name} (${quality}, ${where})`).toBe(false);
+            expect(margin(potBox, c.rect), `marge pot × ${c.name} (${quality}, ${where})`).toBeGreaterThan(0.0005);
+          }
+          POKER_BET_SPOTS.forEach((_, seat) => {
+            const spot = pokerBetSpot(seat);
+            const chip = chipColumn(
+              spot.x,
+              spot.z,
+              POKER_POT_CHIP_RADIUS,
+              BASE_Y + 3 * 0.026,
+              view,
+              aspect,
+            );
+            for (const c of cardBoxes) {
+              expect(hits(chip, c.rect), `mise siège ${seat} × ${c.name} (${quality}, ${where})`).toBe(false);
+              expect(margin(chip, c.rect), `marge mise siège ${seat} × ${c.name} (${quality}, ${where})`).toBeGreaterThan(
+                0.0005,
+              );
+            }
+            expect(hits(chip, potBox), `mise siège ${seat} × pot (${quality}, ${where})`).toBe(false);
+          });
+        }
+      }
+    }
+  });
+
+  it('lot 11 — le rendu utilise les ancres HUD et les emplacements de mise dédiés', () => {
+    const view = src('src/ui/table/Table3DView.tsx');
+    expect(view).toContain("import { pokerHudAnchors } from './pokerHudLayout'");
+    expect(view).toContain('at={pkHud.panel}');
+    expect(view).toContain('at={pkHud.result}');
+    const sync = src('src/three/models/tableSync.ts');
+    expect(sync).toContain('export const POKER_SELF_CARD_Z');
+    expect(sync).toContain('pokerBetSpot(p.index)');
+    expect(sync).toContain('POKER_BET_SPOTS');
   });
 
   it('la projection de l’interface (tableScreenPoint) suit le même recul sur mobile', () => {

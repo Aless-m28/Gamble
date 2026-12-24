@@ -32,6 +32,22 @@ export const POKER_POT_Z = -0.42;
 /** Étape 10 — rayon d'un jeton du pot (m) et agrandissement en qualité faible. */
 export const POKER_POT_CHIP_RADIUS = 0.058;
 export const POKER_POT_LOW_SCALE = 1.45;
+/** Lot 11 — cartes du joueur franchement devant lui, près du bord du tapis côté joueur. */
+export const POKER_SELF_CARD_Z = 0.92;
+/**
+ * Lot 11 — emplacement des piles de mise de chaque siège, hors des cartes du tableau,
+ * des cartes du joueur et du pot dans les deux vues (dessus et siège).
+ */
+export const POKER_BET_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
+  { x: 0.62, z: 0.92 },
+  { x: -1.06, z: 0.44 },
+  { x: -0.56, z: -0.95 },
+  { x: 0.56, z: -0.95 },
+  { x: 1.06, z: 0.44 },
+];
+export function pokerBetSpot(seat: number): { x: number; z: number } {
+  return POKER_BET_SPOTS[seat] ?? POKER_BET_SPOTS[0]!;
+}
 /** Étape 8 — décalage latéral des cartes des sièges 1 et 4 pour ne pas toucher le tableau. */
 const POKER_SIDE_CARD_SHIFT = 0.06;
 
@@ -44,7 +60,7 @@ const POKER_SIDE_CARD_SHIFT = 0.06;
 export function pokerCardPositions(seat: number, revealed: boolean): Array<{ x: number; z: number }> {
   const pos = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
   if (seat === 0) {
-    return [-POKER_HOLE_SPACING, POKER_HOLE_SPACING].map((dx) => ({ x: pos.x + dx, z: pos.z }));
+    return [-POKER_HOLE_SPACING, POKER_HOLE_SPACING].map((dx) => ({ x: pos.x + dx, z: POKER_SELF_CARD_Z }));
   }
   const side = Math.abs(pos.x) > 0.6;
   const ax = side ? pos.x + Math.sign(pos.x) * POKER_SIDE_CARD_SHIFT : pos.x;
@@ -217,8 +233,7 @@ const complete = hand.phase === 'complete';
 hand.players.forEach((p) => {
 const prev = h.lastSeatBets[p.index] ?? 0;
 if (p.bet > prev && !complete) {
-const seat = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
-const source = p.index === 0 ? { x: 0.46, z: 0.66 } : { x: seat.x * 0.55, z: seat.z * 0.55 };
+const source = pokerBetSpot(p.index);
 const n = Math.min(4, Math.max(1, Math.round((p.bet - prev) / 40)));
 for (let k = 0; k < n; k++) {
 spawnFlyingChip(h, 
@@ -244,8 +259,7 @@ bot.winner = complete && (hand.outcome?.winnings[p.index] ?? 0) > 0;
 }
 if (!lowQ) for (const p of hand.players) {
 if (p.bet <= 0) continue;
-const pos = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
-const spot = p.index === 0 ? { x: 0.46, z: 0.66 } : { x: pos.x * 0.55, z: pos.z * 0.55 };
+const spot = pokerBetSpot(p.index);
 const stack = Math.min(4, Math.max(1, Math.round(p.bet / 40)));
 const m = h.chipMat(chipColorFor(Math.max(20, p.bet)));
 for (let k = 0; k < stack; k++) {
@@ -261,8 +275,7 @@ const entries = Object.entries(hand.outcome.winnings).filter(([, amount]) => amo
 if (entries.length > 0 && h.payT !== undefined) h.payT = Math.max(h.payT, 0.9);
 entries.forEach(([idx], w) => {
 const winner = hand.players[Number(idx)];
-const seat = POKER_SEAT_POS[winner ? winner.index : 0] ?? POKER_SEAT_POS[0]!;
-const dest = winner && winner.index === 0 ? { x: 0.46, z: 0.66 } : { x: seat.x * 0.72, z: seat.z * 0.72 };
+const dest = pokerBetSpot(winner ? winner.index : 0);
 const stack = Math.min(8, potStack);
 for (let k = 0; k < stack; k++) {
 spawnFlyingChip(h, 

@@ -15,9 +15,9 @@ import { animateDealer, animatePokerBots, animateRoulettePunter, type TableAnimH
 import { reconcileCards, syncBlackjack, syncBaccarat, syncPoker, type CardSlot, type TableSyncHost } from './tableSync';
 import type { StudRenderState } from '../../games/stud/studTableStore';
 import type { CercleRenderState } from '../../games/cercle/cercleTableStore';
-import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, POKER_POT_CHIP_RADIUS, POKER_POT_LOW_SCALE, pokerCardPositions } from './tableSync';
+import { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, POKER_POT_CHIP_RADIUS, POKER_POT_LOW_SCALE, POKER_SELF_CARD_Z, POKER_BET_SPOTS, pokerBetSpot, pokerCardPositions } from './tableSync';
 import { animCounters } from '../../game/perf/animCounters';
-export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, POKER_POT_CHIP_RADIUS, POKER_POT_LOW_SCALE, pokerCardPositions };
+export { POKER_SEAT_POS, POKER_HOLE_SPACING, POKER_BOARD_SPACING, POKER_BOARD_Z, POKER_POT_Z, POKER_POT_CHIP_RADIUS, POKER_POT_LOW_SCALE, POKER_SELF_CARD_Z, POKER_BET_SPOTS, pokerBetSpot, pokerCardPositions };
 const BOT_LOOKS: readonly SegmentedLook[] = ['navy', 'dress', 'burgundy', 'shirt'];
 export interface RouletteRef extends RouletteSpin {
 tableId?: string;
