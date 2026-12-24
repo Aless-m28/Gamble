@@ -1,0 +1,22 @@
+name: apply-lot26b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telecharger et appliquer
+        run: |
+          curl -fsSL -o /tmp/lot26b.tar.xz https://tmpfiles.org/dl/1798151383.0d934f812606a6b8/wuARP05HzoEK/lot26b.tar.xz
+          echo "9533fbc671160f782d78058d8f6deffe6eabbb72ef2718989cc0263727d2bf6b  /tmp/lot26b.tar.xz" | sha256sum -c
+          tar xJf /tmp/lot26b.tar.xz
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add src/styles/lot26.css src/ui/__tests__/lot26.test.ts
+          git commit -m "fix: lot 26 tables tactiles, en-tete sous la bascule FR/EN, salon mobile"
+          git rm .github/workflows/apply-lot26b.yml
+          git commit -m "chore: retire le helper lot26b"
+          git push
