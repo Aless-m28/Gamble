@@ -1,0 +1,21 @@
+name: sync-step8c
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply step8c patch
+        run: |
+          curl -fsSL -o /tmp/p.patch.gz "https://tmpfiles.org/dl/1798076495.f80f6fceae383e34/w7AOmUMKkrF9/step8c.patch.gz"
+          gzip -dc /tmp/p.patch.gz > /tmp/p.patch
+          git apply --index /tmp/p.patch
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git commit -m "perf(step8): masque aussi les PNJ figes des tables du fond en qualite faible"
+          git push origin main
