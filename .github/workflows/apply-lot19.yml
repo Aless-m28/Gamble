@@ -1,0 +1,24 @@
+name: apply lot19
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply lot19 patch
+        run: |
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          cat lot19_parts/aa.txt lot19_parts/ab.txt lot19_parts/ac.txt lot19_parts/ad.txt > /tmp/lot19.patch.xz
+          xz -t /tmp/lot19.patch.xz
+          xz -d /tmp/lot19.patch.xz
+          git apply --index /tmp/lot19.patch
+          git rm -r lot19_parts
+          git rm .github/workflows/apply-lot19.yml
+          git commit -m "lot 19: HUD 2 lignes, sit out, replay, stats live, nom de table et structures de blindes"
+          git push origin HEAD:main
