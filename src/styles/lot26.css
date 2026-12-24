@@ -1,0 +1,586 @@
+/* =====================================================================
+   Lot 26 — jeu sur téléphone : mise en couche, ergonomie tactile,
+   petits écrans (390x844, 360x800) et paysage (844x390).
+   Ce fichier est importé en dernier : il surcharge les règles précédentes.
+   ===================================================================== */
+
+/* ---------- 1. Mise en couche : la 3D reste TOUJOURS sous l'interface ----------
+   Le canvas WebGL est en z-index -1 dans un contexte d'empilement isolé (.app).
+   Le fond de .app reste visible (peint avant les enfants négatifs), puis viennent
+   tous les autres éléments : quel que soit l'ordre du DOM ou le compositeur GPU. */
+.app {
+  isolation: isolate;
+}
+.app > .viewport {
+  z-index: -1;
+  pointer-events: auto;
+}
+
+/* ---------- 2. Aucune barre de défilement visible (le défilement interne reste) ---------- */
+.p46-menu,
+.p46-lobby,
+.online-modal__card,
+.online-table,
+.online-table__card,
+.modal__card,
+.bank-modal .bank-card,
+.p46-lobby .p2p-code-box,
+.prog-card,
+.p20-card,
+.p21-card,
+.p26-card,
+.p19-card,
+.p41-card,
+.bonus-card,
+.meta-card,
+.social-card,
+.p12-card,
+.table,
+.slot,
+.arcade,
+.table-dock,
+.ru-card,
+.chat-box__messages,
+.p2p-chat__messages {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.p46-menu::-webkit-scrollbar,
+.p46-lobby::-webkit-scrollbar,
+.online-modal__card::-webkit-scrollbar,
+.online-table::-webkit-scrollbar,
+.online-table__card::-webkit-scrollbar,
+.modal__card::-webkit-scrollbar,
+.bank-modal .bank-card::-webkit-scrollbar,
+.prog-card::-webkit-scrollbar,
+.table::-webkit-scrollbar,
+.slot::-webkit-scrollbar,
+.table-dock::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ---------- 3. Boutons tactiles ---------- */
+button,
+.btn,
+a,
+summary,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+.lang-toggle {
+  touch-action: manipulation;
+}
+
+/* Bascule FR/EN : cible tactile 44 px sur téléphone */
+@media (max-width: 700px) {
+  .lang-toggle {
+    top: calc(6px + var(--safe-top));
+    right: calc(6px + var(--safe-right));
+    padding: 3px;
+    gap: 2px;
+  }
+  .lang-toggle__btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* En paysage très bas, la bascule garde une hauteur tactile de 44 px mais plus discrète. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .lang-toggle {
+    top: calc(3px + var(--safe-top));
+    right: calc(4px + var(--safe-right));
+  }
+  .lang-toggle__btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.1rem 0.4rem;
+    font-size: 0.74rem;
+  }
+}
+
+/* ---------- 4. Accueil / menu (téléphone) ---------- */
+@media (max-width: 700px) {
+  /* Le bandeau défilant passe sous le bloc marque + pastilles : il chevauchait
+     le profil et le sous-titre. On le masque sur téléphone (l'eyebrow du héros le reprend). */
+  .p46-menu .menu__led {
+    display: none;
+  }
+  .p46-menu .menu__top {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-right: 102px; /* place pour la bascule FR/EN fixe (2 × 44 px) */
+  }
+  .p46-menu .brand--p32 {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .p46-menu .brand--p32 .brand__text {
+    min-width: 0;
+  }
+  .p46-menu .brand--p32 .brand__name {
+    display: block;
+    white-space: nowrap;
+    font-size: 1rem;
+    letter-spacing: 0.16em;
+  }
+  .p46-menu .brand--p32 .brand__sub {
+    display: none;
+  }
+  .p46-menu .menu__top-right {
+    flex: 1 1 100%;
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .p46-menu .menu__top-right .p26-rank,
+  .p46-menu .menu__top-right .wallet-pill {
+    max-width: calc(50% - 4px);
+    min-width: 0;
+  }
+  .p46-menu .menu__top-right .wallet-pill {
+    padding: 0.3rem 0.7rem 0.3rem 0.45rem;
+    font-size: 0.82rem;
+  }
+  .p46-menu .menu__top-right .wallet-pill__unit {
+    display: none;
+  }
+  .p46-menu .p46-menu__center {
+    padding-top: 0.5rem;
+    gap: 0.9rem;
+  }
+  .p46-hero .menu__eyebrow {
+    margin-bottom: 0.45rem;
+  }
+  .p46-hero .menu__rule {
+    margin-top: 0.6rem;
+    margin-bottom: 0.55rem;
+  }
+  .p46-menu .menu__footer {
+    padding-bottom: calc(0.4rem + var(--safe-bottom));
+  }
+}
+
+/* Paysage téléphone : on remet deux colonnes (héros à gauche, salon à droite),
+   on masque les décorations qui mangent la hauteur, et tout tient sans défiler. */
+@media (max-width: 950px) and (max-height: 520px) and (orientation: landscape) {
+  .p46-menu {
+    padding: calc(0.35rem + var(--safe-top)) calc(0.7rem + var(--safe-right)) calc(0.35rem + var(--safe-bottom))
+      calc(0.7rem + var(--safe-left));
+    overflow-y: auto;
+  }
+  .p46-menu .menu__led,
+  .p46-menu .menu__footer {
+    display: none;
+  }
+  .p46-menu .menu__top {
+    flex-wrap: nowrap;
+    padding-right: 100px;
+  }
+  .p46-menu .brand--p32 .brand__sub {
+    display: none;
+  }
+  .p46-menu .brand--p32 .brand__name {
+    font-size: 0.86rem;
+  }
+  .p46-menu .menu__top-right {
+    flex: 0 1 auto;
+    width: auto;
+  }
+  .p46-menu .p46-menu__center {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 0.9rem;
+    padding: 0.4rem 0 0;
+    flex: 1;
+  }
+  .p46-hero {
+    gap: 0.25rem;
+  }
+  .p46-hero__crest-wrap,
+  .p46-hero .menu__eyebrow,
+  .p46-hero .menu__rule,
+  .p46-hero .menu__tagline {
+    display: none;
+  }
+  .p46-hero .p32-title {
+    font-size: 2rem;
+  }
+  .p46-hero__actions {
+    gap: 0.35rem;
+    width: 100%;
+    max-width: 320px;
+  }
+  .p46-menu .btn.p32-play {
+    min-height: 48px;
+    font-size: 1rem;
+  }
+  .p46-menu .p46-hero__row {
+    gap: 0.3rem;
+  }
+  .p46-menu .p46-hero__row .btn {
+    min-height: 44px;
+    font-size: 0.74rem;
+    padding: 0.3rem 0.3rem;
+  }
+  .p46-menu .p46-friends-btn {
+    min-height: 44px;
+    padding: 0.3rem 0.5rem;
+  }
+  .p46-menu .p46-panel {
+    padding: 0.5rem 0.6rem;
+  }
+  .p46-panel .p32-panel__head {
+    margin-bottom: 0.35rem;
+    padding-bottom: 0.3rem;
+  }
+  .p46-menu .p46-group__grid.menu__actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+  .p46-menu .p46-chip.btn {
+    min-height: 44px;
+    padding: 0.2rem 0.25rem;
+    font-size: 0.68rem;
+  }
+  .p46-menu .p46-group__title {
+    margin-bottom: 0.25rem;
+    font-size: 0.62rem;
+  }
+  .p46-menu .p46-panel__groups {
+    gap: 0.4rem;
+  }
+}
+
+/* ---------- 5. Salon entre amis (téléphone) ---------- */
+@media (max-width: 700px) {
+  .p46-lobby,
+  .online-modal .p46-lobby {
+    padding: calc(0.85rem + 46px) calc(0.75rem + var(--safe-right)) calc(0.85rem + var(--safe-bottom))
+      calc(0.75rem + var(--safe-left));
+    max-height: 100dvh;
+    border-radius: 16px;
+  }
+  .p46-lobby .online-close {
+    top: calc(52px + var(--safe-top));
+    right: calc(10px + var(--safe-right));
+    width: 44px;
+    height: 44px;
+    z-index: 5;
+  }
+  .p46-lobby .p46-lobby__head {
+    padding-right: 54px;
+  }
+  .p46-lobby .p46-choice {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .p46-lobby .p46-choice__btn {
+    padding: 0.35rem 0.2rem;
+    font-size: 0.76rem;
+    gap: 0.2rem;
+    white-space: nowrap;
+    min-height: 46px;
+  }
+  /* Toutes les options (jetons, blindes, timer, tapis, cases) : 44 px mini. */
+  .p46-lobby button:not(.online-avatar-btn):not(.online-close),
+  .p46-lobby summary,
+  .p46-lobby .online-link {
+    min-height: 44px;
+  }
+  .p46-lobby .online-avatar-btn {
+    min-width: 46px;
+    min-height: 46px;
+  }
+  .p46-lobby .online-input,
+  .p46-lobby select {
+    min-height: 44px;
+    font-size: 16px; /* empêche le zoom automatique iOS */
+  }
+  .p46-lobby .p2p-training-badge {
+    white-space: normal;
+  }
+  .p46-lobby .p2p-share__actions .btn,
+  .p46-lobby .online-actions .btn {
+    flex: 1 1 auto;
+  }
+  .p46-lobby .p46-join {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- 6. Fenêtres et hubs : place pour la bascule FR/EN ---------- */
+@media (max-width: 700px) {
+  .modal__card,
+  .prog-card,
+  .p20-card,
+  .p21-card,
+  .p26-card,
+  .p19-card,
+  .p41-card,
+  .bonus-card,
+  .meta-card,
+  .social-card,
+  .p12-card,
+  .bank-modal .bank-card {
+    padding-top: calc(52px + var(--safe-top));
+  }
+  .slot-modal {
+    padding-top: calc(52px + var(--safe-top));
+  }
+  .modal__card:has(> .online-close) {
+    padding-top: calc(58px + var(--safe-top));
+  }
+  /* Champs : 16 px minimum pour éviter le zoom involontaire sur iOS. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .modal__actions .btn,
+  .p2p-overlay__card .btn {
+    min-height: 46px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 950px) {
+  .modal__card,
+  .prog-card,
+  .p20-card,
+  .p21-card,
+  .p26-card,
+  .p19-card,
+  .p41-card,
+  .bonus-card,
+  .meta-card,
+  .social-card,
+  .p12-card,
+  .bank-modal .bank-card,
+  .slot-modal {
+    padding-top: calc(48px + var(--safe-top));
+  }
+  .p46-lobby {
+    padding-top: calc(0.6rem + 46px);
+  }
+}
+
+/* ---------- 7. Tables solo et machines : en-tête compacte et lisible ---------- */
+@media (max-width: 700px) {
+  .table,
+  .slot {
+    padding-left: calc(0.45rem + var(--safe-left));
+    padding-right: calc(0.45rem + var(--safe-right));
+  }
+  /* Fond opaque derrière les tables en fenêtre 2D : le texte ne se mélange plus à la 3D. */
+  .table:not(.table--3d) {
+    background:
+      radial-gradient(ellipse at 50% 28%, rgba(22, 38, 58, 0.98) 0%, rgba(8, 12, 24, 0.99) 62%, rgba(4, 6, 12, 1) 100%);
+  }
+  .table .table__top,
+  .slot .slot__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'actions';
+    gap: 4px;
+    padding: 6px 7px;
+    border-radius: 12px;
+    background: rgba(7, 9, 18, 0.86);
+    border: 1px solid rgba(231, 182, 74, 0.22);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  .table .table__top .slot__eyebrow,
+  .table .table__top .table__limits,
+  .slot .slot__top .slot__eyebrow {
+    display: none;
+  }
+  .table .table__top .slot__title,
+  .slot .slot__top .slot__title {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .table .table__top .slot__name,
+  .slot .slot__top .slot__name {
+    margin: 0;
+    font-size: 1.02rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .table .table__top .slot__actions,
+  .slot .slot__top .slot__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .table .table__top .slot__actions .slot-icon-btn,
+  .table .table__top .slot__actions .help-btn,
+  .slot .slot__top .slot__actions .slot-icon-btn,
+  .slot .slot__top .slot__actions .help-btn {
+    min-height: 44px;
+    height: auto;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.66rem;
+    line-height: 1.1;
+    white-space: nowrap;
+    border-radius: 10px;
+  }
+  .table .table__top .slot__actions .wallet-pill--slot,
+  .slot .slot__top .slot__actions .wallet-pill--slot {
+    min-height: 44px;
+    padding: 0.2rem 0.5rem 0.2rem 0.38rem;
+    font-size: 0.74rem;
+  }
+  .table .table__top .slot__actions .table__travel-label {
+    display: none;
+  }
+  /* Les joueurs IA autour de la table passent après les commandes : on les masque sur téléphone. */
+  .table:not(.table--3d) > .companions {
+    display: none;
+  }
+  /* Le dock reste opaque et défile à l'intérieur si besoin. */
+  .table-dock {
+    max-height: 58vh;
+    overflow-y: auto;
+    background: linear-gradient(170deg, rgba(26, 21, 14, 0.985), rgba(9, 8, 7, 0.995));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .table-dock__actions .table-btn,
+  .table-dock__actions .btn,
+  .table .table-btn,
+  .slot .table-btn {
+    min-height: 44px;
+  }
+  .chip-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Roulette 2D : grille lisible et défilable horizontalement, plus de cases écrasées. */
+  .roulette__board-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  .roulette__board {
+    min-width: 520px;
+  }
+  .roulette__grid button,
+  .roulette__board button {
+    min-height: 40px;
+    font-size: 0.72rem;
+  }
+  .roulette__rtp,
+  .ba__rtp-line,
+  .cr__rtp {
+    font-size: 0.7rem;
+    line-height: 1.35;
+  }
+  /* Craps 2D : les zones de mise tiennent dans l'écran. */
+  .cr__board {
+    gap: 5px;
+  }
+  .cr-spot {
+    min-height: 48px;
+    padding: 4px 5px;
+  }
+  .table__banner {
+    top: calc(0.5rem + 58px + var(--safe-top));
+    font-size: 0.72rem;
+    max-width: calc(100vw - 1rem);
+    padding: 0.4rem 0.8rem;
+  }
+  /* Le bandeau Grand Soir et jour/nuit ne recouvrent pas le titre en table. */
+  body:has(.table) .p29-soir,
+  body:has(.table) .p28-daynight-badge,
+  body:has(.slot) .p29-soir {
+    display: none;
+  }
+}
+
+/* ---------- 8. Tables entre amis sur téléphone ---------- */
+@media (max-width: 700px) {
+  .online-table {
+    padding: calc(0.3rem + var(--safe-top)) calc(0.3rem + var(--safe-right)) calc(0.3rem + var(--safe-bottom))
+      calc(0.3rem + var(--safe-left));
+  }
+  .online-table__card {
+    width: 100%;
+    max-height: 100dvh;
+    padding: 10px 9px 14px;
+    border-radius: 14px;
+  }
+  .online-table .btn,
+  .online-table .online-chip,
+  .online-table .online-zone,
+  .online-table .online-link {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .online-table .online-zone {
+    padding: 6px 4px;
+  }
+  .online-table input,
+  .online-table select,
+  .online-table textarea,
+  .online-modal input,
+  .online-modal select {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .online-table .online-chat__head button,
+  .online-table .p2p-emote,
+  .online-table .online-emote {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .online-table .online-table__head .online-actions .btn {
+    min-height: 44px;
+    flex: 1 1 30%;
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 0.68rem;
+  }
+  .online-modal .online-close {
+    width: 44px;
+    height: 44px;
+    top: 10px;
+    right: 10px;
+  }
+  .online-modal .p46-lobby .online-close {
+    top: calc(52px + var(--safe-top));
+  }
+}
+
+/* ---------- 9. Téléphone : pas de flou coûteux, animations légères ---------- */
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  html:not([data-perf='high']) .menu,
+  html:not([data-perf='high']) .hud,
+  html:not([data-perf='high']) .modal__card,
+  html:not([data-perf='high']) .online-table__card,
+  html:not([data-perf='high']) .p46-lobby,
+  html:not([data-perf='high']) .p46-menu .p46-panel,
+  html:not([data-perf='high']) .table-dock,
+  html:not([data-perf='high']) .slot__top,
+  html:not([data-perf='high']) .table__top {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .p46-menu,
+  .menu,
+  .hud {
+    animation-duration: 0.001ms !important;
+  }
+}

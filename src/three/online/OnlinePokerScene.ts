@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cappedPixelRatio } from '../../config/settings';
 import { createCardTexture, createPlayingCardTexture } from '../materials/roomTextures';
 import { shop39CardBack } from '../../games/phase39/shop39Store';
 import type { SegmentedCharacter } from '../models/SegmentedCharacter';
@@ -157,7 +158,7 @@ export class OnlinePokerScene implements StageHost {
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = !this.low;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.low ? 0.85 : 1.5));
+    this.renderer.setPixelRatio(cappedPixelRatio(window.devicePixelRatio || 1, this.low, window.innerWidth, window.innerHeight));
     this.renderer.domElement.className = 'p3d__canvas';
     this.renderer.domElement.setAttribute('aria-label', 'Table de poker 3D');
     container.appendChild(this.renderer.domElement);

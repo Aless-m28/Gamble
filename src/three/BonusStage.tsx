@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { cappedPixelRatio } from '../config/settings';
 import * as THREE from 'three';
 import { instantiateModel } from './assets/ModelLibrary';
 
@@ -93,7 +94,7 @@ export default function BonusStage({ model, angle, pulse, accent = '#ffd45e', he
     } catch {
       return; // WebGL indisponible : on garde le libellé
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setPixelRatio(cappedPixelRatio(window.devicePixelRatio || 1, false, window.innerWidth, window.innerHeight));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.appendChild(renderer.domElement);
     renderer.domElement.style.width = '100%';

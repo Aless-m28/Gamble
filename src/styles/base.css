@@ -55,6 +55,9 @@ button {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  /* Contexte d'empilement isolé : le canvas 3D (.viewport, z-index -1) reste
+     toujours sous l'interface, quel que soit l'ordre du DOM. */
+  isolation: isolate;
   background: radial-gradient(circle at 50% 35%, #1a1420 0%, #07070b 70%);
 }
 
@@ -66,6 +69,7 @@ button {
   display: block;
   outline: none;
   touch-action: none;
+  z-index: -1;
 }
 
 /* ============================ Marque */

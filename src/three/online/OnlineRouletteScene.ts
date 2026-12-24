@@ -5,6 +5,7 @@
  * l'hôte, et les jetons de chaque joueur sont posés sur le tapis à leur couleur.
  */
 import * as THREE from 'three';
+import { cappedPixelRatio } from '../../config/settings';
 import { ROULETTE_WHEEL_ORDER, type RouletteBet } from '../../games/roulette';
 import { createRouletteMatTexture, createRouletteWheelTexture } from '../materials/roomTextures';
 import type { SegmentedCharacter } from '../models/SegmentedCharacter';
@@ -145,7 +146,7 @@ export class OnlineRouletteScene implements StageHost {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.low ? 0.85 : 1.5));
+    this.renderer.setPixelRatio(cappedPixelRatio(window.devicePixelRatio || 1, this.low, window.innerWidth, window.innerHeight));
     this.renderer.domElement.className = 'p3d__canvas';
     this.renderer.domElement.setAttribute('aria-label', 'Table de roulette 3D');
     container.appendChild(this.renderer.domElement);

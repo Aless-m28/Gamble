@@ -155,15 +155,47 @@ export const GAME_INFO = {
 } as const;
 
 /** Détecte un appareil tactile / mobile pour choisir la qualité par défaut. */
+export interface DeviceQualityCaps {
+  coarse: boolean;
+  cores: number;
+  memoryGb: number;
+  width: number;
+  height: number;
+  saveData?: boolean;
+}
+
+/** Lot 26 — palier par défaut : petit écran OU appareil tactile peu puissant → faible. */
+export function detectDefaultQualityFor(caps: DeviceQualityCaps): QualityLevel {
+  const shortSide = Math.min(caps.width, caps.height);
+  const smallScreen = shortSide <= 500 || caps.width < 700;
+  if (caps.saveData) return 'low';
+  if (caps.coarse) {
+    if (smallScreen || caps.cores <= 4 || caps.memoryGb <= 4) return 'low';
+    return 'medium';
+  }
+  if (smallScreen) return 'low';
+  if (caps.cores <= 4 || caps.memoryGb <= 4) return 'medium';
+  return 'high';
+}
+
+/** Lot 26 — résolution plafonnée pour les scènes 3D secondaires (tables entre amis, bonus). */
+export function cappedPixelRatio(dpr: number, low: boolean, width: number, height: number): number {
+  const shortSide = Math.min(width, height);
+  const max = low || shortSide <= 500 || width < 700 ? 0.85 : 1.5;
+  return Math.min(Math.max(0.5, dpr || 1), max);
+}
+
 export function detectDefaultQuality(): QualityLevel {
   if (typeof window === 'undefined') return 'high';
-  const coarse = window.matchMedia('(pointer: coarse)').matches;
-  const cores = navigator.hardwareConcurrency ?? 4;
-  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
-  if (coarse && (cores <= 4 || memory <= 3)) return 'low';
-  if (coarse) return 'medium';
-  if (cores <= 4 || memory <= 4) return 'medium';
-  return 'high';
+  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  return detectDefaultQualityFor({
+    coarse: window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window,
+    cores: nav.hardwareConcurrency ?? 4,
+    memoryGb: nav.deviceMemory ?? 4,
+    width: window.innerWidth || 1280,
+    height: window.innerHeight || 800,
+    saveData: nav.connection?.saveData === true,
+  });
 }
 
 export function isTouchDevice(): boolean {
