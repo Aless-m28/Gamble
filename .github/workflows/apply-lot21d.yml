@@ -1,0 +1,23 @@
+name: apply lot 21d
+on: push
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Appliquer le patch
+        run: |
+          cat lot21d_parts/q*.txt | base64 -d > /tmp/lot21d.patch.xz
+          xz -t /tmp/lot21d.patch.xz
+          xz -d -c /tmp/lot21d.patch.xz | git apply --index
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'lot 21: reconnexion invite par rechargement propre avec join=CODE'
+          git push
+          git rm -r lot21d_parts .github/workflows/apply-lot21d.yml
+          git commit -m 'chore: retire le patch lot 21d'
+          git push
