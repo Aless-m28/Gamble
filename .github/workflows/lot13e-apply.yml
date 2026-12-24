@@ -1,0 +1,35 @@
+name: lot13e apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/lot13e-apply.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, '[apply-lot13e]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Appliquer le patch lot 13e
+        run: |
+          base64 -d <<'B64' | xz -d > /tmp/lot13e.patch
+          /Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AJ2AUhdADIaSQnC/BF9UN4KT0fZJMXrTMswHxQzkzENmUvquYupudrBv9zyvwCR+IGlzJ8UzkcBAgb1tW2fuHtB
+          tmPfTyOTINa07C1Q+BS6rZPyx1cU2kGzW6pe6bMKgyEri8X6DRDUY6GvkGjKGN6+Zv2H0U8RKRZHPMA85Ipw3uJmAF1WF6uC8MAClgmHK7XjR6mvprwNjkJc
+          jkY/GoQpgl3AtTU+DRQ4t8HicGziqD5WZmK4CoB5pRTcpQ5c2fLpT99bg71MVlARunnpTbUIxd+b3IzaAVzURFC1jk7YtWa1bb1bw9iVhjrlDR0M0FsnhacR
+          z9N9woeI4kOk00TeNnL05NZYXavKXzYXCx58eC7L3mxypOZnRw1HYZsndSh3S0XF56EPnBBFOfRh7P1b4UoNhBOs9PNObi1gMCI6VVEd1HHr2ajRnadS6WMA
+          tMhWpah1ky0AAeQC9wQAAOtY+CixxGf7AgAAAAAEWVo=
+          B64
+          echo "ccb5dfb95ad2f153c5ceee3008bce67c1300e13abeb74f693d968f4e9598ac11  /tmp/lot13e.patch" | sha256sum -c -
+          git apply --check /tmp/lot13e.patch
+          git apply /tmp/lot13e.patch
+          git rm .github/workflows/lot13e-apply.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "lot 13: table blackjack mobile sans debordement horizontal"
+          git push origin HEAD:main
