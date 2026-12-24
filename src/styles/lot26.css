@@ -18,6 +18,7 @@
 
 /* ---------- 2. Aucune barre de défilement visible (le défilement interne reste) ---------- */
 .p46-menu,
+.p46-menu__center,
 .p46-lobby,
 .online-modal__card,
 .online-table,
@@ -46,6 +47,7 @@
   -ms-overflow-style: none;
 }
 .p46-menu::-webkit-scrollbar,
+.p46-menu__center::-webkit-scrollbar,
 .p46-lobby::-webkit-scrollbar,
 .online-modal__card::-webkit-scrollbar,
 .online-table::-webkit-scrollbar,
@@ -557,6 +559,61 @@ summary,
   }
 }
 
+/* Tables 2D : le tapis défile à l'intérieur, le dock de mise reste visible en bas. */
+@media (max-width: 700px) {
+  .table--blackjack,
+  .table--baccarat,
+  .table--craps,
+  .table--roulette {
+    padding-bottom: calc(0.4rem + var(--safe-bottom)) !important;
+    overflow: hidden !important;
+  }
+  .table--blackjack .table-stage,
+  .table--baccarat .table-stage,
+  .table--craps .table-stage,
+  .table--roulette .table-stage {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .table--blackjack .table-stage > .table-dock,
+  .table--baccarat .table-stage > .table-dock,
+  .table--craps .table-stage > .table-dock,
+  .table--roulette .table-stage > .table-dock {
+    position: static !important;
+    flex: 0 0 auto;
+  }
+  .table--blackjack .bj__felt,
+  .table--baccarat .ba__felt,
+  .table--roulette .roulette__panel {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  .table--roulette .roulette__status {
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+  }
+  .table--baccarat .ba__rtp-strip,
+  .table--baccarat .ba__zones {
+    flex: 0 0 auto;
+  }
+  .table--craps .cr__status,
+  .table--craps .cr__board,
+  .table--craps .cr__bets {
+    flex: 0 0 auto;
+  }
+  .table--craps .table-stage {
+    overflow-y: auto !important;
+    display: block;
+  }
+}
+
 /* ---------- 8. Tables entre amis sur téléphone ---------- */
 @media (max-width: 700px) {
   .online-table {
@@ -608,6 +665,46 @@ summary,
   }
   .online-modal .p46-lobby .online-close {
     top: calc(64px + var(--safe-top));
+  }
+}
+
+/* Tables entre amis : boutons tactiles (HUD 3D et dock de mise) et code de table lisible. */
+@media (max-width: 700px) {
+  .online-table .p3d__hud {
+    padding-right: 106px;
+  }
+  .online-table .p3d__toggle-result {
+    min-height: 44px !important;
+    min-width: 44px;
+    padding: 0 10px !important;
+    font-size: 0.68rem !important;
+  }
+  .online-table .p3d__dock .btn,
+  .online-table .p3d__dock button {
+    min-height: 44px !important;
+    font-size: 0.74rem !important;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .online-table .p3d__dock .online-input,
+  .online-table .p3d__dock input {
+    min-height: 44px !important;
+    font-size: 16px !important;
+  }
+  .online-table .p3d__dock .online-actions {
+    gap: 6px;
+  }
+  .online-modal .online-table__head .online-actions .btn,
+  .p46-lobby .online-table__head .online-actions .btn {
+    min-height: 44px;
+  }
+  .p46-lobby .p2p-swatch {
+    min-width: 44px;
+    width: 44px;
+  }
+  .p46-lobby .p2p-watch-row {
+    flex-wrap: wrap;
+    gap: 6px;
   }
 }
 
