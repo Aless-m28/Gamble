@@ -1,0 +1,25 @@
+name: apply lot25
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and apply
+        run: |
+          set -euo pipefail
+          curl -fsSL -m 180 -o /tmp/lot25.tar.xz "https://tmpfiles.org/dl/1798146558.bc4ee74d15fe9a4a/wbAyPqHuNOLm/lot25.tar.xz"
+          echo "203821521da4c639b04209e4b2db8a9630304d4d4ceeae8dc111a131829215bb  /tmp/lot25.tar.xz" | sha256sum -c -
+          tar xJf /tmp/lot25.tar.xz -C .
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "feat: lot 25 roulette entre amis, traductions evenements, panneau audio"
+          rm -f .github/workflows/apply-lot25.yml
+          git add -A
+          git commit -m "chore: retire le helper lot25"
+          git push
