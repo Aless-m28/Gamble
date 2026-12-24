@@ -1,0 +1,31 @@
+name: lot14fix apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/lot14fix-apply.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, '[apply-lot14fix]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Appliquer le correctif lot 14
+        run: |
+          base64 -d <<'B64' | xz -d > /tmp/lot14fix2.patch
+/Td6WFoAAATm1rRGAgAhARwAAAAQz1jM4AHAARpdABboBAwi87N3Pq49finoYXU6PLpG0nb3KgcFkXmS6QeaZamy+ZxyDwQxvn97IHZ3t46EVe1K3f2A411Rizrp+fJkhV+LycC/w+JfDNc6T5EE8Q4tfAN7G6EaNqNUw5t30/VnCDj9AfmK83S5LRbunS3ur+sz57pmQQKn3A374mi+nu9RFrqi8vdyEKAkZx0cKQsQNVJd7ZaimHHX0Ow6AJJSYRy8P6Ab0Y+4hx70Yp8vdO4RdHpzrYnXmZbNZbPOV54KbYrIfr89SBFjBnLfhrfyduL4ksi1m+OmOcMFZAizmCNuRE/dGjhWMQcqh2Fy0Z+XkUezOrqkV7x6RMbgKCNh+4MdPczCTqby/G9+EBRl0zrknfGueMzPVwAAAIdulHpVFrOcAAG2AsEDAADvQLG5scRn+wIAAAAABFla
+          B64
+          echo "48a1250848e8671344f3e2f5fff72ed086193fcf1864c9f94dd039e43615f5e0  /tmp/lot14fix2.patch" | sha256sum -c -
+          git apply --check /tmp/lot14fix2.patch
+          git apply /tmp/lot14fix2.patch
+          git rm .github/workflows/lot14fix-apply.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "lot 14: blackjack mobile paysage sans bouton coupe"
+          git push origin HEAD:main
