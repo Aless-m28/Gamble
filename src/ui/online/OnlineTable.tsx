@@ -93,9 +93,22 @@ export default function OnlineTable() {
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const resync = useOnlineStore((s) => s.resync);
-  const resyncTable = useOnlineStore((s) => s.resyncTable);
   const linkLost = useOnlineStore((s) => s.mode === 'guest' && (s.linkLost || s.p2pStatus !== 'connected'));
+  const roomCode = useOnlineStore((s) => s.roomCode);
   const reconnectGuest = useOnlineStore((s) => s.reconnectGuest);
+  // Lot 21 — lien mort sans événement close : un rechargement propre avec ?join=CODE
+  // rouvre une connexion PeerJS neuve et reprend le même siège (jeton conservé).
+  const rejoinRoom = () => {
+    if (mode === 'guest' && roomCode) {
+      const url = new URL(window.location.href);
+      url.search = '';
+      url.searchParams.set('join', roomCode);
+      url.searchParams.set('v', String(Date.now()));
+      window.location.assign(url.toString());
+      return;
+    }
+    void reconnectGuest();
+  };
   const [shareOpen, setShareOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -204,7 +217,7 @@ export default function OnlineTable() {
                 : L(lang, 'La table a avancé, resynchronisation impossible.', 'The table moved on and could not be synced.')}
             </span>
             {resync === 'failed' && (
-              <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-resync-button" onClick={() => resyncTable()}>
+              <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-resync-button" onClick={() => rejoinRoom()}>
                 {L(lang, 'Se remettre à jour', 'Refresh now')}
               </button>
             )}
@@ -215,7 +228,7 @@ export default function OnlineTable() {
             <span>
               {L(lang, 'Lien avec l’hôte perdu. La table peut avancer sans toi.', 'Connection to the host lost. The table may move on without you.')}
             </span>
-            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-link-reconnect" onClick={() => void reconnectGuest()}>
+            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-link-reconnect" onClick={() => rejoinRoom()}>
               {L(lang, 'Se reconnecter', 'Reconnect')}
             </button>
           </div>

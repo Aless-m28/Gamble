@@ -211,6 +211,8 @@ describe('Lot 21 — registre des joueurs et choix de siège', () => {
     expect(table).toContain("L(lang, 'Lien avec l’hôte perdu. La table peut avancer sans toi.'");
     expect(table).toContain("L(lang, 'Se reconnecter', 'Reconnect')");
     expect(table).toContain('reconnectGuest()');
+    expect(table).toContain("url.searchParams.set('join', roomCode)");
+    expect(table).toContain('window.location.assign(url.toString())');
     const store = src('src/net/onlineStore.ts');
     expect(store).toContain('hostSession?.broadcastState()');
     expect(store).toContain('lastStateBroadcastAt');
