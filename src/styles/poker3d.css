@@ -57,7 +57,7 @@
   padding: 8px 12px;
   background: linear-gradient(180deg, rgba(5, 9, 20, 0.86) 0%, rgba(5, 9, 20, 0.35) 75%, rgba(5, 9, 20, 0) 100%);
   pointer-events: none;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .p3d__logo {
@@ -71,13 +71,19 @@
 }
 
 .p3d__hud .online-game__status {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 0.8rem;
   color: var(--g-gold-light, #f7dc8a);
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .p3d__toggle-result {
   pointer-events: auto;
+  flex: none;
   margin-left: auto;
   min-height: 34px;
   padding: 0 12px;
@@ -461,24 +467,27 @@
 .p3d__seat {
   max-width: min(190px, 31%);
   padding: 3px 8px 4px;
-  white-space: normal;
+  white-space: nowrap;
 }
 .p3d__seat-name {
   font-size: 0.7rem;
   line-height: 1.15;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .p3d__seat-sub {
   margin-top: 1px;
   font-size: 0.64rem;
   line-height: 1.15;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.p3d__seat-name {
-  flex-wrap: wrap;
-  row-gap: 1px;
-}
-.p3d__seat-sub {
-  flex-wrap: wrap;
-  row-gap: 1px;
+.p3d__seat-sub > * {
+  flex: none;
+  white-space: nowrap;
 }
 .p3d__dealer-total {
   flex: none;
@@ -565,17 +574,16 @@
 
 @media (max-width: 900px) {
   .p3d__seat {
-    max-width: 30%;
-    overflow: visible;
+    max-width: 31%;
+    overflow: hidden;
   }
   .p3d__seat-name {
     font-size: 0.62rem;
     line-height: 1.15;
   }
   .p3d__seat-sub {
-    overflow: visible;
-    flex-wrap: wrap;
-    row-gap: 1px;
+    overflow: hidden;
+    flex-wrap: nowrap;
     line-height: 1.15;
     font-size: 0.54rem;
   }

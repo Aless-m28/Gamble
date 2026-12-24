@@ -1058,11 +1058,12 @@ describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement',
     const stages = [
       { name: '1024', w: 661, h: 413 },
       { name: '390', w: 334, h: 320 },
+      { name: '390 réel', w: 301, h: 320 },
     ];
     for (const stage of stages) {
       const compact = stage.w < 520 || stage.h < 380;
-      const labelW = Math.min(190, stage.w * (compact ? 0.3 : 0.31));
-      const labelH = compact ? 32 : 38;
+      const labelW = Math.min(190, stage.w * 0.31);
+      const labelH = compact ? 30 : 38;
       for (const view of ['top', 'seat'] as OnlineView[]) {
         const cam = onlineCamera(view, stage.w / stage.h);
         const anchors = onlineSeatLabelAnchors(stage.w, stage.h, [1, 2, 3, 4, 5]);
@@ -1109,7 +1110,7 @@ describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement',
             expect(screenOverlap(l.box, c.box), `étiquette ${l.slot} × ${c.name} ${view} ${stage.name} ${JSON.stringify({ l: l.box, c: c.box })}`).toBe(false);
           }
           // La bande du HUD en haut ne recouvre pas les étiquettes.
-          const hudTop = compact ? 36 / stage.h : 50 / stage.h;
+          const hudTop = compact ? 36 / stage.h : 44 / stage.h;
           expect(screenOverlap(l.box, { x0: 0, x1: 1, y0: 0, y1: hudTop }), `étiquette ${l.slot} × HUD ${view} ${stage.name}`).toBe(false);
         }
       }
@@ -1171,11 +1172,12 @@ describe('Lot 12 — blackjack 3D entre amis : cartes, croupier, panneau et jeto
     const stages = [
       { name: '1024', w: 661, h: 413 },
       { name: '390', w: 334, h: 320 },
+      { name: '390 réel', w: 301, h: 320 },
     ];
     for (const stage of stages) {
       const compact = stage.w < 520 || stage.h < 380;
-      const labelW = Math.min(190, stage.w * (compact ? 0.3 : 0.31));
-      const labelH = compact ? 32 : 38;
+      const labelW = Math.min(190, stage.w * 0.31);
+      const labelH = compact ? 30 : 38;
       for (const view of ['top', 'seat'] as OnlineView[]) {
         const cam = onlineCamera(view, stage.w / stage.h);
         const labelBoxes = onlineSeatLabelAnchors(stage.w, stage.h, [1, 2, 3, 4, 5]).map((a) => ({
