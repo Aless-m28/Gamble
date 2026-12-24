@@ -26,11 +26,27 @@ export const OPPONENT_CARD_SCALE = 0.75;
  * Positions des 5 cartes du tableau (flop, turn, rivière) : droites, côte à côte,
  * espacées régulièrement, à leur place définitive dès la distribution.
  */
+export const BOARD_CARD_SPACING = 0.4;
+export const BOARD_CARD_Z = -0.36;
 export const BOARD_CARD_POSITIONS: ReadonlyArray<{ x: number; z: number; y: number }> = [0, 1, 2, 3, 4].map((i) => ({
-  x: (i - 2) * 0.4,
-  z: -0.36,
+  x: (i - 2) * BOARD_CARD_SPACING,
+  z: BOARD_CARD_Z,
   y: POKER3D_TOP + 0.008 + i * 0.0012,
 }));
+
+/**
+ * Étape 9 — positions des cartes du tableau pour le nombre réellement dévoilé :
+ * 3 (flop), 4 (tour) ou 5 (rivière) cartes, toujours centrées et espacées
+ * régulièrement ; la ligne grandit des deux côtés, jamais d'un seul côté.
+ */
+export function boardCardSpots(count: number): Array<{ x: number; z: number; y: number }> {
+  const n = Math.max(0, Math.min(5, count));
+  return Array.from({ length: n }, (_, i) => ({
+    x: (i - (n - 1) / 2) * BOARD_CARD_SPACING,
+    z: BOARD_CARD_Z,
+    y: POKER3D_TOP + 0.008 + i * 0.0012,
+  }));
+}
 
 export const POT_X = 0;
 export const POT_Z = 0.16;
@@ -122,6 +138,14 @@ export function holeCardRot(slot: number): number {
  * Les deux cartes sont alignées sur la tangente du siège (aucune ne passe sous
  * l'autre) et l'ensemble reste dans le feutre, hors du tableau et du pot.
  */
+export function onlineHoleCardSpots(slot: number, revealed: boolean): Array<{ x: number; z: number }> {
+  if (slot !== 0 && !revealed) {
+    const c = holeSpot(slot);
+    return [{ x: c.x, z: c.z }];
+  }
+  return holeCardPositions(slot);
+}
+
 export function holeCardPositions(slot: number): Array<{ x: number; z: number }> {
   const c = holeSpot(slot);
   const scale = holeCardScale(slot);
@@ -141,8 +165,8 @@ const BET_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
   { x: 0, z: 0.47 }, // 0 : sud
   { x: 0.72, z: 0.56 }, // 1 : sud-est
   { x: 0.9, z: 0.1 }, // 2 : est
-  { x: 0.78, z: -0.8 }, // 3 : nord-est (au-dessus du tableau)
-  { x: -0.78, z: -0.8 }, // 4 : nord-ouest
+  { x: 1.02, z: -0.9 }, // 3 : nord-est (au-dessus du tableau, hors de la ligne du tableau)
+  { x: -1.02, z: -0.9 }, // 4 : nord-ouest
   { x: -0.9, z: 0.1 }, // 5 : ouest
   { x: -0.72, z: 0.56 }, // 6 : sud-ouest
 ];

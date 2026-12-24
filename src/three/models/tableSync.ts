@@ -26,9 +26,9 @@ export const POKER_HOLE_SPACING = 0.17;
 /** Étape 8 — écart entre les cartes du tableau (0,30 m de large : 0,01 m de marge). */
 export const POKER_BOARD_SPACING = 0.31;
 /** Étape 8 — tableau centré devant le pot, au-dessus du HUD dans les deux vues. */
-export const POKER_BOARD_Z = 0.2;
+export const POKER_BOARD_Z = 0.14;
 /** Étape 8 — pot placé derrière le tableau (côté croupier). */
-export const POKER_POT_Z = -0.1;
+export const POKER_POT_Z = -0.42;
 /** Étape 8 — décalage latéral des cartes des sièges 1 et 4 pour ne pas toucher le tableau. */
 const POKER_SIDE_CARD_SHIFT = 0.06;
 
@@ -205,6 +205,8 @@ const potStack = lowQ ? 1 : Math.min(7, Math.max(1, Math.round(pot / 40)));
 for (let k = 0; k < potStack; k++) {
 const chip = new THREE.Mesh(h.chipGeo, mat);
 chip.position.set(0.05 + (k % 2) * 0.04, TABLE_TOP + 0.012 + k * 0.026, POKER_POT_Z);
+// Qualité faible : un seul jeton de pot, légèrement agrandi pour rester lisible.
+if (lowQ) chip.scale.setScalar(1.45);
 h.activeGroup.add(chip);
 h.chips.push(chip);
 }

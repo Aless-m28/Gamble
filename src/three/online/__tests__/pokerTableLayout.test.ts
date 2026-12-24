@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOARD_CARD_POSITIONS,
+  boardCardSpots,
   CARD_H,
   CARD_W,
   DEALER_X,
@@ -16,6 +17,8 @@ import {
   holeCardPositions,
   holeCardRot,
   holeCardScale,
+  holeSpot,
+  onlineHoleCardSpots,
   pileOffset,
   seatFacing,
   slotCenter,
@@ -262,5 +265,51 @@ describe('Phase 53 — table de poker 3D « entre amis » (repères)', () => {
       expect(fx).toBeCloseTo(-p.x / len, 5);
       expect(fz).toBeCloseTo(-p.z / len, 5);
     }
+  });
+
+  it('étape 9 — le tableau de 3, 4 ou 5 cartes reste centré et grandit des deux côtés', () => {
+    for (const count of [3, 4, 5]) {
+      const spots = boardCardSpots(count);
+      expect(spots).toHaveLength(count);
+      const sumX = spots.reduce((sum, p) => sum + p.x, 0);
+      expect(Math.abs(sumX)).toBeLessThan(1e-6);
+      for (let i = 0; i < spots.length; i++) {
+        expect(spots[i]!.z).toBeCloseTo(-0.36, 6);
+        if (i > 0) {
+          expect(spots[i]!.x - spots[i - 1]!.x).toBeCloseTo(0.4, 6);
+          expect(spots[i]!.x - spots[i - 1]!.x - CARD_W).toBeGreaterThan(0.03);
+        }
+      }
+    }
+    // Flop (3 cartes) : la carte du milieu est exactement au centre, les deux autres de part et d'autre.
+    const flop = boardCardSpots(3);
+    expect(flop[1]!.x).toBeCloseTo(0, 6);
+    expect(flop[0]!.x).toBeCloseTo(-0.4, 6);
+    expect(flop[2]!.x).toBeCloseTo(0.4, 6);
+    // Aucune carte du tableau ne passe sous le pot ni sous les mises du fond.
+    for (const p of BOARD_CARD_POSITIONS) {
+      expect(polyCircleOverlap(rectCorners(p.x, p.z, CARD_W, CARD_H), { x: POT_X, z: POT_Z }, CHIP_R)).toBe(false);
+    }
+    for (const slot of [3, 4]) {
+      const b = betSpot(slot);
+      for (const p of BOARD_CARD_POSITIONS) {
+        expect(polyCircleOverlap(rectCorners(p.x, p.z, CARD_W, CARD_H), b, CHIP_R), `mise ${slot} sur le tableau`).toBe(false);
+      }
+    }
+  });
+
+  it('étape 9 — un adversaire caché n’a qu’une carte centrée ; dévoilé, il montre ses deux cartes', () => {
+    for (let slot = 1; slot < SLOT_POSITIONS.length; slot++) {
+      const hidden = onlineHoleCardSpots(slot, false);
+      expect(hidden).toHaveLength(1);
+      expect(hidden[0]!.x).toBeCloseTo(holeSpot(slot).x, 6);
+      expect(hidden[0]!.z).toBeCloseTo(holeSpot(slot).z, 6);
+      const revealed = onlineHoleCardSpots(slot, true);
+      expect(revealed).toHaveLength(2);
+      expect(Math.hypot(revealed[0]!.x - revealed[1]!.x, revealed[0]!.z - revealed[1]!.z)).toBeGreaterThan(CARD_W * holeCardScale(slot));
+    }
+    // Le joueur local garde toujours ses deux cartes.
+    expect(onlineHoleCardSpots(0, false)).toHaveLength(2);
+    expect(onlineHoleCardSpots(0, true)).toHaveLength(2);
   });
 });

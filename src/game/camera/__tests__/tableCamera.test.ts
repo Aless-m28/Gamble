@@ -222,21 +222,21 @@ describe('Phase 37 — caméra vue de dessus (défaut des tables jouables)', () 
       expect(TOP_CAMERA_KINDS).toContain(kind);
       expect(isTopCameraKind(kind)).toBe(true);
       const pose = computeTablePose({ kind, x: 3, z: -12, rotationY: 0, view: 'top' });
-      // Étape 7 : le poker élargit le champ (84°) et décale le regard vers le croupier (-0,30 m)
-      // pour cadrer les quatre adversaires et le croupier.
+      // Étape 9 : le poker remonte l'œil à 4,45 m (sous les suspensions), élargit le champ
+      // (86°) et ramène le regard vers le joueur (-0,10 m) pour dégager les cartes du HUD.
       const poker = kind === 'poker';
       expect(pose.eye.x).toBeCloseTo(3, 5);
-      expect(pose.eye.z).toBeCloseTo(poker ? -12.3 : -12, 5);
-      expect(pose.eye.y).toBeCloseTo(4.2, 5);
+      expect(pose.eye.z).toBeCloseTo(poker ? -12.1 : -12, 5);
+      expect(pose.eye.y).toBeCloseTo(poker ? 4.45 : 4.2, 5);
       expect(pose.look.x).toBeCloseTo(3, 5);
-      expect(pose.look.z).toBeCloseTo(poker ? -12.3 : -12, 5);
+      expect(pose.look.z).toBeCloseTo(poker ? -12.1 : -12, 5);
       expect(pose.look.y).toBeCloseTo(0.93, 5);
-      expect(pose.fov).toBe(poker ? 84 : 60);
+      expect(pose.fov).toBe(poker ? 86 : 60);
       expect(pose.up.x).toBeCloseTo(0, 6);
       expect(pose.up.y).toBeCloseTo(0, 6);
       expect(pose.up.z).toBeCloseTo(-1, 6);
-      // 3,27 m au-dessus du feutre.
-      expect(pose.eye.distanceTo(pose.look)).toBeCloseTo(3.27, 5);
+      // Poker : 3,52 m au-dessus du feutre ; autres tables : 3,27 m.
+      expect(pose.eye.distanceTo(pose.look)).toBeCloseTo(poker ? 3.52 : 3.27, 5);
     }
     // Sans vue de dessus (p12, machine, kiosk, ancre) : on retombe sur le cadrage siège.
     expect(isTopCameraKind('p12')).toBe(false);
@@ -249,9 +249,9 @@ describe('Phase 37 — caméra vue de dessus (défaut des tables jouables)', () 
   it('tourne la vue de dessus avec la table et garde le tapis droit (aucun lacet)', () => {
     const ry = Math.PI / 2;
     const pose = computeTablePose({ kind: 'poker', x: 10, z: 5, rotationY: ry, view: 'top' });
-    expect(pose.eye.x).toBeCloseTo(9.7, 5);
+    expect(pose.eye.x).toBeCloseTo(9.9, 5);
     expect(pose.eye.z).toBeCloseTo(5, 5);
-    expect(pose.eye.y).toBeCloseTo(4.2, 5);
+    expect(pose.eye.y).toBeCloseTo(4.45, 5);
     // -Z local tourné de 90° : le haut de l'image regarde vers -X monde.
     expect(pose.up.x).toBeCloseTo(-1, 6);
     expect(pose.up.z).toBeCloseTo(0, 6);
@@ -313,7 +313,7 @@ describe('Phase 37 — caméra vue de dessus (défaut des tables jouables)', () 
       const p = director.update(1 / 60, base);
       // Gros plan doux : la caméra reste à la verticale du regard, au-dessus du tapis.
       expect(p.eye.y).toBeGreaterThan(3.3);
-      expect(p.eye.y).toBeLessThan(4.21);
+      expect(p.eye.y).toBeLessThan(4.46);
       expect(p.eye.y - p.look.y).toBeGreaterThan(1.5);
       expect(p.eye.x - p.look.x).toBeCloseTo(0, 5);
       expect(p.eye.z - p.look.z).toBeCloseTo(0, 5);

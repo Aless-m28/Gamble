@@ -88,12 +88,6 @@ export function addFeltsTable(
     // Logo central, cartes communes et jetons. En Salle Prestige, on garde une
     // seule carte et aucun jeton posé (le modèle Blender fournit déjà les détails)
     // pour rester sous 70 draw calls avec les GLB réels.
-    if (!prestige) {
-      const logo = new THREE.Mesh(kit.geo(new THREE.RingGeometry(0.36, 0.42, 32)), kit.glow('#ffd45e', 0.5));
-      logo.rotation.x = -Math.PI / 2;
-      logo.position.y = topY + 0.003;
-      g.add(logo);
-    }
     const faces: Array<'back' | 'ace' | 'king'> = prestige ? ['ace'] : ['ace', 'king', 'back', 'ace', 'king'];
     faces.forEach((face, i) => addCard(kit, g, -0.36 + i * 0.18, topY + 0.006 + i * 0.001, 0, 0, face));
     if (!prestige) {

@@ -102,9 +102,10 @@ const PROFILES: Record<Exclude<TableCameraKind, 'anchor'>, CameraProfile> = {
  */
 const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: number; lookY: number; fov: number; lookZ?: number }>> = {
   blackjack: { eyeY: 4.2, lookY: 0.93, fov: 60 },
-  // Étape 7 — cadrage élargi (84°) : les 4 adversaires autour de la table et le croupier
-  // tiennent entièrement dans le cadre (au-dessus du HUD), avec la salle autour de la table.
-  poker: { eyeY: 4.2, lookY: 0.93, fov: 84, lookZ: -0.3 },
+  // Étape 9 — cadrage élargi (86°) et œil remonté à 4,45 m (sous les suspensions de la salle,
+  // ~4,5 m), regard ramené vers le joueur : les cartes du joueur et tout le tableau restent
+  // au-dessus du panneau du bas du HUD, les 4 adversaires et le croupier restent cadrés.
+  poker: { eyeY: 4.45, lookY: 0.93, fov: 86, lookZ: -0.1 },
   baccarat: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   roulette: { eyeY: 4.2, lookY: 0.93, fov: 60 },
   craps: { eyeY: 4.2, lookY: 0.93, fov: 60 },

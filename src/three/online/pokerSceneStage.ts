@@ -262,10 +262,11 @@ export function buildTable(h: StageHost): void {
     betLine.rotation.x = -Math.PI / 2;
     betLine.position.y = POKER3D_TOP + 0.0025;
     table.add(betLine);
-    // Ligne intérieure du pot.
-    if (!h.low) {
+    // Ligne intérieure du pot : toujours visible, y compris en qualité faible,
+    // pour que le pot reste lisible même sans le détail des jetons.
+    {
       const potLine = new THREE.Mesh(
-        h.track(new THREE.ShapeGeometry(ellipseRing(0.24, 0.17, 0.225, 0.158), 32)),
+        h.track(new THREE.ShapeGeometry(ellipseRing(0.24, 0.17, 0.225, 0.158), h.low ? 20 : 32)),
         lineMat,
       );
       potLine.rotation.x = -Math.PI / 2;

@@ -4,7 +4,7 @@ import { shop39CardBack } from '../../games/phase39/shop39Store';
 import type { SegmentedCharacter } from '../models/SegmentedCharacter';
 import type { Card, PokerState } from '../../net/p2p/types';
 import {
-  BOARD_CARD_POSITIONS,
+  boardCardSpots,
   CARD_H,
   CARD_W,
   POKER3D_TOP,
@@ -14,7 +14,8 @@ import {
   SHOE_Y,
   SHOE_Z,
   betSpot,
-  holeCardPositions,
+  onlineHoleCardSpots,
+  holeSpot,
   holeCardRot,
   holeCardScale,
   pileOffset,
@@ -116,6 +117,7 @@ export class OnlinePokerScene implements StageHost {
   readonly opponents: OpponentSlot[] = [];
   private dealerButton: THREE.Group | null = null;
   private turnRing: THREE.Mesh | null = null;
+  private turnRingScale = 1;
   private readonly slotBySeatIndex: number[] = [];
   private handNo = -1;
   private lastNewCardAt = -1000;
@@ -299,8 +301,12 @@ export class OnlinePokerScene implements StageHost {
       this.turnRing.visible = showRing;
       if (showRing) {
         const as = slotForSeat(poker.actor as number, myIdx, n);
-        const ac = betSpot(as);
+        // Étape 9 : l'anneau entoure les cartes du joueur actif (et non la zone de mise,
+        // qui pouvait passer sous le tableau). Il reste visible dans les deux vues.
+        const ac = holeSpot(as);
         this.turnRing.position.set(ac.x, POKER3D_TOP + 0.006, ac.z);
+        this.turnRingScale = as === 0 ? 1.5 : 1.12;
+        this.turnRing.scale.setScalar(this.turnRingScale);
       }
     }
 
@@ -356,8 +362,9 @@ export class OnlinePokerScene implements StageHost {
     }
     const desired = new Map<string, Want>();
     const board = poker.community;
+    const boardSpots = boardCardSpots(board.length);
     board.forEach((card, i) => {
-      const pos = BOARD_CARD_POSITIONS[i];
+      const pos = boardSpots[i];
       if (!pos) return;
       desired.set(`b-${poker.handNo}-${i}`, {
         card,
@@ -374,17 +381,20 @@ export class OnlinePokerScene implements StageHost {
       const seat = seats[si];
       if (!seat || seat.folded) continue;
       const slot = this.slotBySeatIndex[si] ?? 0;
-      const spots = holeCardPositions(slot);
+      const visible = seat.hole.length > 0;
+      // Étape 9 : un adversaire non dévoilé n'a qu'une seule carte cachée, centrée devant lui ;
+      // au dévoilement (abattage) il montre ses deux cartes. Le joueur local garde ses deux cartes.
+      const revealed = slot === 0 ? true : visible;
+      const spots = onlineHoleCardSpots(slot, revealed);
       const rot = holeCardRot(slot);
       const scale = holeCardScale(slot);
-      const visible = seat.hole.length > 0;
-      const count = visible ? seat.hole.length : 2;
+      const count = slot === 0 ? (visible ? seat.hole.length : 2) : revealed ? 2 : 1;
       for (let j = 0; j < count && j < 2; j++) {
         const spot = spots[j] ?? spots[0]!;
         const card = seat.hole[j] ?? { r: 'A', s: '♠' };
         desired.set(`h-${holeHandNo}-${seat.id}-${j}`, {
           card,
-          hidden: !visible,
+          hidden: slot === 0 ? !visible : !revealed,
           to: new THREE.Vector3(spot.x, POKER3D_TOP + 0.007 + j * 0.0014, spot.z),
           kind: 'hole',
           order: j * Math.max(1, n) + ((si - (myIdx >= 0 ? myIdx : 0) + n) % Math.max(1, n)),
@@ -653,7 +663,7 @@ export class OnlinePokerScene implements StageHost {
     this.updateOpponents(dt);
     if (this.turnRing && this.turnRing.visible) {
       const pulse = 1 + Math.sin(this.elapsed * 4.2) * 0.09;
-      this.turnRing.scale.setScalar(pulse);
+      this.turnRing.scale.setScalar(this.turnRingScale * pulse);
       const rm = this.turnRing.material as THREE.MeshBasicMaterial;
       rm.opacity = 0.5 + (Math.sin(this.elapsed * 4.2) * 0.5 + 0.5) * 0.35;
     }
@@ -1020,12 +1030,13 @@ export class OnlinePokerScene implements StageHost {
     const out: SeatAnchor[] = [];
     for (let slot = 0; slot < 7; slot++) {
       if (slot === 0) {
-        // Le joueur local est derrière la caméra : son étiquette va dans le coin bas-gauche.
-        out.push({ slot, x: 96, y: h - 34 });
+        // Le joueur local est derrière la caméra : son étiquette va dans le coin bas-gauche,
+        // à l'écart de ses deux cartes restées au centre.
+        out.push({ slot, x: 104, y: h - 38 });
         continue;
       }
       const p = slotCenter(slot);
-      const v = new THREE.Vector3(p.x * 1.06, 1.64, p.z * 1.06).project(this.camera);
+      const v = new THREE.Vector3(p.x * 1.12, 1.74, p.z * 1.12).project(this.camera);
       const x = Math.max(92, Math.min(w - 92, (v.x * 0.5 + 1) * 0.5 * w));
       const y = Math.max(36, Math.min(h - 36, (1 - (v.y * 0.5 + 0.5)) * h));
       out.push({ slot, x: Math.round(x), y: Math.round(y) });

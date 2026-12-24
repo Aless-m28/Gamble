@@ -48,7 +48,7 @@ const CAM_KIND: Record<TableGameKind, TableCameraKind> = {
 };
 
 const POKER_SEAT: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: 0.56 },
+  { x: 0, z: 0.66 },
   { x: -0.88, z: 0.36 },
   { x: -0.46, z: -0.78 },
   { x: 0.46, z: -0.78 },
@@ -995,7 +995,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           );
         })}
 
-        <Hot at={pt(0, cameraView === 'top' ? -0.42 : -1.42)} className="t3d__tag--pot" label={L(lang, 'Pot', 'Pot')}>
+        <Hot at={pt(0, cameraView === 'top' ? -0.62 : -1.42)} className="t3d__tag--pot" label={L(lang, 'Pot', 'Pot')}>
           <span className="t3d__tag-title">
             {L(lang, 'Pot', 'Pot')} <strong>{formatChips(pkPot)}</strong>
           </span>
@@ -1008,7 +1008,9 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
           const narrow = aspect < 0.9;
           const selfAt =
             cameraView === 'top'
-              ? { x: 0.5, y: narrow ? 0.68 : 0.76 }
+              ? narrow
+                ? { x: 0.5, y: 0.68 }
+                : { x: 0.72, y: 0.71 }
               : narrow
                 ? { x: 0.5, y: 0.645 }
                 : pt(0, 0.98);
