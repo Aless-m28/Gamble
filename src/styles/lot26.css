@@ -185,7 +185,7 @@ summary,
   }
   .p46-menu .menu__top {
     flex-wrap: nowrap;
-    padding-right: 100px;
+    padding-right: 102px !important;
   }
   .p46-menu .brand--p32 .brand__sub {
     display: none;
@@ -266,13 +266,13 @@ summary,
 @media (max-width: 700px) {
   .p46-lobby,
   .online-modal .p46-lobby {
-    padding: calc(0.85rem + 46px) calc(0.75rem + var(--safe-right)) calc(0.85rem + var(--safe-bottom))
+    padding: calc(0.85rem + 60px) calc(0.75rem + var(--safe-right)) calc(0.85rem + var(--safe-bottom))
       calc(0.75rem + var(--safe-left));
     max-height: 100dvh;
     border-radius: 16px;
   }
   .p46-lobby .online-close {
-    top: calc(52px + var(--safe-top));
+    top: calc(64px + var(--safe-top));
     right: calc(10px + var(--safe-right));
     width: 44px;
     height: 44px;
@@ -380,6 +380,19 @@ summary,
   .slot {
     padding-left: calc(0.45rem + var(--safe-left));
     padding-right: calc(0.45rem + var(--safe-right));
+    /* Lot 27 : les tables et machines défilent verticalement (le dock reste collé en bas). */
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table .table-stage {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+  .table-dock {
+    position: sticky !important;
+    bottom: 0;
   }
   /* Fond opaque derrière les tables en fenêtre 2D : le texte ne se mélange plus à la 3D. */
   .table:not(.table--3d) {
@@ -408,6 +421,16 @@ summary,
   .slot .slot__top .slot__title {
     max-width: 100%;
     min-width: 0;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    /* Laisse la place à la bascule FR/EN fixe (2 × 44 px) sur la première ligne. */
+    padding-right: 102px;
+  }
+  .table .table__top .slot__actions,
+  .slot .slot__top .slot__actions {
+    margin-top: 8px;
   }
   .table .table__top .slot__name,
   .slot .slot__top .slot__name {
@@ -477,10 +500,20 @@ summary,
   .roulette__board {
     min-width: 520px;
   }
+  .roulette__panel button,
+  .roulette__board button,
+  .cr__board button,
+  .ba-zone button,
+  .table--baccarat .table-stage button,
+  .table--poker .table-dock button {
+    min-height: 44px;
+  }
   .roulette__grid button,
   .roulette__board button {
-    min-height: 40px;
     font-size: 0.72rem;
+  }
+  .pk__welcome {
+    background: rgba(10, 8, 14, 0.92) !important;
   }
   .roulette__rtp,
   .ba__rtp-line,
@@ -497,7 +530,7 @@ summary,
     padding: 4px 5px;
   }
   .table__banner {
-    top: calc(0.5rem + 58px + var(--safe-top));
+    top: calc(0.5rem + 148px + var(--safe-top));
     font-size: 0.72rem;
     max-width: calc(100vw - 1rem);
     padding: 0.4rem 0.8rem;
@@ -507,6 +540,20 @@ summary,
   body:has(.table) .p28-daynight-badge,
   body:has(.slot) .p29-soir {
     display: none;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 950px) {
+  .table .table__top .slot__actions,
+  .slot .slot__top .slot__actions {
+    margin-top: 4px;
+  }
+  .table .table__top .slot__title,
+  .slot .slot__top .slot__title {
+    min-height: 40px;
+  }
+  .table__banner {
+    top: calc(0.4rem + 100px + var(--safe-top));
   }
 }
 
@@ -560,7 +607,7 @@ summary,
     right: 10px;
   }
   .online-modal .p46-lobby .online-close {
-    top: calc(52px + var(--safe-top));
+    top: calc(64px + var(--safe-top));
   }
 }
 

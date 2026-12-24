@@ -58,7 +58,8 @@ describe('Lot 26 — paliers responsive et tactile', () => {
   it('accueil et salon : chevauchements corrigés', () => {
     expect(lot26).toMatch(/\.p46-menu \.menu__led\s*\{\s*display:\s*none;\s*\}/);
     expect(lot26).toMatch(/\.p46-lobby \.p46-choice\s*\{[^}]*grid-template-columns:\s*repeat\(3/s);
-    expect(lot26).toMatch(/\.p46-lobby \.online-close\s*\{[^}]*top:\s*calc\(52px/s);
+    expect(lot26).toMatch(/\.p46-lobby \.online-close\s*\{[^}]*top:\s*calc\(6[0-9]px/s);
+    expect(lot26).toMatch(/\.p46-menu \.menu__top\s*\{[^}]*padding-right:\s*102px !important/s);
     expect(lot26).toMatch(/scrollbar-width:\s*none/);
   });
 
