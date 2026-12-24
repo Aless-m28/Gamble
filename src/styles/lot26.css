@@ -716,10 +716,15 @@ summary,
   }
   .slot .slot__top {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 132px;
     grid-template-areas: 'title jackpot' 'actions actions';
     gap: 6px 8px !important;
     padding-top: 4px;
+  }
+  /* La bascule FR/EN fixe (2 × 44 px + marge) occupe le coin haut droit. */
+  .slot .slot__top .slot__title {
+    grid-column: 1 / -1;
+    grid-row: 1;
   }
   .slot .slot__top .slot__title {
     grid-area: title;
@@ -742,11 +747,16 @@ summary,
     display: none;
   }
   .slot .slot__jackpot {
-    grid-area: jackpot;
-    align-self: start;
-    max-width: 128px;
-    padding: 4px 8px;
-    font-size: 0.62rem;
+    grid-area: actions;
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    width: 96px;
+    max-width: 96px;
+    padding: 3px 6px;
+    font-size: 0.58rem;
+    z-index: 2;
+    display: none;
   }
   .slot .slot__jackpot-unit {
     display: none;
@@ -757,6 +767,15 @@ summary,
     flex-wrap: wrap;
     gap: 6px;
     margin-top: 2px;
+    padding-top: 14px;
+    width: 100%;
+  }
+  .slot .slot__top {
+    position: relative;
+  }
+  .slot .slot__top .slot__jackpot::before {
+    content: '';
+    display: none;
   }
   .slot .slot__actions .slot-icon-btn,
   .slot .slot__actions .quick-help-btn {
