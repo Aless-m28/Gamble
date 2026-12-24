@@ -162,6 +162,9 @@ export class OnlineRouletteScene implements StageHost {
 
     buildRoom(this);
     buildCharacters(this);
+    // Vue du dessus : la suspension du plafond masquerait la roue et le tapis.
+    const lamp = this.scene.getObjectByName('PokerLamp');
+    if (lamp) lamp.visible = false;
 
     // Table de roulette : caisse en bois, tapis de mise, roue et bille.
     const wood = this.mat({ color: 0x4a2413, roughness: 0.5, metalness: 0.08 });
