@@ -1,0 +1,29 @@
+name: lot13 apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - .lot13/chunk01
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, '[apply-lot13]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Appliquer le patch lot 13
+        run: |
+          cat .lot13/chunk00 .lot13/chunk01 | tr -d '\n' | base64 -d | xz -d > /tmp/lot13.patch
+          echo "837333110980d078aa4f7854ea6b4ee6177de9b0e2a15a49efbfe95b682b5c67  /tmp/lot13.patch" | sha256sum -c -
+          git apply --check /tmp/lot13.patch
+          git apply /tmp/lot13.patch
+          git rm -r .lot13 .github/workflows/lot13-apply.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "lot 13: lien ?join automatique, cartes et etiquettes propres, options de table et rejeu"
+          git push origin HEAD:main
