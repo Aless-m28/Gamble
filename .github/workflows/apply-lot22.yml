@@ -1,0 +1,25 @@
+name: apply lot22
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Applique le patch lot 22
+        run: |
+          set -e
+          cat lot22parts/p00 lot22parts/p01 lot22parts/p02 lot22parts/p03 | tr -d '\n' | base64 -d | gunzip > /tmp/lot22.patch
+          git apply --unidiff-zero /tmp/lot22.patch
+          git config user.name "lot22-bot"
+          git config user.email "lot22-bot@users.noreply.github.com"
+          git add -A src docs
+          git commit -m "Lot 22: reconnexion fiable, rattrapage, francais unifie, spectateur, sons, resume et siege en partie libre"
+          git push
+          git rm -r lot22parts .github/workflows/apply-lot22.yml
+          git commit -m "chore: retire le patch lot 22"
+          git push
