@@ -559,7 +559,7 @@ function RoomPanel() {
           {startError && <p className="online-error" role="alert">{msg(lang, startError)}</p>}
         </>
       ) : (
-        <p className="online-room__wait" role="status">{L(lang, 'En attente que l’hôte lance la partie…', 'Waiting for the host to start the game…')}</p>
+        <p className="online-room__wait" role="status">{L(lang, 'Choisis ton siège si tu veux, la partie démarre dans quelques secondes…', 'Choose a seat if you like, the game starts in a few seconds…')}</p>
       )}
 
       {p2pError && <p className="online-error" role="alert">{msg(lang, p2pError)}</p>}

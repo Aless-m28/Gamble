@@ -368,3 +368,45 @@ Version déployée : voir `version.json`.
 - `shots/lot19-stats.png` (panneau de stats de session en direct)
 - `shots/lot19-host-left.png` (message « L'hôte a quitté la table » et lien de recréation chez l'invité)
 - `shots/lot19-tournament-end.png` (podium et classement final du tournoi à 5 joueurs)
+
+## 21. Lot 20 — table entre amis : replay unifié, resynchronisation, revanche, courbe, sièges/spectateur et messages rapides
+
+Version déployée : voir `version.json`.
+
+### Changements
+
+- **Replay unifié** : le bouton « Rejouer / Replay » (`p2p-poker-replay`) de la barre de résultat ouvre désormais le replay de la dernière main, comme « Revoir la main / Watch replay » (`p2p-poker-watch-replay`). Les deux passent par `openReplay()` (index 0 + lecture) ; le repli `table:replay` ne sert plus que si aucune image de replay n'existe.
+- **Resynchronisation au retour sur l'onglet invité** : `onlineStore` écoute `visibilitychange` (retour visible) et `focus` ; un invité concerné envoie `table:sync` à l'hôte. `HostEngine` accepte `table:sync` même sans siège : un siège expiré est réinscrit comme spectateur puis réasssé si une place est libre. Tant que l'état n'est pas revenu, un bandeau `p2p-resync-banner` s'affiche ; après 3,5 s sans réponse il passe en échec avec « La table a avancé, resynchronisation impossible. » et un bouton `p2p-resync-button` « Se remettre à jour ».
+- **Podium** : « Revanche » (`p2p-tournament-replay`) relance un tournoi avec les mêmes réglages, les mêmes joueurs/bots et des stacks neufs, sans repasser par le lobby. « Nouvelle table » (`p2p-new-table`) est ajouté à côté de « Fermer la table » et rouvre le salon.
+- **Courbe de jetons** : `SessionSummary.stackHistory` mémorise le tapis de départ puis la fin de chaque main (40 derniers points max). Le panneau de stats en direct (et les résumés) affiche un graphique SVG maison (`p2p-stack-curve`, `<polyline>`) avec départ, numéro de main et tapis actuel, sans librairie.
+- **Choix du siège et spectateur** : en salle d'attente, un bouton « Choisir un siège » (`p2p-choose-seat`) affiche les sièges libres (`p2p-seat-choice-N`) ; `table:chooseSeat` déplace le joueur vers le siège libre choisi. Un délai de 10 s (`AUTO_START_GRACE_MS`) avant le lancement automatique laisse le nouvel arrivant voir la salle et choisir son siège (l'hôte peut lancer tout de suite). Si la table est pleine (6 joueurs), l'arrivant devient spectateur (`TableState.spectating`) avec le bandeau « Spectateur · tu seras assis dès qu'un siège se libère. » (`p2p-spectating-banner`) et aucun contrôle de jeu ; `HostEngine` le garde dans sa file de spectateurs et l'assied automatiquement dès qu'un siège se libère (`seatSpectators` après `removeSeat`), en tenant compte du tournoi.
+- **Messages rapides** : 12 messages rapides en français (6 nouveaux : « Bien reçu. », « À toi de jouer. », « Joli bluff ! », « Je me couche. », « Une dernière main ? », « Merci ! »). Le dernier message s'affiche dans une bande au-dessus de la liste du chat (`p2p-chat-latest`).
+
+### Tests
+
+- `src/net/__tests__/lot20.test.ts` (7 tests) : les deux boutons Replay passent par `openReplay`, Revanche réinitialise les stacks avec les mêmes joueurs, `table:sync` resynchronise un invité expiré, choix de siège libre/refusé, table pleine → spectateur → siège automatique à la libération, courbe main par main avec stack final, 12 messages rapides + dernier message, délai de 10 s et libellé d'attente.
+- Suites existantes : `lot14`, `lot18` et `phase44` conservées vertes.
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 104 fichiers, 1077 tests verts.
+- `npm run build` : vert.
+- Vérification déployée (version `my1noael-x4vky2`, 1024×768 puis 390×844) :
+  - résultat de main #3 : clic souris réel sur « Rejouer » → barre `Replay main #3 · 1/6`, étape « Distribution » ; sortie puis clic souris réel sur « Revoir la main » → même barre `Replay main #3 · 1/6` ;
+  - onglet invité laissé en arrière-plan 65 s (hôte actif, mains #11 → #13) : au retour, statut invité « Main #13 » aligné sur l'hôte, aucun bandeau d'échec ;
+  - stats en direct : courbe SVG « Départ 500 JT · Main 4 · Actuel 550 JT » avec 5 points ;
+  - chat : 12 boutons rapides, clic sur « Bien reçu. » → bande dernier message « Joueur Bien reçu. » ;
+  - salle : « Choisir un siège » → « Siège 2 » à « Siège 6 », sélection du siège 4 (hôte) ;
+  - tournoi turbo 1 bot terminé : podium avec « Revanche », « Nouvelle table », « Fermer la table » ; clic « Revanche » → Main #1, Lv 1, stack 500 JT, mêmes joueurs ;
+  - table pleine 6 joueurs : invité reçu en spectateur avec bandeau « Spectateur · tu seras assis dès qu'un siège se libère. », sans bouton d'action, largeur 1024 sans scroll ;
+  - délai de 10 s en salle pour le choix du siège de l'invité : vérifié après le second déploiement (choix « Siège 3 » côté invité puis lancement automatique).
+
+### Captures
+
+- `shots/lot20-replay-click.png` (replay ouvert depuis le bouton Rejouer, barre « Replay main #3 »)
+- `shots/lot20-stats-curve.png` (panneau de stats en direct avec courbe de jetons SVG)
+- `shots/lot20-seat-picker.png` (salle d'attente, bouton « Choisir un siège » et sièges libres)
+- `shots/lot20-podium.png` (podium, courbe de session, boutons Revanche / Nouvelle table / Fermer la table)
+- `shots/lot20-spectator.png` (table pleine, bandeau spectateur côté invité)
+- `shots/lot20-chat-desktop.png` (chat 1024 avec dernier message dans la bande)

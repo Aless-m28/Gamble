@@ -232,6 +232,9 @@ let guestTransport: PeerHostHandle | null = null;
 let manualGuest: ManualGuestHandle | null = null;
 let guestWelcomeTimer: number | null = null;
 let resyncTimer: number | null = null;
+/** Lot 20 — petit temps d'attente en salle pour laisser l'invité choisir son siège avant le lancement auto. */
+let autoStartAt = 0;
+const AUTO_START_GRACE_MS = 10000;
 
 function storageGet(key: string): string {
   try {
@@ -305,6 +308,7 @@ function resetSessions(): void {
   stopHostTicker();
   clearGuestWelcomeTimer();
   clearResyncTimer();
+  autoStartAt = 0;
   const session = hostSession;
   const transport = hostTransport;
   const manualHost = hostManual;
@@ -382,27 +386,48 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     set((s) => ({ tableChat: [...s.tableChat, message].slice(-MAX_CHAT) }));
   }
 
+  /**
+   * Lot 20 — lance la partie automatiquement dès qu'un ami est assis, après un
+   * court délai (10 s) pour laisser le nouvel arrivant voir la salle et choisir
+   * son siège. L'hôte peut aussi lancer tout de suite avec le bouton.
+   */
+  function maybeAutoStart(now: number): boolean {
+    if (!hostEngine || get().mode !== 'host') return false;
+    const waiting = get().autoStart && hostEngine.tablePhase === 'lobby' && hostEngine.connectedHumans() >= 2;
+    if (!waiting) {
+      autoStartAt = 0;
+      return false;
+    }
+    if (autoStartAt === 0) {
+      autoStartAt = now + AUTO_START_GRACE_MS;
+      return false;
+    }
+    if (now < autoStartAt) return false;
+    autoStartAt = 0;
+    const opt = get().tableOptions;
+    const blinds = blindsFor(opt.blinds);
+    const started = hostEngine.start(get().me.id, {
+      fillBots: true,
+      maxBots: opt.bots,
+      startingStack: opt.startingStack,
+      smallBlind: blinds.smallBlind,
+      bigBlind: blinds.bigBlind,
+      tournament: opt.tournament,
+      tournamentSpeed: opt.tournamentSpeed,
+      tableName: opt.tableName,
+      cardBack: opt.cardBack,
+      felt: opt.felt,
+    });
+    if (started.ok) {
+      hostSession?.broadcastState();
+      return true;
+    }
+    return false;
+  }
+
   function syncHostState(): void {
     if (!hostEngine || get().mode !== 'host') return;
-    // Table conviviale : dès qu'un ami est assis, la partie démarre toute seule
-    // avec deux bots pour occuper la table, en gardant des places libres.
-    if (get().autoStart && hostEngine.tablePhase === 'lobby' && hostEngine.connectedHumans() >= 2) {
-      const opt = get().tableOptions;
-      const blinds = blindsFor(opt.blinds);
-      const started = hostEngine.start(get().me.id, {
-        fillBots: true,
-        maxBots: opt.bots,
-        startingStack: opt.startingStack,
-        smallBlind: blinds.smallBlind,
-        bigBlind: blinds.bigBlind,
-        tournament: opt.tournament,
-        tournamentSpeed: opt.tournamentSpeed,
-        tableName: opt.tableName,
-        cardBack: opt.cardBack,
-        felt: opt.felt,
-      });
-      if (started.ok) hostSession?.broadcastState();
-    }
+    maybeAutoStart(Date.now());
     set({
       table: hostEngine.stateFor(get().me.id),
       hostId: hostEngine.hostId,
@@ -413,7 +438,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
   function hostTick(): void {
     if (!hostEngine || get().mode !== 'host') return;
-    if (hostEngine.tick(Date.now())) {
+    const now = Date.now();
+    const changed = hostEngine.tick(now);
+    const started = maybeAutoStart(now);
+    if (changed || started) {
       hostSession?.broadcastState();
       syncHostState();
     }
