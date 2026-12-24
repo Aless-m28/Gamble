@@ -1,0 +1,32 @@
+name: docs lot22
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Met a jour la section 23
+        run: |
+          python3 - <<'PY'
+p = 'docs/PHASE47.md'
+c = open(p, encoding='utf-8').read()
+lines = c.split('\n')
+idx = [i for i, l in enumerate(lines) if 'Vérification sur le déployé, scénario demandé' in l]
+assert len(idx) == 1, idx
+new = open('lot22docs/newbullet.txt', encoding='utf-8').read().rstrip('\n')
+lines[idx[0]:idx[0] + 1] = new.split('\n')
+open(p, 'w', encoding='utf-8').write('\n'.join(lines))
+PY
+          git config user.name "docs-bot"
+          git config user.email "docs-bot@users.noreply.github.com"
+          git add docs/PHASE47.md
+          git commit -m "docs: resultats de la verification du lot 22 sur le deploye"
+          git push
+          git rm -r lot22docs .github/workflows/docs-lot22.yml
+          git commit -m "chore: retire les fichiers docs lot 22"
+          git push
