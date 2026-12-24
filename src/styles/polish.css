@@ -95,3 +95,37 @@ html[data-perf='low'] .social-stage canvas { image-rendering: auto; }
   .polish-panel { min-height: 0; }
   .demo-banner { padding: 4px 10px; font-size: 0.72rem; }
 }
+
+/* Lot 24 — bascule FR/EN toujours accessible (hall, salles, tables solo et entre amis). */
+.lang-toggle {
+  position: fixed;
+  top: 0.5rem;
+  right: 0.6rem;
+  z-index: 9500;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(231, 182, 74, 0.55);
+  background: rgba(10, 10, 16, 0.82);
+  backdrop-filter: blur(6px);
+}
+.lang-toggle__btn {
+  border: 0;
+  cursor: pointer;
+  border-radius: 999px;
+  padding: 0.18rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #f7f2e4;
+  background: transparent;
+}
+.lang-toggle__btn--on {
+  background: linear-gradient(180deg, #f7dc8a, #c9973f);
+  color: #1a1206;
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .lang-toggle { top: 0.25rem; right: 0.35rem; }
+  .lang-toggle__btn { padding: 0.1rem 0.4rem; font-size: 0.66rem; }
+}

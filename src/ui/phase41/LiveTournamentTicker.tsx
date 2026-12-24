@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useGameStore } from '../../game/store';
 import {
-  formatLiveCountdown,
+  formatLiveCountdownLabel,
   liveSlotLabel,
   nextLiveSlot,
 } from '../../games/phase41/tournamentLive';
@@ -43,13 +43,13 @@ export default function LiveTournamentTicker({ visible }: { visible: boolean }) 
 
   let line: string;
   if (phase === 'registered' && registeredSlot !== null) {
-    line = L(lang, `Inscrit au tournoi de ${liveSlotLabel(registeredSlot)} · départ dans ${formatLiveCountdown(registeredSlot - now)}`, `Entered in the ${liveSlotLabel(registeredSlot)} tournament · starts in ${formatLiveCountdown(registeredSlot - now)}`);
+    line = L(lang, `Inscrit au tournoi de ${liveSlotLabel(registeredSlot)} · départ dans ${formatLiveCountdownLabel(registeredSlot - now, lang)}`, `Entered in the ${liveSlotLabel(registeredSlot)} tournament · starts in ${formatLiveCountdownLabel(registeredSlot - now, lang)}`);
   } else if (phase === 'playing' && tournament) {
     line = L(lang, `Tournoi en direct — main #${tournament.handNumber} · ${tournament.entrants.filter((e) => !e.out).length} en course`, `Live tournament — hand #${tournament.handNumber} · ${tournament.entrants.filter((e) => !e.out).length} left`);
   } else if (phase === 'finished' && lastResult) {
     line = L(lang, `Tournoi terminé — rang ${lastResult.rank} · gain ${lastResult.rc} RC`, `Tournament over — rank ${lastResult.rank} · prize ${lastResult.rc} RC`);
   } else {
-    line = L(lang, `Prochain tournoi en direct : ${liveSlotLabel(nextLiveSlot(now))} · dans ${formatLiveCountdown(nextLiveSlot(now) - now)} · buy-in 300 RC`, `Next live tournament: ${liveSlotLabel(nextLiveSlot(now))} · in ${formatLiveCountdown(nextLiveSlot(now) - now)} · 300 RC buy-in`);
+    line = L(lang, `Prochain tournoi en direct : ${liveSlotLabel(nextLiveSlot(now))} · dans ${formatLiveCountdownLabel(nextLiveSlot(now) - now, lang)} · 300 RC`, `Next live tournament: ${liveSlotLabel(nextLiveSlot(now))} · in ${formatLiveCountdownLabel(nextLiveSlot(now) - now, lang)} · 300 RC`);
   }
 
   return (

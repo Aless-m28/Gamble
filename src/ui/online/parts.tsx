@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarAccent, jt, joinShareLink, prizeStructure } from '../../net/onlineLogic';
+import { avatarAccent, jt, joinShareLink, prizeStructure, watchShareLink } from '../../net/onlineLogic';
 import { useOnlineStore, type Card, type ChatMessage } from '../../net/onlineStore';
 
 import { AVATAR_EMOJI, FREE_AVATARS } from '../../progression/catalog';
 import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 export { AVATAR_EMOJI };
 export const AVATAR_LIST = FREE_AVATARS;
 export const GAME_LABEL: Record<string, string> = {
@@ -173,7 +174,7 @@ export function CopyFeedback({
   onClose?: () => void;
   floating?: boolean;
 }) {
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -271,7 +272,7 @@ export function CopyFeedback({
 
 /** Lot 23 — structure de dotation d'un tournoi entre amis (avant et après le tournoi). */
 export function PrizeStructure({ buyIn, players, compact }: { buyIn: number; players: number; compact?: boolean }) {
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const ps = prizeStructure(buyIn, players);
   if (!ps) return null;
   return (
@@ -301,10 +302,13 @@ export function PrizeStructure({ buyIn, players, compact }: { buyIn: number; pla
 
 /** Panneau de partage : code court, lien direct et copie en un clic. */
 export function ShareCode({ code }: { code: string }) {
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const feedback = useCopyFeedback();
   const link =
     typeof window === 'undefined' || !code ? '' : joinShareLink(window.location.origin, window.location.pathname, code);
+  // Lot 24 — lien spectateur : rejoindre la table sans siège ni jetons.
+  const watchLink =
+    typeof window === 'undefined' || !code ? '' : watchShareLink(window.location.origin, window.location.pathname, code);
   const copy = (value: string, kind: 'code' | 'link', el?: HTMLElement | null) => {
     if (!value) return;
     void feedback.copy(value, kind, copyAnchor(el));
@@ -333,6 +337,21 @@ export function ShareCode({ code }: { code: string }) {
         <span>{L(lang, 'Lien à envoyer à tes potes', 'Link to send to your friends')}</span>
         <input className="online-input p2p-share__link" readOnly value={link} data-testid="p2p-share-link" aria-label={L(lang, 'Lien de la table', 'Table link')} onFocus={(e) => e.currentTarget.select()} />
       </label>
+      <div className="p2p-share__watch">
+        <a
+          className="btn btn--ghost btn--compact"
+          data-testid="p2p-watch-link"
+          href={watchLink || undefined}
+          target="_blank"
+          rel="noreferrer"
+        >
+          👀 {L(lang, 'Regarder cette table', 'Watch this table')}
+        </a>
+        <span className="online-muted">
+          {L(lang, 'Lien spectateur (sans siège ni jetons) :', 'Spectator link (no seat, no chips):')}{' '}
+          <code data-testid="p2p-watch-url">{watchLink}</code>
+        </span>
+      </div>
       <p className="online-muted">
         {L(lang, 'Le code à 6 caractères se tape dans « Rejoindre une salle ». Le lien ouvre la table directement.', 'The 6-character code goes into “Join a room”. The link opens the table directly.')}
       </p>
@@ -353,7 +372,7 @@ export function CardView({ card, hidden }: { card?: Card; hidden?: boolean }) {
 
 /** Toast global : erreurs d'action, déconnexions, messages de table. */
 export function NoticeToast() {
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const notice = useOnlineStore((s) => s.notice);
   useEffect(() => {
     if (!notice) return;
@@ -379,7 +398,7 @@ interface ChatBoxProps {
 }
 
 export function ChatBox({ title, messages, disabled, onSend, meId, emotesEnabled = true }: ChatBoxProps) {
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const [text, setText] = useState('');
   const [showQuick, setShowQuick] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);

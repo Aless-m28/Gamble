@@ -4,6 +4,7 @@ import { useOnlineStore, type BjHand, type Card, type TableState } from '../../n
 import { jt } from '../../net/onlineLogic';
 import { startTableAmbience, stopTableAmbience, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import { OnlineBlackjackScene, type BjAnchor, type BjCameraView } from '../../three/online/OnlineBlackjackScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
@@ -55,7 +56,7 @@ function useRemaining(table: TableState): number {
 
 /** Table de blackjack 3D « entre amis » : croupier, cartes visibles, jetons d'entraînement. */
 export default function Blackjack3DTable({ table, meId }: { table: TableState; meId: string }) {
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const low = useGameStore((s) => s.quality === 'low');
   const action = useOnlineStore((s) => s.action);
   const mountRef = useRef<HTMLDivElement>(null);
@@ -65,6 +66,9 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   const labelPositions = useSeatLabelPositions(anchors, mountRef, hudRef);
   const [cameraView, setCameraView] = useState<BjCameraView>('top');
   const [bet, setBet] = useState(50);
+  // Lot 24 — changement de siège en blackjack entre deux manches.
+  const [seatChangeOpen, setSeatChangeOpen] = useState(false);
+  const [seatChangeChoice, setSeatChangeChoice] = useState<number | null>(null);
   const copyFeedback = useCopyFeedback();
   const remaining = useRemaining(table);
   const bj = table.blackjack;
@@ -126,6 +130,7 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   const humans = occupied.filter((x) => !x.seat.isBot);
   const mySeat = table.seats.find((s) => s?.id === meId) ?? null;
   const myStack = mySeat?.stack ?? 0;
+  const freeTableSeats = table.seats.map((s, i) => (s === null ? i : -1)).filter((i) => i >= 0);
   const myHand = bj.hands[meId] ?? (table.you ? bj.hands[table.you] : undefined);
   const myActive = bj.phase === 'player' && (bj.actor === meId || (!!table.you && bj.actor === table.you));
   const phase = bj.phase;
@@ -334,6 +339,17 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
                 >
                   {L(lang, 'Doubler', 'Double')}
                 </button>
+                {(table.timeBankMs ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--compact p2p-timebank-btn"
+                    data-testid="p2p-bj-time-bank"
+                    onClick={() => send('table:timebank')}
+                    title={L(lang, 'Ajoute 30 s à ton tour (une fois par session)', 'Add 30 s to your turn (once per session)')}
+                  >
+                    ⏱ {L(lang, 'Banque de temps 30 s', 'Time bank 30 s')}
+                  </button>
+                )}
               </div>
             ) : (
               <p className="online-muted" data-testid="p2p-bj-wait">
@@ -347,6 +363,70 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
 
         {phase === 'dealer' && <p className="online-muted">{L(lang, 'La banque tire ses cartes…', 'The dealer draws…')}</p>}
       </div>
+
+      {mySeat && !table.watching && !table.eliminated && (phase === 'betting' || phase === 'result') && table.phase !== 'finished' && (
+        <div className="p2p-change-seat p2p-change-seat--dock" data-testid="p2p-bj-change-seat-box">
+          {!seatChangeOpen ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact"
+              data-testid="p2p-bj-change-seat"
+              onClick={() => {
+                setSeatChangeChoice(null);
+                setSeatChangeOpen(true);
+              }}
+            >
+              {L(lang, 'Changer de siège', 'Change seat')}
+            </button>
+          ) : seatChangeChoice === null ? (
+            <div className="p2p-change-seat__choices" role="group" aria-label={L(lang, 'Sièges libres', 'Free seats')}>
+              <span>{L(lang, 'Choisis un siège libre :', 'Pick a free seat:')}</span>
+              {freeTableSeats.length === 0 ? (
+                <span className="online-muted">{L(lang, 'Aucun siège libre.', 'No free seat.')}</span>
+              ) : (
+                freeTableSeats.map((i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className="online-chip"
+                    data-testid={`p2p-bj-change-seat-${i}`}
+                    onClick={() => setSeatChangeChoice(i)}
+                  >
+                    {L(lang, `Siège ${i + 1}`, `Seat ${i + 1}`)}
+                  </button>
+                ))
+              )}
+              <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-bj-change-seat-cancel" onClick={() => setSeatChangeOpen(false)}>
+                {L(lang, 'Annuler', 'Cancel')}
+              </button>
+            </div>
+          ) : (
+            <div className="p2p-change-seat__confirm" data-testid="p2p-bj-change-seat-confirm-box">
+              <span>{L(lang, `Passer au siège ${seatChangeChoice + 1} maintenant ?`, `Move to seat ${seatChangeChoice + 1} now?`)}</span>
+              <button
+                type="button"
+                className="btn btn--gold btn--compact"
+                data-testid="p2p-bj-change-seat-confirm"
+                onClick={() => {
+                  send('table:changeSeat', { seat: seatChangeChoice });
+                  setSeatChangeOpen(false);
+                  setSeatChangeChoice(null);
+                }}
+              >
+                {L(lang, 'Confirmer', 'Confirm')}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--compact"
+                data-testid="p2p-bj-change-seat-cancel"
+                onClick={() => setSeatChangeChoice(null)}
+              >
+                {L(lang, 'Annuler', 'Cancel')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

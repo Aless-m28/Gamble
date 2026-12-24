@@ -3,8 +3,11 @@ import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
 import { blindStructureLabel, buildHandHistoryText, buildSessionSummaryText, countSeatedPlayers, countTournamentSpectators, jt, joinShareLink } from '../../net/onlineLogic';
 import { playTableSoundTest } from '../../net/p2p/sfx';
+import { trainingStatsLine } from '../../net/p2p/trainingStats';
+import { useTrainingStats } from '../../net/p2p/trainingStatsStore';
 import { TABLE_NAME_MAX, TABLE_TOURNAMENT_SPEEDS, tournamentSpeedLabel } from '../../net/p2p/tableOptions';
 import { L, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, copyToClipboard, hostLeftText, levelLabel, PrizeStructure, ShareCode, useCopyFeedback } from './parts';
 import { ManualPanel } from './OnlineLobby';
 import Poker3DTable from './Poker3DTable';
@@ -79,7 +82,7 @@ function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang })
       {(table.buyIn != null || blindStructureLabel(table) !== '—') && (
         <p className="online-muted p2p-summary-structure" data-testid="p2p-summary-structure">
           {table.buyIn != null && <>{L(lang, 'Cave', 'Buy-in')} : {jt(table.buyIn)} · </>}
-          {L(lang, 'Blindes', 'Blinds')} : {blindStructureLabel(table)}
+          {L(lang, 'Blindes', 'Blinds')} : {blindStructureLabel(table, lang)}
         </p>
       )}
       <StackCurve history={s?.stackHistory ?? []} lang={lang} />
@@ -88,8 +91,7 @@ function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang })
 }
 
 export default function OnlineTable() {
-  // Lot 22 — la table entre amis est unifiée en français (bandeaux, boutons, messages).
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const table = useOnlineStore((s) => s.table);
   const mode = useOnlineStore((s) => s.mode);
   const hostLeft = useOnlineStore((s) => s.hostLeft);
@@ -150,6 +152,9 @@ export default function OnlineTable() {
   const occupied = table.seats.filter((s): s is NonNullable<typeof s> => !!s);
   const spectators = occupied.filter((s) => s.connected === false);
   const eliminatedSpectators = countTournamentSpectators(table);
+  // Lot 24 — compteur unique : vrais spectateurs (?watch=CODE) + éliminés en tournoi.
+  const spectatorCount = table.spectatorCount ?? eliminatedSpectators;
+  const trainingStats = useTrainingStats((s) => s.stats);
 
   return (
     <div
@@ -171,9 +176,14 @@ export default function OnlineTable() {
               <span className="online-seat">{L(lang, 'Salle', 'Room')} <strong data-testid="p2p-table-code">{table.code}</strong></span>
               <span className="online-seat p2p-training-pill">🎲 {L(lang, 'Jetons d’entraînement', 'Practice chips')}</span>
               {isTournament && <span className="online-seat p2p-tournament-pill" data-testid="p2p-tournament-pill">🏆 {L(lang, 'Tournoi entre amis', 'Friends tournament')}</span>}
-              {isTournament && table.phase !== 'lobby' && (
-                <span className="online-seat p2p-spectators-pill" data-testid="p2p-spectator-count" aria-label={L(lang, `Spectateurs : ${eliminatedSpectators}`, `Spectators: ${eliminatedSpectators}`)}>
-                  👀 {eliminatedSpectators} {L(lang, eliminatedSpectators > 1 ? 'spectateurs' : 'spectateur', eliminatedSpectators > 1 ? 'spectators' : 'spectator')}
+              {table.phase !== 'lobby' && (
+                <span className="online-seat p2p-spectators-pill" data-testid="p2p-spectator-count" aria-label={L(lang, `Spectateurs : ${spectatorCount}`, `Spectators: ${spectatorCount}`)}>
+                  👀 {spectatorCount} {L(lang, spectatorCount > 1 ? 'spectateurs' : 'spectateur', spectatorCount > 1 ? 'spectators' : 'spectator')}
+                </span>
+              )}
+              {table.straddle && !isTournament && (
+                <span className="online-seat p2p-straddle-pill" data-testid="p2p-straddle-pill">
+                  {L(lang, 'Straddle 2 × BB', 'Straddle 2 × BB')}
                 </span>
               )}
               <span className="online-table__balance" data-testid="p2p-my-stack">
@@ -276,11 +286,15 @@ export default function OnlineTable() {
             )}
           </div>
         )}
-        {table.spectating && (
+        {table.watching ? (
+          <div className="p2p-spectating-banner" role="status" data-testid="p2p-watching-banner">
+            👀 {L(lang, 'Spectateur : tu regardes la table sans siège ni jetons. Cartes communes, pot, tapis et chat sont visibles ; les cartes cachées restent masquées.', 'Spectator: you are watching the table with no seat and no chips. Community cards, pot, stacks and chat are visible; hidden cards stay hidden.')}
+          </div>
+        ) : table.spectating ? (
           <div className="p2p-spectating-banner" role="status" data-testid="p2p-spectating-banner">
             👀 {L(lang, 'Spectateur · tu seras assis dès qu’un siège se libère.', 'Spectating · you will sit in when a seat frees up.')}
           </div>
-        )}
+        ) : null}
 
         <div className="online-table__body">
           <div className="online-table__game">
@@ -532,6 +546,9 @@ export default function OnlineTable() {
                   <PrizeStructure buyIn={table.buyIn} players={table.tournament.entrants} />
                 )}
                 <SessionSummaryBlock table={table} lang={lang} />
+                <p className="online-muted p2p-training-forever" data-testid="p2p-training-forever">
+                  📈 {trainingStatsLine(trainingStats, lang)}
+                </p>
                 <div className="online-actions">
                   <button type="button" className="btn btn--gold" data-testid="p2p-tournament-replay" onClick={() => void tableAction('table:replay')}>
                     {L(lang, 'Revanche', 'Rematch')}

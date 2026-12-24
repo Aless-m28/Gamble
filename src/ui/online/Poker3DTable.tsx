@@ -7,6 +7,7 @@ import { blindTags, buildHandText, jt } from '../../net/onlineLogic';
 import { shop39Item } from '../../games/phase39/shop39';
 import { setTableVolume, startTableAmbience, stopTableAmbience, tableActionSfx, tableSfx, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, msg, type Lang } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
@@ -54,8 +55,7 @@ function pokerPhaseText(lang: Lang, poker: PokerState): string {
  * Aucune règle ici : l'hôte reste seul maître de l'état.
  */
 export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] }: { table: TableState; poker: PokerState; meId: string; chat?: ChatMessage[] }) {
-  // Lot 22 — table de poker entre amis unifiée en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const low = useGameStore((s) => s.quality === 'low');
   const action = useOnlineStore((s) => s.action);
 
@@ -356,6 +356,11 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
               {poker.phase === 'betting' && remaining > 0 && (
                 <span className="p3d__timer" data-testid="p2p-p3d-timer"> ⏱ {remaining} s</span>
               )}
+              {poker.straddleSeat !== null && poker.straddleSeat !== undefined && poker.seats[poker.straddleSeat] && (
+                <span className="p3d__straddle" data-testid="p2p-straddle-announce">
+                  {' '}· {L(lang, 'Straddle', 'Straddle')} : {poker.seats[poker.straddleSeat]!.name} (2 × BB)
+                </span>
+              )}
             </span>
             {tourney && !tourney.finished && (
               <span className="p3d__tourney" data-testid="p2p-tournament-info">
@@ -404,6 +409,11 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
               <div className="p3d__seat-name">
                 {seat.name}
                 {tag && <span className={`p3d__seat-blind p3d__seat-blind--${tag.toLowerCase()}`}>{tag}</span>}
+                {poker.straddleSeat === seat.seat && (
+                  <span className="p3d__seat-blind p3d__seat-blind--straddle" data-testid={`p2p-straddle-seat-${seat.seat}`}>
+                    STRADDLE
+                  </span>
+                )}
                 <PokerTags seat={seat} meId={meId} hostId={table.hostId} lang={lang} compact />
               </div>
               <div className="p3d__seat-sub">
@@ -830,6 +840,17 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
                 <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-allin" disabled={mine.stack <= 0} onClick={() => send('poker:allin')}>
                   {L(lang, 'Tapis', 'All-in')} {jt(mine.stack)}
                 </button>
+                {(table.timeBankMs ?? 0) > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--compact p2p-timebank-btn"
+                    data-testid="p2p-time-bank"
+                    onClick={() => send('table:timebank')}
+                    title={L(lang, 'Ajoute 30 s à ton tour de parole (une fois par session)', 'Add 30 s to your turn (once per session)')}
+                  >
+                    ⏱ {L(lang, 'Banque de temps 30 s', 'Time bank 30 s')}
+                  </button>
+                )}
               </div>
               {canRaise && (
                 <div className="online-row p2p-raise-row">

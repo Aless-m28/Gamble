@@ -77,6 +77,8 @@ export interface TableOptions {
   felt: TableFelt;
   /** Lot 22 — volume des sons d'action de la table entre amis (0 à 100). */
   soundVolume: number;
+  /** Lot 24 — straddle en partie libre : mise doublée à gauche du BB. */
+  straddle: boolean;
 }
 
 export const DEFAULT_TABLE_OPTIONS: TableOptions = {
@@ -89,6 +91,7 @@ export const DEFAULT_TABLE_OPTIONS: TableOptions = {
   cardBack: 'cb-classique',
   felt: 'felt-classique',
   soundVolume: 70,
+  straddle: false,
 };
 
 export function sanitizeSoundVolume(raw: unknown): number {
@@ -128,6 +131,7 @@ export function sanitizeTableOptions(raw: unknown): TableOptions {
     cardBack,
     felt,
     soundVolume: sanitizeSoundVolume(obj.soundVolume),
+    straddle: obj.straddle === true,
   };
 }
 

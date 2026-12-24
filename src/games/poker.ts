@@ -269,6 +269,8 @@ export interface PokerHand {
   minRaise: number;
   /** Plafond de relance par main (0 ou absent = pas de plafond). */
   maxBetCap?: number;
+  /** Lot 24 — siège (index de la main) qui a posté le straddle, ou null. */
+  straddleSeat?: number | null;
   toAct: number;
   phase: 'betting' | 'complete';
   outcome: HandOutcome | null;
@@ -282,6 +284,8 @@ export interface HandConfig {
   bigBlind: number;
   /** Plafond de relance (mise totale du siège sur la main). */
   maxBetCap?: number;
+  /** Lot 24 — straddle en partie libre : le joueur à gauche du BB mise 2 × BB. */
+  straddle?: boolean;
   deck?: Card[];
 }
 
@@ -400,6 +404,10 @@ export function startHand(seats: readonly SeatDef[], config: HandConfig, rng: Rn
   const bbIndex = nextSeat(players, sbIndex, (p) => !p.out);
   postBlind(players[sbIndex]!, config.smallBlind, 'Petite blinde');
   postBlind(players[bbIndex]!, config.bigBlind, 'Grosse blinde');
+  // Lot 24 — straddle : à partir de 3 joueurs en partie libre, le siège à gauche du BB
+  // poste 2 × BB avant la parole. Le straddleur parle en dernier préflop.
+  const straddleIdx = config.straddle === true && active.length >= 3 ? nextSeat(players, bbIndex, (p) => !p.out) : -1;
+  if (straddleIdx >= 0) postBlind(players[straddleIdx]!, config.bigBlind * 2, 'Straddle');
 
   const hand: PokerHand = {
     handNumber: config.handNumber,
@@ -413,14 +421,17 @@ export function startHand(seats: readonly SeatDef[], config: HandConfig, rng: Rn
     currentBet: Math.max(...players.map((p) => p.bet)),
     minRaise: config.bigBlind,
     ...(config.maxBetCap ? { maxBetCap: config.maxBetCap } : {}),
+    straddleSeat: straddleIdx >= 0 ? straddleIdx : null,
     toAct: -1,
     phase: 'betting',
     outcome: null,
     log: [`Main #${config.handNumber} — blindes ${config.smallBlind}/${config.bigBlind}`],
   };
-  hand.toAct = nextSeat(players, bbIndex, (p) => !p.folded && !p.out && !p.allIn);
+  if (straddleIdx >= 0) hand.log.push(`Straddle : ${players[straddleIdx]?.name ?? 'Joueur'} — ${config.bigBlind * 2}`);
+  const lastBlindIdx = straddleIdx >= 0 ? straddleIdx : bbIndex;
+  hand.toAct = nextSeat(players, lastBlindIdx, (p) => !p.folded && !p.out && !p.allIn);
   if (hand.toAct === -1) {
-    progress(hand, bbIndex);
+    progress(hand, lastBlindIdx);
   } else {
     // Si un seul joueur peut encore agir et que sa mise est déjà à hauteur, on avance.
     const canAct = hand.players.filter((p) => !p.folded && !p.out && !p.allIn);

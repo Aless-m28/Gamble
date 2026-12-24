@@ -123,7 +123,7 @@ export default function SessionBar() {
           </span>
         )}
         <button type="button" className="session-bar__btn" onClick={openPanel}>
-          {L(lang, 'Budget & pauses', 'Budget & breaks')}
+          {L(lang, 'Budget et pauses', 'Budget & breaks')}
         </button>
         <button
           type="button"

@@ -68,6 +68,8 @@ export const BJ_BETTING_MS = 15000;
 export const POKER_HANDOVER_MS = 12000;
 export const BJ_RESULT_MS = 12000;
 export const DISCONNECT_GRACE_MS = 60000;
+/** Lot 24 — banque de temps : 30 s par joueur humain, utilisables à son tour. */
+export const TIME_BANK_MS = 30000;
 const BOT_DELAY_MS = 800;
 /** Lot 21 — nombre maximum de mains conservées dans l'historique complet. */
 const ALL_HANDS_LIMIT = 100;
@@ -122,6 +124,8 @@ export interface HostEngineOptions {
   felt?: string;
   /** Lot 22 — volume des sons d'action (0 à 100). */
   soundVolume?: number;
+  /** Lot 24 — straddle en partie libre (mise doublée à gauche du BB). */
+  straddle?: boolean;
 }
 
 export interface IntentResult {
@@ -221,6 +225,11 @@ export class HostEngine {
   /** Lot 22 — volume des sons d'action (0 à 100) et dernière action de la main. */
   private soundVolume = 70;
   private lastPokerAction: { id: string; type: string } | null = null;
+  /** Lot 24 — straddle (partie libre uniquement), banque de temps et vrais spectateurs. */
+  private straddle = false;
+  private readonly timeBanks = new Map<string, number>();
+  private readonly watchers = new Map<string, { id: string; name: string; avatar: string }>();
+  private watcherSeq = 0;
 
   constructor(opts: HostEngineOptions) {
     this.roomCode = opts.roomCode;
@@ -242,6 +251,7 @@ export class HostEngine {
     this.cardBack = TABLE_CARDBACKS.includes(opts.cardBack as (typeof TABLE_CARDBACKS)[number]) ? (opts.cardBack as string) : TABLE_CARDBACKS[0];
     this.felt = TABLE_FELTS.includes(opts.felt as (typeof TABLE_FELTS)[number]) ? (opts.felt as string) : TABLE_FELTS[0];
     if (opts.soundVolume !== undefined) this.soundVolume = Math.max(0, Math.min(100, Math.round(Number(opts.soundVolume) || 0)));
+    this.straddle = opts.straddle === true;
     this.nowMs = this.clock();
     for (let i = 0; i < this.maxSeats; i++) this.seats.push(null);
     this.seats[0] = this.makeHumanSeat(opts.host, 0);
@@ -315,14 +325,46 @@ export class HostEngine {
   /** Identité publique (id de siège) d'un joueur, pour le chat. */
   player(token: string): P2PIdentity | null {
     const s = this.seatByToken(token);
-    return s ? { id: s.id, name: s.name, avatar: s.avatar } : null;
+    if (s) return { id: s.id, name: s.name, avatar: s.avatar };
+    // Lot 24 — les spectateurs peuvent écrire dans le chat de la table.
+    const w = this.watchers.get(token);
+    return w ? { id: w.id, name: w.name, avatar: w.avatar } : null;
+  }
+
+  /** Lot 24 — lien spectateur : observe la table sans siège ni jetons, même si des places sont libres. */
+  private watchHuman(raw: P2PIdentity): { ok: boolean; error?: string; spectator?: boolean } {
+    const token = raw.id;
+    const clean: P2PIdentity = { id: token, name: sanitizePlayerName(raw.name), avatar: sanitizeAvatar(raw.avatar) };
+    if (this.seatByToken(token)) {
+      // Déjà assis : on ne le transforme pas en spectateur.
+      return { ok: true, spectator: false };
+    }
+    const existing = this.watchers.get(token);
+    if (existing) {
+      this.watchers.set(token, { id: existing.id, name: clean.name, avatar: clean.avatar });
+    } else {
+      this.watcherSeq += 1;
+      this.watchers.set(token, { id: `w${this.watcherSeq}-${Math.random().toString(36).slice(2, 7)}`, name: clean.name, avatar: clean.avatar });
+    }
+    this.touch();
+    return { ok: true, spectator: true };
+  }
+
+  /** Lot 24 — nombre de joueurs humains éliminés d'un tournoi qui restent en spectateurs. */
+  private eliminatedSpectatorCount(): number {
+    if (!this.tournament || this.phase === 'lobby') return 0;
+    let n = 0;
+    for (const s of this.seats) if (s && !s.isBot && s.stack <= 0) n += 1;
+    return n;
   }
 
   /**
    * Ajoute un humain en lobby, ou reconnecte son siège s'il est déconnecté et
    * que le jeton privé correspond. Un siège encore connecté est refusé.
    */
-  joinOrReconnect(raw: P2PIdentity): { ok: boolean; error?: string; seat?: number; reconnected?: boolean; spectator?: boolean } {
+  joinOrReconnect(raw: P2PIdentity, watch = false): { ok: boolean; error?: string; seat?: number; reconnected?: boolean; spectator?: boolean } {
+    // Lot 24 — lien spectateur explicite (?watch=CODE) : jamais assis, même avec des places libres.
+    if (watch) return this.watchHuman(raw);
     const token = raw.id;
     const existing = this.seatByToken(token);
     if (existing) {
@@ -373,6 +415,8 @@ export class HostEngine {
         this.spectators.splice(idx, 1);
         this.touch();
       }
+      // Lot 24 — un spectateur inscrit par le lien ?watch=CODE part aussi.
+      if (this.watchers.delete(token)) this.touch();
       return;
     }
     seat.connected = false;
@@ -435,6 +479,7 @@ export class HostEngine {
       this.seats[free] = seat;
       this.spectators = this.spectators.filter((t) => t !== token);
       this.disconnectedAt.delete(token);
+      this.timeBanks.set(token, TIME_BANK_MS);
       if (this.tournament && this.phase !== 'lobby') this.tournamentEntrants += 1;
       changed = true;
     }
@@ -515,10 +560,15 @@ export class HostEngine {
     return { ok: true };
   }
 
-  /** Lot 21 — demande de changement de siège entre deux mains, effectif au début de la main suivante. */
+  /** Lot 21 — demande de changement de siège entre deux mains, effectif au début de la main suivante.
+   *  Lot 24 — en blackjack, le changement s'applique tout de suite entre deux manches. */
   private requestSeatChange(seat: EngineSeat, payload: Record<string, unknown>): IntentResult {
-    if (this.game !== 'poker') return { ok: false, error: 'Le changement de siège est réservé au poker.' };
-    if (this.phase !== 'handover') return { ok: false, error: 'Le changement de siège est possible entre deux mains.' };
+    const poker = this.game === 'poker';
+    if (poker) {
+      if (this.phase !== 'handover') return { ok: false, error: 'Le changement de siège est possible entre deux mains.' };
+    } else if (this.phase !== 'betting' && this.phase !== 'result') {
+      return { ok: false, error: 'Le changement de siège est possible entre deux manches.' };
+    }
     if (payload.seat === null || payload.seat === undefined) {
       if (this.pendingSeatChanges.delete(seat.token)) this.touch();
       return { ok: true };
@@ -530,10 +580,36 @@ export class HostEngine {
       return { ok: true };
     }
     if (this.seats[target] !== null) return { ok: false, error: 'Ce siège est déjà occupé.' };
-    for (const [token, reserved] of this.pendingSeatChanges) {
-      if (token !== seat.token && reserved === target) return { ok: false, error: 'Ce siège est déjà réservé.' };
+    if (poker) {
+      for (const [token, reserved] of this.pendingSeatChanges) {
+        if (token !== seat.token && reserved === target) return { ok: false, error: 'Ce siège est déjà réservé.' };
+      }
+      this.pendingSeatChanges.set(seat.token, target);
+      this.touch();
+      return { ok: true };
     }
-    this.pendingSeatChanges.set(seat.token, target);
+    if (!this.moveSeat(seat, target)) return { ok: false, error: 'Changement de siège impossible.' };
+    this.touch();
+    return { ok: true };
+  }
+
+  /** Lot 24 — banque de temps : ajoute les 30 s restantes au tour en cours du joueur. */
+  private useTimeBank(seat: EngineSeat, now: number): IntentResult {
+    if (this.game === 'poker') {
+      if (this.phase !== 'hand' || !this.pokerHand || this.pokerHand.phase !== 'betting') {
+        return { ok: false, error: 'Ce n’est pas le moment d’utiliser la banque de temps.' };
+      }
+      const actor = this.pokerHand.toAct;
+      if (actor < 0 || this.pokerHand.players[actor]?.id !== seat.id) return { ok: false, error: 'Ce n’est pas votre tour.' };
+    } else if (this.phase !== 'player' || this.bjActor !== seat.id) {
+      return { ok: false, error: 'Ce n’est pas votre tour.' };
+    }
+    const left = this.timeBanks.get(seat.token) ?? 0;
+    if (left <= 0) return { ok: false, error: 'Banque de temps vide.' };
+    const base = this.deadline ?? now;
+    this.deadline = base + left;
+    this.actAt = 0;
+    this.timeBanks.set(seat.token, 0);
     this.touch();
     return { ok: true };
   }
@@ -606,6 +682,7 @@ export class HostEngine {
       cardBack?: string;
       felt?: string;
       soundVolume?: number;
+      straddle?: boolean;
     } = {},
   ): { ok: boolean; error?: string; bots?: number } {
     if (hostToken !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
@@ -617,6 +694,7 @@ export class HostEngine {
     if (sb !== null) this.smallBlind = sb;
     if (bb !== null && bb >= this.smallBlind) this.bigBlind = bb;
     if (opts.tournament !== undefined) this.tournament = opts.tournament === true;
+    if (opts.straddle !== undefined) this.straddle = opts.straddle === true;
     if (opts.tournamentSpeed !== undefined) {
       const ms = tournamentIntervalMs(opts.tournamentSpeed);
       this.tournamentSpeed = ms === 30_000 ? 'turbo' : ms === 120_000 ? 'long' : 'normal';
@@ -670,6 +748,9 @@ export class HostEngine {
     this.pendingSeatChanges.clear();
     this.pendingSettings = null;
     this.sitOutIds.clear();
+    // Lot 24 — banque de temps : 30 s pour chaque joueur humain assis.
+    this.timeBanks.clear();
+    for (const s of this.humanSeats()) this.timeBanks.set(s.token, TIME_BANK_MS);
     this.replayFrames = [];
     this.replayHandNo = 0;
     this.tournamentStartedAt = this.tournament ? now : 0;
@@ -898,7 +979,14 @@ export class HostEngine {
     const defs = active.map((s) => ({ id: s.id, name: s.name, style: s.style, stack: s.stack }));
     const hand = startHand(
       defs,
-      { handNumber: this.handNo, button: nextButton, smallBlind: blinds.smallBlind, bigBlind: blinds.bigBlind },
+      {
+        handNumber: this.handNo,
+        button: nextButton,
+        smallBlind: blinds.smallBlind,
+        bigBlind: blinds.bigBlind,
+        // Lot 24 — straddle en partie libre uniquement (jamais en tournoi).
+        straddle: this.straddle && !this.tournament && active.length >= 3,
+      },
       this.rng,
     );
     this.pokerHand = hand;
@@ -1187,10 +1275,12 @@ export class HostEngine {
         recentHands: this.recentPokerHands,
         handHistory: this.allPokerHands,
         lastAction: this.lastPokerAction,
+        straddleSeat: null,
       };
     }
     const showdown = hand.phase === 'complete' && !!hand.outcome?.showdown;
     const viewerPublicId = this.seatByToken(viewerToken)?.id ?? '';
+    // Un spectateur (?watch=CODE ou éliminé) n'a pas d'identifiant de siège : cartes fermées masquées.
     const pot = hand.players.reduce((sum, p) => sum + p.totalBet, 0);
     const seats: PokerSeatState[] = hand.players.map((p, idx) => {
       const seat = this.seatByPublicId(p.id);
@@ -1227,6 +1317,7 @@ export class HostEngine {
       recentHands: this.recentPokerHands,
       handHistory: this.allPokerHands,
       lastAction: this.lastPokerAction,
+      straddleSeat: hand.straddleSeat ?? null,
     };
   }
 
@@ -1495,6 +1586,8 @@ export class HostEngine {
     if (action === 'table:chooseSeat') return this.chooseSeat(seat, payload);
     if (action === 'table:ready') return this.markLobbyReady(seat);
     if (action === 'table:updateSettings') return this.updateSettings(seat, payload, now);
+    // Lot 24 — banque de temps : possible seulement à son tour, en poker comme en blackjack.
+    if (action === 'table:timebank') return this.useTimeBank(seat, now);
     if (this.phase === 'lobby') return { ok: false, error: 'L’hôte n’a pas encore lancé la partie.' };
     if (action === 'table:changeSeat') return this.requestSeatChange(seat, payload);
     // Lot 13 — « Rejouer » : relance immédiate d'une main avec les mêmes réglages.
@@ -1510,6 +1603,9 @@ export class HostEngine {
           this.sitOutIds.clear();
           for (const s of this.seats) if (s) s.sitOut = false;
           this.lastPokerReplay = null;
+          // Lot 24 — la banque de temps est réinitialisée pour la revanche.
+          this.timeBanks.clear();
+          for (const s of this.humanSeats()) this.timeBanks.set(s.token, TIME_BANK_MS);
           this.tournamentEliminated = [];
           this.tournamentStartedAt = now;
           this.tournamentLevel = 0;
@@ -1575,9 +1671,14 @@ export class HostEngine {
         : null,
     );
     const currentBlinds = this.blindsAt(this.nowMs);
+    const watching = this.watchers.has(viewerToken);
     const base: TableState = {
       id: `p2p-${this.roomCode}`,
-      spectating: !viewerSeat && this.spectators.includes(viewerToken),
+      spectating: !viewerSeat && (watching || this.spectators.includes(viewerToken)),
+      watching,
+      spectatorCount: this.watchers.size + this.eliminatedSpectatorCount(),
+      timeBankMs: viewerSeat ? this.timeBanks.get(viewerSeat.token) ?? 0 : 0,
+      straddle: this.game === 'poker' ? this.straddle && !this.tournament : undefined,
       game: this.game,
       name: this.name,
       isPrivate: true,

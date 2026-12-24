@@ -123,7 +123,7 @@ export default function PolishHub({ onClose, initialTab = 'install' }: PolishHub
                   ))}
                 </div>
               </div>
-              <p className="polish-hint">{L(lang, 'La langue du navigateur est détectée au premier lancement ; votre choix est enregistré.', 'The browser language is detected on first launch; your choice is saved.')}</p>
+              <p className="polish-hint">{L(lang, 'Le français est la langue par défaut ; votre choix FR/EN est enregistré sur cet appareil et s’applique partout.', 'French is the default language; your FR/EN choice is saved on this device and applies everywhere.')}</p>
               <div className="polish-row">
                 <span>{L(lang, 'Taille de police', 'Font size')}</span>
                 <div role="group" aria-label={L(lang, 'Taille de police', 'Font size')} className="polish-choice">

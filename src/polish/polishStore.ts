@@ -18,8 +18,12 @@ export interface PolishPersisted {
 }
 
 export function defaultPolish(navLang?: string): PolishPersisted {
+  // Lot 24 — le français est la langue par défaut, quelle que soit la langue du navigateur.
+  // La bascule FR/EN reste explicite (bouton) et mémorisée sur l'appareil.
+  void navLang;
+  void detectLanguage;
   return {
-    lang: detectLanguage(navLang), langChosen: false, fontSize: 'normal', motion: 'auto', perfMode: 'auto',
+    lang: 'fr', langChosen: false, fontSize: 'normal', motion: 'auto', perfMode: 'auto',
     tutorial: defaultTutorial(), demo: defaultDemo(),
   };
 }
@@ -28,9 +32,12 @@ export function sanitizePolish(raw: unknown, navLang?: string): PolishPersisted 
   if (!raw || typeof raw !== 'object') return base;
   const d = raw as Record<string, unknown>;
   const lang = normalizeLang(d.lang);
+  const langChosen = d.langChosen === true && lang !== null;
   return {
-    lang: lang ?? base.lang,
-    langChosen: d.langChosen === true && lang !== null,
+    // Un choix explicite de l'utilisateur est respecté ; sinon, français par défaut
+    // (même si l'ancien réglage automatique avait enregistré l'anglais du navigateur).
+    lang: langChosen ? (lang as Lang) : base.lang,
+    langChosen,
     fontSize: normalizeFontSize(d.fontSize),
     motion: d.motion === 'reduce' ? 'reduce' : 'auto',
     perfMode: normalizePerfMode(d.perfMode),

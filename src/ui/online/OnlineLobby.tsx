@@ -13,7 +13,10 @@ import {
   tournamentSpeedLabel,
 } from '../../net/p2p/tableOptions';
 import { shop39Item } from '../../games/phase39/shop39';
-import { L, msg, type Lang } from '../../polish/polish';
+import { trainingStatsLine } from '../../net/p2p/trainingStats';
+import { useTrainingStats } from '../../net/p2p/trainingStatsStore';
+import { L, msg } from '../../polish/polish';
+import { usePolish } from '../../polish/polishStore';
 import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, CopyFeedback, copyAnchor, gameLabel, hostLeftText, PrizeStructure, ShareCode, useCopyFeedback } from './parts';
 
 function CopyButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
@@ -42,8 +45,7 @@ function CopyButton({ text, label, copiedLabel }: { text: string; label: string;
 
 /** Identité de table : simple pseudo + avatar, aucun compte, rien sur un serveur. */
 function IdentityFields() {
-  // Lot 22 — salon et salle d'attente unifiés en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const me = useOnlineStore((s) => s.me);
   const setIdentity = useOnlineStore((s) => s.setIdentity);
   const [name, setName] = useState(me.name);
@@ -96,8 +98,7 @@ function chipLabel(n: number): string {
 
 /** Lot 13 — options de table, mémorisées dans le navigateur entre deux sessions. */
 function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
-  // Lot 22 — salon et salle d'attente unifiés en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const options = useOnlineStore((s) => s.tableOptions);
   const setTableOptions = useOnlineStore((s) => s.setTableOptions);
   return (
@@ -195,9 +196,39 @@ function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
                 </div>
               </div>
               <p className="online-muted p2p-options__hint" data-testid="p2p-tournament-hint">
-                {L(lang, `Blindes x2 toutes les ${Math.round(TOURNAMENT_SPEED_MS[options.tournamentSpeed] / 1000)} s (structure ${tournamentSpeedLabel(options.tournamentSpeed, 'fr').toLowerCase()}), joueurs éliminés à 0 jeton, classement et podium à la fin.`, `Blinds x2 every ${Math.round(TOURNAMENT_SPEED_MS[options.tournamentSpeed] / 1000)} s (${tournamentSpeedLabel(options.tournamentSpeed, 'en').toLowerCase()} speed), players eliminated at 0 chips, final standings and podium.`)}
+                {L(lang, `Blindes x2 toutes les ${Math.round(TOURNAMENT_SPEED_MS[options.tournamentSpeed] / 1000)} s (structure ${tournamentSpeedLabel(options.tournamentSpeed, lang).toLowerCase()}), joueurs éliminés à 0 jeton, classement et podium à la fin.`, `Blinds x2 every ${Math.round(TOURNAMENT_SPEED_MS[options.tournamentSpeed] / 1000)} s (${tournamentSpeedLabel(options.tournamentSpeed, lang).toLowerCase()} speed), players eliminated at 0 chips, final standings and podium.`)}
               </p>
             </>
+          )}
+          {!options.tournament && (
+            <div className="p2p-options__row">
+              <span className="p2p-options__label">{L(lang, 'Straddle', 'Straddle')}</span>
+              <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Straddle en partie libre', 'Cash game straddle')}>
+                <button
+                  type="button"
+                  className={`p2p-opt${!options.straddle ? ' p2p-opt--on' : ''}`}
+                  data-testid="p2p-opt-straddle-off"
+                  aria-pressed={!options.straddle}
+                  onClick={() => setTableOptions({ straddle: false })}
+                >
+                  {L(lang, 'Sans straddle', 'No straddle')}
+                </button>
+                <button
+                  type="button"
+                  className={`p2p-opt${options.straddle ? ' p2p-opt--on' : ''}`}
+                  data-testid="p2p-opt-straddle"
+                  aria-pressed={options.straddle}
+                  onClick={() => setTableOptions({ straddle: true })}
+                >
+                  {L(lang, 'Straddle (2 × BB)', 'Straddle (2 × BB)')}
+                </button>
+              </div>
+            </div>
+          )}
+          {!options.tournament && options.straddle && (
+            <p className="online-muted p2p-options__hint" data-testid="p2p-straddle-hint">
+              {L(lang, 'En partie libre à 3 joueurs ou plus : le joueur à gauche de la grosse blinde mise 2 × BB avant la parole. Le straddle est annoncé sur le tapis.', 'Cash game with 3 or more players: the player left of the big blind posts 2 × BB before the action. The straddle is announced on the felt.')}
+            </p>
           )}
           <div className="p2p-options__row">
             <span className="p2p-options__label">{L(lang, 'Dos de cartes', 'Card back')}</span>
@@ -266,10 +297,30 @@ function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
   );
 }
 
+/** Lot 24 — statistiques d'entraînement mémorisées sur l'appareil (salon avant de créer/rejoindre). */
+function TrainingStatsBlock() {
+  const lang = usePolish((s) => s.lang);
+  const stats = useTrainingStats((s) => s.stats);
+  return (
+    <div className="p2p-training-stats" data-testid="p2p-training-stats">
+      <p className="online-text p2p-training-stats__line" data-testid="p2p-training-stats-line">
+        📈 {trainingStatsLine(stats, lang)}
+      </p>
+      <button
+        type="button"
+        className="btn btn--ghost btn--compact"
+        data-testid="p2p-training-stats-reset"
+        onClick={() => useTrainingStats.getState().reset()}
+      >
+        {L(lang, 'Remettre à zéro', 'Reset stats')}
+      </button>
+    </div>
+  );
+}
+
 /** Repli obligatoire : offre/réponse WebRTC copiées-collées à la main. */
 export function ManualPanel({ role }: { role: 'host' | 'guest' }) {
-  // Lot 22 — salon et salle d'attente unifiés en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const manual = useOnlineStore((s) => s.manual);
   const transportMode = useOnlineStore((s) => s.transportMode);
   const signaling = useOnlineStore((s) => s.signaling);
@@ -448,8 +499,7 @@ export function ManualPanel({ role }: { role: 'host' | 'guest' }) {
 
 /** Salle d'attente : l'hôte voit les présents et lance la partie. */
 function RoomPanel() {
-  // Lot 22 — salon et salle d'attente unifiés en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const table = useOnlineStore((s) => s.table);
   const mode = useOnlineStore((s) => s.mode);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
@@ -607,8 +657,7 @@ function RoomPanel() {
 }
 
 function LobbyHome() {
-  // Lot 22 — salon et salle d'attente unifiés en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const hostGame = useOnlineStore((s) => s.hostGame);
   const joinByCode = useOnlineStore((s) => s.joinByCode);
   const [code, setCode] = useState(() => {
@@ -622,9 +671,11 @@ function LobbyHome() {
   const autoJoinRef = useRef(false);
 
   // Lot 13 — ?join=CODE lance la connexion dès l'ouverture du jeu, sans clic.
+  // Lot 24 — ?watch=CODE rejoint la table en spectateur (aucun siège, aucun jeton).
   useEffect(() => {
     if (autoJoinRef.current || typeof window === 'undefined') return;
-    const raw = new URLSearchParams(window.location.search).get('join');
+    const rawWatch = new URLSearchParams(window.location.search).get('watch');
+    const raw = rawWatch ?? new URLSearchParams(window.location.search).get('join');
     if (!raw) return;
     autoJoinRef.current = true;
     if (useOnlineStore.getState().mode !== 'idle') return;
@@ -636,13 +687,12 @@ function LobbyHome() {
     setCode(clean);
     setBusy(true);
     setError(null);
-    void useOnlineStore
-      .getState()
-      .joinByCode(clean)
-      .then((res) => {
-        setBusy(false);
-        if (!res.ok) setError(res.error ?? 'Connexion impossible.');
-      });
+    const store = useOnlineStore.getState();
+    const connect = rawWatch ? store.watchByCode(clean) : store.joinByCode(clean);
+    void connect.then((res) => {
+      setBusy(false);
+      if (!res.ok) setError(res.error ?? 'Connexion impossible.');
+    });
   }, []);
 
   const create = async (game: P2PGame) => {
@@ -665,6 +715,8 @@ function LobbyHome() {
   return (
     <>
       <IdentityFields />
+
+      <TrainingStatsBlock />
 
       <div className="p2p-home-grid p46-lobby__grid">
         <section className="p2p-card p46-card p46-card--create">
@@ -756,8 +808,7 @@ function LobbyHome() {
 }
 
 function ConnectingPanel() {
-  // Lot 22 — salon et salle d'attente unifiés en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const mode = useOnlineStore((s) => s.mode);
   const roomCode = useOnlineStore((s) => s.roomCode);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
@@ -840,8 +891,7 @@ function ConnectingPanel() {
 }
 
 export default function OnlineLobby() {
-  // Lot 22 — salon et salle d'attente unifiés en français.
-  const lang: Lang = 'fr';
+  const lang = usePolish((s) => s.lang);
   const mode = useOnlineStore((s) => s.mode);
   const table = useOnlineStore((s) => s.table);
   const hostLeft = useOnlineStore((s) => s.hostLeft);

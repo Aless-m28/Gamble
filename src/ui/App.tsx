@@ -15,6 +15,7 @@ import ProgressToasts from './progression/ProgressToasts';
 import VfxLayer from './VfxLayer';
 import TouchControls from './TouchControls';
 import SessionBar from './SessionBar';
+import LangToggle from './LangToggle';
 import DayNightBadge from './phase28/DayNightBadge';
 import GrandSoirBanner from './phase29/GrandSoirBanner';
 import CasinoLifeTicker from './phase19/CasinoLifeTicker';
@@ -167,7 +168,8 @@ export default function App() {
         offs.push(useOnlineStore.subscribe((s) => setOnlineTable(s.table !== null)));
         // Lot 13 — un lien d'invitation ?join=CODE ouvre le salon et lance la connexion
         // automatiquement, dès l'écran d'accueil comme depuis le bouton PLAY.
-        if (new URLSearchParams(window.location.search).get('join')) {
+        // Lot 24 — un lien spectateur ?watch=CODE ouvre le salon en mode spectateur.
+        if (new URLSearchParams(window.location.search).get('join') || new URLSearchParams(window.location.search).get('watch')) {
           useGameStore.getState().openPanel('online');
         }
       });
@@ -472,6 +474,7 @@ export default function App() {
           <BankPanel onClose={() => (getCurrentGame() ? getCurrentGame()!.closeBank() : useGameStore.getState().closeBank())} />
         </Suspense>
       )}
+      {!error && <LangToggle />}
       {!error && <ProgressToasts />}
       {!error && screen === 'playing' && !onlineTable && <SessionBar />}
       {!error && screen === 'playing' && !hudHidden && <DayNightBadge />}

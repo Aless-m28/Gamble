@@ -141,7 +141,8 @@ export type HostToGuestMessage =
   | { t: 'pong' };
 
 export type GuestToHostMessage =
-  | { t: 'hello'; player: P2PIdentity }
+  /** Lot 24 — `watch: true` : lien spectateur (?watch=CODE), aucun siège ni jeton demandés. */
+  | { t: 'hello'; player: P2PIdentity; watch?: boolean }
   | { t: 'action'; action: string; payload?: Record<string, unknown> }
   | { t: 'guest-chat'; text: string; kind?: string }
   | { t: 'ping' };

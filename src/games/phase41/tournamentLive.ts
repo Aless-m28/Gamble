@@ -615,3 +615,14 @@ export function formatLiveCountdown(ms: number): string {
   if (h > 0) return `${h}h ${pad2(m)}m ${pad2(s)}s`;
   return `${pad2(m)}:${pad2(s)}`;
 }
+
+/** Lot 24 — compte à rebours court et lisible (« dans 5 min », « in 5 min »). */
+export function formatLiveCountdownLabel(ms: number, lang: 'fr' | 'en' = 'fr'): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h} h ${pad2(m)} min`;
+  if (m > 0) return lang === 'en' ? `${m} min` : `${m} min`;
+  return `${s} s`;
+}

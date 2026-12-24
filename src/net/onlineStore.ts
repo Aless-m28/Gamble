@@ -54,6 +54,7 @@ import type {
   SeatInfo,
   TableState,
 } from './p2p/types';
+import { useTrainingStats } from './p2p/trainingStatsStore';
 
 export type {
   BjHand,
@@ -169,6 +170,8 @@ export interface OnlineState {
   linkLost: boolean;
   /** Lot 22 — après reconnexion, l'invité affiche « Rattrapage en cours » jusqu'à l'état à jour. */
   catchUp: boolean;
+  /** Lot 24 — lien spectateur ?watch=CODE : la connexion invitée demande le mode spectateur. */
+  watching: boolean;
   notice: Notice | null;
   fillBots: boolean;
   /** Lot 13 — options de table (mémorisées dans le navigateur de l'hôte). */
@@ -193,6 +196,8 @@ export interface OnlineState {
   setTableOptions: (patch: Partial<TableOptions>) => void;
   hostGame: (game: P2PGame, opts?: { autoStart?: boolean }) => Promise<{ ok: boolean; error?: string }>;
   joinByCode: (raw: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Lot 24 — rejoindre la table en spectateur (?watch=CODE), sans siège ni jetons. */
+  watchByCode: (raw: string) => Promise<{ ok: boolean; error?: string }>;
   useManualHost: () => Promise<{ ok: boolean; error?: string }>;
   acceptManualAnswer: (raw: string) => Promise<{ ok: boolean; error?: string }>;
   submitManualOffer: (raw: string) => Promise<{ ok: boolean; error?: string }>;
@@ -413,13 +418,14 @@ function resetSessions(): void {
 
 function resetTransient(): Pick<
   OnlineState,
-  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'resync' | 'linkLost' | 'catchUp' | 'autoStart'
+  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'resync' | 'linkLost' | 'catchUp' | 'autoStart' | 'watching'
 > {
   return {
     autoStart: false,
     resync: 'idle',
     linkLost: false,
     catchUp: false,
+    watching: false,
     mode: 'idle',
     game: null,
     roomCode: '',
@@ -464,7 +470,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     autoStartAt = 0;
     const opt = get().tableOptions;
     const blinds = blindsFor(opt.blinds);
-    const started = hostEngine.start(get().me.id, {
+        const started = hostEngine.start(get().me.id, {
       fillBots: true,
       maxBots: opt.bots,
       startingStack: opt.startingStack,
@@ -476,6 +482,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       cardBack: opt.cardBack,
       felt: opt.felt,
       soundVolume: opt.soundVolume,
+      straddle: opt.straddle,
     });
     if (started.ok) {
       hostSession?.broadcastState();
@@ -498,12 +505,15 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
   function syncHostState(): void {
     if (!hostEngine || get().mode !== 'host') return;
     maybeAutoStart(Date.now());
+    const table = hostEngine.stateFor(get().me.id);
     set({
-      table: hostEngine.stateFor(get().me.id),
+      table,
       hostId: hostEngine.hostId,
       game: hostEngine.game,
       roomCode: hostEngine.roomCode,
     });
+    // Lot 24 — statistiques d'entraînement cumulées sur l'appareil.
+    useTrainingStats.getState().observe(table);
   }
 
   function hostTick(): void {
@@ -595,6 +605,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     if (guestSession) return guestSession;
     const session = new GuestSession({
       me: get().me,
+      watch: get().watching,
       onState: (state) => {
         clearGuestWelcomeTimer();
         // Lot 20 — toute réponse de l'hôte (dont table:sync) vaut resynchronisation réussie.
@@ -615,6 +626,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           tableChat: prev && prev.id !== state.id ? [] : s.tableChat,
           manual: { ...s.manual, active: false, phase: 'done' },
         }));
+        // Lot 24 — statistiques d'entraînement cumulées sur l'appareil (hôte et invité).
+        useTrainingStats.getState().observe(state);
       },
       onHostLeft: (reason) => {
         clearGuestWelcomeTimer();
@@ -683,6 +696,59 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     }, 12000);
   }
 
+  /** Lot 24 — connexion invitée commune : joueur normal ou spectateur (?watch=CODE). */
+  async function beginGuest(raw: string, watch: boolean): Promise<{ ok: boolean; error?: string }> {
+    const code = normalizeRoomCode(raw);
+    if (!isValidRoomCode(code)) return { ok: false, error: 'Code de salle invalide : 6 caractères (sans I, O, 0 ni 1).' };
+    resetSessions();
+    if (!get().initialized) get().init();
+    const me = get().me;
+    guestSession = null;
+    // Lot 22 — après un rechargement (reconnexion), on réaffiche la dernière table connue
+    // en mode « Rattrapage en cours » jusqu'à ce que l'hôte renvoie son état complet.
+    // Un spectateur ne reprend jamais de siège : pas de snapshot de joueur.
+    const snap = watch ? null : loadLastTableSnapshot(code);
+    set({
+      ...resetTransient(),
+      me,
+      mode: 'guest',
+      watching: watch,
+      roomCode: code,
+      table: snap,
+      catchUp: !!snap,
+      linkLost: !!snap,
+      resync: snap ? 'syncing' : 'idle',
+      p2pStatus: 'connecting',
+      connectAttempt: 0,
+      connectAttempts: 3,
+      signaling: 'peerjs',
+      transportMode: 'peerjs',
+      manual: { active: false, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
+    });
+    const transport = connectPeerGuest(code, {
+      attempts: 3,
+      attemptTimeoutMs: 14000,
+      retryDelayMs: 1500,
+      onAttempt: (attempt, total) => {
+        if (get().mode !== 'guest' || get().table) return;
+        set({ p2pStatus: 'connecting', p2pError: null, connectAttempt: attempt, connectAttempts: total });
+      },
+      onLink: (link) => {
+        if (guestTransport !== transport) {
+          link.close();
+          return;
+        }
+        startGuestLink(link);
+      },
+      onFatal: (error) => {
+        if (guestTransport !== transport) return;
+        failGuestShortCode(error);
+      },
+    });
+    guestTransport = transport;
+    return { ok: true };
+  }
+
   function failGuestShortCode(error: string): void {
     if (get().mode !== 'guest' || (get().table && !get().catchUp)) return;
     clearGuestWelcomeTimer();
@@ -727,6 +793,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     resync: 'idle',
     linkLost: false,
     catchUp: false,
+    watching: false,
     notice: null,
     connectAttempt: 0,
     connectAttempts: 3,
@@ -816,6 +883,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           cardBack: options.cardBack,
           felt: options.felt,
           soundVolume: options.soundVolume,
+          straddle: options.straddle,
         });
       } catch (err) {
         return { ok: false, error: errorText(err, 'Impossible de créer la salle.') };
@@ -869,55 +937,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       return { ok: true };
     },
 
-    joinByCode: async (raw) => {
-      const code = normalizeRoomCode(raw);
-      if (!isValidRoomCode(code)) return { ok: false, error: 'Code de salle invalide : 6 caractères (sans I, O, 0 ni 1).' };
-      resetSessions();
-      if (!get().initialized) get().init();
-      const me = get().me;
-      guestSession = null;
-      // Lot 22 — après un rechargement (reconnexion), on réaffiche la dernière table connue
-      // en mode « Rattrapage en cours » jusqu'à ce que l'hôte renvoie son état complet.
-      const snap = loadLastTableSnapshot(code);
-      set({
-        ...resetTransient(),
-        me,
-        mode: 'guest',
-        roomCode: code,
-        table: snap,
-        catchUp: !!snap,
-        linkLost: !!snap,
-        resync: snap ? 'syncing' : 'idle',
-        p2pStatus: 'connecting',
-        connectAttempt: 0,
-        connectAttempts: 3,
-        signaling: 'peerjs',
-        transportMode: 'peerjs',
-        manual: { active: false, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
-      });
-      const transport = connectPeerGuest(code, {
-        attempts: 3,
-        attemptTimeoutMs: 14000,
-        retryDelayMs: 1500,
-        onAttempt: (attempt, total) => {
-          if (get().mode !== 'guest' || get().table) return;
-          set({ p2pStatus: 'connecting', p2pError: null, connectAttempt: attempt, connectAttempts: total });
-        },
-        onLink: (link) => {
-          if (guestTransport !== transport) {
-            link.close();
-            return;
-          }
-          startGuestLink(link);
-        },
-        onFatal: (error) => {
-          if (guestTransport !== transport) return;
-          failGuestShortCode(error);
-        },
-      });
-      guestTransport = transport;
-      return { ok: true };
-    },
+    joinByCode: (raw) => beginGuest(raw, false),
+
+    watchByCode: (raw) => beginGuest(raw, true),
 
     useManualHost: async () => {
       if (get().mode !== 'host' || !hostEngine) return { ok: false, error: 'Crée d’abord une salle en tant qu’hôte.' };
@@ -1069,6 +1091,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         cardBack: opt.cardBack,
         felt: opt.felt,
         soundVolume: opt.soundVolume,
+        straddle: opt.straddle,
       });
       if (res.ok) {
         hostSession?.broadcastState();

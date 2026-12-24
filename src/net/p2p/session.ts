@@ -77,7 +77,8 @@ export class HostSession {
       // Lot 22 — un invité qui revient (nouveau PeerJS, même jeton) doit toujours être accepté,
       // même en pleine main : on libère son ancien siège avant de le réinscrire.
       this.engine.disconnectHuman(player.id);
-      const res = this.engine.joinOrReconnect(player);
+      // Lot 24 — lien spectateur : le joueur entre comme observateur (aucun siège, aucun jeton).
+      const res = this.engine.joinOrReconnect(player, msg.watch === true);
       if (!res.ok) {
         this.send(link, { t: 'notice', text: res.error ?? 'Impossible de rejoindre la table.' });
         // Laisse le message de refus (salle pleine, session terminée…) partir avant de fermer.
@@ -185,6 +186,8 @@ export class HostSession {
 
 export interface GuestSessionOptions {
   me: P2PIdentity;
+  /** Lot 24 — lien spectateur (?watch=CODE) : on rejoint la table sans siège ni jetons. */
+  watch?: boolean;
   onState: (state: TableState) => void;
   onHostLeft: (reason: string) => void;
   onConnectFailed?: (error: string) => void;
@@ -244,7 +247,7 @@ export class GuestSession {
     const hello = () => {
       if (this.closedByMe || helloSent) return;
       helloSent = true;
-      link.send(serializeMessage({ t: 'hello', player: this.me }));
+      link.send(serializeMessage({ t: 'hello', player: this.me, ...(this.opts.watch === true ? { watch: true } : {}) }));
     };
     link.onOpen = hello;
     if (link.open) hello();
@@ -257,7 +260,7 @@ export class GuestSession {
         return;
       }
       retries += 1;
-      link.send(serializeMessage({ t: 'hello', player: this.me }));
+      link.send(serializeMessage({ t: 'hello', player: this.me, ...(this.opts.watch === true ? { watch: true } : {}) }));
     }, 2200);
   }
 

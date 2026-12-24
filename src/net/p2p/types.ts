@@ -174,6 +174,8 @@ export interface PokerState {
   handHistory?: PokerHandHistoryEntry[];
   /** Lot 22 — dernière action jouée dans la main, pour les sons d'action (check, mise, relance, tapis). */
   lastAction?: { id: string; type: string } | null;
+  /** Lot 24 — siège qui a posté le straddle dans la main en cours (index de la main), ou null. */
+  straddleSeat?: number | null;
 }
 
 /**
@@ -230,6 +232,14 @@ export interface TableState {
   baseBigBlind?: number;
   /** Lot 22 — joueur éliminé en tournoi : il reste à la table en spectateur. */
   eliminated?: boolean;
+  /** Lot 24 — tu regardes la table via le lien spectateur ?watch=CODE (aucun siège, aucun jeton). */
+  watching?: boolean;
+  /** Lot 24 — nombre de spectateurs à la table (observateurs + joueurs éliminés en tournoi). */
+  spectatorCount?: number;
+  /** Lot 24 — banque de temps restante du joueur qui regarde (millisecondes, 30 s au départ). */
+  timeBankMs?: number;
+  /** Lot 24 — partie libre avec straddle activé à la création. */
+  straddle?: boolean;
   /** Toujours vrai : session d'entraînement, aucun RC réel en jeu. */
   training: true;
 }

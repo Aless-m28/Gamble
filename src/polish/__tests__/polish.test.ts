@@ -169,15 +169,21 @@ describe('sauvegarde des réglages', () => {
   it('assainit, persiste et applique au document', () => {
     const mem = new Map<string, string>();
     const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    // Lot 24 — français par défaut, même avec un navigateur en anglais.
     const def = defaultPolish('en-GB');
-    expect(def.lang).toBe('en');
+    expect(def.lang).toBe('fr');
     expect(def.langChosen).toBe(false);
+    expect(sanitizePolish({ lang: 'en', langChosen: false }, 'en').lang).toBe('fr');
     expect(sanitizePolish({ lang: 'fr', langChosen: true, fontSize: 'large', motion: 'reduce', perfMode: 'low', tutorial: { done: true, step: 2 }, demo: { active: true, balance: 300, rounds: 4 } }, 'en')).toMatchObject({ lang: 'fr', langChosen: true, fontSize: 'large', motion: 'reduce', perfMode: 'low', tutorial: { done: true, step: 2 }, demo: { active: true, balance: 300, rounds: 4 } });
-    expect(sanitizePolish({ langChosen: true, lang: 'zz' }, 'en').lang).toBe('en');
+    expect(sanitizePolish({ langChosen: true, lang: 'zz' }, 'en').lang).toBe('fr');
     expect(loadPolish(null, 'en')).toEqual(defaultPolish('en'));
     savePolish(storage, def);
     expect(mem.size).toBe(2);
+    expect(loadPolish(storage, 'fr').lang).toBe('fr');
+    // Un choix explicite d'anglais est mémorisé et rechargé.
+    savePolish(storage, { ...def, lang: 'en', langChosen: true });
     expect(loadPolish(storage, 'fr').lang).toBe('en');
+    expect(loadPolish(storage, 'fr').langChosen).toBe(true);
     const g = globalThis as unknown as { document?: unknown };
     const fakeRoot = { lang: '', dataset: {} as Record<string, string> };
     g.document = { documentElement: fakeRoot };

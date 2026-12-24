@@ -18,7 +18,7 @@ export default function DayNightBadge() {
   return (
     <div className="p28-daynight-badge" data-day-phase={moment.phase} aria-live="off" title={L(lang, 'Cycle jour/nuit du casino (6 min)', 'Casino day/night cycle (6 min)')}>
       <span aria-hidden="true">{icon}</span> {L(lang, moment.labelFr, moment.labelEn)}
-      <span className="p28-daynight-badge__crowd">· {L(lang, 'affluence', 'crowd')} {Math.round(moment.crowd * 100)} %</span>
+      <span className="p28-daynight-badge__crowd">· {L(lang, 'foule', 'crowd')} {Math.round(moment.crowd * 100)} %</span>
     </div>
   );
 }

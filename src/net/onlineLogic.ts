@@ -93,6 +93,13 @@ export function joinShareLink(origin: string, pathname: string, code: string): s
   return `${origin}${pathname}?join=${encodeURIComponent(clean)}`;
 }
 
+/** Lot 24 — lien spectateur : ouvre la table en observation, sans siège ni jetons. */
+export function watchShareLink(origin: string, pathname: string, code: string): string {
+  const clean = code.trim().toUpperCase();
+  if (!clean) return `${origin}${pathname}`;
+  return `${origin}${pathname}?watch=${encodeURIComponent(clean)}`;
+}
+
 import { tournamentSpeedLabel } from './p2p/tableOptions';
 
 /** Lot 23 — structure de dotation d'un tournoi entre amis : cave × joueurs, répartition par place. */
@@ -133,13 +140,13 @@ export function blindStructureLabel(table: {
   baseSmallBlind?: number | null;
   baseBigBlind?: number | null;
   tournament?: { enabled?: boolean; speed?: string; intervalMs?: number } | null;
-}): string {
+}, lang: 'fr' | 'en' = 'fr'): string {
   const sb = table.baseSmallBlind ?? table.smallBlind;
   const bb = table.baseBigBlind ?? table.bigBlind;
   if (!sb || !bb) return '—';
   const base = `${sb}/${bb}`;
   if (!table.tournament?.enabled) return base;
-  const speed = tournamentSpeedLabel(table.tournament.speed, 'fr');
+  const speed = tournamentSpeedLabel(table.tournament.speed, lang);
   const sec = table.tournament.intervalMs ? Math.round(table.tournament.intervalMs / 1000) : 0;
   return sec > 0 ? `${base} · ${speed} (×2 toutes les ${sec} s)` : `${base} · ${speed}`;
 }
