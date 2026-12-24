@@ -1,0 +1,33 @@
+name: lot14 apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/lot14-apply.yml
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, '[apply-lot14]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Appliquer le patch lot 14
+        run: |
+          base64 -d .github/lot14-p0.b64 > /tmp/lot14.b64
+          base64 -d .github/lot14-p1.b64 >> /tmp/lot14.b64
+          base64 -d .github/lot14-p2.b64 >> /tmp/lot14.b64
+          base64 -d .github/lot14-p3.b64 >> /tmp/lot14.b64
+          xz -d -c /tmp/lot14.b64 > /tmp/lot14.patch
+          echo "605dc8aae18eb35f8a8a7938c77a3997909bce9739a70b87d63e1afed14e297e  /tmp/lot14.patch" | sha256sum -c -
+          git apply --check /tmp/lot14.patch
+          git apply /tmp/lot14.patch
+          git rm .github/workflows/lot14-apply.yml .github/lot14-p0.b64 .github/lot14-p1.b64 .github/lot14-p2.b64 .github/lot14-p3.b64
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "lot 14: table entre amis — connexion, cartes, mises, salle, resultat, mobile"
+          git push origin HEAD:main
