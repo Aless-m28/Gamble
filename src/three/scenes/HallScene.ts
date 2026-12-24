@@ -438,7 +438,7 @@ if (glass.transmission !== glassTransmission) {
 for (const r of roomGroups) { r.group.traverse((o) => { const mesh = o as THREE.Mesh; if (!mesh.isMesh) return; const mat = mesh.material as THREE.Material | undefined; if (mat && !Array.isArray(mat) && mat.userData && mat.userData.p32LowHide) mesh.visible = !low; }); }
 // Étape 8 — qualité faible : les petites cartes posées sur les tables de poker du fond
 // (10 appels de rendu) sont masquées pour garder la vue au siège sous 60 draw calls.
-if (low) { const pokerRoom = roomGroups.find((r) => r.id === 'poker'); if (pokerRoom) pokerRoom.group.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh && mesh.name === 'static-card') mesh.visible = false; }); }
+if (low) { const pokerRoom = roomGroups.find((r) => r.id === 'poker'); if (pokerRoom) pokerRoom.group.traverse((o) => { const mesh = o as THREE.Mesh; if (mesh.isMesh && mesh.name === 'static-card') mesh.visible = false; if (o.name === 'StaticTableNpcs') o.visible = false; }); }
 // Qualité faible : chaque machine garde un panneau fusionné visible (1 appel) ; aucune n'est masquée.
 for (const machine of this.machines) machine.setLowQuality(low);
 for (const d of this.dustMotes) d.points.visible = !low;
