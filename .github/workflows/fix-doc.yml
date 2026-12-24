@@ -1,0 +1,28 @@
+name: fix doc
+on: push
+permissions:
+  contents: write
+jobs:
+  fix:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Corriger la note de verification
+        run: |
+          python3 - <<'EOF'
+          p = 'docs/PHASE47.md'
+          s = open(p, encoding='utf-8').read()
+          old = "  - délai de 10 s en salle pour le choix du siège de l'invité : vérifié après le second déploiement (choix « Siège 3 » côté invité puis lancement automatique)."
+          new = "  - délai de 10 s en salle pour le choix du siège : couvert par `lot20.test.ts` ; le parcours invité complet (choix du siège puis lancement automatique) n'a pas pu être rejoué après le second déploiement, le navigateur de test s'étant bloqué — à revérifier manuellement."
+          assert old in s
+          open(p, 'w', encoding='utf-8').write(s.replace(old, new))
+          EOF
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/PHASE47.md
+          git commit -m 'docs: precise la verification du delai de siege lot 20'
+          git push
+          git rm .github/workflows/fix-doc.yml
+          git commit -m 'chore: retire le workflow de correction doc'
+          git push
