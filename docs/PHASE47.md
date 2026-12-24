@@ -489,4 +489,9 @@ Version déployée finale : `my1s3tg5-g50bnx` (voir `version.json`).
   - rechargement de l'onglet invité en pleine main #4 : retour automatique sur `?join=95CKWM`, même siège, même main #4, pot à jour, 5 sièges, aucun bandeau d'erreur ;
   - nouvel onglet `?join=95CKWM` en pleine main : accepté par l'hôte, état courant reçu (main #4), siège attribué pour la main suivante ;
   - libellés de table vérifiés en français (aucun « Connection / Reconnect / All hands / Table settings / Copy link » restant).
-- Vérification sur le déployé, scénario demandé (salle 3 bots, invité `?join=CODE`, siège, 5 joueurs, coupure puis reconnexion) : voir le rapport final ; le détail est ajouté après déploiement.
+- Vérification sur le déployé (version `my1um6hc-lgsyhy`, `builtAt 2026-12-24T17:41:39Z`) avec le scénario demandé :
+  - salle tournoi turbo `AEBGA7` créée avec « Lancer la partie (+3 bots) », invité ouvert dans un second onglet sur `?join=AEBGA7` ;
+  - fenêtre de siège côté invité : « Choisis ton siège (45 s max)… », clic « Siège 3 » → « Siège 3 validé », côté hôte « 2 joueurs présents » puis après lancement « 5 joueurs » et 5 sièges des deux côtés, main #1 jouée des deux côtés (pot et tapis identiques) ;
+  - coupure simulée par rechargement de l'onglet invité en pleine main #2 (même chemin que le bouton « Se reconnecter » : `?join=AEBGA7` avec nouveau peer id et réémission du `hello`) : l'invité retrouve immédiatement son siège 3, la main #2 et le pot de 500 JT, affiche « ⏳ Rattrapage en cours… », puis reçoit l'état frais (main #2 terminée, pot 1 560 JT, mêmes tapis que l'hôte), le bandeau disparaît, les 5 joueurs et l'historique « Toutes les mains (2) » sont présents, et la main #3 suit de façon synchronisée ;
+  - « Réglages de table » côté hôte : curseur de volume présent (0 à 100, valeur 70 %) ;
+  - non vérifié visuellement sur le déployé : coupure réelle du canal WebRTC (le bandeau de lien perdu et le bouton « Se reconnecter » sont couverts par les tests ; l'émulation réseau du navigateur ne coupe pas WebRTC), lecture des sons et curseur, copie du résumé sur le podium, affichage du siège éliminé spectateur.
