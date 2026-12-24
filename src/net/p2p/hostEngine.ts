@@ -32,6 +32,7 @@ import type {
   Card,
   P2PIdentity,
   P2PGame,
+  PokerHandHistoryEntry,
   PokerRecentHand,
   PokerReplay,
   PokerReplayFrame,
@@ -68,6 +69,8 @@ export const POKER_HANDOVER_MS = 12000;
 export const BJ_RESULT_MS = 12000;
 export const DISCONNECT_GRACE_MS = 60000;
 const BOT_DELAY_MS = 800;
+/** Lot 21 — nombre maximum de mains conservées dans l'historique complet. */
+const ALL_HANDS_LIMIT = 100;
 
 type BotProfile = { name: string; avatar: string; style: SeatStyle; level: string };
 
@@ -192,6 +195,8 @@ export class HostEngine {
   /** Lot 17 — cartes montrées volontairement pendant la main terminée, et 3 dernières mains. */
   private shownThisHand = new Set<string>();
   private recentPokerHands: PokerRecentHand[] = [];
+  /** Lot 21 — toutes les mains de la session (avec replay) pour « All hands ». */
+  private allPokerHands: PokerHandHistoryEntry[] = [];
   private actAt = 0;
 
   // Blackjack
@@ -204,6 +209,13 @@ export class HostEngine {
   /** Lot 20 — spectateurs (jetons privés) inscrits quand la table est pleine, et identités connues. */
   private spectators: string[] = [];
   private readonly humanIdentities = new Map<string, { name: string; avatar: string }>();
+  /** Lot 21 — invités en salle d'attente ayant choisi un siège ou laissé faire l'hôte. */
+  private readonly lobbyReadyTokens = new Set<string>();
+  /** Lot 21 — changements de siège demandés entre deux mains (jeton privé → siège cible). */
+  private readonly pendingSeatChanges = new Map<string, number>();
+  /** Lot 21 — réglages de table en attente d'application à la main suivante. */
+  private pendingSettings: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean } | null = null;
+  private emotesEnabled = true;
 
   constructor(opts: HostEngineOptions) {
     this.roomCode = opts.roomCode;
@@ -331,6 +343,7 @@ export class HostEngine {
     if (this.phase === 'finished') return { ok: false, error: 'Cette session est terminée.' };
     const clean: P2PIdentity = { id: token, name: sanitizePlayerName(raw.name), avatar: sanitizeAvatar(raw.avatar) };
     this.humanIdentities.set(token, { name: clean.name, avatar: clean.avatar });
+    this.lobbyReadyTokens.delete(token);
     const free = this.seats.findIndex((s) => s === null);
     // Lot 20 : table pleine (6 joueurs) → spectateur inscrit, assis dès qu'un siège se libère.
     if (free < 0) {
@@ -420,18 +433,146 @@ export class HostEngine {
     return changed;
   }
 
-  /** Lot 20 — en salle d'attente, un joueur assis choisit un siège libre. */
+  /** Déplace un siège dans le registre en gardant le même objet joueur (aucune perte d'identité). */
+  private moveSeat(seat: EngineSeat, target: number): boolean {
+    const oldIndex = this.seats.indexOf(seat);
+    if (oldIndex < 0) return false;
+    if (oldIndex === target) return true;
+    if (target < 0 || target >= this.maxSeats) return false;
+    if (this.seats[target] !== null) return false;
+    // Le registre est mis à jour dans l'ordre : on libère l'ancien siège, puis on pose le même joueur.
+    this.seats[oldIndex] = null;
+    seat.index = target;
+    this.seats[target] = seat;
+    return true;
+  }
+
+  /** Lot 20/21 — en salle d'attente, un joueur assis choisit un siège libre ; cela vaut validation. */
   private chooseSeat(seat: EngineSeat, payload: Record<string, unknown>): IntentResult {
     if (this.phase !== 'lobby') return { ok: false, error: 'Le choix du siège n’est possible qu’en salle d’attente.' };
     const target = clampInt(payload.seat, -1);
     if (target < 0 || target >= this.maxSeats) return { ok: false, error: 'Siège invalide.' };
-    if (target === seat.index) return { ok: true };
+    if (this.seats.indexOf(seat) < 0) return { ok: false, error: 'Joueur absent du registre de la table.' };
+    if (target === seat.index) {
+      this.lobbyReadyTokens.add(seat.token);
+      this.touch();
+      return { ok: true };
+    }
     if (this.seats[target] !== null) return { ok: false, error: 'Ce siège est déjà occupé.' };
-    this.seats[seat.index] = null;
-    seat.index = target;
-    this.seats[target] = seat;
+    if (!this.moveSeat(seat, target)) return { ok: false, error: 'Changement de siège impossible.' };
+    this.lobbyReadyTokens.add(seat.token);
     this.touch();
     return { ok: true };
+  }
+
+  /** Lot 21 — l'invité laisse explicitement faire l'hôte pour le choix du siège. */
+  private markLobbyReady(seat: EngineSeat): IntentResult {
+    if (this.phase !== 'lobby') return { ok: true };
+    this.lobbyReadyTokens.add(seat.token);
+    this.touch();
+    return { ok: true };
+  }
+
+  /** Lot 21 — tous les invités humains connectés ont choisi un siège ou laissé faire. */
+  allGuestsReady(): boolean {
+    const guests = this.humanSeats().filter((s) => s.connected && s.token !== this.hostToken);
+    return guests.length > 0 && guests.every((s) => this.lobbyReadyTokens.has(s.token));
+  }
+
+  /** Lot 21 — indique si les émotes sont autorisées (réglage hôte). */
+  acceptsEmotes(): boolean {
+    return this.emotesEnabled;
+  }
+
+  /** Lot 21 — réglages de table modifiables par l'hôte en cours de partie, appliqués à la main suivante. */
+  private updateSettings(seat: EngineSeat, payload: Record<string, unknown>, now: number): IntentResult {
+    if (seat.token !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut modifier les réglages de la table.' };
+    if (this.phase === 'lobby' || this.phase === 'finished') return { ok: false, error: 'La partie n’est pas en cours.' };
+    const next: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean } = {};
+    if (typeof payload.tableName === 'string') next.tableName = sanitizeTableName(payload.tableName);
+    if (typeof payload.tournamentSpeed === 'string') {
+      const ms = tournamentIntervalMs(payload.tournamentSpeed);
+      next.tournamentSpeed = ms === 30_000 ? 'turbo' : ms === 120_000 ? 'long' : 'normal';
+    }
+    if (typeof payload.emotesEnabled === 'boolean') next.emotesEnabled = payload.emotesEnabled;
+    else if (typeof payload.emotes === 'boolean') next.emotesEnabled = payload.emotes;
+    if (Object.keys(next).length === 0) return { ok: false, error: 'Aucun réglage à modifier.' };
+    this.pendingSettings = { ...(this.pendingSettings ?? {}), ...next };
+    void now;
+    this.touch();
+    return { ok: true };
+  }
+
+  /** Lot 21 — demande de changement de siège entre deux mains, effectif au début de la main suivante. */
+  private requestSeatChange(seat: EngineSeat, payload: Record<string, unknown>): IntentResult {
+    if (this.game !== 'poker') return { ok: false, error: 'Le changement de siège est réservé au poker.' };
+    if (this.phase !== 'handover') return { ok: false, error: 'Le changement de siège est possible entre deux mains.' };
+    if (payload.seat === null || payload.seat === undefined) {
+      if (this.pendingSeatChanges.delete(seat.token)) this.touch();
+      return { ok: true };
+    }
+    const target = clampInt(payload.seat, -1);
+    if (target < 0 || target >= this.maxSeats) return { ok: false, error: 'Siège invalide.' };
+    if (target === seat.index) {
+      if (this.pendingSeatChanges.delete(seat.token)) this.touch();
+      return { ok: true };
+    }
+    if (this.seats[target] !== null) return { ok: false, error: 'Ce siège est déjà occupé.' };
+    for (const [token, reserved] of this.pendingSeatChanges) {
+      if (token !== seat.token && reserved === target) return { ok: false, error: 'Ce siège est déjà réservé.' };
+    }
+    this.pendingSeatChanges.set(seat.token, target);
+    this.touch();
+    return { ok: true };
+  }
+
+  private applyPendingSeatChanges(): void {
+    if (this.pendingSeatChanges.size === 0) return;
+    const moves = [...this.pendingSeatChanges.entries()];
+    this.pendingSeatChanges.clear();
+    for (const [token, target] of moves) {
+      const seat = this.seatByToken(token);
+      if (!seat) continue;
+      this.moveSeat(seat, target);
+    }
+  }
+
+  private applyPendingSettings(now: number): void {
+    const next = this.pendingSettings;
+    if (!next) return;
+    this.pendingSettings = null;
+    if (next.tableName !== undefined) this.tableName = next.tableName;
+    if (next.emotesEnabled !== undefined) this.emotesEnabled = next.emotesEnabled;
+    if (next.tournamentSpeed !== undefined) {
+      const oldMs = tournamentIntervalMs(this.tournamentSpeed);
+      const newMs = tournamentIntervalMs(next.tournamentSpeed);
+      this.tournamentSpeed = next.tournamentSpeed;
+      if (this.tournament && this.tournamentStartedAt > 0 && newMs !== oldMs) {
+        // Conserve le niveau atteint et repart sur un intervalle plein pour le niveau en cours.
+        const level = this.tournamentActiveLevel(now);
+        this.tournamentStartedAt = now - level * newMs;
+        this.tournamentLevel = level;
+      }
+    }
+  }
+
+  /** Lot 21 — vérifie qu'un jeton humain connu n'a pas disparu du registre et le remet en place. */
+  private repairRegistry(token: string): boolean {
+    if (this.seatByToken(token) || !this.humanIdentities.has(token) || this.phase === 'finished') return false;
+    if (this.spectators.includes(token) && this.seatSpectators()) return true;
+    const free = this.seats.findIndex((s) => s === null);
+    const identity = this.humanIdentities.get(token)!;
+    if (free >= 0 && (this.phase === 'lobby' || this.spectators.includes(token))) {
+      this.seats[free] = this.makeHumanSeat({ id: token, name: identity.name, avatar: identity.avatar }, free);
+      this.disconnectedAt.delete(token);
+      if (this.tournament && this.phase !== 'lobby') this.tournamentEntrants += 1;
+      return true;
+    }
+    if (this.phase !== 'lobby' && !this.spectators.includes(token)) {
+      this.spectators.push(token);
+      return this.seatSpectators() || true;
+    }
+    return false;
   }
 
   /**
@@ -509,6 +650,10 @@ export class HostEngine {
     this.roundId++;
     this.sessionStats.clear();
     this.recentPokerHands = [];
+    this.allPokerHands = [];
+    this.lobbyReadyTokens.clear();
+    this.pendingSeatChanges.clear();
+    this.pendingSettings = null;
     this.sitOutIds.clear();
     this.replayFrames = [];
     this.replayHandNo = 0;
@@ -700,6 +845,9 @@ export class HostEngine {
   }
 
   private startNextPokerHand(now: number): void {
+    // Lot 21 — les changements de siège et réglages demandés s'appliquent au début de la main suivante.
+    this.applyPendingSeatChanges();
+    this.applyPendingSettings(now);
     // Jetons d'entraînement : recharge automatique en partie libre uniquement ;
     // en tournoi, un joueur à 0 jeton est éliminé et rejoint le classement.
     if (!this.tournament) {
@@ -829,6 +977,7 @@ export class HostEngine {
     const hand = this.pokerHand;
     if (!hand) return;
     const outcome = hand.outcome;
+    let handSummary: PokerRecentHand | null = null;
     for (const p of hand.players) {
       const seat = this.seatByPublicId(p.id);
       if (seat) seat.stack = p.stack;
@@ -857,6 +1006,7 @@ export class HostEngine {
         })),
       };
       this.recentPokerHands = [summary, ...this.recentPokerHands].slice(0, 3);
+      handSummary = summary;
       const revealed: Array<{ id: string; hole: Card[]; hand: string }> = outcome.showdown
         ? outcome.reveal.map((idx) => {
             const p = hand.players[idx];
@@ -907,6 +1057,10 @@ export class HostEngine {
     // Lot 19 — dernière image de la main (tapis finaux, abattage) pour le replay 3D.
     this.captureReplay('result', hand, undefined, undefined, undefined, true);
     this.rememberReplay();
+    // Lot 21 — historique complet : chaque main garde son résumé et son replay.
+    if (handSummary && this.lastPokerReplay) {
+      this.allPokerHands = [{ summary: handSummary, replay: this.lastPokerReplay }, ...this.allPokerHands].slice(0, ALL_HANDS_LIMIT);
+    }
     if (this.tournament) this.registerTournamentBusts();
     this.phase = 'handover';
     this.deadline = now + POKER_HANDOVER_MS;
@@ -1013,6 +1167,7 @@ export class HostEngine {
         seats: [],
         lastResult: this.lastPokerResult,
         recentHands: this.recentPokerHands,
+        handHistory: this.allPokerHands,
       };
     }
     const showdown = hand.phase === 'complete' && !!hand.outcome?.showdown;
@@ -1051,12 +1206,14 @@ export class HostEngine {
       seats,
       lastResult: this.lastPokerResult,
       recentHands: this.recentPokerHands,
+      handHistory: this.allPokerHands,
     };
   }
 
   // ============================================================ BLACKJACK
 
   private startBjBetting(now: number): void {
+    this.applyPendingSettings(now);
     for (const seat of this.seats) {
       if (seat && (seat.stack ?? 0) < TRAINING_MIN_BET) seat.stack = this.startingStack;
     }
@@ -1293,20 +1450,33 @@ export class HostEngine {
     const now = this.clock();
     this.nowMs = now;
     if (typeof action !== 'string') return { ok: false, error: 'Action invalide.' };
-    // Lot 20 — resynchronisation à la demande (retour d'onglet) : acceptée même sans siège.
+    // Lot 20/21 — resynchronisation à la demande (retour d'onglet, choix de siège) :
+    // acceptée même sans siège et répare le registre si un humain connu a disparu.
     if (action === 'table:sync') {
-      if (!this.seatByToken(token) && this.phase !== 'lobby' && this.phase !== 'finished' && this.humanIdentities.has(token) && !this.spectators.includes(token)) {
-        this.spectators.push(token);
-        this.seatSpectators();
-      }
+      this.repairRegistry(token);
       this.touch();
       return { ok: true };
     }
     const seat = this.seatByToken(token);
-    if (!seat) return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
+    if (!seat) {
+      // Lot 21 — un invité connu mais perdu du registre peut se faire réinscrire par une action de salle.
+      if (action === 'table:chooseSeat' || action === 'table:ready') {
+        if (this.repairRegistry(token)) {
+          const repaired = this.seatByToken(token);
+          if (repaired) {
+            if (action === 'table:chooseSeat') return this.chooseSeat(repaired, payload);
+            return this.markLobbyReady(repaired);
+          }
+        }
+      }
+      return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
+    }
     if (seat.isBot) return { ok: false, error: 'Action réservée aux joueurs.' };
     if (action === 'table:chooseSeat') return this.chooseSeat(seat, payload);
+    if (action === 'table:ready') return this.markLobbyReady(seat);
+    if (action === 'table:updateSettings') return this.updateSettings(seat, payload, now);
     if (this.phase === 'lobby') return { ok: false, error: 'L’hôte n’a pas encore lancé la partie.' };
+    if (action === 'table:changeSeat') return this.requestSeatChange(seat, payload);
     // Lot 13 — « Rejouer » : relance immédiate d'une main avec les mêmes réglages.
     if (action === 'table:replay') {
       if (this.game === 'poker') {
@@ -1314,6 +1484,9 @@ export class HostEngine {
           for (const seat of this.seats) if (seat) seat.stack = this.startingStack;
           this.sessionStats.clear();
           this.recentPokerHands = [];
+          this.allPokerHands = [];
+          this.pendingSeatChanges.clear();
+          this.pendingSettings = null;
           this.sitOutIds.clear();
           for (const s of this.seats) if (s) s.sitOut = false;
           this.lastPokerReplay = null;
@@ -1375,6 +1548,8 @@ export class HostEngine {
             connected: s.connected,
             stack: s.stack,
             sitOut: this.sitOutIds.has(s.id),
+            ready: !s.isBot ? this.lobbyReadyTokens.has(s.token) : undefined,
+            pendingSeat: !s.isBot ? this.pendingSeatChanges.get(s.token) ?? null : null,
           }
         : null,
     );
@@ -1408,6 +1583,8 @@ export class HostEngine {
       sessionSummary: this.sessionSummaryFor(viewerSeat),
       tableName: this.tableName,
       replay: this.game === 'poker' ? this.lastPokerReplay : null,
+      pendingSeat: viewerSeat ? this.pendingSeatChanges.get(viewerToken) ?? null : null,
+      emotesEnabled: this.emotesEnabled,
       training: true,
     };
     if (this.game === 'poker') {

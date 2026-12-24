@@ -38,6 +38,21 @@ import './styles/poker3d.css';
 import { registerSW } from './pwa/registerSW';
 import { installMapHotkey } from './ui/mapHotkey';
 
+// Lot 21 — un fichier (chunk) manquant hors rendu React affiche le panneau lisible,
+// jamais un écran noir. Le panneau est fourni par le filet inline de index.html.
+if (typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (event) => {
+    const raw = event.reason as { message?: unknown } | string | undefined;
+    const text = typeof raw === 'string' ? raw : String(raw?.message ?? '');
+    if (/Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError/i.test(text)) {
+      (window as unknown as { __royaleBootFail?: (kind: string, detail: string) => void }).__royaleBootFail?.(
+        'runtime',
+        'Un fichier de l’application n’a pas pu être chargé (mise à jour en cours ou connexion interrompue). Recharge la page.',
+      );
+    }
+  });
+}
+
 registerSW();
 installMapHotkey();
 

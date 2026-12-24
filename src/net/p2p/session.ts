@@ -110,6 +110,8 @@ export class HostSession {
       const player = this.engine.player(playerId);
       const text = cleanChat(msg.text);
       if (!player || !text) return;
+      // Lot 21 — les émotes peuvent être coupées par l'hôte depuis les réglages de table.
+      if (msg.kind === 'emote' && !this.engine.acceptsEmotes()) return;
       const message: ChatMessage = {
         id: `${Date.now()}-${++this.chatSeq}`,
         from: { id: player.id, pseudo: player.name, avatar: player.avatar },

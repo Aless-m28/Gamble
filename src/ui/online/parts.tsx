@@ -345,9 +345,11 @@ interface ChatBoxProps {
   disabled?: boolean;
   onSend: (payload: { text?: string; quick?: string; emote?: string }) => void;
   meId?: string;
+  /** Lot 21 — émotes autorisées par l'hôte (réglage modifiable en cours de partie). */
+  emotesEnabled?: boolean;
 }
 
-export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProps) {
+export function ChatBox({ title, messages, disabled, onSend, meId, emotesEnabled = true }: ChatBoxProps) {
   const lang = usePolish((s) => s.lang);
   const [text, setText] = useState('');
   const [showQuick, setShowQuick] = useState(false);
@@ -401,13 +403,19 @@ export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProp
               {q}
             </button>
           ))}
-          <span className="online-chat__emotes">
-            {EMOTES.map((e, i) => (
-              <button key={e} type="button" className="online-emote" data-testid={`p2p-emote-${i}`} onClick={() => onSend({ emote: e })} disabled={disabled} aria-label={L(lang, `Émote ${e}`, `Emote ${e}`)}>
-                {e}
-              </button>
-            ))}
-          </span>
+          {emotesEnabled ? (
+            <span className="online-chat__emotes">
+              {EMOTES.map((e, i) => (
+                <button key={e} type="button" className="online-emote" data-testid={`p2p-emote-${i}`} onClick={() => onSend({ emote: e })} disabled={disabled} aria-label={L(lang, `Émote ${e}`, `Emote ${e}`)}>
+                  {e}
+                </button>
+              ))}
+            </span>
+          ) : (
+            <span className="online-chat__emotes-off" data-testid="p2p-emotes-off">
+              {L(lang, 'Émotes coupées par l’hôte.', 'Emotes turned off by the host.')}
+            </span>
+          )}
         </div>
       )}
       <div className="online-chat__row">

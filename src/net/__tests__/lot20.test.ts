@@ -136,8 +136,8 @@ describe('Lot 20 — sièges, spectateur, courbe et messages', () => {
     expect(lobby).toContain('data-testid="p2p-seat-picker"');
     expect(lobby).toContain("'table:chooseSeat'");
     // Lot 20 — délai de 10 s en salle pour que l'invité puisse choisir son siège avant le lancement auto.
-    expect(src('src/net/onlineStore.ts')).toContain('AUTO_START_GRACE_MS = 10000');
-    expect(lobby).toContain("L(lang, 'Choisis ton siège si tu veux, la partie démarre dans quelques secondes…'");
+    expect(src('src/net/onlineStore.ts')).toContain('AUTO_START_GRACE_MS = 45000');
+    expect(lobby).toContain("L(lang, 'Choisis ton siège (45 s max) ou laisse faire l’hôte. La partie ne démarre pas toute seule avant ta réponse.'");
   });
 
   it('table pleine : arrivant spectateur puis assis automatiquement quand un siège se libère', () => {

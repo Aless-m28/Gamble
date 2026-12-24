@@ -466,6 +466,9 @@ function RoomPanel() {
   // Lot 20 — sièges libres numérotés pour choisir sa place en salle d'attente.
   const freeSeats = table.seats.map((s, i) => (s === null ? i : -1)).filter((i) => i >= 0);
   const mySeatIndex = table.seats.findIndex((s) => s?.id === table.you);
+  const mySeat = mySeatIndex >= 0 ? table.seats[mySeatIndex] : null;
+  const myReady = !!mySeat?.ready;
+  const guestsWaiting = humans.filter((h) => h.id !== table.hostId && !h.ready).length;
   const start = async () => {
     if (busy) return;
     setBusy(true);
@@ -507,6 +510,7 @@ function RoomPanel() {
             <span>{h.name}</span>
             {h.id === table.hostId && <span className="online-seat__tag">{L(lang, 'hôte', 'host')}</span>}
             {h.id === table.you && <span className="online-seat__tag">{L(lang, 'vous', 'you')}</span>}
+            {h.id !== table.hostId && h.ready && <span className="online-seat__tag" data-testid={`p2p-ready-${h.index}`}>{L(lang, 'prêt', 'ready')}</span>}
             {!h.connected && <small className="online-muted">{L(lang, 'hors ligne', 'offline')}</small>}
           </li>
         ))}
@@ -556,10 +560,32 @@ function RoomPanel() {
                   : L(lang, 'Lancer la partie', 'Start the game')}
             </button>
           </div>
+          {guestsWaiting > 0 && (
+            <p className="online-muted p2p-wait-seat-choice" data-testid="p2p-wait-seat-choice" role="status">
+              {L(lang, 'En attente du choix de siège de l’invité (ou de « Laisser faire »). Tu peux lancer quand tu veux.', 'Waiting for the guest to pick a seat (or “Let the host decide”). You can start anytime.')}
+            </p>
+          )}
           {startError && <p className="online-error" role="alert">{msg(lang, startError)}</p>}
         </>
       ) : (
-        <p className="online-room__wait" role="status">{L(lang, 'Choisis ton siège si tu veux, la partie démarre dans quelques secondes…', 'Choose a seat if you like, the game starts in a few seconds…')}</p>
+        <div className="p2p-lobby-ready">
+          {myReady ? (
+            <p className="online-room__wait" role="status" data-testid="p2p-guest-ready">
+              ✓ {L(lang, `Siège ${mySeatIndex + 1} validé. L’hôte peut lancer ; la partie démarre seule après 45 s.`, `Seat ${mySeatIndex + 1} confirmed. The host can start; the game starts on its own after 45 s.`)}
+            </p>
+          ) : (
+            <>
+              <p className="online-room__wait" role="status">
+                {L(lang, 'Choisis ton siège (45 s max) ou laisse faire l’hôte. La partie ne démarre pas toute seule avant ta réponse.', 'Pick a seat (45 s max) or let the host decide. The game will not auto-start before your answer.')}
+              </p>
+              <div className="online-actions">
+                <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-seat-ready" onClick={() => void tableAction('table:ready')}>
+                  {L(lang, 'Laisser faire l’hôte', 'Let the host decide')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       {p2pError && <p className="online-error" role="alert">{msg(lang, p2pError)}</p>}

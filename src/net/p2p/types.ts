@@ -36,6 +36,10 @@ export interface SeatInfo {
   stack?: number;
   /** Lot 19 — joueur assis mais en pause : aucune blinde, aucune main. */
   sitOut?: boolean;
+  /** Lot 21 — invité en salle d'attente : siège choisi ou « laisser faire » validé. */
+  ready?: boolean;
+  /** Lot 21 — changement de siège demandé, effectif au début de la main suivante. */
+  pendingSeat?: number | null;
 }
 
 export interface BjHand {
@@ -71,6 +75,12 @@ export interface PokerRecentHand {
   pot: number;
   type: string;
   winners: Array<{ id: string; name: string; amount: number }>;
+}
+
+/** Lot 21 — une main de la session avec son replay complet, pour l'historique « Toutes les mains ». */
+export interface PokerHandHistoryEntry {
+  summary: PokerRecentHand;
+  replay: PokerReplay | null;
 }
 
 export interface TournamentStanding {
@@ -158,6 +168,8 @@ export interface PokerState {
   } | null;
   /** Lot 17 — les 3 dernières mains de la session (reset en quittant la salle). */
   recentHands: PokerRecentHand[];
+  /** Lot 21 — toutes les mains de la session (100 max), avec replay cliquable. */
+  handHistory?: PokerHandHistoryEntry[];
 }
 
 /**
@@ -203,6 +215,10 @@ export interface TableState {
   tableName?: string;
   /** Lot 19 — dernière main complète, pour le replay 3D coup par coup. */
   replay?: PokerReplay | null;
+  /** Lot 21 — changement de siège du spectateur courant, prévu pour la main suivante. */
+  pendingSeat?: number | null;
+  /** Lot 21 — émotes autorisées par l'hôte (réglage modifiable en cours de partie). */
+  emotesEnabled?: boolean;
   /** Toujours vrai : session d'entraînement, aucun RC réel en jeu. */
   training: true;
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
 import { countSeatedPlayers, jt, joinShareLink } from '../../net/onlineLogic';
+import { TABLE_NAME_MAX, TABLE_TOURNAMENT_SPEEDS, tournamentSpeedLabel } from '../../net/p2p/tableOptions';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
@@ -96,6 +97,12 @@ export default function OnlineTable() {
   const [shareOpen, setShareOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  // Lot 21 — panneau de réglages réservé à l'hôte en cours de partie.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsName, setSettingsName] = useState('');
+  const [settingsSpeed, setSettingsSpeed] = useState('normal');
+  const [settingsEmotes, setSettingsEmotes] = useState(true);
+  const [settingsSaved, setSettingsSaved] = useState(false);
   const copyFeedback = useCopyFeedback();
   if (!table) return null;
   const inviteLink =
@@ -110,6 +117,7 @@ export default function OnlineTable() {
   const mySeat = table.seats.find((s) => s?.id === table.you) ?? null;
   const game: P2PGame = table.game;
   const disconnected = mode === 'guest' && p2pStatus !== 'connected';
+  const linkLost = mode === 'guest' && p2pStatus !== 'connected';
   const finished = table.phase === 'finished';
   const occupied = table.seats.filter((s): s is NonNullable<typeof s> => !!s);
   const spectators = occupied.filter((s) => s.connected === false);
@@ -155,6 +163,22 @@ export default function OnlineTable() {
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-session-stats-open" onClick={() => setStatsOpen(true)}>
               {L(lang, 'Stats en direct', 'Live stats')}
             </button>
+            {mode === 'host' && !finished && table.phase !== 'lobby' && (
+              <button
+                type="button"
+                className="btn btn--ghost btn--compact"
+                data-testid="p2p-table-settings-open"
+                onClick={() => {
+                  setSettingsName(table.tableName ?? '');
+                  setSettingsSpeed(table.tournament?.speed ?? 'normal');
+                  setSettingsEmotes(table.emotesEnabled !== false);
+                  setSettingsSaved(false);
+                  setSettingsOpen(true);
+                }}
+              >
+                {L(lang, 'Réglages de table', 'Table settings')}
+              </button>
+            )}
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-leave-table" onClick={() => setSummaryOpen(true)}>
               {L(lang, 'Quitter la table', 'Leave table')}
             </button>
@@ -185,6 +209,16 @@ export default function OnlineTable() {
             )}
           </div>
         )}
+        {linkLost && !hostLeft && (
+          <div className="p2p-link-lost-banner" role="alert" data-testid="p2p-link-lost-banner">
+            <span>
+              {L(lang, 'Lien avec l’hôte perdu. La table peut avancer sans toi.', 'Connection to the host lost. The table may move on without you.')}
+            </span>
+            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-link-refresh" onClick={() => resyncTable()}>
+              {L(lang, 'Se remettre à jour', 'Refresh now')}
+            </button>
+          </div>
+        )}
         {table.spectating && (
           <div className="p2p-spectating-banner" role="status" data-testid="p2p-spectating-banner">
             👀 {L(lang, 'Spectateur · tu seras assis dès qu’un siège se libère.', 'Spectating · you will sit in when a seat frees up.')}
@@ -208,6 +242,7 @@ export default function OnlineTable() {
               disabled={disconnected}
               meId={table.you ?? ''}
               onSend={sendTableChat}
+              emotesEnabled={table.emotesEnabled !== false}
             />
             <div className="p2p-table-players">
               {occupied.map((s) => (
@@ -254,6 +289,9 @@ export default function OnlineTable() {
         <div className="p2p-overlay" role="alertdialog" aria-modal="true" aria-label={L(lang, 'L’hôte a quitté la table', 'The host left the table')}>
           <div className="p2p-overlay__card">
             <h2 className="online-title">{L(lang, 'L’hôte a quitté la table', 'The host left the table')}</h2>
+            <div className="p2p-link-lost-banner" role="alert" data-testid="p2p-link-lost-banner">
+              <span>{L(lang, 'Lien avec l’hôte perdu. La table avance sans toi.', 'Connection to the host lost. The table moves on without you.')}</span>
+            </div>
             <p className="online-text">{hostLeftText(lang, hostLeftReason || 'L’hôte a quitté la table.')}</p>
             <p className="online-muted">
               {L(lang, 'Sans serveur, la table vit dans le navigateur de l’hôte : quand il part ou ferme l’onglet, la partie s’arrête. Aucun solde solo n’a été touché.', 'With no server, the table lives in the host’s browser: when they leave or close the tab, the game stops. No solo balance was touched.')}
@@ -278,6 +316,74 @@ export default function OnlineTable() {
             <div className="online-actions">
               <button type="button" className="btn btn--gold" data-testid="p2p-session-stats-close" onClick={() => setStatsOpen(false)}>
                 {L(lang, 'Retour à la table', 'Back to the table')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!hostLeft && mode === 'host' && !finished && settingsOpen && (
+        <div className="p2p-overlay" role="dialog" aria-modal="true" aria-label={L(lang, 'Réglages de table', 'Table settings')} data-testid="p2p-table-settings" onClick={() => setSettingsOpen(false)}>
+          <div className="p2p-overlay__card p2p-summary-card p2p-table-settings" onClick={(e) => e.stopPropagation()}>
+            <h2 className="online-title">{L(lang, 'Réglages de table', 'Table settings')}</h2>
+            <p className="online-muted">{L(lang, 'Réservé à l’hôte. Les changements s’appliquent au début de la main suivante et sont visibles chez les invités.', 'Host only. Changes apply at the start of the next hand and are visible to guests.')}</p>
+            <label className="online-field">
+              <span>{L(lang, 'Nom de table', 'Table name')}</span>
+              <input
+                className="online-input"
+                data-testid="p2p-table-settings-name"
+                value={settingsName}
+                maxLength={TABLE_NAME_MAX}
+                onChange={(e) => setSettingsName(e.target.value)}
+                onKeyDown={(e) => e.stopPropagation()}
+              />
+            </label>
+            {isTournament && (
+              <label className="online-field">
+                <span>{L(lang, 'Vitesse des blindes', 'Blind speed')}</span>
+                <select
+                  className="online-input"
+                  data-testid="p2p-table-settings-speed"
+                  value={settingsSpeed}
+                  onChange={(e) => setSettingsSpeed(e.target.value)}
+                >
+                  {TABLE_TOURNAMENT_SPEEDS.map((speed) => (
+                    <option key={speed} value={speed}>{tournamentSpeedLabel(speed, lang)}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="p2p-settings-toggle">
+              <input
+                type="checkbox"
+                data-testid="p2p-table-settings-emotes"
+                checked={settingsEmotes}
+                onChange={(e) => setSettingsEmotes(e.target.checked)}
+              />
+              <span>{L(lang, 'Émotes autorisées', 'Emotes allowed')}</span>
+            </label>
+            {settingsSaved && (
+              <p className="online-muted" role="status" data-testid="p2p-table-settings-saved">
+                ✓ {L(lang, 'Enregistré : appliqué au début de la main suivante.', 'Saved: applied at the start of the next hand.')}
+              </p>
+            )}
+            <div className="online-actions">
+              <button
+                type="button"
+                className="btn btn--gold"
+                data-testid="p2p-table-settings-save"
+                onClick={() => {
+                  void tableAction('table:updateSettings', {
+                    tableName: settingsName,
+                    tournamentSpeed: settingsSpeed,
+                    emotesEnabled: settingsEmotes,
+                  }).then((res) => setSettingsSaved(res.ok));
+                }}
+              >
+                {L(lang, 'Enregistrer', 'Save')}
+              </button>
+              <button type="button" className="btn btn--ghost" data-testid="p2p-table-settings-close" onClick={() => setSettingsOpen(false)}>
+                {L(lang, 'Fermer', 'Close')}
               </button>
             </div>
           </div>

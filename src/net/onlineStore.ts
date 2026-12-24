@@ -165,6 +165,8 @@ export interface OnlineState {
   tableChat: ChatMessage[];
   /** Lot 20 — état de la resynchronisation au retour sur l'onglet (invité). */
   resync: ResyncState;
+  /** Lot 21 — lien avec l'hôte perdu côté invité (bandeau en plus du message de fin). */
+  linkLost?: boolean;
   notice: Notice | null;
   fillBots: boolean;
   /** Lot 13 — options de table (mémorisées dans le navigateur de l'hôte). */
@@ -232,9 +234,10 @@ let guestTransport: PeerHostHandle | null = null;
 let manualGuest: ManualGuestHandle | null = null;
 let guestWelcomeTimer: number | null = null;
 let resyncTimer: number | null = null;
-/** Lot 20 — petit temps d'attente en salle pour laisser l'invité choisir son siège avant le lancement auto. */
+/** Lot 20/21 — fenêtre de 45 s en salle pour laisser l'invité choisir son siège ; le lancement auto attend aussi son accord explicite. */
 let autoStartAt = 0;
-const AUTO_START_GRACE_MS = 10000;
+let lastStateBroadcastAt = 0;
+const AUTO_START_GRACE_MS = 45000;
 
 function storageGet(key: string): string {
   try {
@@ -309,6 +312,7 @@ function resetSessions(): void {
   clearGuestWelcomeTimer();
   clearResyncTimer();
   autoStartAt = 0;
+  lastStateBroadcastAt = 0;
   const session = hostSession;
   const transport = hostTransport;
   const manualHost = hostManual;
@@ -387,9 +391,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
   }
 
   /**
-   * Lot 20 — lance la partie automatiquement dès qu'un ami est assis, après un
-   * court délai (10 s) pour laisser le nouvel arrivant voir la salle et choisir
-   * son siège. L'hôte peut aussi lancer tout de suite avec le bouton.
+   * Lot 20/21 — lance la partie automatiquement quand un ami est assis depuis
+   * 45 s ET que tous les invités ont choisi un siège ou laissé faire l'hôte.
+   * Sans accord explicite de l'invité, seul le bouton « Lancer la partie » lance.
    */
   function maybeAutoStart(now: number): boolean {
     if (!hostEngine || get().mode !== 'host') return false;
@@ -403,6 +407,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       return false;
     }
     if (now < autoStartAt) return false;
+    if (!hostEngine.allGuestsReady()) return false;
     autoStartAt = 0;
     const opt = get().tableOptions;
     const blinds = blindsFor(opt.blinds);
@@ -441,9 +446,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     const now = Date.now();
     const changed = hostEngine.tick(now);
     const started = maybeAutoStart(now);
-    if (changed || started) {
+    // Lot 21 — heartbeat de registre : les deux côtés convergent même si un message d'état s'est perdu.
+    const heartbeat = now - lastStateBroadcastAt >= 1000;
+    if (changed || started || heartbeat) {
       hostSession?.broadcastState();
       syncHostState();
+      lastStateBroadcastAt = now;
     }
   }
 
@@ -1015,6 +1023,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       const s = get();
       const text = sanitizeChatText(payload.text ?? payload.quick ?? payload.emote ?? '');
       if (!text) return;
+      // Lot 21 — émotes coupées par l'hôte : on n'envoie rien.
+      if (payload.emote && hostEngine && !hostEngine.acceptsEmotes()) return;
       if (s.mode === 'host' && hostSession) {
         const pub = hostEngine?.player(s.me.id);
         const message: ChatMessage = {
