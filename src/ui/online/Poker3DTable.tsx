@@ -135,6 +135,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   })();
   const actorSeat = poker.actor !== null ? poker.seats[poker.actor] : undefined;
   const result = poker.lastResult;
+  const canReplay = !!result && (poker.phase === 'complete' || table.phase === 'handover');
   const winnerIds = new Set(result?.winners ?? []);
   const n = poker.seats.length;
 
@@ -144,7 +145,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
 
   return (
     <div className="p3d" data-p2p-game="poker" data-testid="p2p-poker-3d">
-      <div className="p3d__stage" ref={mountRef}>
+      <div className={`p3d__stage${result ? ' p3d__stage--result' : ''}`} ref={mountRef}>
         <div className="p3d__hud">
           <span className="p3d__logo">♠ ROYALE POKER</span>
           <span className="online-game__status" data-testid="p2p-poker-status">
@@ -218,26 +219,6 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
           );
         })}
 
-        {mine && mine.hole.length > 0 && (
-          <div
-            className={`p3d__hand${hud.compact ? ' is-compact' : ''}${mine.folded ? ' is-folded' : ''}`}
-            style={hud.compact ? { right: '2%', top: `${(hud.panel.y * 100).toFixed(2)}%` } : { left: `${(hud.panel.x * 100).toFixed(2)}%`, top: `${(hud.panel.y * 100).toFixed(2)}%` }}
-            data-testid="p2p-poker-hand"
-          >
-            <span className="p3d__hand-cards">
-              {mine.hole.map((c, i) => (
-                <span key={`${poker.handNo}-${i}`} className={`online-card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
-                  {c.r}{c.s}
-                </span>
-              ))}
-            </span>
-            <span className="p3d__hand-label">
-              <strong>{L(lang, 'Vous', 'You')}</strong> · {jt(mine.stack)}
-              {mine.bet > 0 && <> · {L(lang, 'Mise', 'Bet')} {jt(mine.bet)}</>}
-            </span>
-          </div>
-        )}
-
         {result && (
           <div
             className="online-poker-result p3d__result p3d__result--anchored"
@@ -267,7 +248,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
                 </span>
               );
             })}
-            <span className="online-muted">{L(lang, 'Prochaine main dans quelques secondes…', 'Next hand in a few seconds…')}</span>
+            <span className="online-muted">{L(lang, 'Prochaine main dans quelques secondes, ou appuie sur Rejouer.', 'Next hand in a few seconds, or press Replay.')}</span>
           </div>
         )}
 
@@ -301,6 +282,14 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
 
       {mine && (
         <div className="online-poker-actions p3d__dock" data-testid="p2p-poker-actions">
+          {canReplay && (
+            <div className="online-actions p2p-replay-row">
+              <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-replay" onClick={() => send('table:replay')}>
+                {L(lang, 'Rejouer', 'Replay')}
+              </button>
+              <span className="online-muted">{L(lang, 'Nouvelle main immédiate avec les mêmes réglages.', 'Next hand right away with the same settings.')}</span>
+            </div>
+          )}
           {myTurn ? (
             <>
               <p className="online-game__status">

@@ -57,6 +57,37 @@ export function hostLeftText(lang: Lang, reason: string): string {
   }
 }
 
+/** Copie un texte dans le presse-papiers, avec repli pour les navigateurs mobiles sans Clipboard API. */
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (!text) return false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // repli ci-dessous
+  }
+  if (typeof document === 'undefined') return false;
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Panneau de partage : code court, lien direct et copie en un clic. */
 export function ShareCode({ code }: { code: string }) {
   const lang = usePolish((s) => s.lang);
@@ -65,13 +96,11 @@ export function ShareCode({ code }: { code: string }) {
     typeof window === 'undefined' || !code ? '' : joinShareLink(window.location.origin, window.location.pathname, code);
   const copy = (value: string, kind: 'code' | 'link') => {
     if (!value) return;
-    try {
-      void navigator.clipboard?.writeText(value);
-    } catch {
-      // presse-papiers indisponible : le champ reste sélectionnable
-    }
-    setCopied(kind);
-    window.setTimeout(() => setCopied(null), 1600);
+    void copyToClipboard(value).then((ok) => {
+      if (!ok) return;
+      setCopied(kind);
+      window.setTimeout(() => setCopied(null), 1600);
+    });
   };
   return (
     <div className="p2p-share" data-testid="p2p-share">

@@ -400,7 +400,8 @@
     overflow: hidden;
   }
   .p3d__seat-name .online-seat__tag,
-  .p3d__seat-blind {
+  .p3d__seat-blind,
+  .p3d__seat-name .online-avatar {
     display: none;
   }
   .p3d__result {
@@ -454,4 +455,137 @@
 .p3d__dock { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   .p3d__seat.is-turn { animation: none; }
+}
+
+/* ---------------- Lot 13 : étiquettes en bande haute, badge croupier, options ---------------- */
+.p3d__seat {
+  max-width: min(190px, 31%);
+  padding: 3px 8px 4px;
+  white-space: normal;
+}
+.p3d__seat-name {
+  font-size: 0.7rem;
+  line-height: 1.15;
+}
+.p3d__seat-sub {
+  margin-top: 1px;
+  font-size: 0.64rem;
+  line-height: 1.15;
+}
+.p3d__seat-name {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.p3d__seat-sub {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.p3d__dealer-total {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 230, 200, 0.5);
+  background: rgba(8, 28, 26, 0.82);
+  color: #b8f0d8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+.p3d__stage--result .p3d__seat:not(.is-me) {
+  opacity: 0;
+  visibility: hidden;
+}
+.p2p-replay-row {
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.p2p-replay-row .online-muted {
+  font-size: 0.72rem;
+}
+
+.p2p-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 10px 0 12px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(231, 182, 74, 0.22);
+}
+.p2p-options__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.p2p-options__label {
+  min-width: 84px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #f2ead6;
+}
+.p2p-options__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.p2p-opt {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(231, 182, 74, 0.32);
+  background: rgba(8, 17, 36, 0.72);
+  color: #f4eee2;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.p2p-opt--on {
+  border-color: var(--g-gold, #d4af37);
+  background: rgba(212, 175, 55, 0.22);
+  color: #ffe9a8;
+}
+.p2p-options__select {
+  width: auto;
+  min-width: 68px;
+  min-height: 30px;
+  padding: 0 8px;
+  font-size: 0.74rem;
+}
+.p2p-options__hint {
+  margin: 0;
+  font-size: 0.66rem;
+}
+
+@media (max-width: 900px) {
+  .p3d__seat {
+    max-width: 30%;
+    overflow: visible;
+  }
+  .p3d__seat-name {
+    font-size: 0.62rem;
+    line-height: 1.15;
+  }
+  .p3d__seat-sub {
+    overflow: visible;
+    flex-wrap: wrap;
+    row-gap: 1px;
+    line-height: 1.15;
+    font-size: 0.54rem;
+  }
+  .p3d__dealer-total {
+    padding: 2px 5px;
+    font-size: 0.6rem;
+  }
+  .p3d__timer {
+    flex: none;
+    font-size: 0.6rem;
+    white-space: nowrap;
+  }
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
-import { jt } from '../../net/onlineLogic';
+import { jt, joinShareLink } from '../../net/onlineLogic';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, ChatBox, hostLeftText, levelLabel, ShareCode } from './parts';
+import { AvatarBadge, ChatBox, copyToClipboard, hostLeftText, levelLabel, ShareCode } from './parts';
 import Poker3DTable from './Poker3DTable';
 import Blackjack3DTable from './Blackjack3DTable';
 
@@ -39,7 +39,20 @@ export default function OnlineTable() {
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const [shareOpen, setShareOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   if (!table) return null;
+  const inviteLink =
+    typeof window === 'undefined' || !table.code
+      ? ''
+      : joinShareLink(window.location.origin, window.location.pathname, table.code);
+  const copyInviteLink = () => {
+    if (!inviteLink) return;
+    void copyToClipboard(inviteLink).then((ok) => {
+      if (!ok) return;
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1600);
+    });
+  };
   const mySeat = table.seats.find((s) => s?.id === table.you) ?? null;
   const game: P2PGame = table.game;
   const disconnected = mode === 'guest' && p2pStatus !== 'connected';
@@ -69,7 +82,16 @@ export default function OnlineTable() {
             </div>
           </div>
           <div className="online-actions">
-            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-share-open" onClick={() => setShareOpen(true)}>
+            <button
+              type="button"
+              className="btn btn--gold btn--compact"
+              data-testid="p2p-copy-link-top"
+              disabled={!inviteLink}
+              onClick={copyInviteLink}
+            >
+              {linkCopied ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+            </button>
+            <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-share-open" onClick={() => setShareOpen(true)}>
               {L(lang, 'Partager le code', 'Share code')}
             </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-leave-table" onClick={() => leaveTable()}>
@@ -78,7 +100,7 @@ export default function OnlineTable() {
           </div>
         </div>
         <p className="online-muted p2p-table-note">
-          {L(lang, 'Aucun RC réel en jeu : ces jetons d’entraînement sont remis à 1 000 à chaque nouvelle session et ton solde solo n’est jamais modifié.', 'No real RC at stake: these practice chips reset to 1,000 each new session and your solo balance is never changed.')}
+          {L(lang, 'Aucun RC réel en jeu : ces jetons d’entraînement sont remis au tapis de départ choisi à chaque nouvelle session et ton solde solo n’est jamais modifié.', 'No real RC at stake: these practice chips reset to the chosen starting stack each new session and your solo balance is never changed.')}
         </p>
 
         <div className="online-table__body">
@@ -157,7 +179,7 @@ export default function OnlineTable() {
           <div className="p2p-overlay__card">
             <h2 className="online-title">{L(lang, 'Session d’entraînement terminée', 'Practice session over')}</h2>
             <p className="online-text">
-              {L(lang, 'Il faut au moins deux joueurs avec des jetons pour continuer. Tes jetons d’entraînement seront remis à 1 000 à la prochaine session.', 'At least two players with chips are needed to continue. Your practice chips will reset to 1,000 next session.')}
+              {L(lang, 'Il faut au moins deux joueurs avec des jetons pour continuer. Tes jetons d’entraînement seront remis au tapis de départ à la prochaine session.', 'At least two players with chips are needed to continue. Your practice chips will reset to the starting stack next session.')}
             </p>
             <button type="button" className="btn btn--gold" onClick={() => leaveTable()}>
               {L(lang, 'Fermer la table', 'Close table')}

@@ -159,18 +159,18 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
 
   return (
     <div className="p3d p3d--bj" data-p2p-game="blackjack" data-testid="p2p-bj-3d">
-      <div className="p3d__stage" ref={mountRef}>
+      <div className={`p3d__stage${phase === 'result' ? ' p3d__stage--result' : ''}`} ref={mountRef}>
         <div className="p3d__hud">
           <span className="p3d__logo">♣ ROYALE BLACKJACK</span>
           <span className="online-game__status" data-testid="p2p-bj-status">
-            {statusText} · {L(lang, 'Banque', 'Dealer')}{' '}
-            <span data-testid="p2p-bj-dealer-total">
-              {bj.dealer.length === 0 ? '—' : hideHole ? `${handTotal(bj.dealer.slice(0, 1))} + ?` : dealerTotal}
-            </span>
-            {phase !== 'result' && phase !== 'betting' && remaining > 0 && (
-              <span className="p3d__timer" data-testid="p2p-p3d-timer"> ⏱ {remaining} s</span>
-            )}
+            {statusText}
           </span>
+          <span className="p3d__dealer-total" data-testid="p2p-bj-dealer-total" title={L(lang, 'Total de la banque', 'Dealer total')}>
+            {L(lang, 'Banque', 'Dealer')} {bj.dealer.length === 0 ? '—' : hideHole ? `${handTotal(bj.dealer.slice(0, 1))} + ?` : dealerTotal}
+          </span>
+          {phase !== 'result' && phase !== 'betting' && remaining > 0 && (
+            <span className="p3d__timer" data-testid="p2p-p3d-timer">⏱ {remaining} s</span>
+          )}
           <button
             type="button"
             className="p3d__toggle-result p3d__toggle-camera"
@@ -218,25 +218,6 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
           );
         })}
 
-        {myHand && myHand.cards.length > 0 && (
-          <div
-            className={`p3d__hand p3d__hand--bj${hud.compact ? ' is-compact' : ''}`}
-            style={hud.compact ? { right: '2%', top: `${(hud.panel.y * 100).toFixed(2)}%` } : { left: `${(hud.panel.x * 100).toFixed(2)}%`, top: `${(hud.panel.y * 100).toFixed(2)}%` }}
-            data-testid="p2p-bj-hand"
-          >
-            <span className="p3d__hand-cards">
-              {myHand.cards.map((c, i) => (
-                <span key={`${table.roundId}-${i}`} className={`online-card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
-                  {c.r}{c.s}
-                </span>
-              ))}
-            </span>
-            <span className="p3d__hand-label">
-              <strong>{L(lang, 'Vous', 'You')}</strong> · {handTotal(myHand.cards)}
-            </span>
-          </div>
-        )}
-
         {phase === 'result' && (
           <div
             className="online-poker-result p3d__result p3d__result--anchored"
@@ -257,12 +238,20 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
                 </span>
               );
             })}
-            <span className="online-muted">{L(lang, 'Nouvelle manche dans quelques secondes…', 'Next round in a few seconds…')}</span>
+            <span className="online-muted">{L(lang, 'Nouvelle manche dans quelques secondes, ou appuie sur Rejouer.', 'Next round in a few seconds, or press Replay.')}</span>
           </div>
         )}
       </div>
 
       <div className="online-poker-actions p3d__dock" data-testid="p2p-bj-actions-dock">
+        {phase === 'result' && (
+          <div className="online-actions p2p-replay-row">
+            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-bj-replay" onClick={() => send('table:replay')}>
+              {L(lang, 'Rejouer', 'Replay')}
+            </button>
+            <span className="online-muted">{L(lang, 'Nouvelle manche immédiate avec les mêmes réglages.', 'Next round right away with the same settings.')}</span>
+          </div>
+        )}
         {myHand && myHand.cards.length > 0 && (
           <p className="online-muted" data-testid="p2p-bj-my-hand">
             {L(lang, 'Ta main', 'Your hand')} : {myHand.cards.map((c) => `${c.r}${c.s}`).join(' ')} · {handTotal(myHand.cards)}

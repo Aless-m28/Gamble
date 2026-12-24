@@ -101,22 +101,32 @@ function radial(slot: number): { ux: number; uz: number } {
 }
 
 /**
- * Centre des deux cartes du joueur devant son siège.
- * Le joueur local garde ses grandes cartes en bas ; les adversaires sont placés
- * près de leur siège, hors du tableau, du pot et des mises.
+ * Lot 13 — cartes du joueur local : même règle que la table solo (devant le siège,
+ * hors de l'anneau de mise), mais la table en ligne est plus grande : on les pose
+ * au bord du feutre côté joueur (la constante solo 0,92 tombait dans l'anneau).
  */
-const HOLE_CENTERS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: POKER_SELF_CARD_Z }, // 0 : sud (grandes cartes du joueur local)
-  { x: 1.46, z: 0.56 }, // 1 : sud-est
-  { x: 1.67, z: -0.07 }, // 2 : est
-  { x: 1.34, z: -0.64 }, // 3 : nord-est
-  { x: -1.34, z: -0.64 }, // 4 : nord-ouest
-  { x: -1.67, z: -0.07 }, // 5 : ouest
-  { x: -1.46, z: 0.56 }, // 6 : sud-ouest
-];
+export const ONLINE_SELF_CARD_Z = POKER_SELF_CARD_Z + 0.18;
+/** Marge entre le bord du feutre et le centre des cartes des adversaires. */
+const OPPONENT_CARD_INSET = 0.24;
 
+/**
+ * Centre des cartes d'un siège : le joueur local devant lui au bord du feutre ;
+ * chaque adversaire juste devant son siège, à l'intérieur du feutre et hors de
+ * l'anneau central (calcul le long du rayon du siège, puis repli vers le centre).
+ */
 export function holeSpot(slot: number): { x: number; z: number } {
-  return HOLE_CENTERS[Math.max(0, Math.min(HOLE_CENTERS.length - 1, slot))] ?? HOLE_CENTERS[0]!;
+  const s = Math.max(0, Math.min(SLOT_POSITIONS.length - 1, slot));
+  if (s === 0) return { x: 0, z: ONLINE_SELF_CARD_Z };
+  const p = slotCenter(s);
+  const boundary = 1 / Math.sqrt((p.x / FELT_RX) ** 2 + (p.z / FELT_RZ) ** 2);
+  const len = Math.hypot(p.x, p.z) || 1;
+  // Les sièges du fond (3 et 4) reculent un peu plus leur main pour rester sous
+  // la bande du haut (étiquettes et bandeau de résultat) en vue de dessus.
+  const inset = s === 3 || s === 4 ? 0.48 : OPPONENT_CARD_INSET;
+  return {
+    x: p.x * boundary - (p.x / len) * inset,
+    z: p.z * boundary - (p.z / len) * inset,
+  };
 }
 
 /** Échelle des cartes fermées : grandes pour le joueur local, réduites pour les adversaires. */
@@ -180,7 +190,7 @@ export function betSpot(slot: number): { x: number; z: number } {
 
 /** Zone de la pile de jetons (cave) du joueur : à côté de ses cartes, jamais dessous. */
 const STACK_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: -1.02, z: 0.86 }, // 0 : sud (cave à gauche, la mise est à droite)
+  { x: -1.62, z: 0.55 }, // 0 : sud (cave à gauche, la mise est à droite)
   { x: 0.86, z: 0.92 }, // 1 : sud-est
   { x: 1.44, z: 0.35 }, // 2 : est
   { x: 1.44, z: -0.28 }, // 3 : nord-est
@@ -255,4 +265,80 @@ export function bjPlayerCardSpots(slot: number, count: number): Array<{ x: numbe
 export function seatFacing(slot: number): number {
   const p = slotCenter(slot);
   return Math.atan2(-p.x, -p.z);
+}
+
+/**
+ * Lot 13 — caméra des tables entre amis (poker et blackjack).
+ * Vue du dessus : identique au lot 12. Vue au siège : reculée sur écran étroit
+ * pour que toute la table, les cartes latérales et les cartes du joueur restent
+ * dans le cadre (390 px de large notamment).
+ */
+export interface OnlineCameraPose {
+  fov: number;
+  position: { x: number; y: number; z: number };
+  look: { x: number; y: number; z: number };
+  up: { x: number; y: number; z: number };
+}
+
+export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number): OnlineCameraPose {
+  const aspect = Math.max(0.35, Number.isFinite(aspectRaw) && aspectRaw > 0 ? aspectRaw : 1.6);
+  if (view === 'top') {
+    const fov = 45;
+    const tan = Math.tan((Math.PI / 180) * (fov / 2));
+    const halfH = 2.12;
+    const halfW = 2.55;
+    const dist = Math.max(halfH / tan, halfW / (tan * aspect));
+    return {
+      fov,
+      position: { x: 0, y: POKER3D_TOP + dist, z: -0.3 },
+      look: { x: 0, y: POKER3D_TOP, z: -0.3 },
+      up: { x: 0, y: 0, z: -1 },
+    };
+  }
+  const look = { x: 0, y: 0.96, z: -0.32 };
+  const base = { x: 0, y: 2.7, z: 3.65 };
+  const k = Math.max(1, 1.42 / aspect);
+  return {
+    fov: 46,
+    position: {
+      x: 0,
+      y: look.y + (base.y - look.y) * k,
+      z: look.z + (base.z - look.z) * k,
+    },
+    look,
+    up: { x: 0, y: 1, z: 0 },
+  };
+}
+
+/**
+ * Lot 13 — ancres écran des étiquettes de siège, hors des cartes.
+ * Les adversaires sont rangés en une ou deux rangées sous la barre du haut ;
+ * le joueur local reste en bas à gauche. Les colonnes sont en pourcentage pour
+ * que tout le texte reste lisible à 1024 px comme à 390 px de large.
+ */
+export function onlineSeatLabelAnchors(
+  width: number,
+  height: number,
+  activeSlots: readonly number[],
+): Array<{ slot: number; x: number; y: number }> {
+  const w = Math.max(1, width);
+  const h = Math.max(1, height);
+  const compact = w < 520 || h < 380;
+  const out: Array<{ slot: number; x: number; y: number }> = [];
+  const localY = h - (compact ? 22 : 30);
+  const localX = compact ? Math.max(38, w * 0.17) : Math.max(96, Math.min(112, w * 0.1));
+  out.push({ slot: 0, x: Math.round(localX), y: Math.round(localY) });
+  const order = [4, 3, 5, 1, 2, 6];
+  const opp = order.filter((s) => activeSlots.includes(s));
+  if (opp.length === 0) return out;
+  const rows: number[][] = opp.length <= 3 ? [opp] : [opp.slice(0, 3), opp.slice(3)];
+  const row1 = compact ? Math.max(54, Math.round(h * 0.155)) : 70;
+  const rowY = [row1, compact ? row1 + 33 : 110];
+  rows.forEach((row, ri) => {
+    const cols = row.length <= 1 ? [0.5] : row.length === 2 ? [0.3, 0.7] : [0.17, 0.5, 0.83];
+    row.forEach((slot, i) => {
+      out.push({ slot, x: Math.round(w * cols[i]!), y: Math.round(rowY[Math.min(ri, rowY.length - 1)]!) });
+    });
+  });
+  return out;
 }

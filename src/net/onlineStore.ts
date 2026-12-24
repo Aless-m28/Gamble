@@ -26,6 +26,13 @@ import {
 } from './p2p/protocol';
 import { GuestSession, HostSession } from './p2p/session';
 import {
+  blindsFor,
+  loadTableOptions,
+  sanitizeTableOptions,
+  saveTableOptions,
+  type TableOptions,
+} from './p2p/tableOptions';
+import {
   connectPeerGuest,
   createManualHost,
   joinManualOffer,
@@ -154,6 +161,8 @@ export interface OnlineState {
   tableChat: ChatMessage[];
   notice: Notice | null;
   fillBots: boolean;
+  /** Lot 13 — options de table (mémorisées dans le navigateur de l'hôte). */
+  tableOptions: TableOptions;
   /** vrai pour les salons créés depuis l'interface : la partie démarre dès qu'un ami rejoint. */
   autoStart: boolean;
   /** Compatibilité modules solo : toujours « solo » à l'exécution, jamais « online ». */
@@ -171,6 +180,7 @@ export interface OnlineState {
   init: () => void;
   setIdentity: (name: string, avatar: string) => void;
   setFillBots: (value: boolean) => void;
+  setTableOptions: (patch: Partial<TableOptions>) => void;
   hostGame: (game: P2PGame, opts?: { autoStart?: boolean }) => Promise<{ ok: boolean; error?: string }>;
   joinByCode: (raw: string) => Promise<{ ok: boolean; error?: string }>;
   useManualHost: () => Promise<{ ok: boolean; error?: string }>;
@@ -358,7 +368,15 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     // Table conviviale : dès qu'un ami est assis, la partie démarre toute seule
     // avec deux bots pour occuper la table, en gardant des places libres.
     if (get().autoStart && hostEngine.tablePhase === 'lobby' && hostEngine.connectedHumans() >= 2) {
-      const started = hostEngine.start(get().me.id, { fillBots: true, maxBots: 2 });
+      const opt = get().tableOptions;
+      const blinds = blindsFor(opt.blinds);
+      const started = hostEngine.start(get().me.id, {
+        fillBots: true,
+        maxBots: opt.bots,
+        startingStack: opt.startingStack,
+        smallBlind: blinds.smallBlind,
+        bigBlind: blinds.bigBlind,
+      });
       if (started.ok) hostSession?.broadcastState();
     }
     set({
@@ -533,11 +551,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       // rien
     }
     guestTransport = null;
+    const roomMissing = /introuvable|Aucune salle trouvée/i.test(error);
     set({
-      p2pError: error,
+      p2pError: roomMissing ? 'Salle introuvable, vérifie le code (ou l’hôte a fermé la salle).' : error,
       p2pStatus: 'idle',
       signaling: 'failed',
-      manual: { active: true, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
+      // Code inconnu / salle fermée : message clair, sans repli manuel inutile.
+      manual: { active: !roomMissing, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
     });
   }
 
@@ -559,6 +579,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     tableChat: [],
     notice: null,
     fillBots: true,
+    tableOptions: loadTableOptions(),
     autoStart: false,
     status: 'solo',
     configured: false,
@@ -588,13 +609,28 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     setFillBots: (value) => set({ fillBots: !!value }),
 
+    setTableOptions: (patch) => {
+      const next = sanitizeTableOptions({ ...get().tableOptions, ...patch });
+      saveTableOptions(next);
+      set({ tableOptions: next });
+    },
+
     hostGame: async (game, opts) => {
       resetSessions();
       if (!get().initialized) get().init();
       const me = get().me;
       const code = generateRoomCode();
+      const options = get().tableOptions;
+      const blinds = blindsFor(options.blinds);
       try {
-        hostEngine = new HostEngine({ roomCode: code, game, host: me });
+        hostEngine = new HostEngine({
+          roomCode: code,
+          game,
+          host: me,
+          startingStack: options.startingStack,
+          smallBlind: blinds.smallBlind,
+          bigBlind: blinds.bigBlind,
+        });
       } catch (err) {
         return { ok: false, error: errorText(err, 'Impossible de créer la salle.') };
       }
@@ -666,7 +702,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       });
       guestTransport = connectPeerGuest(code, {
         onLink: (link) => startGuestLink(link),
-        onFatal: (error) => failGuestShortCode(`${error} Passe par le code long ci-dessous.`),
+        onFatal: (error) => failGuestShortCode(error),
       });
       return { ok: true };
     },
@@ -807,7 +843,15 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     startTable: async () => {
       if (get().mode !== 'host' || !hostEngine) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
-      const res = hostEngine.start(get().me.id, { fillBots: get().fillBots });
+      const opt = get().tableOptions;
+      const blinds = blindsFor(opt.blinds);
+      const res = hostEngine.start(get().me.id, {
+        fillBots: true,
+        maxBots: opt.bots,
+        startingStack: opt.startingStack,
+        smallBlind: blinds.smallBlind,
+        bigBlind: blinds.bigBlind,
+      });
       if (res.ok) {
         hostSession?.broadcastState();
         syncHostState();

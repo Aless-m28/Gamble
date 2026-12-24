@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame } from '../../net/onlineStore';
+import { TABLE_BLINDS, TABLE_BOT_COUNTS, TABLE_STARTING_STACKS } from '../../net/p2p/tableOptions';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, gameLabel, hostLeftText, ShareCode } from './parts';
@@ -76,6 +77,74 @@ function IdentityFields() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function chipLabel(n: number): string {
+  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} JT`;
+}
+
+/** Lot 13 — options de table, mémorisées dans le navigateur entre deux sessions. */
+function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
+  const lang = usePolish((s) => s.lang);
+  const options = useOnlineStore((s) => s.tableOptions);
+  const setTableOptions = useOnlineStore((s) => s.setTableOptions);
+  return (
+    <div className="p2p-options" data-testid="p2p-table-options">
+      <div className="p2p-options__row">
+        <span className="p2p-options__label">{L(lang, 'Jetons de départ', 'Starting chips')}</span>
+        <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Jetons de départ', 'Starting chips')}>
+          {TABLE_STARTING_STACKS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={`p2p-opt${options.startingStack === v ? ' p2p-opt--on' : ''}`}
+              data-testid={`p2p-opt-stack-${v}`}
+              aria-pressed={options.startingStack === v}
+              onClick={() => setTableOptions({ startingStack: v })}
+            >
+              {chipLabel(v)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {showBlinds && (
+        <div className="p2p-options__row">
+          <span className="p2p-options__label">{L(lang, 'Blindes', 'Blinds')}</span>
+          <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Blindes', 'Blinds')}>
+            {TABLE_BLINDS.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`p2p-opt${options.blinds === b.id ? ' p2p-opt--on' : ''}`}
+                data-testid={`p2p-opt-blinds-${b.id.replace('/', '-')}`}
+                aria-pressed={options.blinds === b.id}
+                onClick={() => setTableOptions({ blinds: b.id })}
+              >
+                {b.id}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="p2p-options__row">
+        <label className="p2p-options__label" htmlFor="p2p-opt-bots">{L(lang, 'Bots', 'Bots')}</label>
+        <select
+          id="p2p-opt-bots"
+          className="online-input p2p-options__select"
+          data-testid="p2p-opt-bots"
+          value={options.bots}
+          onChange={(e) => setTableOptions({ bots: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 })}
+        >
+          {TABLE_BOT_COUNTS.map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      </div>
+      <p className="online-muted p2p-options__hint">
+        {L(lang, 'Réglages mémorisés sur cet appareil (jetons d’entraînement uniquement).', 'Settings saved on this device (practice chips only).')}
+      </p>
     </div>
   );
 }
@@ -266,8 +335,7 @@ function RoomPanel() {
   const mode = useOnlineStore((s) => s.mode);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const p2pError = useOnlineStore((s) => s.p2pError);
-  const fillBots = useOnlineStore((s) => s.fillBots);
-  const setFillBots = useOnlineStore((s) => s.setFillBots);
+  const tableOptions = useOnlineStore((s) => s.tableOptions);
   const startTable = useOnlineStore((s) => s.startTable);
   const leaveTable = useOnlineStore((s) => s.leaveTable);
   const [busy, setBusy] = useState(false);
@@ -276,7 +344,7 @@ function RoomPanel() {
   const isHost = mode === 'host';
   const humans = table.seats.filter((s): s is NonNullable<typeof s> => !!s && !s.isBot);
   const free = Math.max(0, table.maxSeats - table.seats.filter(Boolean).length);
-  const botsPlanned = fillBots ? free : 0;
+  const botsPlanned = Math.min(tableOptions.bots, free);
   const start = async () => {
     if (busy) return;
     setBusy(true);
@@ -322,10 +390,7 @@ function RoomPanel() {
 
       {isHost ? (
         <>
-          <label className="online-check p2p-bots-toggle">
-            <input type="checkbox" checked={fillBots} onChange={(e) => setFillBots(e.target.checked)} />
-            <span>{L(lang, 'Compléter avec des bots', 'Fill with bots')}</span>
-          </label>
+          <TableOptionsFields showBlinds={table.game === 'poker'} />
           <div className="online-actions">
             <button type="button" className="btn btn--gold p46-start-btn" data-testid="p2p-start" disabled={busy} onClick={() => void start()}>
               {busy
@@ -365,6 +430,31 @@ function LobbyHome() {
   const [game, setGame] = useState<P2PGame>('poker');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const autoJoinRef = useRef(false);
+
+  // Lot 13 — ?join=CODE lance la connexion dès l'ouverture du jeu, sans clic.
+  useEffect(() => {
+    if (autoJoinRef.current || typeof window === 'undefined') return;
+    const raw = new URLSearchParams(window.location.search).get('join');
+    if (!raw) return;
+    autoJoinRef.current = true;
+    if (useOnlineStore.getState().mode !== 'idle') return;
+    const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (clean.length !== 6) {
+      setError('Code de salle invalide dans le lien : 6 caractères attendus.');
+      return;
+    }
+    setCode(clean);
+    setBusy(true);
+    setError(null);
+    void useOnlineStore
+      .getState()
+      .joinByCode(clean)
+      .then((res) => {
+        setBusy(false);
+        if (!res.ok) setError(res.error ?? 'Connexion impossible.');
+      });
+  }, []);
 
   const create = async (game: P2PGame) => {
     if (busy) return;
@@ -415,6 +505,7 @@ function LobbyHome() {
               ♣ {L(lang, 'Blackjack', 'Blackjack')}
             </button>
           </div>
+          <TableOptionsFields showBlinds={game === 'poker'} />
           <button type="button" className="btn btn--gold p46-cta" disabled={busy} onClick={() => void create(game)}>
             {busy ? L(lang, 'Création…', 'Creating…') : L(lang, 'Créer la salle', 'Create the room')}
           </button>
@@ -491,7 +582,13 @@ function ConnectingPanel() {
           ? L(lang, `Connexion à la salle ${roomCode}…`, `Connecting to room ${roomCode}…`)
           : L(lang, 'Préparation de la connexion…', 'Preparing the connection…')}
       </p>
-      {p2pError && <p className="online-error" role="alert">{msg(lang, p2pError)}</p>}
+      {p2pError && (
+        <p className="online-error" role="alert" data-testid="p2p-connect-error">
+          {p2pError.startsWith('Salle introuvable')
+            ? L(lang, 'Salle introuvable, vérifie le code (ou l’hôte a fermé la salle).', 'Room not found, check the code (or the host closed the room).')
+            : msg(lang, p2pError)}
+        </p>
+      )}
       {manual.active && <ManualPanel role={manual.role ?? 'guest'} />}
       <div className="online-actions">
         <button type="button" className="btn btn--ghost btn--compact" onClick={() => leaveTable()}>

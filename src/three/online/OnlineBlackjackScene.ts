@@ -20,7 +20,8 @@ import {
   bjDealerSpots,
   bjPlayerCardSpots,
   stackSpot,
-  slotCenter,
+  onlineCameraPose,
+  onlineSeatLabelAnchors,
   slotForSeat,
 } from './pokerTableLayout';
 import { chipBreakdown, easeInOut, easeOutCubic, playerChipColor, roundedCardGeometry, type OpponentSlot, type StageHost } from './pokerSceneKit';
@@ -740,23 +741,11 @@ export class OnlineBlackjackScene implements StageHost {
   }
 
   private applyCamera(): void {
-    const aspect = Math.max(0.35, this.camera.aspect || 1.6);
-    if (this.cameraMode === 'top') {
-      const fov = 45;
-      const tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
-      const halfH = 2.12;
-      const halfW = 2.55;
-      const dist = Math.max(halfH / tan, halfW / (tan * aspect));
-      this.camera.fov = fov;
-      this.camera.up.set(0, 0, -1);
-      this.camera.position.set(0, POKER3D_TOP + dist, -0.3);
-      this.camera.lookAt(0, POKER3D_TOP, -0.3);
-    } else {
-      this.camera.fov = 46;
-      this.camera.up.set(0, 1, 0);
-      this.camera.position.set(0, 2.7, 3.65);
-      this.camera.lookAt(0, 0.96, -0.32);
-    }
+    const pose = onlineCameraPose(this.cameraMode, this.camera.aspect || 1.6);
+    this.camera.fov = pose.fov;
+    this.camera.up.set(pose.up.x, pose.up.y, pose.up.z);
+    this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    this.camera.lookAt(pose.look.x, pose.look.y, pose.look.z);
     const lamp = this.scene.getObjectByName('PokerLamp');
     if (lamp) lamp.visible = this.cameraMode !== 'top';
     this.camera.updateProjectionMatrix();
@@ -767,44 +756,10 @@ export class OnlineBlackjackScene implements StageHost {
     this.camera.updateMatrixWorld();
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
-    const out: BjAnchor[] = [];
-    // Lot 12 : même règle que le poker entre amis (deux rangées en haut sur mobile,
-    // étiquettes des côtés réellement hors de la table sur bureau).
-    if (w < 520) {
-      const activeOpp = Array.from(new Set(this.slotBySeat.filter((s) => s > 0)));
-      const order = [4, 3, 5, 1, 2];
-      const list = order.filter((s) => activeOpp.includes(s));
-      const row1 = list.slice(0, 3);
-      const row2 = list.slice(3);
-      const cols1 = row1.length <= 1 ? [0.5] : row1.length === 2 ? [0.28, 0.72] : [0.18, 0.5, 0.82];
-      const cols2 = row2.length === 1 ? [0.5] : [0.34, 0.66];
-      for (let slot = 0; slot < 7; slot++) {
-        if (slot === 0) {
-          out.push({ slot, x: Math.round(w * 0.18), y: Math.round(h - 26) });
-          continue;
-        }
-        const i1 = row1.indexOf(slot);
-        const i2 = row2.indexOf(slot);
-        if (i1 >= 0) out.push({ slot, x: Math.round(w * cols1[i1]!), y: Math.round(h * 0.16) });
-        else if (i2 >= 0) out.push({ slot, x: Math.round(w * cols2[i2]!), y: Math.round(h * 0.27) });
-        else out.push({ slot, x: Math.round(w * 0.5), y: Math.round(h * 0.16) });
-      }
-      this.onAnchors?.(out);
-      return;
-    }
-    for (let slot = 0; slot < 7; slot++) {
-      if (slot === 0) {
-        out.push({ slot, x: 98, y: Math.round(h - 34) });
-        continue;
-      }
-      const p = slotCenter(slot);
-      const v = new THREE.Vector3(p.x * 1.06, 1.64, p.z * 1.06).project(this.camera);
-      out.push({
-        slot,
-        x: Math.round(Math.max(64, Math.min(w - 64, (v.x * 0.5 + 0.5) * w))),
-        y: Math.round(Math.max(36, Math.min(h - 36, (1 - (v.y * 0.5 + 0.5)) * h))),
-      });
-    }
+    // Lot 13 : mêmes ancres que le poker entre amis (bande haute en pourcentage,
+    // joueur local en bas à gauche), pour un texte lisible à 1024 comme à 390 px.
+    const activeOpp = Array.from(new Set(this.slotBySeat.filter((s) => s > 0)));
+    const out: BjAnchor[] = onlineSeatLabelAnchors(w, h, activeOpp);
     this.onAnchors?.(out);
   }
 

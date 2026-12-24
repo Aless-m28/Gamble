@@ -863,7 +863,8 @@ describe('Phase 45 — moteur hôte autoritaire (entraînement)', () => {
     useOnlineStore.getState().setFillBots(true);
     const launched = await useOnlineStore.getState().startTable();
     expect(launched.ok).toBe(true);
-    expect(launched.bots).toBe(4);
+    // Lot 13 : 2 bots par défaut (réglage mémorisé), donc 4 sièges humains + bots = 4 joueurs.
+    expect(launched.bots).toBe(2);
     await flush();
     expect(useOnlineStore.getState().table?.phase).toBe('hand');
     expect(guestStates.at(-1)?.phase).toBe('hand');

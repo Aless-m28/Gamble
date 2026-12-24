@@ -150,7 +150,7 @@ export interface PeerHostHandle {
 function peerErrorMessage(type: string | undefined): string {
   switch (type) {
     case 'peer-unavailable':
-      return 'Aucune salle trouvée avec ce code (ou l’hôte vient de fermer).';
+      return 'Aucune salle trouvée : salle introuvable, vérifie le code (ou l’hôte a fermé la salle).';
     case 'unavailable-id':
       return 'Ce code de salle est déjà utilisé. Réessaie.';
     case 'browser-incompatible':

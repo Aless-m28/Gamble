@@ -79,6 +79,10 @@ export interface HostEngineOptions {
   rng?: Rng;
   clock?: () => number;
   graceMs?: number;
+  /** Lot 13 — options de table (jetons de départ / blindes), validées par l'appelant. */
+  startingStack?: number;
+  smallBlind?: number;
+  bigBlind?: number;
 }
 
 export interface IntentResult {
@@ -121,6 +125,9 @@ export class HostEngine {
   private readonly rng: Rng;
   private readonly clock: () => number;
   private readonly graceMs: number;
+  private startingStack: number;
+  private smallBlind: number;
+  private bigBlind: number;
   private seats: Array<EngineSeat | null> = [];
   private phase: 'lobby' | 'betting' | 'hand' | 'handover' | 'player' | 'dealer' | 'result' | 'finished' = 'lobby';
   private deadline: number | null = null;
@@ -152,10 +159,25 @@ export class HostEngine {
     this.rng = opts.rng ?? createRng(randomSeed());
     this.clock = opts.clock ?? Date.now;
     this.graceMs = opts.graceMs ?? DISCONNECT_GRACE_MS;
+    this.startingStack = this.validStack(opts.startingStack) ?? TRAINING_START_STACK;
+    const sb = this.validBlind(opts.smallBlind);
+    const bb = this.validBlind(opts.bigBlind);
+    this.smallBlind = sb ?? TRAINING_SMALL_BLIND;
+    this.bigBlind = bb && bb >= this.smallBlind ? bb : TRAINING_BIG_BLIND;
     this.nowMs = this.clock();
     for (let i = 0; i < this.maxSeats; i++) this.seats.push(null);
     this.seats[0] = this.makeHumanSeat(opts.host, 0);
     this.touch();
+  }
+
+  private validStack(value: unknown): number | null {
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 100 && n <= 100000 ? Math.trunc(n) : null;
+  }
+
+  private validBlind(value: unknown): number | null {
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 1 && n <= 10000 ? Math.trunc(n) : null;
   }
 
   private newPublicId(index: number): string {
@@ -172,7 +194,7 @@ export class HostEngine {
       level: null,
       isBot: false,
       connected: true,
-      stack: TRAINING_START_STACK,
+      stack: this.startingStack,
       style: 'humain',
     };
   }
@@ -304,9 +326,26 @@ export class HostEngine {
    * Lance la partie : l'hôte remplit les places libres avec des bots (si demandé)
    * puis distribue la première main de poker ou ouvre les mises du blackjack.
    */
-  start(hostToken: string, opts: { fillBots?: boolean; maxBots?: number } = {}): { ok: boolean; error?: string; bots?: number } {
+  start(
+    hostToken: string,
+    opts: {
+      fillBots?: boolean;
+      maxBots?: number;
+      startingStack?: number;
+      smallBlind?: number;
+      bigBlind?: number;
+    } = {},
+  ): { ok: boolean; error?: string; bots?: number } {
     if (hostToken !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
     if (this.phase !== 'lobby') return { ok: false, error: 'La partie a déjà commencé.' };
+    const stack = this.validStack(opts.startingStack);
+    if (stack !== null) this.startingStack = stack;
+    const sb = this.validBlind(opts.smallBlind);
+    const bb = this.validBlind(opts.bigBlind);
+    if (sb !== null) this.smallBlind = sb;
+    if (bb !== null && bb >= this.smallBlind) this.bigBlind = bb;
+    // Les réglages choisis avant la partie s'appliquent à tous les sièges déjà assis.
+    for (const seat of this.seats) if (seat) seat.stack = this.startingStack;
     const fillBots = opts.fillBots !== false;
     const humans = this.humanSeats().filter((s) => s.connected);
     if (humans.length === 0) return { ok: false, error: 'Aucun joueur connecté.' };
@@ -332,7 +371,7 @@ export class HostEngine {
             level: profile.level,
             isBot: true,
             connected: true,
-            stack: TRAINING_START_STACK,
+            stack: this.startingStack,
             style: profile.style,
           };
           bots++;
@@ -361,9 +400,9 @@ export class HostEngine {
   }
 
   private startNextPokerHand(now: number): void {
-    // Jetons d'entraînement : recharge automatique à 1 000 quand ils sont presque épuisés.
+    // Jetons d'entraînement : recharge automatique au tapis de départ choisi quand ils sont presque épuisés.
     for (const seat of this.seats) {
-      if (seat && seat.stack < TRAINING_BIG_BLIND * 5) seat.stack = TRAINING_START_STACK;
+      if (seat && seat.stack < this.bigBlind * 5) seat.stack = this.startingStack;
     }
     const active = this.activePokerSeats();
     if (active.length < 2) {
@@ -379,7 +418,7 @@ export class HostEngine {
     const defs = active.map((s) => ({ id: s.id, name: s.name, style: s.style, stack: s.stack }));
     const hand = startHand(
       defs,
-      { handNumber: this.handNo, button: nextButton, smallBlind: TRAINING_SMALL_BLIND, bigBlind: TRAINING_BIG_BLIND },
+      { handNumber: this.handNo, button: nextButton, smallBlind: this.smallBlind, bigBlind: this.bigBlind },
       this.rng,
     );
     this.pokerHand = hand;
@@ -584,7 +623,7 @@ export class HostEngine {
 
   private startBjBetting(now: number): void {
     for (const seat of this.seats) {
-      if (seat && (seat.stack ?? 0) < TRAINING_MIN_BET) seat.stack = TRAINING_START_STACK;
+      if (seat && (seat.stack ?? 0) < TRAINING_MIN_BET) seat.stack = this.startingStack;
     }
     if (this.bjShoe.length < 78) this.bjShoe = createBlackjackShoe(this.rng);
     this.phase = 'betting';
@@ -823,6 +862,17 @@ export class HostEngine {
     if (seat.isBot) return { ok: false, error: 'Action réservée aux joueurs.' };
     if (typeof action !== 'string') return { ok: false, error: 'Action invalide.' };
     if (this.phase === 'lobby') return { ok: false, error: 'L’hôte n’a pas encore lancé la partie.' };
+    // Lot 13 — « Rejouer » : relance immédiate d'une main avec les mêmes réglages.
+    if (action === 'table:replay') {
+      if (this.game === 'poker') {
+        if (this.phase !== 'handover') return { ok: false, error: 'La main n’est pas encore terminée.' };
+        this.startNextPokerHand(now);
+        return { ok: true };
+      }
+      if (this.phase !== 'result') return { ok: false, error: 'La manche n’est pas encore terminée.' };
+      this.startBjBetting(now);
+      return { ok: true };
+    }
     if (this.game === 'poker') return this.pokerIntent(token, action, payload, now);
     return this.blackjackIntent(token, action, payload, now);
   }
@@ -866,8 +916,8 @@ export class HostEngine {
       mode: 'training',
       minBet: this.minBet,
       maxBet: this.maxBet,
-      bigBlind: this.game === 'poker' ? TRAINING_BIG_BLIND : null,
-      smallBlind: this.game === 'poker' ? TRAINING_SMALL_BLIND : null,
+      bigBlind: this.game === 'poker' ? this.bigBlind : null,
+      smallBlind: this.game === 'poker' ? this.smallBlind : null,
       buyIn: null,
       maxSeats: this.maxSeats,
       seats,

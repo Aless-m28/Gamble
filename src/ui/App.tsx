@@ -165,6 +165,11 @@ export default function App() {
         useOnlineStore.getState().init();
         setOnlineTable(useOnlineStore.getState().table !== null);
         offs.push(useOnlineStore.subscribe((s) => setOnlineTable(s.table !== null)));
+        // Lot 13 — un lien d'invitation ?join=CODE ouvre le salon et lance la connexion
+        // automatiquement, dès l'écran d'accueil comme depuis le bouton PLAY.
+        if (new URLSearchParams(window.location.search).get('join')) {
+          useGameStore.getState().openPanel('online');
+        }
       });
     };
     timers.push(window.setTimeout(loadSlots, 300));

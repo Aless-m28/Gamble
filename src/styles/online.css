@@ -177,6 +177,11 @@
   color: #f2ead6;
 }
 .online-table__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.online-table__head .online-actions { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .online-table__head .online-actions { width: 100%; }
+  .online-table__head .online-actions .btn { flex: 1 1 auto; }
+}
 .online-table__meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .online-table__balance { color: #ffd772; font-weight: 700; }
 .online-table__timer { padding: 3px 10px; border-radius: 999px; background: rgba(231, 182, 74, 0.16); border: 1px solid rgba(231, 182, 74, 0.45); font-size: 0.82rem; color: #ffe6b0; }
