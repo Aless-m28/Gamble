@@ -456,11 +456,16 @@ function RoomPanel() {
   const leaveTable = useOnlineStore((s) => s.leaveTable);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [seatPicker, setSeatPicker] = useState(false);
+  const tableAction = useOnlineStore((s) => s.action);
   if (!table) return null;
   const isHost = mode === 'host';
   const humans = table.seats.filter((s): s is NonNullable<typeof s> => !!s && !s.isBot);
   const free = Math.max(0, table.maxSeats - table.seats.filter(Boolean).length);
   const botsPlanned = Math.min(tableOptions.bots, free);
+  // Lot 20 — sièges libres numérotés pour choisir sa place en salle d'attente.
+  const freeSeats = table.seats.map((s, i) => (s === null ? i : -1)).filter((i) => i >= 0);
+  const mySeatIndex = table.seats.findIndex((s) => s?.id === table.you);
   const start = async () => {
     if (busy) return;
     setBusy(true);
@@ -506,6 +511,38 @@ function RoomPanel() {
           </li>
         ))}
       </ul>
+
+      {table.phase === 'lobby' && freeSeats.length > 0 && (
+        <div className="p2p-seat-picker-wrap">
+          <button
+            type="button"
+            className="btn btn--ghost btn--compact"
+            data-testid="p2p-choose-seat"
+            aria-expanded={seatPicker}
+            onClick={() => setSeatPicker((v) => !v)}
+          >
+            {L(lang, 'Choisir un siège', 'Choose a seat')}
+          </button>
+          {seatPicker && (
+            <div className="p2p-seat-picker" data-testid="p2p-seat-picker" role="group" aria-label={L(lang, 'Sièges libres', 'Free seats')}>
+              {freeSeats.map((i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className={`online-chip${mySeatIndex === i ? ' online-chip--on' : ''}`}
+                  data-testid={`p2p-seat-choice-${i}`}
+                  onClick={() => {
+                    void tableAction('table:chooseSeat', { seat: i });
+                    setSeatPicker(false);
+                  }}
+                >
+                  {L(lang, `Siège ${i + 1}`, `Seat ${i + 1}`)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {isHost ? (
         <>

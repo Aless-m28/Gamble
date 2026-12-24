@@ -104,6 +104,8 @@ export interface SessionSummary {
   biggestPot: number;
   bestHand: string;
   finalChips: number;
+  /** Lot 20 — tapis du joueur main par main (départ + fin de chaque main). */
+  stackHistory?: number[];
 }
 
 /** Lot 19 — une étape publique de la dernière main, rejouable en 3D. */
@@ -172,6 +174,8 @@ export interface TableState {
   hostId: string | null;
   /** Identifiant public de ton propre siège (jamais ton jeton privé). */
   you: string | null;
+  /** Lot 20 — table pleine : tu regardes en spectateur et seras assis dès qu'un siège se libère. */
+  spectating?: boolean;
   waitForHost: boolean;
   mode: string | null;
   minBet: number;

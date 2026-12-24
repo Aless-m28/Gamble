@@ -248,6 +248,17 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
     void action(act, payload);
   };
 
+  // Lot 20 — « Rejouer » et « Revoir la main » ouvrent tous deux le replay de la dernière main.
+  const openReplay = () => {
+    // Sans image de replay (cas limite), on relance simplement une main.
+    if (!hasReplay) {
+      send('table:replay');
+      return;
+    }
+    setReplayIndex(0);
+    setReplayPlaying(true);
+  };
+
   return (
     <div className="p3d" data-p2p-game="poker" data-testid="p2p-poker-3d">
       <div className={`p3d__stage${result ? ' p3d__stage--result' : ''}`} ref={mountRef}>
@@ -563,10 +574,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
                   type="button"
                   className="btn btn--ghost btn--compact"
                   data-testid="p2p-poker-watch-replay"
-                  onClick={() => {
-                    setReplayIndex(0);
-                    setReplayPlaying(true);
-                  }}
+                  onClick={openReplay}
                 >
                   {L(lang, 'Revoir la main', 'Watch replay')}
                 </button>
@@ -597,7 +605,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
           )}
           {canReplay && (
             <div className="online-actions p2p-replay-row">
-              <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-replay" onClick={() => send('table:replay')}>
+              <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-replay" onClick={openReplay}>
                 {L(lang, 'Rejouer', 'Replay')}
               </button>
               {hasReplay && (
@@ -605,10 +613,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
                   type="button"
                   className="btn btn--ghost btn--compact"
                   data-testid="p2p-poker-watch-replay"
-                  onClick={() => {
-                    setReplayIndex(0);
-                    setReplayPlaying(true);
-                  }}
+                  onClick={openReplay}
                 >
                   {L(lang, 'Revoir la main', 'Watch replay')}
                 </button>

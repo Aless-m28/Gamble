@@ -127,6 +127,7 @@ interface Notice {
 }
 
 export type P2PMode = 'idle' | 'host' | 'guest';
+export type ResyncState = 'idle' | 'syncing' | 'failed';
 export type P2PStatus = 'idle' | 'starting' | 'waiting' | 'connecting' | 'connected' | 'host-left' | 'error';
 export type P2PTransportMode = 'peerjs' | 'manual' | null;
 export type ManualPhase = 'idle' | 'offer-ready' | 'answer-ready' | 'connecting' | 'done';
@@ -162,6 +163,8 @@ export interface OnlineState {
   hostLeft: boolean;
   hostLeftReason: string;
   tableChat: ChatMessage[];
+  /** Lot 20 — état de la resynchronisation au retour sur l'onglet (invité). */
+  resync: ResyncState;
   notice: Notice | null;
   fillBots: boolean;
   /** Lot 13 — options de table (mémorisées dans le navigateur de l'hôte). */
@@ -191,6 +194,7 @@ export interface OnlineState {
   submitManualOffer: (raw: string) => Promise<{ ok: boolean; error?: string }>;
   startTable: () => Promise<{ ok: boolean; error?: string; bots?: number }>;
   action: (action: string, payload?: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+  resyncTable: () => void;
   sendTableChat: (payload: { text?: string; quick?: string; emote?: string }) => void;
   leaveTable: () => void;
   clearHostLeft: () => void;
@@ -227,6 +231,7 @@ let guestSession: GuestSession | null = null;
 let guestTransport: PeerHostHandle | null = null;
 let manualGuest: ManualGuestHandle | null = null;
 let guestWelcomeTimer: number | null = null;
+let resyncTimer: number | null = null;
 
 function storageGet(key: string): string {
   try {
@@ -281,6 +286,13 @@ function clearGuestWelcomeTimer(): void {
   }
 }
 
+function clearResyncTimer(): void {
+  if (resyncTimer !== null) {
+    window.clearTimeout(resyncTimer);
+    resyncTimer = null;
+  }
+}
+
 function stopHostTicker(): void {
   if (hostTicker !== null) {
     window.clearInterval(hostTicker);
@@ -292,6 +304,7 @@ function stopHostTicker(): void {
 function resetSessions(): void {
   stopHostTicker();
   clearGuestWelcomeTimer();
+  clearResyncTimer();
   const session = hostSession;
   const transport = hostTransport;
   const manualHost = hostManual;
@@ -341,10 +354,11 @@ function resetSessions(): void {
 
 function resetTransient(): Pick<
   OnlineState,
-  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'autoStart'
+  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'resync' | 'autoStart'
 > {
   return {
     autoStart: false,
+    resync: 'idle',
     mode: 'idle',
     game: null,
     roomCode: '',
@@ -482,6 +496,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       me: get().me,
       onState: (state) => {
         clearGuestWelcomeTimer();
+        // Lot 20 — toute réponse de l'hôte (dont table:sync) vaut resynchronisation réussie.
+        clearResyncTimer();
         const prev = get().table;
         set((s) => ({
           table: state,
@@ -489,6 +505,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           hostId: state.hostId ?? null,
           p2pStatus: 'connected',
           p2pError: null,
+          resync: 'idle',
           tableChat: prev && prev.id !== state.id ? [] : s.tableChat,
           manual: { ...s.manual, active: false, phase: 'done' },
         }));
@@ -501,10 +518,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           // rien
         }
         guestTransport = null;
+        clearResyncTimer();
         set({
           hostLeft: true,
           hostLeftReason: reason,
           p2pStatus: 'host-left',
+          resync: 'idle',
           manual: { ...get().manual, active: false },
         });
       },
@@ -591,6 +610,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     hostLeft: false,
     hostLeftReason: '',
     tableChat: [],
+    resync: 'idle',
     notice: null,
     connectAttempt: 0,
     connectAttempts: 3,
@@ -623,6 +643,18 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         };
         window.addEventListener('pagehide', notifyHostLeft);
         window.addEventListener('beforeunload', notifyHostLeft);
+        // Lot 20 — au retour sur l'onglet (visibilité ou focus), l'invité redemande l'état à l'hôte.
+        const resyncOnReturn = () => {
+          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+          const s = get();
+          if (s.mode === 'guest' && s.table && !s.hostLeft) s.resyncTable();
+        };
+        window.addEventListener('focus', resyncOnReturn);
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') resyncOnReturn();
+          });
+        }
       }
     },
 
@@ -933,6 +965,22 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         return res;
       }
       return { ok: false, error: 'Aucune table active.' };
+    },
+
+    resyncTable: () => {
+      const s = get();
+      if (s.mode !== 'guest' || !s.table) return;
+      clearResyncTimer();
+      set({ resync: 'syncing' });
+      const res = guestSession?.sendAction('table:sync') ?? { ok: false };
+      if (!res.ok) {
+        set({ resync: 'failed' });
+        return;
+      }
+      resyncTimer = window.setTimeout(() => {
+        resyncTimer = null;
+        if (get().mode === 'guest' && get().resync === 'syncing') set({ resync: 'failed' });
+      }, 3500);
     },
 
     sendTableChat: (payload) => {

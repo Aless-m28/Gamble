@@ -25,7 +25,7 @@ export function levelLabel(lang: Lang, level: string): string {
     default: return msg(lang, level);
   }
 }
-export const QUICK_MESSAGES = ['Bonne chance !', 'Bien joué !', 'Quelle main !', 'Je tente ma chance.', 'La banque saute !', 'Bien joué, on remet ça ?'];
+export const QUICK_MESSAGES = ['Bonne chance !', 'Bien joué !', 'Quelle main !', 'Je tente ma chance.', 'La banque saute !', 'Bien joué, on remet ça ?', 'Bien reçu.', 'À toi de jouer.', 'Joli bluff !', 'Je me couche.', 'Une dernière main ?', 'Merci !'];
 export function quickMessages(lang: Lang): string[] {
   return QUICK_MESSAGES.map((q) => msg(lang, q));
 }
@@ -365,6 +365,8 @@ export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProp
     setText('');
   };
 
+  const last = messages.length > 0 ? messages[messages.length - 1] : null;
+
   return (
     <div className="online-chat">
       <div className="online-chat__head">
@@ -373,6 +375,14 @@ export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProp
           {L(lang, 'Messages rapides', 'Quick messages')}
         </button>
       </div>
+      {last && (
+        <p className="online-chat__latest" data-testid="p2p-chat-latest">
+          <span className="online-chat__from" style={{ color: avatarAccent(last.from.avatar) }}>
+            {last.from.pseudo}
+          </span>
+          <span>{last.kind === 'emote' ? last.text : msg(lang, last.text)}</span>
+        </p>
+      )}
       <div className="online-chat__list" ref={listRef}>
         {messages.length === 0 && <p className="online-muted">{L(lang, 'Aucun message pour l’instant.', 'No messages yet.')}</p>}
         {messages.map((m) => (

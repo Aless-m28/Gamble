@@ -1903,3 +1903,17 @@
     padding: 0 4px;
   }
 }
+
+/* Lot 20 — sièges, spectateur, resynchronisation, courbe de jetons et dernier message. */
+.p2p-seat-picker-wrap { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+.p2p-seat-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(231, 182, 74, 0.2); }
+.p2p-spectating-banner,
+.p2p-resync-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 8px 12px; border-radius: 10px; font-size: 0.86rem; }
+.p2p-spectating-banner { background: rgba(231, 182, 74, 0.12); border: 1px solid rgba(231, 182, 74, 0.45); color: #ffe6b0; }
+.p2p-resync-banner { background: rgba(70, 130, 180, 0.16); border: 1px solid rgba(120, 180, 230, 0.45); color: #dcefff; }
+.p2p-resync-banner--failed { background: rgba(180, 70, 60, 0.16); border-color: rgba(230, 120, 100, 0.55); color: #ffd9d2; }
+.p2p-stack-curve { margin-top: 10px; }
+.p2p-stack-curve .online-h3 { margin: 0 0 4px; font-size: 0.9rem; }
+.p2p-stack-curve__svg { display: block; width: 100%; height: 58px; border-radius: 8px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(231, 182, 74, 0.16); }
+.p2p-stack-curve__labels { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: 0.74rem; color: #b9ae99; }
+.online-chat__latest { margin: 0; padding: 5px 8px; border-radius: 8px; background: rgba(231, 182, 74, 0.1); border: 1px solid rgba(231, 182, 74, 0.22); font-size: 0.8rem; line-height: 1.3; color: #efe6d4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

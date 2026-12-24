@@ -171,7 +171,7 @@ export class HostEngine {
   private tournamentLevel = 0;
   private tournamentEntrants = 0;
   private tournamentEliminated: Array<{ id: string; name: string; place: number }> = [];
-  private sessionStats = new Map<string, { handsPlayed: number; handsWon: number; biggestPot: number; bestHand: string; bestScore: number[] | null }>();
+  private sessionStats = new Map<string, { handsPlayed: number; handsWon: number; biggestPot: number; bestHand: string; bestScore: number[] | null; stackHistory?: number[] }>();
   /** Lot 19 — sièges en pause (identifiants publics) et enregistrement de la dernière main. */
   private sitOutIds = new Set<string>();
   private replayFrames: PokerReplayFrame[] = [];
@@ -201,6 +201,9 @@ export class HostEngine {
   private bjActor: string | null = null;
 
   private readonly disconnectedAt = new Map<string, number>();
+  /** Lot 20 — spectateurs (jetons privés) inscrits quand la table est pleine, et identités connues. */
+  private spectators: string[] = [];
+  private readonly humanIdentities = new Map<string, { name: string; avatar: string }>();
 
   constructor(opts: HostEngineOptions) {
     this.roomCode = opts.roomCode;
@@ -224,6 +227,7 @@ export class HostEngine {
     this.nowMs = this.clock();
     for (let i = 0; i < this.maxSeats; i++) this.seats.push(null);
     this.seats[0] = this.makeHumanSeat(opts.host, 0);
+    this.humanIdentities.set(opts.host.id, { name: this.seats[0]!.name, avatar: this.seats[0]!.avatar });
     this.touch();
   }
 
@@ -308,6 +312,8 @@ export class HostEngine {
       existing.connected = true;
       existing.name = sanitizePlayerName(raw.name, existing.name);
       existing.avatar = sanitizeAvatar(raw.avatar);
+      this.humanIdentities.set(token, { name: existing.name, avatar: existing.avatar });
+      this.spectators = this.spectators.filter((t) => t !== token);
       this.disconnectedAt.delete(token);
       if (this.phase !== 'lobby') {
         // Reconnexion en cours de partie : on redonne un délai normal si c'était son tour.
@@ -323,10 +329,14 @@ export class HostEngine {
       return { ok: true, seat: existing.index, reconnected: true };
     }
     if (this.phase === 'finished') return { ok: false, error: 'Cette session est terminée.' };
-    const free = this.seats.findIndex((s) => s === null);
-    // Étape 7 : table pleine → l'invité est accepté comme spectateur (aucun siège, aucune action).
-    if (free < 0) return { ok: true, spectator: true };
     const clean: P2PIdentity = { id: token, name: sanitizePlayerName(raw.name), avatar: sanitizeAvatar(raw.avatar) };
+    this.humanIdentities.set(token, { name: clean.name, avatar: clean.avatar });
+    const free = this.seats.findIndex((s) => s === null);
+    // Lot 20 : table pleine (6 joueurs) → spectateur inscrit, assis dès qu'un siège se libère.
+    if (free < 0) {
+      if (!this.spectators.includes(token)) this.spectators.push(token);
+      return { ok: true, spectator: true };
+    }
     const seat = this.makeHumanSeat(clean, free);
     this.seats[free] = seat;
     this.disconnectedAt.delete(token);
@@ -337,7 +347,15 @@ export class HostEngine {
   /** Marque un joueur déconnecté ; son tour est joué automatiquement après un court délai. */
   disconnectHuman(token: string, now = this.now): void {
     const seat = this.seatByToken(token);
-    if (!seat || seat.isBot) return;
+    if (!seat || seat.isBot) {
+      // Lot 20 : un spectateur qui part n'est pas assis plus tard.
+      const idx = this.spectators.indexOf(token);
+      if (idx >= 0) {
+        this.spectators.splice(idx, 1);
+        this.touch();
+      }
+      return;
+    }
     seat.connected = false;
     this.disconnectedAt.set(seat.token, now);
     if (this.game === 'poker' && this.phase === 'hand' && this.pokerHand) {
@@ -376,7 +394,44 @@ export class HostEngine {
     }
     this.disconnectedAt.delete(seat.token);
     this.seats[index] = null;
+    this.seatSpectators();
     this.touch();
+  }
+
+  /** Lot 20 — installe les spectateurs en attente sur les sièges libres, dans l'ordre d'arrivée. */
+  private seatSpectators(): boolean {
+    let changed = false;
+    for (const token of [...this.spectators]) {
+      const free = this.seats.findIndex((s) => s === null);
+      if (free < 0) break;
+      if (this.seatByToken(token)) {
+        this.spectators = this.spectators.filter((t) => t !== token);
+        continue;
+      }
+      const identity = this.humanIdentities.get(token);
+      if (!identity) continue;
+      const seat = this.makeHumanSeat({ id: token, name: identity.name, avatar: identity.avatar }, free);
+      this.seats[free] = seat;
+      this.spectators = this.spectators.filter((t) => t !== token);
+      this.disconnectedAt.delete(token);
+      if (this.tournament && this.phase !== 'lobby') this.tournamentEntrants += 1;
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** Lot 20 — en salle d'attente, un joueur assis choisit un siège libre. */
+  private chooseSeat(seat: EngineSeat, payload: Record<string, unknown>): IntentResult {
+    if (this.phase !== 'lobby') return { ok: false, error: 'Le choix du siège n’est possible qu’en salle d’attente.' };
+    const target = clampInt(payload.seat, -1);
+    if (target < 0 || target >= this.maxSeats) return { ok: false, error: 'Siège invalide.' };
+    if (target === seat.index) return { ok: true };
+    if (this.seats[target] !== null) return { ok: false, error: 'Ce siège est déjà occupé.' };
+    this.seats[seat.index] = null;
+    seat.index = target;
+    this.seats[target] = seat;
+    this.touch();
+    return { ok: true };
   }
 
   /**
@@ -560,6 +615,7 @@ export class HostEngine {
       biggestPot: stats?.biggestPot ?? 0,
       bestHand: stats?.bestHand ?? '',
       finalChips: seat?.stack ?? 0,
+      stackHistory: stats?.stackHistory ?? [],
     };
   }
 
@@ -819,8 +875,11 @@ export class HostEngine {
     }
     // Lot 18 — statistiques de session par siège (résumé de fin de session).
     hand.players.forEach((p, idx) => {
-      const st = this.sessionStats.get(p.id) ?? { handsPlayed: 0, handsWon: 0, biggestPot: 0, bestHand: '', bestScore: null as number[] | null };
+      const st = this.sessionStats.get(p.id) ?? { handsPlayed: 0, handsWon: 0, biggestPot: 0, bestHand: '', bestScore: null as number[] | null, stackHistory: [this.startingStack] };
       st.handsPlayed += 1;
+      // Lot 20 — évolution du tapis main par main pour la courbe des stats.
+      const finalStack = this.seatByPublicId(p.id)?.stack ?? p.stack;
+      st.stackHistory = [...(st.stackHistory ?? [this.startingStack]), finalStack].slice(-40);
       const won = payouts[p.id] ?? 0;
       if (won > 0) st.handsWon += 1;
       if (won > st.biggestPot) st.biggestPot = won;
@@ -1233,10 +1292,20 @@ export class HostEngine {
   handleIntent(token: string, action: string, payload: Record<string, unknown> = {}): IntentResult {
     const now = this.clock();
     this.nowMs = now;
+    if (typeof action !== 'string') return { ok: false, error: 'Action invalide.' };
+    // Lot 20 — resynchronisation à la demande (retour d'onglet) : acceptée même sans siège.
+    if (action === 'table:sync') {
+      if (!this.seatByToken(token) && this.phase !== 'lobby' && this.phase !== 'finished' && this.humanIdentities.has(token) && !this.spectators.includes(token)) {
+        this.spectators.push(token);
+        this.seatSpectators();
+      }
+      this.touch();
+      return { ok: true };
+    }
     const seat = this.seatByToken(token);
     if (!seat) return { ok: false, error: 'Vous n’êtes pas assis à cette table.' };
     if (seat.isBot) return { ok: false, error: 'Action réservée aux joueurs.' };
-    if (typeof action !== 'string') return { ok: false, error: 'Action invalide.' };
+    if (action === 'table:chooseSeat') return this.chooseSeat(seat, payload);
     if (this.phase === 'lobby') return { ok: false, error: 'L’hôte n’a pas encore lancé la partie.' };
     // Lot 13 — « Rejouer » : relance immédiate d'une main avec les mêmes réglages.
     if (action === 'table:replay') {
@@ -1312,6 +1381,7 @@ export class HostEngine {
     const currentBlinds = this.blindsAt(this.nowMs);
     const base: TableState = {
       id: `p2p-${this.roomCode}`,
+      spectating: !viewerSeat && this.spectators.includes(viewerToken),
       game: this.game,
       name: this.name,
       isPrivate: true,

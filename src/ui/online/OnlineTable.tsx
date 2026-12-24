@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
 import { countSeatedPlayers, jt, joinShareLink } from '../../net/onlineLogic';
 import { L, type Lang } from '../../polish/polish';
@@ -29,6 +30,38 @@ export function tableStatusText(lang: Lang, table: TableState): string {
   return L(lang, `Blackjack entre amis · ${n} joueur${n > 1 ? 's' : ''} · jetons d’entraînement`, `Blackjack with friends · ${n} player${n > 1 ? 's' : ''} · practice chips`);
 }
 
+function StackCurve({ history, lang }: { history: number[]; lang: Lang }) {
+  if (history.length < 2) return null;
+  const w = 260;
+  const h = 58;
+  const pad = 5;
+  const min = Math.min(...history);
+  const max = Math.max(...history);
+  const span = Math.max(1, max - min);
+  const points = history
+    .map((v, i) => {
+      const x = pad + (i * (w - pad * 2)) / Math.max(1, history.length - 1);
+      const y = h - pad - ((v - min) / span) * (h - pad * 2);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  const first = history[0] ?? 0;
+  const last = history[history.length - 1] ?? 0;
+  return (
+    <div className="p2p-stack-curve" data-testid="p2p-stack-curve">
+      <h3 className="online-h3">{L(lang, 'Courbe de jetons', 'Chip curve')}</h3>
+      <svg className="p2p-stack-curve__svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={L(lang, 'Évolution de ton tapis main par main', 'Your stack hand by hand')}>
+        <polyline className="p2p-stack-curve__line" data-testid="p2p-stack-curve-line" fill="none" stroke="#e7b64a" strokeWidth="2" points={points} />
+      </svg>
+      <div className="p2p-stack-curve__labels">
+        <span>{L(lang, 'Départ', 'Start')} {jt(first)}</span>
+        <span>{L(lang, 'Main', 'Hand')} {history.length - 1}</span>
+        <span>{L(lang, 'Actuel', 'Now')} {jt(last)}</span>
+      </div>
+    </div>
+  );
+}
+
 function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang }) {
   const s = table.sessionSummary;
   return (
@@ -41,6 +74,7 @@ function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang })
         <div><dt>{L(lang, 'Meilleure main', 'Best hand')}</dt><dd data-testid="p2p-summary-hand">{s?.bestHand || '—'}</dd></div>
         <div><dt>{L(lang, 'Jetons', 'Chips')}</dt><dd data-testid="p2p-summary-chips">{jt(s?.finalChips ?? 0)}</dd></div>
       </dl>
+      <StackCurve history={s?.stackHistory ?? []} lang={lang} />
     </div>
   );
 }
@@ -57,6 +91,8 @@ export default function OnlineTable() {
   const tableAction = useOnlineStore((s) => s.action);
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
+  const resync = useOnlineStore((s) => s.resync);
+  const resyncTable = useOnlineStore((s) => s.resyncTable);
   const [shareOpen, setShareOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -134,6 +170,26 @@ export default function OnlineTable() {
         <p className="online-muted p2p-table-note">
           {L(lang, 'Aucun RC réel en jeu : ces jetons d’entraînement sont remis au tapis de départ choisi à chaque nouvelle session et ton solde solo n’est jamais modifié.', 'No real RC at stake: these practice chips reset to the chosen starting stack each new session and your solo balance is never changed.')}
         </p>
+
+        {mode === 'guest' && resync !== 'idle' && (
+          <div className={`p2p-resync-banner${resync === 'failed' ? ' p2p-resync-banner--failed' : ''}`} role="status" data-testid="p2p-resync-banner">
+            <span>
+              {resync === 'syncing'
+                ? L(lang, 'Resynchronisation de la table…', 'Syncing the table…')
+                : L(lang, 'La table a avancé, resynchronisation impossible.', 'The table moved on and could not be synced.')}
+            </span>
+            {resync === 'failed' && (
+              <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-resync-button" onClick={() => resyncTable()}>
+                {L(lang, 'Se remettre à jour', 'Refresh now')}
+              </button>
+            )}
+          </div>
+        )}
+        {table.spectating && (
+          <div className="p2p-spectating-banner" role="status" data-testid="p2p-spectating-banner">
+            👀 {L(lang, 'Spectateur · tu seras assis dès qu’un siège se libère.', 'Spectating · you will sit in when a seat frees up.')}
+          </div>
+        )}
 
         <div className="online-table__body">
           <div className="online-table__game">
@@ -269,7 +325,18 @@ export default function OnlineTable() {
                 <SessionSummaryBlock table={table} lang={lang} />
                 <div className="online-actions">
                   <button type="button" className="btn btn--gold" data-testid="p2p-tournament-replay" onClick={() => void tableAction('table:replay')}>
-                    {L(lang, 'Rejouer', 'Replay')}
+                    {L(lang, 'Revanche', 'Rematch')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    data-testid="p2p-new-table"
+                    onClick={() => {
+                      leaveTable();
+                      useGameStore.getState().openPanel('online');
+                    }}
+                  >
+                    {L(lang, 'Nouvelle table', 'New table')}
                   </button>
                   <button type="button" className="btn btn--ghost" onClick={() => leaveTable()}>
                     {L(lang, 'Fermer la table', 'Close table')}
