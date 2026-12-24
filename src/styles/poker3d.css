@@ -606,3 +606,18 @@
     display: none;
   }
 }
+
+/* Lot 13 : la table blackjack tient dans la largeur mobile comme la table poker. */
+.online-table--blackjack .online-table__card {
+  width: min(1280px, 97vw);
+  max-height: 96vh;
+}
+.online-table--blackjack .online-table__body {
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .online-table--blackjack .online-table__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
