@@ -382,6 +382,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         smallBlind: blinds.smallBlind,
         bigBlind: blinds.bigBlind,
         tournament: opt.tournament,
+        tournamentSpeed: opt.tournamentSpeed,
+        tableName: opt.tableName,
         cardBack: opt.cardBack,
         felt: opt.felt,
       });
@@ -609,6 +611,19 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     init: () => {
       if (get().initialized) return;
       set({ initialized: true, me: loadIdentity() });
+      // Lot 19 — si l’hôte recharge ou ferme sa page, prévenir les invités tout de suite.
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        const notifyHostLeft = () => {
+          if (!hostSession) return;
+          try {
+            hostSession.closeAll('L’hôte a quitté la table.');
+          } catch {
+            // rien
+          }
+        };
+        window.addEventListener('pagehide', notifyHostLeft);
+        window.addEventListener('beforeunload', notifyHostLeft);
+      }
     },
 
     setIdentity: (name, avatar) => {
@@ -645,6 +660,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           smallBlind: blinds.smallBlind,
           bigBlind: blinds.bigBlind,
           tournament: options.tournament,
+          tournamentSpeed: options.tournamentSpeed,
+          tableName: options.tableName,
           cardBack: options.cardBack,
           felt: options.felt,
         });
@@ -888,6 +905,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         smallBlind: blinds.smallBlind,
         bigBlind: blinds.bigBlind,
         tournament: opt.tournament,
+        tournamentSpeed: opt.tournamentSpeed,
+        tableName: opt.tableName,
         cardBack: opt.cardBack,
         felt: opt.felt,
       });

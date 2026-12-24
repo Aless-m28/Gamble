@@ -34,6 +34,8 @@ export interface SeatInfo {
   isBot: boolean;
   connected: boolean;
   stack?: number;
+  /** Lot 19 — joueur assis mais en pause : aucune blinde, aucune main. */
+  sitOut?: boolean;
 }
 
 export interface BjHand {
@@ -59,6 +61,8 @@ export interface PokerSeatState {
   connected: boolean;
   /** Lot 17 — cartes dévoilées publiquement (abattage ou bouton « Montrer mes cartes »). */
   shown?: boolean;
+  /** Lot 19 — siège en pause, affiché « away » au-dessus du siège. */
+  sitOut?: boolean;
 }
 
 export interface PokerRecentHand {
@@ -80,6 +84,8 @@ export interface TournamentStanding {
 export interface TournamentState {
   enabled: boolean;
   level: number;
+  /** Lot 19 — structure choisie : turbo (30 s), normale (60 s), longue (120 s). */
+  speed: string;
   intervalMs: number;
   nextLevelAt: number;
   smallBlind: number;
@@ -93,9 +99,41 @@ export interface TournamentState {
 export interface SessionSummary {
   seatName: string;
   handsPlayed: number;
+  /** Lot 19 — mains gagnées par le joueur. */
+  handsWon: number;
   biggestPot: number;
   bestHand: string;
   finalChips: number;
+}
+
+/** Lot 19 — une étape publique de la dernière main, rejouable en 3D. */
+export interface PokerReplaySeat {
+  id: string;
+  name: string;
+  seat: number;
+  stack: number;
+  bet: number;
+  folded: boolean;
+  allIn: boolean;
+  hole: Card[];
+}
+
+export type PokerReplayStreet = 'deal' | 'preflop' | 'flop' | 'turn' | 'river' | 'showdown' | 'result';
+
+export interface PokerReplayFrame {
+  street: PokerReplayStreet;
+  actorId?: string;
+  action?: string;
+  amount?: number;
+  board: Card[];
+  pot: number;
+  currentBet: number;
+  seats: PokerReplaySeat[];
+}
+
+export interface PokerReplay {
+  handNo: number;
+  frames: PokerReplayFrame[];
 }
 
 export interface PokerState {
@@ -157,6 +195,10 @@ export interface TableState {
   tournament?: TournamentState | null;
   /** Lot 18 — résumé de session du joueur qui regarde la table. */
   sessionSummary?: SessionSummary | null;
+  /** Lot 19 — nom libre choisi à la création, en plus du code. */
+  tableName?: string;
+  /** Lot 19 — dernière main complète, pour le replay 3D coup par coup. */
+  replay?: PokerReplay | null;
   /** Toujours vrai : session d'entraînement, aucun RC réel en jeu. */
   training: true;
 }

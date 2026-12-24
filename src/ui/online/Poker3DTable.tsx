@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type ChatMessage, type PokerSeatState, type PokerState, type TableState } from '../../net/onlineStore';
+import type { Card, PokerReplayFrame } from '../../net/p2p/types';
+import { tournamentSpeedLabel } from '../../net/p2p/tableOptions';
 import { blindTags, jt } from '../../net/onlineLogic';
 import { shop39Item } from '../../games/phase39/shop39';
 import { startTableAmbience, stopTableAmbience, unlockTableAudio } from '../../net/p2p/sfx';
@@ -20,6 +22,7 @@ function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState
       {!compact && seat.isBot && seat.level && <span className="online-seat__tag">{levelLabel(lang, seat.level)}</span>}
       {seat.isBot && !compact && <span className="online-seat__tag">{L(lang, 'bot', 'bot')}</span>}
       {!seat.isBot && seat.connected === false && <span className="online-seat__tag online-seat__tag--warn">{L(lang, 'hors ligne', 'offline')}</span>}
+      {seat.sitOut && <span className="online-seat__tag online-seat__tag--away">{L(lang, 'away', 'away')}</span>}
     </>
   );
 }
@@ -51,7 +54,7 @@ function pokerPhaseText(lang: Lang, poker: PokerState): string {
  * adversaires assis, cartes, jetons) + HUD DOM (pot, sièges, actions au clic).
  * Aucune règle ici : l'hôte reste seul maître de l'état.
  */
-export default function Poker3DTable({ table, poker, meId, chat = [] }: { table: TableState; poker: PokerState; meId: string; chat?: ChatMessage[] }) {
+export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] }: { table: TableState; poker: PokerState; meId: string; chat?: ChatMessage[] }) {
   const lang = usePolish((s) => s.lang);
   const low = useGameStore((s) => s.quality === 'low');
   const action = useOnlineStore((s) => s.action);
@@ -59,11 +62,15 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
   const mountRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<OnlinePokerScene | null>(null);
-  const latest = useRef({ poker, meId });
+  const latest = useRef({ poker: pokerProp, meId });
   const [anchors, setAnchors] = useState<SeatAnchor[]>([]);
   const labelPositions = useSeatLabelPositions(anchors, mountRef, hudRef);
   const [floatResult, setFloatResult] = useState(false);
   const [cameraView, setCameraView] = useState<PokerCameraView>('top');
+  // Lot 19 — replay de la dernière main, coup par coup.
+  const [replayIndex, setReplayIndex] = useState<number | null>(null);
+  const [replayPlaying, setReplayPlaying] = useState(false);
+  const replay = table.replay ?? null;
   const copyFeedback = useCopyFeedback();
   const remaining = useRemaining(table);
   // Lot 18 : horloge locale pour les bulles de messages/émotes et le compte à rebours du tournoi.
@@ -106,10 +113,79 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
     };
   }, [low]);
 
+  const replayFrame: PokerReplayFrame | null =
+    replay && replayIndex !== null && replay.frames.length > 0
+      ? replay.frames[Math.max(0, Math.min(replayIndex, replay.frames.length - 1))] ?? null
+      : null;
+  const viewPoker: PokerState = useMemo(() => {
+    if (!replayFrame || !replay) return pokerProp;
+    const seats: PokerSeatState[] = replayFrame.seats.map((s) => {
+      const base = pokerProp.seats.find((x) => x.id === s.id);
+      const hole: Card[] = s.hole;
+      return {
+        id: s.id,
+        name: s.name,
+        seat: s.seat,
+        stack: s.stack,
+        bet: s.bet,
+        folded: s.folded,
+        allIn: s.allIn,
+        hole,
+        isBot: base?.isBot ?? false,
+        level: base?.level ?? null,
+        connected: true,
+        shown: hole.length > 0,
+        sitOut: false,
+      };
+    });
+    return {
+      handNo: replay.handNo,
+      button: pokerProp.button,
+      phase: replayFrame.street === 'result' ? 'complete' : 'betting',
+      actor: null,
+      community: replayFrame.board,
+      pot: replayFrame.pot,
+      currentBet: replayFrame.currentBet,
+      minRaise: 0,
+      seats,
+      lastResult: replayFrame.street === 'result' ? pokerProp.lastResult : null,
+      recentHands: pokerProp.recentHands,
+    };
+  }, [replayFrame, replay, pokerProp]);
+  const poker = viewPoker;
+
   useEffect(() => {
-    latest.current = { poker, meId };
-    sceneRef.current?.sync(poker, meId);
-  }, [poker, meId]);
+    latest.current = { poker: viewPoker, meId };
+    sceneRef.current?.sync(viewPoker, meId);
+  }, [viewPoker, meId]);
+
+  // Lecture automatique du replay, une étape toutes les 900 ms.
+  useEffect(() => {
+    if (replayIndex === null || !replayPlaying || !replay) return;
+    if (replayIndex >= replay.frames.length - 1) {
+      setReplayPlaying(false);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setReplayIndex((i) => {
+        if (i === null) return i;
+        if (i >= replay.frames.length - 1) {
+          setReplayPlaying(false);
+          return i;
+        }
+        return i + 1;
+      });
+    }, 900);
+    return () => window.clearInterval(id);
+  }, [replayIndex, replayPlaying, replay]);
+
+  // Si la main change ou si le replay disparaît, on ferme le mode replay.
+  useEffect(() => {
+    if (!replay) {
+      setReplayIndex(null);
+      setReplayPlaying(false);
+    }
+  }, [replay]);
 
   // Touche V : bascule vue du dessus / vue au siège (comme les autres tables).
   useEffect(() => {
@@ -123,9 +199,12 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const replaying = replayIndex !== null && !!replayFrame;
+  const myTableSeat = table.seats.find((s) => s?.id === meId);
+  const mySitOut = !!myTableSeat?.sitOut;
   const myIndex = poker.seats.findIndex((s) => s.id === meId);
   const mine = myIndex >= 0 ? poker.seats[myIndex] : undefined;
-  const myTurn = poker.phase === 'betting' && poker.actor !== null && poker.actor === myIndex && !!mine && !mine.folded && !mine.allIn;
+  const myTurn = !replaying && poker.phase === 'betting' && poker.actor !== null && poker.actor === myIndex && !!mine && !mine.folded && !mine.allIn && !mySitOut;
   const toCall = mine ? Math.max(0, (poker.currentBet ?? 0) - mine.bet) : 0;
   const canCheck = toCall <= 0;
   const minRaiseTo = Math.max(poker.minRaise ?? 0, (poker.currentBet ?? 0) + 1);
@@ -138,8 +217,9 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
     return Number.isFinite(next) ? next : minRaiseTo;
   })();
   const actorSeat = poker.actor !== null ? poker.seats[poker.actor] : undefined;
-  const result = poker.lastResult;
-  const canReplay = !!result && (poker.phase === 'complete' || table.phase === 'handover');
+  const result = replaying ? null : poker.lastResult;
+  const canReplay = !replaying && !!result && (poker.phase === 'complete' || table.phase === 'handover');
+  const hasReplay = !!replay && replay.frames.length > 1 && (table.phase === 'handover' || table.phase === 'finished');
   const recentHands = poker.recentHands ?? [];
   const winnerIds = new Set(result?.winners ?? []);
   const n = poker.seats.length;
@@ -171,40 +251,48 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
   return (
     <div className="p3d" data-p2p-game="poker" data-testid="p2p-poker-3d">
       <div className={`p3d__stage${result ? ' p3d__stage--result' : ''}`} ref={mountRef}>
-        <div className="p3d__hud" ref={hudRef}>
-          <span className="p3d__logo">♠ ROYALE POKER</span>
-          <span className="online-game__status" data-testid="p2p-poker-status">
-            {pokerPhaseText(lang, poker)} · {L(lang, 'Main', 'Hand')} #{poker.handNo} · {L(lang, 'Pot', 'Pot')} {jt(poker.pot)}
-            {poker.phase === 'betting' && actorSeat && (
-              <> · {actorSeat.id === meId ? `⚡ ${L(lang, 'À toi de jouer', 'Your turn')}` : `${L(lang, 'À', 'Turn:')} ${actorSeat.name}`}</>
-            )}
-            {poker.phase === 'betting' && remaining > 0 && (
-              <span className="p3d__timer" data-testid="p2p-p3d-timer"> ⏱ {remaining} s</span>
-            )}
-          </span>
-          {tourney && !tourney.finished && (
-            <span className="p3d__tourney" data-testid="p2p-tournament-info">
-              🏆 {L(lang, `Tournoi · Niv. ${tourney.level + 1} · blindes ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`, `Tournament · Lv ${tourney.level + 1} · blinds ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`)}
+        <div className={`p3d__hud${tourney && !tourney.finished ? ' p3d__hud--tourney' : ''}`} ref={hudRef}>
+          <div className="p3d__hud-row p3d__hud-row--top">
+            <span className="p3d__logo">♠ ROYALE POKER</span>
+            <button
+              type="button"
+              className="p3d__toggle-result p3d__toggle-camera"
+              data-testid="p2p-poker-camera"
+              onClick={() => sceneRef.current?.toggleCameraView()}
+              title={L(lang, 'Basculer la vue du dessus / au siège (V)', 'Switch top view / seat view (V)')}
+            >
+              {cameraView === 'top' ? L(lang, 'Vue au siège', 'Seat view') : L(lang, 'Vue de dessus', 'Top view')}
+            </button>
+            <button
+              type="button"
+              className="p3d__toggle-result"
+              aria-pressed={floatResult}
+              onClick={() => setFloatResult((v) => !v)}
+              title={L(lang, 'Afficher / masquer le panneau des sièges', 'Show / hide seat panel')}
+            >
+              {L(lang, 'Sièges', 'Seats')}
+            </button>
+          </div>
+          <div className="p3d__hud-row p3d__hud-row--info">
+            <span className="online-game__status" data-testid="p2p-poker-status">
+              {pokerPhaseText(lang, poker)} · {L(lang, 'Main', 'Hand')} #{poker.handNo} · {L(lang, 'Pot', 'Pot')} {jt(poker.pot)}
+              {poker.phase === 'betting' && actorSeat && (
+                <> · {actorSeat.id === meId ? `⚡ ${L(lang, 'À toi de jouer', 'Your turn')}` : `${L(lang, 'À', 'Turn:')} ${actorSeat.name}`}</>
+              )}
+              {poker.phase === 'betting' && remaining > 0 && (
+                <span className="p3d__timer" data-testid="p2p-p3d-timer"> ⏱ {remaining} s</span>
+              )}
             </span>
-          )}
-          <button
-            type="button"
-            className="p3d__toggle-result p3d__toggle-camera"
-            data-testid="p2p-poker-camera"
-            onClick={() => sceneRef.current?.toggleCameraView()}
-            title={L(lang, 'Basculer la vue du dessus / au siège (V)', 'Switch top view / seat view (V)')}
-          >
-            {cameraView === 'top' ? L(lang, 'Vue au siège', 'Seat view') : L(lang, 'Vue de dessus', 'Top view')}
-          </button>
-          <button
-            type="button"
-            className="p3d__toggle-result"
-            aria-pressed={floatResult}
-            onClick={() => setFloatResult((v) => !v)}
-            title={L(lang, 'Afficher / masquer le panneau des sièges', 'Show / hide seat panel')}
-          >
-            {L(lang, 'Sièges', 'Seats')}
-          </button>
+            {tourney && !tourney.finished && (
+              <span className="p3d__tourney" data-testid="p2p-tournament-info">
+                {L(
+                  lang,
+                  `T · ${tournamentSpeedLabel(tourney.speed, 'fr')} · Lv ${tourney.level + 1} · ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`,
+                  `T · ${tournamentSpeedLabel(tourney.speed, 'en')} · Lv ${tourney.level + 1} · ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`,
+                )}
+              </span>
+            )}
+          </div>
         </div>
 
         {poker.seats.map((seat) => {
@@ -222,6 +310,7 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
             seat.allIn ? 'is-allin' : '',
             seat.id === meId ? 'is-me' : '',
             won ? 'is-winner' : '',
+            seat.sitOut ? 'has-away' : '',
           ]
             .filter(Boolean)
             .join(' ');
@@ -235,6 +324,9 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
               data-seat-id={seat.id}
               data-slot={slot}
             >
+              {seat.sitOut && (
+                <span className="p3d__seat-away" data-testid={`p2p-seat-away-${seat.seat}`}>{L(lang, 'away', 'away')}</span>
+              )}
               <div className="p3d__seat-name">
                 {seat.name}
                 {tag && <span className={`p3d__seat-blind p3d__seat-blind--${tag.toLowerCase()}`}>{tag}</span>}
@@ -348,6 +440,80 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
         </div>
       )}
 
+      {replaying && replay && replayFrame && (
+        <div className="p3d__replay-bar" data-testid="p2p-replay-bar">
+          <strong className="p3d__replay-title">
+            {L(lang, `Replay main #${replay.handNo}`, `Replay hand #${replay.handNo}`)} · {replayIndex! + 1}/{replay.frames.length}
+          </strong>
+          <span className="p3d__replay-step" data-testid="p2p-replay-frame">
+            {replayFrame.street === 'deal'
+              ? L(lang, 'Distribution', 'Deal')
+              : replayFrame.street === 'showdown'
+                ? L(lang, 'Abattage', 'Showdown')
+                : replayFrame.street === 'result'
+                  ? L(lang, 'Résultat', 'Result')
+                  : replayFrame.street === 'flop'
+                    ? 'Flop'
+                    : replayFrame.street === 'turn'
+                      ? 'Turn'
+                      : replayFrame.street === 'river'
+                        ? 'River'
+                        : L(lang, 'Préflop', 'Preflop')}
+            {replayFrame.actorId ? ` · ${replayFrame.seats.find((s) => s.id === replayFrame.actorId)?.name ?? ''}` : ''}
+            {replayFrame.action ? ` : ${replayFrame.action}` : ''}
+            {replayFrame.amount ? ` ${jt(replayFrame.amount)}` : ''}
+          </span>
+          <div className="online-actions p3d__replay-controls">
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact"
+              data-testid="p2p-replay-prev"
+              disabled={replayIndex === 0}
+              onClick={() => {
+                setReplayPlaying(false);
+                setReplayIndex((i) => Math.max(0, (i ?? 0) - 1));
+              }}
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              className="btn btn--gold btn--compact"
+              data-testid="p2p-replay-toggle"
+              onClick={() => {
+                if (replayIndex! >= replay.frames.length - 1) setReplayIndex(0);
+                setReplayPlaying((p) => !p);
+              }}
+            >
+              {replayPlaying ? L(lang, 'Pause', 'Pause') : L(lang, 'Lecture', 'Play')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact"
+              data-testid="p2p-replay-next"
+              disabled={replayIndex! >= replay.frames.length - 1}
+              onClick={() => {
+                setReplayPlaying(false);
+                setReplayIndex((i) => Math.min(replay.frames.length - 1, (i ?? 0) + 1));
+              }}
+            >
+              ▶
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact"
+              data-testid="p2p-replay-exit"
+              onClick={() => {
+                setReplayPlaying(false);
+                setReplayIndex(null);
+              }}
+            >
+              {L(lang, 'Quitter le replay', 'Exit replay')}
+            </button>
+          </div>
+        </div>
+      )}
+
       {recentHands.length > 0 && (
         <section className="online-recent-hands" data-testid="p2p-recent-hands" aria-label={L(lang, 'Dernières mains', 'Recent hands')}>
           <strong className="online-recent-hands__title">{L(lang, 'Dernières mains', 'Recent hands')}</strong>
@@ -374,13 +540,79 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
         </section>
       )}
 
-      {mine && (
+      {!replaying && !mine && myTableSeat && (
+        <div className="online-poker-actions p3d__dock" data-testid="p2p-poker-actions-away">
+          {table.phase !== 'finished' && (
+            <div className="online-actions p2p-sitout-row">
+              {mySitOut ? (
+                <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-return" onClick={() => send('poker:return')}>
+                  {L(lang, 'Je reviens', 'I’m back')}
+                </button>
+              ) : (
+                <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-sitout" onClick={() => send('poker:sitout')}>
+                  {L(lang, 'Sit out', 'Sit out')}
+                </button>
+              )}
+              {mySitOut && (
+                <span className="online-muted p2p-sitout-note" data-testid="p2p-poker-away-note">
+                  {L(lang, 'away : tu passes ton tour, aucune blinde prélevée. Reviens quand tu veux.', 'away: you sit out, no blinds taken. Come back anytime.')}
+                </span>
+              )}
+              {canReplay && hasReplay && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--compact"
+                  data-testid="p2p-poker-watch-replay"
+                  onClick={() => {
+                    setReplayIndex(0);
+                    setReplayPlaying(true);
+                  }}
+                >
+                  {L(lang, 'Revoir la main', 'Watch replay')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {!replaying && mine && (
         <div className="online-poker-actions p3d__dock" data-testid="p2p-poker-actions">
+          {table.phase !== 'finished' && (
+            <div className="online-actions p2p-sitout-row">
+              {mySitOut ? (
+                <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-return" onClick={() => send('poker:return')}>
+                  {L(lang, 'Je reviens', 'I’m back')}
+                </button>
+              ) : (
+                <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-sitout" onClick={() => send('poker:sitout')}>
+                  {L(lang, 'Sit out', 'Sit out')}
+                </button>
+              )}
+              {mySitOut && (
+                <span className="online-muted p2p-sitout-note" data-testid="p2p-poker-away-note">
+                  {L(lang, 'away : tu passes ton tour, aucune blinde prélevée.', 'away: you sit out, no blinds taken.')}
+                </span>
+              )}
+            </div>
+          )}
           {canReplay && (
             <div className="online-actions p2p-replay-row">
               <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-replay" onClick={() => send('table:replay')}>
                 {L(lang, 'Rejouer', 'Replay')}
               </button>
+              {hasReplay && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--compact"
+                  data-testid="p2p-poker-watch-replay"
+                  onClick={() => {
+                    setReplayIndex(0);
+                    setReplayPlaying(true);
+                  }}
+                >
+                  {L(lang, 'Revoir la main', 'Watch replay')}
+                </button>
+              )}
               {mine.hole.length >= 2 && !mine.shown && (
                 <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-show" onClick={() => send('poker:show')}>
                   {L(lang, 'Montrer mes cartes', 'Show my cards')}
@@ -470,7 +702,7 @@ export default function Poker3DTable({ table, poker, meId, chat = [] }: { table:
           )}
         </div>
       )}
-      {!mine && (
+      {!replaying && !mine && (
         <p className="online-muted" data-testid="p2p-poker-wait">
           {L(lang, 'Tu n’as pas de siège dans cette main : tu regardes la table.', 'You have no seat in this hand: you are watching the table.')}
         </p>

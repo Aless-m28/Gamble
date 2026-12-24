@@ -325,3 +325,46 @@ Version déployée : voir `version.json`.
 - `shots/lot18-leave-summary.png` (résumé de session avant de quitter la table)
 - `shots/lot18-tournament-end.png` (podium, classement et résumé de fin de tournoi)
 - `shots/lot18-guest-1024.png` (onglet invité `?join=CODE`, même compte et mêmes cosmétiques)
+
+## 20. Lot 19 — table entre amis : HUD lisible, Sit out, replay, stats en direct, nom de table et structures de blindes
+
+Version déployée : voir `version.json`.
+
+### Changements
+
+- **HUD 3D sur deux lignes** : `.p3d__hud` devient une colonne avec une ligne titre/boutons (`.p3d__hud-row--top`) et une ligne info (`.p3d__hud-row--info`, `flex-wrap: wrap`). Le statut, la main, le pot et la puce tournoi ne peuvent plus recouvrir le titre « ♠ ROYALE POKER », y compris en 390×844 ; les étiquettes de sièges restent rangées sous le HUD (mesure du bord bas conservée).
+- **Puce tournoi compacte et complète** : libellé court `T · <structure> · Lv <n> · <sb>/<bb> · +<s> s` (ex. `T · Turbo · Lv 2 · 50/100 · +18 s`), sans `text-overflow: ellipsis` (`overflow: visible`, `text-overflow: clip`, `flex: 0 0 auto`). La puce n'est plus masquée en 844×390 (règle `display: inline-block` en fin de feuille) et affiche la structure choisie.
+- **Tournoi complet à 5 joueurs** : parcours hôte + invité + 3 bots jusqu'au podium ; l'overlay `p2p-tournament-end` montre le podium (`p2p-podium-1..3`) et le classement complet (`p2p-standings`).
+- **Sit out / Je reviens** : actions `poker:sitout` et `poker:return` dans `HostEngine` (ensemble `sitOutIds`). Un joueur en pause : est couché automatiquement s'il doit parler dans la main en cours, n'est plus inclus dans `activePokerSeats()` pour les mains suivantes (aucune blinde prélevée), garde ses jetons et reste assis avec le badge `away` au-dessus du siège (`p3d__seat-away`, `p2p-seat-away-*`) et le tag « away » dans le panneau/liste. Le dock « Je reviens » reste visible même quand le joueur n'est pas dans la main courante (`p2p-poker-actions-away`). La partie ou le tournoi attend son retour au lieu de se terminer.
+- **Replay de la dernière main** : `HostEngine` enregistre des images publiques de la main (`replayFrames`) à la distribution, à chaque action/rue, à l'abattage (cartes révélées) et au résultat ; `TableState.replay` expose `handNo` et `frames` sans jamais exposer les cartes fermées avant l'abattage. Le bouton « Revoir la main » (`p2p-poker-watch-replay`) ouvre une barre `p3d__replay-bar` (précédent, lecture/pause, suivant, quitter, compteur d'étape) qui reconstruit un `PokerState` affiché dans la scène 3D (distribution, mises, tapis, abattage), puis rend la main au dock.
+- **Stats de session en direct** : `SessionSummary` gagne `handsWon` (mains gagnées) ; bouton « Stats en direct » (`p2p-session-stats-open`) dans l'en-tête, overlay `p2p-session-stats` avec mains jouées, mains gagnées, plus gros pot gagné, meilleure main et jetons, consultable à tout moment pendant la partie.
+- **Nom de table libre** : champ « Nom de table » (`p2p-opt-name`, 28 caractères max, nettoyé par `sanitizeTableName`), diffusé dans `TableState.tableName`, affiché dans le lobby (`p2p-table-name-lobby`) et dans l'en-tête de la table (`p2p-table-name`) en plus du code.
+- **Structures de blindes au choix** : « Turbo · 30 s », « Normale · 60 s », « Longue · 120 s » (`p2p-opt-speed-*`, `TOURNAMENT_SPEED_MS`, `tournamentIntervalMs`). Le libellé de structure est repris dans la puce du tournoi et le texte d'aide est mis à jour.
+- **Hôte parti** : `onlineStore.init()` écoute `pagehide` et `beforeunload` et appelle `hostSession.closeAll('L’hôte a quitté la table.')` ; les invités voient le message clair « L’hôte a quitté la table » et un lien « Créer une nouvelle table » (`p2p-host-left-recreate` dans la table, `p2p-host-left-recreate-lobby` dans le lobby) qui pointe vers l'origine sans `?join=CODE`, en plus de « Retour au salon ».
+
+### Tests
+
+- `src/net/__tests__/lot19.test.ts` : HUD deux lignes et puce tournoi sans troncature (source + CSS), nom nettoyé/diffusé et vitesses 30/60/120 s avec niveaux et intervalle, sit out sans blinde + badge away + retour à la main suivante, replay (distribution, actions, rues, abattage, cartes cachées masquées, frame résultat), stats en direct avec mains gagnées, hôte parti (`pagehide`/`beforeunload`, `closeAll`) et lien de recréation sans `?join=`.
+- Suites existantes mises à jour : `lot13.test.ts` (nouveaux champs par défaut `tournamentSpeed`, `tableName`), `lot14.test.ts` et `lot18.test.ts` conservés.
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 103 fichiers, 1070 tests verts.
+- `npm run build` : vert.
+- Vérification locale (salle K7Q3AM, « Salle du vendredi », tournoi turbo, tapis 2 000 JT, blindes 25/50, 3 bots) : puce `T · Turbo · Lv 1 · 25/50 · +29 s` entière en 1024×768, `T · Turbo · Lv 2 · 50/100 · +18 s` en 390×844 et `T · Turbo · Lv 2 · 50/100 · +6 s` en 844×390 ; logo et statut sur deux lignes distinctes (aucun chevauchement : logo bas 170,6 px / statut haut 180,6 px en 390×844), aucun scroll (`scrollWidth = innerWidth`, `scrollHeight = innerHeight`) dans les trois tailles.
+- Sit out : clic sur « Sit out » → badge « AWAY » au-dessus du siège, tag « away », bouton « Je reviens », cave inchangée à 2 000 JT ; retour → réintégré à la main suivante.
+- Replay : « Revoir la main » → `Replay main #10 · 1/2`, étape « Distribution » puis « Résultat » après suivant, « Quitter le replay » referme la barre.
+- Stats en direct : overlay avec mains jouées, mains gagnées, plus gros pot, meilleure main et jetons pendant la partie.
+- Vérification déployée : deux onglets (hôte + `?join=CODE`) en 1024×768, 390×844 et 844×390, tournoi 5 joueurs joué jusqu'au podium, hôte rechargé → message + lien de recréation, captures `shots/lot19-*`.
+
+### Captures
+
+- `shots/lot19-hud-1024.png` (1024×768, HUD deux lignes, puce tournoi complète, nom de table)
+- `shots/lot19-hud-390.png` (390×844, statut et puce tournoi sans chevaucher le titre, puce complète)
+- `shots/lot19-hud-844.png` (844×390, puce tournoi visible et complète, aucun scroll)
+- `shots/lot19-sitout.png` (badge « away » au-dessus du siège et bouton « Je reviens »)
+- `shots/lot19-replay.png` (barre de replay de la dernière main sur la table 3D)
+- `shots/lot19-stats.png` (panneau de stats de session en direct)
+- `shots/lot19-host-left.png` (message « L'hôte a quitté la table » et lien de recréation chez l'invité)
+- `shots/lot19-tournament-end.png` (podium et classement final du tournoi à 5 joueurs)

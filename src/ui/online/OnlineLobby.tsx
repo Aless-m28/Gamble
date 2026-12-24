@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame } from '../../net/onlineStore';
-import { TABLE_BLINDS, TABLE_BOT_COUNTS, TABLE_CARDBACKS, TABLE_FELTS, TABLE_STARTING_STACKS } from '../../net/p2p/tableOptions';
+import {
+  TABLE_BLINDS,
+  TABLE_BOT_COUNTS,
+  TABLE_CARDBACKS,
+  TABLE_FELTS,
+  TABLE_NAME_MAX,
+  TABLE_STARTING_STACKS,
+  TABLE_TOURNAMENT_SPEEDS,
+  TOURNAMENT_SPEED_MS,
+  tournamentSpeedLabel,
+} from '../../net/p2p/tableOptions';
 import { shop39Item } from '../../games/phase39/shop39';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
@@ -92,6 +102,19 @@ function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
   return (
     <div className="p2p-options" data-testid="p2p-table-options">
       <div className="p2p-options__row">
+        <label className="p2p-options__label" htmlFor="p2p-opt-name">{L(lang, 'Nom de table', 'Table name')}</label>
+        <input
+          id="p2p-opt-name"
+          className="online-input p2p-options__name"
+          data-testid="p2p-opt-name"
+          value={options.tableName}
+          maxLength={TABLE_NAME_MAX}
+          placeholder={L(lang, 'Salle du vendredi soir', 'Friday night room')}
+          onChange={(e) => setTableOptions({ tableName: e.target.value })}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+      </div>
+      <div className="p2p-options__row">
         <span className="p2p-options__label">{L(lang, 'Jetons de départ', 'Starting chips')}</span>
         <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Jetons de départ', 'Starting chips')}>
           {TABLE_STARTING_STACKS.map((v) => (
@@ -152,9 +175,28 @@ function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
             </div>
           </div>
           {options.tournament && (
-            <p className="online-muted p2p-options__hint" data-testid="p2p-tournament-hint">
-              {L(lang, 'Blindes x2 toutes les 60 s, joueurs éliminés à 0 jeton, classement et podium à la fin.', 'Blinds x2 every 60 s, players eliminated at 0 chips, final standings and podium.')}
-            </p>
+            <>
+              <div className="p2p-options__row">
+                <span className="p2p-options__label">{L(lang, 'Structure', 'Speed')}</span>
+                <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Structure de blindes', 'Blind structure')}>
+                  {TABLE_TOURNAMENT_SPEEDS.map((speed) => (
+                    <button
+                      key={speed}
+                      type="button"
+                      className={`p2p-opt${options.tournamentSpeed === speed ? ' p2p-opt--on' : ''}`}
+                      data-testid={`p2p-opt-speed-${speed}`}
+                      aria-pressed={options.tournamentSpeed === speed}
+                      onClick={() => setTableOptions({ tournamentSpeed: speed })}
+                    >
+                      {tournamentSpeedLabel(speed, lang)} · {Math.round(TOURNAMENT_SPEED_MS[speed] / 1000)} s
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="online-muted p2p-options__hint" data-testid="p2p-tournament-hint">
+                {L(lang, `Blindes x2 toutes les ${Math.round(TOURNAMENT_SPEED_MS[options.tournamentSpeed] / 1000)} s (structure ${tournamentSpeedLabel(options.tournamentSpeed, 'fr').toLowerCase()}), joueurs éliminés à 0 jeton, classement et podium à la fin.`, `Blinds x2 every ${Math.round(TOURNAMENT_SPEED_MS[options.tournamentSpeed] / 1000)} s (${tournamentSpeedLabel(options.tournamentSpeed, 'en').toLowerCase()} speed), players eliminated at 0 chips, final standings and podium.`)}
+              </p>
+            </>
           )}
           <div className="p2p-options__row">
             <span className="p2p-options__label">{L(lang, 'Dos de cartes', 'Card back')}</span>
@@ -446,6 +488,9 @@ function RoomPanel() {
       </div>
 
       <div className="p2p-code-card">
+        {!!table.tableName && (
+          <p className="p2p-table-name p2p-table-name--lobby" data-testid="p2p-table-name-lobby">{table.tableName}</p>
+        )}
         <ShareCode code={table.code ?? ''} />
       </div>
 
@@ -754,9 +799,14 @@ export default function OnlineLobby() {
         {hostLeft && (
           <div className="p2p-alert" role="alert">
             <p><strong>{L(lang, 'L’hôte a quitté la table.', 'The host left the table.')}</strong> {hostLeftText(lang, hostLeftReason || 'L’hôte a quitté la table.')}</p>
-            <button type="button" className="btn btn--gold btn--compact" onClick={() => clearHostLeft()}>
-              {L(lang, 'Fermer', 'Close')}
-            </button>
+            <div className="online-actions">
+              <a className="btn btn--gold btn--compact" data-testid="p2p-host-left-recreate-lobby" href={typeof window === 'undefined' ? '/' : `${window.location.origin}${window.location.pathname}`}>
+                {L(lang, 'Créer une nouvelle table', 'Create a new table')}
+              </a>
+              <button type="button" className="btn btn--ghost btn--compact" onClick={() => clearHostLeft()}>
+                {L(lang, 'Fermer', 'Close')}
+              </button>
+            </div>
           </div>
         )}
 

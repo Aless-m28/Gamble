@@ -4,6 +4,7 @@
  * et ne touchent jamais au solde solo, aux succès ni aux jetons Royal Chips.
  * Lot 18 — mode tournoi et cosmétiques de table (dos de cartes, tapis) repris
  * du catalogue de la boutique.
+ * Lot 19 — nom libre de table et structure de blindes (turbo / normale / longue).
  */
 export const TABLE_STARTING_STACKS = [500, 1000, 2000, 5000] as const;
 export type TableStartingStack = (typeof TABLE_STARTING_STACKS)[number];
@@ -25,8 +26,32 @@ export type TableCardBack = (typeof TABLE_CARDBACKS)[number];
 export const TABLE_FELTS = ['felt-classique', 'felt-bordeaux', 'felt-nuit', 'felt-emeraude', 'felt-or', 'felt-violet'] as const;
 export type TableFelt = (typeof TABLE_FELTS)[number];
 
-/** Lot 18 — palier de tournoi : les blindes doublent toutes les minutes. */
-export const TOURNAMENT_LEVEL_MS = 60_000;
+/** Lot 19 — structures de tournoi : les blindes doublent à l'intervalle choisi. */
+export const TABLE_TOURNAMENT_SPEEDS = ['turbo', 'normal', 'long'] as const;
+export type TableTournamentSpeed = (typeof TABLE_TOURNAMENT_SPEEDS)[number];
+export const TOURNAMENT_SPEED_MS: Record<TableTournamentSpeed, number> = {
+  turbo: 30_000,
+  normal: 60_000,
+  long: 120_000,
+};
+export const TOURNAMENT_LEVEL_MS = TOURNAMENT_SPEED_MS.normal;
+
+export function tournamentIntervalMs(speed: string | null | undefined): number {
+  return TABLE_TOURNAMENT_SPEEDS.includes(speed as TableTournamentSpeed)
+    ? TOURNAMENT_SPEED_MS[speed as TableTournamentSpeed]
+    : TOURNAMENT_SPEED_MS.normal;
+}
+
+export function tournamentSpeedLabel(speed: string | null | undefined, lang: 'fr' | 'en' = 'fr'): string {
+  const id = TABLE_TOURNAMENT_SPEEDS.includes(speed as TableTournamentSpeed) ? (speed as TableTournamentSpeed) : 'normal';
+  const labels = {
+    turbo: { fr: 'Turbo', en: 'Turbo' },
+    normal: { fr: 'Normale', en: 'Normal' },
+    long: { fr: 'Longue', en: 'Long' },
+  } as const;
+  return labels[id][lang];
+}
+
 export function tournamentBlinds(baseSmallBlind: number, baseBigBlind: number, level: number): { smallBlind: number; bigBlind: number } {
   const mult = 2 ** Math.max(0, Math.min(12, Math.trunc(level)));
   return {
@@ -35,11 +60,19 @@ export function tournamentBlinds(baseSmallBlind: number, baseBigBlind: number, l
   };
 }
 
+export const TABLE_NAME_MAX = 28;
+export function sanitizeTableName(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, TABLE_NAME_MAX);
+}
+
 export interface TableOptions {
   startingStack: TableStartingStack;
   blinds: TableBlinds;
   bots: TableBotCount;
   tournament: boolean;
+  tournamentSpeed: TableTournamentSpeed;
+  tableName: string;
   cardBack: TableCardBack;
   felt: TableFelt;
 }
@@ -49,6 +82,8 @@ export const DEFAULT_TABLE_OPTIONS: TableOptions = {
   blinds: '10/20',
   bots: 2,
   tournament: false,
+  tournamentSpeed: 'normal',
+  tableName: '',
   cardBack: 'cb-classique',
   felt: 'felt-classique',
 };
@@ -71,7 +106,19 @@ export function sanitizeTableOptions(raw: unknown): TableOptions {
   const felt = TABLE_FELTS.includes(obj.felt as TableFelt)
     ? (obj.felt as TableFelt)
     : DEFAULT_TABLE_OPTIONS.felt;
-  return { startingStack: stack, blinds, bots, tournament: !!obj.tournament, cardBack, felt };
+  const tournamentSpeed = TABLE_TOURNAMENT_SPEEDS.includes(obj.tournamentSpeed as TableTournamentSpeed)
+    ? (obj.tournamentSpeed as TableTournamentSpeed)
+    : DEFAULT_TABLE_OPTIONS.tournamentSpeed;
+  return {
+    startingStack: stack,
+    blinds,
+    bots,
+    tournament: !!obj.tournament,
+    tournamentSpeed,
+    tableName: sanitizeTableName(obj.tableName),
+    cardBack,
+    felt,
+  };
 }
 
 export function loadTableOptions(): TableOptions {

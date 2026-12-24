@@ -35,6 +35,8 @@ describe('Lot 13 — options de table mémorisées', () => {
       blinds: '25/50',
       bots: 5,
       tournament: false,
+      tournamentSpeed: 'normal',
+      tableName: '',
       cardBack: 'cb-classique',
       felt: 'felt-classique',
     });
@@ -43,6 +45,8 @@ describe('Lot 13 — options de table mémorisées', () => {
       blinds: '10/20',
       bots: 1,
       tournament: false,
+      tournamentSpeed: 'normal',
+      tableName: '',
       cardBack: 'cb-classique',
       felt: 'felt-classique',
     });
@@ -58,7 +62,7 @@ describe('Lot 13 — options de table mémorisées', () => {
     try {
       saveTableOptions({ startingStack: 2000, blinds: '25/50', bots: 4 });
       expect(mem.has('royale_p2p_table_options_v1')).toBe(true);
-      expect(loadTableOptions()).toEqual({ startingStack: 2000, blinds: '25/50', bots: 4, tournament: false, cardBack: 'cb-classique', felt: 'felt-classique' });
+      expect(loadTableOptions()).toEqual({ startingStack: 2000, blinds: '25/50', bots: 4, tournament: false, tournamentSpeed: 'normal', tableName: '', cardBack: 'cb-classique', felt: 'felt-classique' });
       mem.set('royale_p2p_table_options_v1', '{corrompu');
       expect(loadTableOptions()).toEqual(DEFAULT_TABLE_OPTIONS);
     } finally {

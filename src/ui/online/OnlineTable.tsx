@@ -7,7 +7,7 @@ import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, hostLeftText, levelLabe
 import Poker3DTable from './Poker3DTable';
 import Blackjack3DTable from './Blackjack3DTable';
 
-function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?: boolean; level?: string | null; connected?: boolean }; meId: string; hostId?: string | null; lang: Lang }) {
+function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?: boolean; level?: string | null; connected?: boolean; sitOut?: boolean }; meId: string; hostId?: string | null; lang: Lang }) {
   return (
     <>
       {seat.id === hostId && <span className="online-seat__tag">{L(lang, 'hôte', 'host')}</span>}
@@ -15,6 +15,7 @@ function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?:
       {seat.isBot && seat.level && <span className="online-seat__tag">{levelLabel(lang, seat.level)}</span>}
       {seat.isBot && <span className="online-seat__tag">{L(lang, 'bot', 'bot')}</span>}
       {seat.connected === false && <span className="online-seat__tag online-seat__tag--warn">{L(lang, 'hors ligne', 'offline')}</span>}
+      {seat.sitOut && <span className="online-seat__tag online-seat__tag--away" data-testid="p2p-seat-away-tag">{L(lang, 'away', 'away')}</span>}
     </>
   );
 }
@@ -35,9 +36,10 @@ function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang })
       <h3 className="online-h3">{L(lang, 'Résumé de session', 'Session summary')}{s?.seatName ? ` · ${s.seatName}` : ''}</h3>
       <dl className="p2p-session-summary__grid">
         <div><dt>{L(lang, 'Mains jouées', 'Hands played')}</dt><dd data-testid="p2p-summary-hands">{s?.handsPlayed ?? 0}</dd></div>
+        <div><dt>{L(lang, 'Mains gagnées', 'Hands won')}</dt><dd data-testid="p2p-summary-won">{s?.handsWon ?? 0}</dd></div>
         <div><dt>{L(lang, 'Plus gros pot gagné', 'Biggest pot won')}</dt><dd data-testid="p2p-summary-pot">{s && s.biggestPot > 0 ? jt(s.biggestPot) : '—'}</dd></div>
         <div><dt>{L(lang, 'Meilleure main', 'Best hand')}</dt><dd data-testid="p2p-summary-hand">{s?.bestHand || '—'}</dd></div>
-        <div><dt>{L(lang, 'Jetons finaux', 'Final chips')}</dt><dd data-testid="p2p-summary-chips">{jt(s?.finalChips ?? 0)}</dd></div>
+        <div><dt>{L(lang, 'Jetons', 'Chips')}</dt><dd data-testid="p2p-summary-chips">{jt(s?.finalChips ?? 0)}</dd></div>
       </dl>
     </div>
   );
@@ -57,6 +59,7 @@ export default function OnlineTable() {
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const [shareOpen, setShareOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const copyFeedback = useCopyFeedback();
   if (!table) return null;
   const inviteLink =
@@ -87,7 +90,10 @@ export default function OnlineTable() {
         <div className="online-table__head">
           <div>
             <p className="online-eyebrow">{L(lang, 'Multi entre amis · sans serveur', 'Play with friends · serverless')}</p>
-            <h2 className="online-title">{tableStatusText(lang, table)}</h2>
+            <h2 className="online-title">
+              {table.tableName ? `${table.tableName} · ` : ''}{tableStatusText(lang, table)}
+            </h2>
+            {!!table.tableName && <p className="p2p-table-name" data-testid="p2p-table-name">{table.tableName}</p>}
             <div className="online-table__meta">
               <span className="online-seat">{L(lang, 'Salle', 'Room')} <strong data-testid="p2p-table-code">{table.code}</strong></span>
               <span className="online-seat p2p-training-pill">🎲 {L(lang, 'Jetons d’entraînement', 'Practice chips')}</span>
@@ -109,6 +115,9 @@ export default function OnlineTable() {
             </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-share-open" onClick={() => setShareOpen(true)}>
               {L(lang, 'Partager le code', 'Share code')}
+            </button>
+            <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-session-stats-open" onClick={() => setStatsOpen(true)}>
+              {L(lang, 'Stats en direct', 'Live stats')}
             </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-leave-table" onClick={() => setSummaryOpen(true)}>
               {L(lang, 'Quitter la table', 'Leave table')}
@@ -193,9 +202,28 @@ export default function OnlineTable() {
             <p className="online-muted">
               {L(lang, 'Sans serveur, la table vit dans le navigateur de l’hôte : quand il part ou ferme l’onglet, la partie s’arrête. Aucun solde solo n’a été touché.', 'With no server, the table lives in the host’s browser: when they leave or close the tab, the game stops. No solo balance was touched.')}
             </p>
-            <button type="button" className="btn btn--gold" data-testid="p2p-host-left-close" onClick={() => clearHostLeft()}>
-              {L(lang, 'Retour au salon', 'Back to the lobby')}
-            </button>
+            <div className="online-actions">
+              <a className="btn btn--gold" data-testid="p2p-host-left-recreate" href={typeof window === 'undefined' ? '/' : `${window.location.origin}${window.location.pathname}`}>
+                {L(lang, 'Créer une nouvelle table', 'Create a new table')}
+              </a>
+              <button type="button" className="btn btn--ghost" data-testid="p2p-host-left-close" onClick={() => clearHostLeft()}>
+                {L(lang, 'Retour au salon', 'Back to the lobby')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!hostLeft && statsOpen && (
+        <div className="p2p-overlay" role="dialog" aria-modal="true" aria-label={L(lang, 'Statistiques de session en direct', 'Live session stats')} data-testid="p2p-session-stats" onClick={() => setStatsOpen(false)}>
+          <div className="p2p-overlay__card p2p-summary-card" onClick={(e) => e.stopPropagation()}>
+            <h2 className="online-title">{L(lang, 'Stats de session en direct', 'Live session stats')}</h2>
+            <SessionSummaryBlock table={table} lang={lang} />
+            <div className="online-actions">
+              <button type="button" className="btn btn--gold" data-testid="p2p-session-stats-close" onClick={() => setStatsOpen(false)}>
+                {L(lang, 'Retour à la table', 'Back to the table')}
+              </button>
+            </div>
           </div>
         </div>
       )}
