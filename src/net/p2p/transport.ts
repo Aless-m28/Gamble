@@ -375,7 +375,11 @@ export function connectPeerGuest(code: string, opts: PeerGuestOptions): PeerHost
     }, attemptTimeoutMs);
     p.on('open', () => {
       if (closed || linked || attemptDone) return;
-      const conn = p.connect(peerIdForRoom(code), { reliable: true, serialization: 'json' });
+      // Lot 22 — sérialisation binaire par défaut : le canal JSON de PeerJS refuse
+      // tout message de 16 Ko ou plus (historique des mains, gros état de table),
+      // ce qui coupait le lien en cours de partie et bloquait toute reconnexion.
+      // Le binaire découpe les gros messages en morceaux et les réassemble.
+      const conn = p.connect(peerIdForRoom(code), { reliable: true });
       const link = wrapDataConnection(conn);
       conn.on('open', () => {
         if (closed || linked || attemptDone) return;

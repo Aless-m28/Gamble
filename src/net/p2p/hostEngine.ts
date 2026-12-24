@@ -120,6 +120,8 @@ export interface HostEngineOptions {
   tableName?: string;
   cardBack?: string;
   felt?: string;
+  /** Lot 22 — volume des sons d'action (0 à 100). */
+  soundVolume?: number;
 }
 
 export interface IntentResult {
@@ -214,8 +216,11 @@ export class HostEngine {
   /** Lot 21 — changements de siège demandés entre deux mains (jeton privé → siège cible). */
   private readonly pendingSeatChanges = new Map<string, number>();
   /** Lot 21 — réglages de table en attente d'application à la main suivante. */
-  private pendingSettings: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean } | null = null;
+  private pendingSettings: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean; soundVolume?: number } | null = null;
   private emotesEnabled = true;
+  /** Lot 22 — volume des sons d'action (0 à 100) et dernière action de la main. */
+  private soundVolume = 70;
+  private lastPokerAction: { id: string; type: string } | null = null;
 
   constructor(opts: HostEngineOptions) {
     this.roomCode = opts.roomCode;
@@ -236,6 +241,7 @@ export class HostEngine {
     this.tableName = sanitizeTableName(opts.tableName);
     this.cardBack = TABLE_CARDBACKS.includes(opts.cardBack as (typeof TABLE_CARDBACKS)[number]) ? (opts.cardBack as string) : TABLE_CARDBACKS[0];
     this.felt = TABLE_FELTS.includes(opts.felt as (typeof TABLE_FELTS)[number]) ? (opts.felt as string) : TABLE_FELTS[0];
+    if (opts.soundVolume !== undefined) this.soundVolume = Math.max(0, Math.min(100, Math.round(Number(opts.soundVolume) || 0)));
     this.nowMs = this.clock();
     for (let i = 0; i < this.maxSeats; i++) this.seats.push(null);
     this.seats[0] = this.makeHumanSeat(opts.host, 0);
@@ -392,6 +398,8 @@ export class HostEngine {
       // En cours de main de poker ou de manche de blackjack, on attend la fin pour libérer le siège.
       if (this.game === 'poker' && this.phase === 'hand') continue;
       if (this.game === 'blackjack' && (this.phase === 'player' || this.phase === 'dealer')) continue;
+      // Lot 22 — un éliminé de tournoi reste à la table en spectateur : son siège grisé ne se libère pas.
+      if (this.tournament && (seat.stack ?? 0) <= 0) continue;
       this.removeSeat(seat.index);
       changed = true;
     }
@@ -488,7 +496,7 @@ export class HostEngine {
   private updateSettings(seat: EngineSeat, payload: Record<string, unknown>, now: number): IntentResult {
     if (seat.token !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut modifier les réglages de la table.' };
     if (this.phase === 'lobby' || this.phase === 'finished') return { ok: false, error: 'La partie n’est pas en cours.' };
-    const next: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean } = {};
+    const next: { tableName?: string; tournamentSpeed?: string; emotesEnabled?: boolean; soundVolume?: number } = {};
     if (typeof payload.tableName === 'string') next.tableName = sanitizeTableName(payload.tableName);
     if (typeof payload.tournamentSpeed === 'string') {
       const ms = tournamentIntervalMs(payload.tournamentSpeed);
@@ -496,6 +504,10 @@ export class HostEngine {
     }
     if (typeof payload.emotesEnabled === 'boolean') next.emotesEnabled = payload.emotesEnabled;
     else if (typeof payload.emotes === 'boolean') next.emotesEnabled = payload.emotes;
+    if (payload.soundVolume !== undefined && payload.soundVolume !== null) {
+      const vol = Number(payload.soundVolume);
+      if (Number.isFinite(vol)) next.soundVolume = Math.max(0, Math.min(100, Math.round(vol)));
+    }
     if (Object.keys(next).length === 0) return { ok: false, error: 'Aucun réglage à modifier.' };
     this.pendingSettings = { ...(this.pendingSettings ?? {}), ...next };
     void now;
@@ -543,6 +555,7 @@ export class HostEngine {
     this.pendingSettings = null;
     if (next.tableName !== undefined) this.tableName = next.tableName;
     if (next.emotesEnabled !== undefined) this.emotesEnabled = next.emotesEnabled;
+    if (next.soundVolume !== undefined) this.soundVolume = next.soundVolume;
     if (next.tournamentSpeed !== undefined) {
       const oldMs = tournamentIntervalMs(this.tournamentSpeed);
       const newMs = tournamentIntervalMs(next.tournamentSpeed);
@@ -592,6 +605,7 @@ export class HostEngine {
       tableName?: string;
       cardBack?: string;
       felt?: string;
+      soundVolume?: number;
     } = {},
   ): { ok: boolean; error?: string; bots?: number } {
     if (hostToken !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
@@ -610,6 +624,7 @@ export class HostEngine {
     if (opts.tableName !== undefined) this.tableName = sanitizeTableName(opts.tableName);
     if (TABLE_CARDBACKS.includes(opts.cardBack as (typeof TABLE_CARDBACKS)[number])) this.cardBack = opts.cardBack as string;
     if (TABLE_FELTS.includes(opts.felt as (typeof TABLE_FELTS)[number])) this.felt = opts.felt as string;
+    if (opts.soundVolume !== undefined) this.soundVolume = Math.max(0, Math.min(100, Math.round(Number(opts.soundVolume) || 0)));
     // Les réglages choisis avant la partie s'appliquent à tous les sièges déjà assis.
     for (const seat of this.seats) if (seat) seat.stack = this.startingStack;
     const fillBots = opts.fillBots !== false;
@@ -888,6 +903,7 @@ export class HostEngine {
     );
     this.pokerHand = hand;
     this.lastPokerResult = null;
+    this.lastPokerAction = null;
     this.shownThisHand.clear();
     this.replayFrames = [];
     this.replayHandNo = this.handNo;
@@ -943,6 +959,8 @@ export class HostEngine {
       actionAmount = action.to;
     }
     void actorName;
+    // Lot 22 — dernière action diffusée pour les sons d'action côté clients.
+    this.lastPokerAction = { id: actorId, type: action.type };
     const next = applyAction(hand, actor, action);
     if (next === hand) {
       const legal = legalActions(hand, actor);
@@ -1168,6 +1186,7 @@ export class HostEngine {
         lastResult: this.lastPokerResult,
         recentHands: this.recentPokerHands,
         handHistory: this.allPokerHands,
+        lastAction: this.lastPokerAction,
       };
     }
     const showdown = hand.phase === 'complete' && !!hand.outcome?.showdown;
@@ -1207,6 +1226,7 @@ export class HostEngine {
       lastResult: this.lastPokerResult,
       recentHands: this.recentPokerHands,
       handHistory: this.allPokerHands,
+      lastAction: this.lastPokerAction,
     };
   }
 
@@ -1550,6 +1570,7 @@ export class HostEngine {
             sitOut: this.sitOutIds.has(s.id),
             ready: !s.isBot ? this.lobbyReadyTokens.has(s.token) : undefined,
             pendingSeat: !s.isBot ? this.pendingSeatChanges.get(s.token) ?? null : null,
+            eliminated: this.tournament && s.stack <= 0 && this.phase !== 'lobby' ? true : undefined,
           }
         : null,
     );
@@ -1585,6 +1606,8 @@ export class HostEngine {
       replay: this.game === 'poker' ? this.lastPokerReplay : null,
       pendingSeat: viewerSeat ? this.pendingSeatChanges.get(viewerToken) ?? null : null,
       emotesEnabled: this.emotesEnabled,
+      soundVolume: this.soundVolume,
+      eliminated: this.tournament && !!viewerSeat && (viewerSeat.stack ?? 0) <= 0 && this.phase !== 'lobby' ? true : undefined,
       training: true,
     };
     if (this.game === 'poker') {

@@ -4,7 +4,6 @@ import { useOnlineStore, type BjHand, type Card, type TableState } from '../../n
 import { jt } from '../../net/onlineLogic';
 import { startTableAmbience, stopTableAmbience, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, type Lang } from '../../polish/polish';
-import { usePolish } from '../../polish/polishStore';
 import { OnlineBlackjackScene, type BjAnchor, type BjCameraView } from '../../three/online/OnlineBlackjackScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
@@ -56,7 +55,7 @@ function useRemaining(table: TableState): number {
 
 /** Table de blackjack 3D « entre amis » : croupier, cartes visibles, jetons d'entraînement. */
 export default function Blackjack3DTable({ table, meId }: { table: TableState; meId: string }) {
-  const lang = usePolish((s) => s.lang);
+  const lang: Lang = 'fr';
   const low = useGameStore((s) => s.quality === 'low');
   const action = useOnlineStore((s) => s.action);
   const mountRef = useRef<HTMLDivElement>(null);

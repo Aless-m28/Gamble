@@ -75,6 +75,8 @@ export interface TableOptions {
   tableName: string;
   cardBack: TableCardBack;
   felt: TableFelt;
+  /** Lot 22 — volume des sons d'action de la table entre amis (0 à 100). */
+  soundVolume: number;
 }
 
 export const DEFAULT_TABLE_OPTIONS: TableOptions = {
@@ -86,7 +88,14 @@ export const DEFAULT_TABLE_OPTIONS: TableOptions = {
   tableName: '',
   cardBack: 'cb-classique',
   felt: 'felt-classique',
+  soundVolume: 70,
 };
+
+export function sanitizeSoundVolume(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return DEFAULT_TABLE_OPTIONS.soundVolume;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
 
 const TABLE_OPTIONS_KEY = 'royale_p2p_table_options_v1';
 
@@ -118,6 +127,7 @@ export function sanitizeTableOptions(raw: unknown): TableOptions {
     tableName: sanitizeTableName(obj.tableName),
     cardBack,
     felt,
+    soundVolume: sanitizeSoundVolume(obj.soundVolume),
   };
 }
 

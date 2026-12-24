@@ -167,6 +167,8 @@ export interface OnlineState {
   resync: ResyncState;
   /** Lot 21 — lien avec l'hôte perdu côté invité (silence prolongé ou fermeture). */
   linkLost: boolean;
+  /** Lot 22 — après reconnexion, l'invité affiche « Rattrapage en cours » jusqu'à l'état à jour. */
+  catchUp: boolean;
   notice: Notice | null;
   fillBots: boolean;
   /** Lot 13 — options de table (mémorisées dans le navigateur de l'hôte). */
@@ -242,6 +244,8 @@ let lastStateBroadcastAt = 0;
 let lastHostStateAt = 0;
 const GUEST_LINK_TIMEOUT_MS = 5000;
 const AUTO_START_GRACE_MS = 45000;
+/** Lot 22 — dernière table connue de l'invité (snapshot léger) pour afficher la table pendant le rattrapage. */
+const LAST_TABLE_KEY = 'royale_p2p_last_table_v1';
 
 function storageGet(key: string): string {
   try {
@@ -257,6 +261,48 @@ function storageSet(key: string, value: string): void {
     sessionStorage.setItem(key, value);
   } catch {
     // stockage indisponible : l'identité reste en mémoire pour l'onglet
+  }
+}
+
+/** Lot 22 — snapshot léger (sans historique lourd) pour réafficher la table pendant la reconnexion. */
+let lastSnapshotKey = '';
+let lastSnapshotAt = 0;
+function saveLastTableSnapshot(table: TableState): void {
+  if (!table.code) return;
+  const key = `${table.code}:${table.phase}:${table.poker?.handNo ?? 0}:${table.you ?? ''}:${table.roundId}`;
+  const now = Date.now();
+  if (key === lastSnapshotKey && now - lastSnapshotAt < 8000) return;
+  lastSnapshotKey = key;
+  lastSnapshotAt = now;
+  try {
+    const light: TableState = {
+      ...table,
+      replay: null,
+      poker: table.poker ? { ...table.poker, handHistory: undefined } : table.poker,
+    };
+    storageSet(LAST_TABLE_KEY, JSON.stringify({ code: table.code, table: light }));
+  } catch {
+    // stockage plein ou indisponible : le rattrapage se fera sans aperçu
+  }
+}
+
+function loadLastTableSnapshot(code: string): TableState | null {
+  try {
+    const raw = storageGet(LAST_TABLE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { code?: unknown; table?: TableState };
+    if (parsed.code !== code || !parsed.table || typeof parsed.table !== 'object') return null;
+    return parsed.table;
+  } catch {
+    return null;
+  }
+}
+
+function clearLastTableSnapshot(): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(LAST_TABLE_KEY);
+  } catch {
+    // rien
   }
 }
 
@@ -367,12 +413,13 @@ function resetSessions(): void {
 
 function resetTransient(): Pick<
   OnlineState,
-  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'resync' | 'linkLost' | 'autoStart'
+  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'resync' | 'linkLost' | 'catchUp' | 'autoStart'
 > {
   return {
     autoStart: false,
     resync: 'idle',
     linkLost: false,
+    catchUp: false,
     mode: 'idle',
     game: null,
     roomCode: '',
@@ -428,6 +475,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       tableName: opt.tableName,
       cardBack: opt.cardBack,
       felt: opt.felt,
+      soundVolume: opt.soundVolume,
     });
     if (started.ok) {
       hostSession?.broadcastState();
@@ -553,6 +601,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         clearResyncTimer();
         lastHostStateAt = Date.now();
         const prev = get().table;
+        // Lot 22 — l'état reçu remplace d'un coup l'ancien (main, tapis, pot, tour) : fin du rattrapage.
+        saveLastTableSnapshot(state);
         set((s) => ({
           table: state,
           game: state.game,
@@ -561,6 +611,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           p2pError: null,
           resync: 'idle',
           linkLost: false,
+          catchUp: false,
           tableChat: prev && prev.id !== state.id ? [] : s.tableChat,
           manual: { ...s.manual, active: false, phase: 'done' },
         }));
@@ -580,6 +631,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           p2pStatus: 'host-left',
           resync: 'idle',
           linkLost: true,
+          catchUp: false,
           manual: { ...get().manual, active: false },
         });
       },
@@ -591,10 +643,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           // rien
         }
         guestTransport = null;
-        if (get().mode === 'guest' && !get().table) {
+        if (get().mode === 'guest' && (!get().table || get().catchUp)) {
           set({
             p2pError: error,
-            p2pStatus: 'idle',
+            p2pStatus: get().table ? 'error' : 'idle',
             signaling: get().transportMode === 'manual' ? 'manual' : 'failed',
             manual: { active: true, role: 'guest', phase: get().manual.phase === 'answer-ready' ? 'answer-ready' : 'idle', localCode: get().manual.localCode, remoteCode: get().manual.remoteCode, error },
           });
@@ -612,7 +664,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     session.attach(link);
     clearGuestWelcomeTimer();
     guestWelcomeTimer = window.setTimeout(() => {
-      if (get().mode !== 'guest' || get().table) return;
+      if (get().mode !== 'guest' || (get().table && !get().catchUp)) return;
       try {
         link.close();
       } catch {
@@ -620,16 +672,19 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       }
       set({
         p2pError: 'L’hôte a ouvert la connexion mais n’a pas répondu. Vérifie que son lobby est bien ouvert, puis appuie sur Réessayer ou utilise le code d’invitation long ci-dessous.',
-        p2pStatus: 'idle',
+        p2pStatus: get().table ? 'error' : 'idle',
         signaling: 'failed',
         connectAttempt: 0,
+        catchUp: false,
+        linkLost: !!get().table,
+        resync: get().table ? 'failed' : 'idle',
         manual: { active: true, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
       });
     }, 12000);
   }
 
   function failGuestShortCode(error: string): void {
-    if (get().mode !== 'guest' || get().table) return;
+    if (get().mode !== 'guest' || (get().table && !get().catchUp)) return;
     clearGuestWelcomeTimer();
     try {
       guestTransport?.close();
@@ -642,7 +697,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       p2pError: roomMissing
         ? 'Salle introuvable, vérifie le code (ou l’hôte a fermé la salle).'
         : `${error} Vérifie que l’hôte a bien son lobby ouvert, puis appuie sur Réessayer (ou utilise le code long ci-dessous).`,
-      p2pStatus: 'idle',
+      p2pStatus: get().table ? 'error' : 'idle',
+      catchUp: false,
+      linkLost: !!get().table,
+      resync: get().table ? 'failed' : 'idle',
       signaling: 'failed',
       connectAttempt: 0,
       // Code inconnu / salle fermée : message clair, sans repli manuel inutile.
@@ -668,6 +726,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     tableChat: [],
     resync: 'idle',
     linkLost: false,
+    catchUp: false,
     notice: null,
     connectAttempt: 0,
     connectAttempts: 3,
@@ -737,6 +796,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     hostGame: async (game, opts) => {
       resetSessions();
+      clearLastTableSnapshot();
       if (!get().initialized) get().init();
       const me = get().me;
       const code = generateRoomCode();
@@ -755,6 +815,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           tableName: options.tableName,
           cardBack: options.cardBack,
           felt: options.felt,
+          soundVolume: options.soundVolume,
         });
       } catch (err) {
         return { ok: false, error: errorText(err, 'Impossible de créer la salle.') };
@@ -815,11 +876,18 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       if (!get().initialized) get().init();
       const me = get().me;
       guestSession = null;
+      // Lot 22 — après un rechargement (reconnexion), on réaffiche la dernière table connue
+      // en mode « Rattrapage en cours » jusqu'à ce que l'hôte renvoie son état complet.
+      const snap = loadLastTableSnapshot(code);
       set({
         ...resetTransient(),
         me,
         mode: 'guest',
         roomCode: code,
+        table: snap,
+        catchUp: !!snap,
+        linkLost: !!snap,
+        resync: snap ? 'syncing' : 'idle',
         p2pStatus: 'connecting',
         connectAttempt: 0,
         connectAttempts: 3,
@@ -1000,6 +1068,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         tableName: opt.tableName,
         cardBack: opt.cardBack,
         felt: opt.felt,
+        soundVolume: opt.soundVolume,
       });
       if (res.ok) {
         hostSession?.broadcastState();
@@ -1067,6 +1136,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         p2pStatus: 'connecting',
         p2pError: null,
         linkLost: true,
+        catchUp: true,
         resync: 'idle',
         connectAttempt: 0,
         connectAttempts: 3,
@@ -1077,8 +1147,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         attemptTimeoutMs: 14000,
         retryDelayMs: 1500,
         onAttempt: (attempt, total) => {
-          if (guestTransport !== transport || get().table) return;
-          set({ p2pStatus: 'connecting', p2pError: null, linkLost: true, connectAttempt: attempt, connectAttempts: total });
+          if (guestTransport !== transport || (get().table && !get().catchUp)) return;
+          set({ p2pStatus: 'connecting', p2pError: null, linkLost: true, catchUp: true, connectAttempt: attempt, connectAttempts: total });
         },
         onLink: (link) => {
           if (guestTransport !== transport) {
@@ -1090,7 +1160,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         onFatal: (error) => {
           if (guestTransport !== transport) return;
           guestTransport = null;
-          set({ p2pStatus: 'error', p2pError: error, linkLost: true, resync: 'failed' });
+          set({ p2pStatus: 'error', p2pError: error, linkLost: true, catchUp: false, resync: 'failed' });
           get().pushNotice(`${error} Reconnexion impossible.`, 'error');
         },
       });
@@ -1122,11 +1192,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
 
     leaveTable: () => {
       resetSessions();
+      clearLastTableSnapshot();
       set({ ...resetTransient() });
     },
 
     clearHostLeft: () => {
       resetSessions();
+      clearLastTableSnapshot();
       set({ ...resetTransient() });
     },
 

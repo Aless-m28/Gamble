@@ -40,6 +40,8 @@ export interface SeatInfo {
   ready?: boolean;
   /** Lot 21 — changement de siège demandé, effectif au début de la main suivante. */
   pendingSeat?: number | null;
+  /** Lot 22 — joueur éliminé en tournoi : siège grisé, il reste spectateur à la table. */
+  eliminated?: boolean;
 }
 
 export interface BjHand {
@@ -170,6 +172,8 @@ export interface PokerState {
   recentHands: PokerRecentHand[];
   /** Lot 21 — toutes les mains de la session (100 max), avec replay cliquable. */
   handHistory?: PokerHandHistoryEntry[];
+  /** Lot 22 — dernière action jouée dans la main, pour les sons d'action (check, mise, relance, tapis). */
+  lastAction?: { id: string; type: string } | null;
 }
 
 /**
@@ -219,6 +223,10 @@ export interface TableState {
   pendingSeat?: number | null;
   /** Lot 21 — émotes autorisées par l'hôte (réglage modifiable en cours de partie). */
   emotesEnabled?: boolean;
+  /** Lot 22 — volume des sons d'action (0 à 100), réglable dans les réglages de table. */
+  soundVolume?: number;
+  /** Lot 22 — joueur éliminé en tournoi : il reste à la table en spectateur. */
+  eliminated?: boolean;
   /** Toujours vrai : session d'entraînement, aucun RC réel en jeu. */
   training: true;
 }

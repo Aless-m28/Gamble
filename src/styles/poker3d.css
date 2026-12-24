@@ -1938,6 +1938,15 @@
 .p2p-table-settings { display: flex; flex-direction: column; gap: 8px; }
 .p2p-settings-toggle { display: flex; align-items: center; gap: 8px; font-size: 0.86rem; color: #efe6d4; }
 .online-chat__emotes-off { font-size: 0.72rem; color: #b9ae99; }
+/* Lot 22 — rattrapage, siège éliminé grisé, volume des sons, changement de siège en partie libre. */
+.p2p-catchup-banner { background: rgba(231, 182, 74, 0.14); border: 1px solid rgba(231, 182, 74, 0.45); color: #ffe9b8; }
+.p2p-link-lost-longcode { flex: 1 1 100%; }
+.online-seat--eliminated { opacity: 0.5; filter: grayscale(1); }
+.p2p-settings-volume input[type='range'] { width: 100%; accent-color: #e7b64a; }
+.p2p-change-seat--dock { margin: 6px 10px; padding: 6px 10px; border-radius: 10px; background: rgba(12, 10, 8, 0.72); border: 1px solid rgba(231, 182, 74, 0.28); align-items: center; }
+.p2p-change-seat--dock > .btn { align-self: flex-start; }
+.p2p-eliminated-dock { align-items: center; gap: 8px; }
+.p2p-eliminated-dock p { margin: 0; text-align: center; }
 @media (max-width: 520px) {
   .p2p-all-hands-btn { font-size: 0.54rem; }
   .p2p-all-hands__row { font-size: 0.62rem; padding: 6px; }

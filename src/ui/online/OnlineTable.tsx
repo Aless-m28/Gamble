@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
-import { countSeatedPlayers, jt, joinShareLink } from '../../net/onlineLogic';
+import { buildSessionSummaryText, countSeatedPlayers, jt, joinShareLink } from '../../net/onlineLogic';
 import { TABLE_NAME_MAX, TABLE_TOURNAMENT_SPEEDS, tournamentSpeedLabel } from '../../net/p2p/tableOptions';
 import { L, type Lang } from '../../polish/polish';
-import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
+import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, copyToClipboard, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
+import { ManualPanel } from './OnlineLobby';
 import Poker3DTable from './Poker3DTable';
 import Blackjack3DTable from './Blackjack3DTable';
 
@@ -81,7 +81,8 @@ function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang })
 }
 
 export default function OnlineTable() {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — la table entre amis est unifiée en français (bandeaux, boutons, messages).
+  const lang: Lang = 'fr';
   const table = useOnlineStore((s) => s.table);
   const mode = useOnlineStore((s) => s.mode);
   const hostLeft = useOnlineStore((s) => s.hostLeft);
@@ -93,6 +94,7 @@ export default function OnlineTable() {
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const resync = useOnlineStore((s) => s.resync);
+  const catchUp = useOnlineStore((s) => s.catchUp);
   const linkLost = useOnlineStore((s) => s.mode === 'guest' && (s.linkLost || s.p2pStatus !== 'connected'));
   const roomCode = useOnlineStore((s) => s.roomCode);
   const reconnectGuest = useOnlineStore((s) => s.reconnectGuest);
@@ -117,7 +119,10 @@ export default function OnlineTable() {
   const [settingsName, setSettingsName] = useState('');
   const [settingsSpeed, setSettingsSpeed] = useState('normal');
   const [settingsEmotes, setSettingsEmotes] = useState(true);
+  const [settingsVolume, setSettingsVolume] = useState(70);
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [summaryState, setSummaryState] = useState<'idle' | 'ok' | 'manual'>('idle');
+  const [longCodeOpen, setLongCodeOpen] = useState(false);
   const copyFeedback = useCopyFeedback();
   if (!table) return null;
   const inviteLink =
@@ -186,6 +191,7 @@ export default function OnlineTable() {
                   setSettingsName(table.tableName ?? '');
                   setSettingsSpeed(table.tournament?.speed ?? 'normal');
                   setSettingsEmotes(table.emotesEnabled !== false);
+                  setSettingsVolume(table.soundVolume ?? 70);
                   setSettingsSaved(false);
                   setSettingsOpen(true);
                 }}
@@ -209,11 +215,19 @@ export default function OnlineTable() {
           {L(lang, 'Aucun RC réel en jeu : ces jetons d’entraînement sont remis au tapis de départ choisi à chaque nouvelle session et ton solde solo n’est jamais modifié.', 'No real RC at stake: these practice chips reset to the chosen starting stack each new session and your solo balance is never changed.')}
         </p>
 
-        {mode === 'guest' && resync !== 'idle' && (
+        {mode === 'guest' && catchUp && !hostLeft && (
+          <div className="p2p-resync-banner p2p-catchup-banner" role="status" data-testid="p2p-catchup-banner">
+            <span>⏳ {L(lang, 'Rattrapage en cours…', 'Catching up…')}</span>
+            <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-link-reconnect" onClick={() => rejoinRoom()}>
+              {L(lang, 'Se reconnecter', 'Reconnect')}
+            </button>
+          </div>
+        )}
+        {mode === 'guest' && !catchUp && resync !== 'idle' && (
           <div className={`p2p-resync-banner${resync === 'failed' ? ' p2p-resync-banner--failed' : ''}`} role="status" data-testid="p2p-resync-banner">
             <span>
               {resync === 'syncing'
-                ? L(lang, 'Resynchronisation de la table…', 'Syncing the table…')
+                ? L(lang, 'Rattrapage en cours…', 'Catching up…')
                 : L(lang, 'La table a avancé, resynchronisation impossible.', 'The table moved on and could not be synced.')}
             </span>
             {resync === 'failed' && (
@@ -223,7 +237,7 @@ export default function OnlineTable() {
             )}
           </div>
         )}
-        {linkLost && !hostLeft && (
+        {linkLost && !catchUp && !hostLeft && (
           <div className="p2p-link-lost-banner" role="alert" data-testid="p2p-link-lost-banner">
             <span>
               {L(lang, 'Lien avec l’hôte perdu. La table peut avancer sans toi.', 'Connection to the host lost. The table may move on without you.')}
@@ -231,6 +245,19 @@ export default function OnlineTable() {
             <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-link-reconnect" onClick={() => rejoinRoom()}>
               {L(lang, 'Se reconnecter', 'Reconnect')}
             </button>
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact"
+              data-testid="p2p-link-longcode"
+              onClick={() => setLongCodeOpen((v) => !v)}
+            >
+              {L(lang, 'Code d’invitation long', 'Long invite code')}
+            </button>
+            {longCodeOpen && (
+              <div className="p2p-link-lost-longcode" data-testid="p2p-link-longcode-panel">
+                <ManualPanel role="guest" />
+              </div>
+            )}
           </div>
         )}
         {table.spectating && (
@@ -260,7 +287,7 @@ export default function OnlineTable() {
             />
             <div className="p2p-table-players">
               {occupied.map((s) => (
-                <span key={s.id ?? s.index} className={`online-seat${s.connected ? '' : ' online-seat--off'}`}>
+                <span key={s.id ?? s.index} className={`online-seat${s.connected ? '' : ' online-seat--off'}${s.eliminated ? ' online-seat--eliminated' : ''}`} data-testid={s.eliminated ? 'p2p-seat-eliminated' : undefined}>
                   <AvatarBadge avatar={s.avatar} size={20} /> {s.name}
                   <PlayerTags seat={s} meId={table.you ?? ''} hostId={table.hostId} lang={lang} />
                   {isTournament && (s.stack ?? 0) <= 0 && (
@@ -374,7 +401,23 @@ export default function OnlineTable() {
                 checked={settingsEmotes}
                 onChange={(e) => setSettingsEmotes(e.target.checked)}
               />
-              <span>{L(lang, 'Émotes autorisées', 'Emotes allowed')}</span>
+              <span>{L(lang, 'Émotes et sons autorisés', 'Emotes and sounds allowed')}</span>
+            </label>
+            <label className="online-field p2p-settings-volume">
+              <span>
+                {L(lang, 'Volume des sons d’action', 'Action sound volume')} :{' '}
+                <strong data-testid="p2p-table-settings-volume-value">{settingsVolume}%</strong>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={settingsVolume}
+                data-testid="p2p-table-settings-volume"
+                aria-label={L(lang, 'Volume des sons d’action', 'Action sound volume')}
+                onChange={(e) => setSettingsVolume(Number(e.target.value))}
+              />
             </label>
             {settingsSaved && (
               <p className="online-muted" role="status" data-testid="p2p-table-settings-saved">
@@ -391,6 +434,7 @@ export default function OnlineTable() {
                     tableName: settingsName,
                     tournamentSpeed: settingsSpeed,
                     emotesEnabled: settingsEmotes,
+                    soundVolume: settingsVolume,
                   }).then((res) => setSettingsSaved(res.ok));
                 }}
               >
@@ -450,6 +494,19 @@ export default function OnlineTable() {
                   <button
                     type="button"
                     className="btn btn--ghost"
+                    data-testid="p2p-copy-session-summary"
+                    onClick={() => {
+                      const text = buildSessionSummaryText(table);
+                      void copyToClipboard(text).then((ok) => setSummaryState(ok ? 'ok' : 'manual'));
+                    }}
+                  >
+                    {summaryState === 'ok'
+                      ? L(lang, 'Résumé copié ✓', 'Summary copied ✓')
+                      : L(lang, 'Copier le résumé de session', 'Copy session summary')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
                     data-testid="p2p-new-table"
                     onClick={() => {
                       leaveTable();
@@ -462,6 +519,20 @@ export default function OnlineTable() {
                     {L(lang, 'Fermer la table', 'Close table')}
                   </button>
                 </div>
+                {summaryState === 'manual' && (
+                  <label className="online-field" data-testid="p2p-copy-session-summary-fallback">
+                    <span>{L(lang, 'Copie manuelle du résumé', 'Manual copy of the summary')}</span>
+                    <textarea
+                      className="online-input p2p-code-box"
+                      readOnly
+                      rows={8}
+                      value={buildSessionSummaryText(table)}
+                      data-testid="p2p-copy-session-summary-text"
+                      onFocus={(e) => e.currentTarget.select()}
+                      onClick={(e) => e.currentTarget.select()}
+                    />
+                  </label>
+                )}
               </>
             )}
             {!isTournament && (

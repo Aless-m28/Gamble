@@ -1,15 +1,14 @@
 import { useGameStore } from '../../game/store';
 import { useOnlineStore } from '../../net/onlineStore';
 import { countSeatedPlayers } from '../../net/onlineLogic';
-import { L, msg } from '../../polish/polish';
-import { usePolish } from '../../polish/polishStore';
+import { L, msg, type Lang } from '../../polish/polish';
 
 /**
  * Accès permanent au multi « entre amis » (entraînement, pair à pair).
  * Aucun serveur, aucun compte : le bouton ouvre le salon local.
  */
 export default function OnlineBar() {
-  const lang = usePolish((s) => s.lang);
+  const lang: Lang = 'fr';
   const mode = useOnlineStore((s) => s.mode);
   const roomCode = useOnlineStore((s) => s.roomCode);
   const status = useOnlineStore((s) => s.p2pStatus);

@@ -4,7 +4,6 @@ import { useOnlineStore, type Card, type ChatMessage } from '../../net/onlineSto
 
 import { AVATAR_EMOJI, FREE_AVATARS } from '../../progression/catalog';
 import { L, msg, type Lang } from '../../polish/polish';
-import { usePolish } from '../../polish/polishStore';
 export { AVATAR_EMOJI };
 export const AVATAR_LIST = FREE_AVATARS;
 export const GAME_LABEL: Record<string, string> = {
@@ -174,7 +173,7 @@ export function CopyFeedback({
   onClose?: () => void;
   floating?: boolean;
 }) {
-  const lang = usePolish((s) => s.lang);
+  const lang: Lang = 'fr';
   const inputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -272,7 +271,7 @@ export function CopyFeedback({
 
 /** Panneau de partage : code court, lien direct et copie en un clic. */
 export function ShareCode({ code }: { code: string }) {
-  const lang = usePolish((s) => s.lang);
+  const lang: Lang = 'fr';
   const feedback = useCopyFeedback();
   const link =
     typeof window === 'undefined' || !code ? '' : joinShareLink(window.location.origin, window.location.pathname, code);
@@ -324,7 +323,7 @@ export function CardView({ card, hidden }: { card?: Card; hidden?: boolean }) {
 
 /** Toast global : erreurs d'action, déconnexions, messages de table. */
 export function NoticeToast() {
-  const lang = usePolish((s) => s.lang);
+  const lang: Lang = 'fr';
   const notice = useOnlineStore((s) => s.notice);
   useEffect(() => {
     if (!notice) return;
@@ -350,7 +349,7 @@ interface ChatBoxProps {
 }
 
 export function ChatBox({ title, messages, disabled, onSend, meId, emotesEnabled = true }: ChatBoxProps) {
-  const lang = usePolish((s) => s.lang);
+  const lang: Lang = 'fr';
   const [text, setText] = useState('');
   const [showQuick, setShowQuick] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);

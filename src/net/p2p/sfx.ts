@@ -9,6 +9,7 @@ let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let ambTimer: number | null = null;
 let ambNodes: Array<{ stop?: () => void; disconnect: () => void }> = [];
+let currentVolume = 0.7;
 
 function ctor(): AudioCtxCtor | null {
   if (typeof window === 'undefined') return null;
@@ -23,7 +24,7 @@ function ensure(): AudioContext | null {
   try {
     ctx = new C();
     master = ctx.createGain();
-    master.gain.value = 0.55;
+    master.gain.value = currentVolume;
     master.connect(ctx.destination);
     const len = Math.floor(ctx.sampleRate * 1.0);
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -35,6 +36,16 @@ function ensure(): AudioContext | null {
     master = null;
     return null;
   }
+}
+
+/** Lot 22 — volume global des sons de table (0 à 1), réglé depuis « Réglages de table ». */
+export function setTableVolume(volume: number): void {
+  if (!Number.isFinite(volume)) return;
+  const v = Math.max(0, Math.min(1, volume));
+  currentVolume = v;
+  const c = ensure();
+  if (!c || !master) return;
+  master.gain.value = v;
 }
 
 /** À appeler sur un geste utilisateur (clic, touche) pour autoriser le son. */
@@ -82,7 +93,35 @@ function noise(duration: number, gain: number, freq: number, q = 1, when = 0): v
   src.stop(t0 + duration + 0.03);
 }
 
-export type TableSfx = 'deal' | 'flip' | 'shuffle' | 'chip' | 'pot' | 'win' | 'lose';
+export type TableSfx = 'deal' | 'flip' | 'shuffle' | 'chip' | 'pot' | 'win' | 'lose' | 'check' | 'bet' | 'raise' | 'allin';
+
+/** Lot 22 — sons d'action de la table entre amis : parole, mise, relance, tapis, victoire de pot. */
+export function tableActionSfx(kind: 'check' | 'bet' | 'raise' | 'allin' | 'win' | 'lose'): void {
+  switch (kind) {
+    case 'check':
+      // Deux petits coups secs sur la table : « parole ».
+      tone(190, 0.06, 0.07, 'triangle', 0, 140);
+      tone(170, 0.06, 0.06, 'triangle', 0.09, 120);
+      break;
+    case 'bet':
+      tableSfx('chip');
+      break;
+    case 'raise':
+      tableSfx('chip');
+      tableSfx('chip');
+      break;
+    case 'allin':
+      tableSfx('pot');
+      [0, 0.06, 0.12, 0.18].forEach((w, i) => tone(1500 + i * 220, 0.09, 0.06, 'triangle', w));
+      break;
+    case 'win':
+      tableSfx('win');
+      break;
+    case 'lose':
+      tableSfx('lose');
+      break;
+  }
+}
 
 /** Joue un son court de table (carte, jeton, gain). Silencieux avant le premier geste. */
 export function tableSfx(kind: TableSfx): void {

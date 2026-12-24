@@ -13,8 +13,7 @@ import {
   tournamentSpeedLabel,
 } from '../../net/p2p/tableOptions';
 import { shop39Item } from '../../games/phase39/shop39';
-import { L, msg } from '../../polish/polish';
-import { usePolish } from '../../polish/polishStore';
+import { L, msg, type Lang } from '../../polish/polish';
 import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, CopyFeedback, copyAnchor, gameLabel, hostLeftText, ShareCode, useCopyFeedback } from './parts';
 
 function CopyButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
@@ -43,7 +42,8 @@ function CopyButton({ text, label, copiedLabel }: { text: string; label: string;
 
 /** Identité de table : simple pseudo + avatar, aucun compte, rien sur un serveur. */
 function IdentityFields() {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — salon et salle d'attente unifiés en français.
+  const lang: Lang = 'fr';
   const me = useOnlineStore((s) => s.me);
   const setIdentity = useOnlineStore((s) => s.setIdentity);
   const [name, setName] = useState(me.name);
@@ -96,7 +96,8 @@ function chipLabel(n: number): string {
 
 /** Lot 13 — options de table, mémorisées dans le navigateur entre deux sessions. */
 function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — salon et salle d'attente unifiés en français.
+  const lang: Lang = 'fr';
   const options = useOnlineStore((s) => s.tableOptions);
   const setTableOptions = useOnlineStore((s) => s.setTableOptions);
   return (
@@ -266,8 +267,9 @@ function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
 }
 
 /** Repli obligatoire : offre/réponse WebRTC copiées-collées à la main. */
-function ManualPanel({ role }: { role: 'host' | 'guest' }) {
-  const lang = usePolish((s) => s.lang);
+export function ManualPanel({ role }: { role: 'host' | 'guest' }) {
+  // Lot 22 — salon et salle d'attente unifiés en français.
+  const lang: Lang = 'fr';
   const manual = useOnlineStore((s) => s.manual);
   const transportMode = useOnlineStore((s) => s.transportMode);
   const signaling = useOnlineStore((s) => s.signaling);
@@ -446,7 +448,8 @@ function ManualPanel({ role }: { role: 'host' | 'guest' }) {
 
 /** Salle d'attente : l'hôte voit les présents et lance la partie. */
 function RoomPanel() {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — salon et salle d'attente unifiés en français.
+  const lang: Lang = 'fr';
   const table = useOnlineStore((s) => s.table);
   const mode = useOnlineStore((s) => s.mode);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
@@ -601,7 +604,8 @@ function RoomPanel() {
 }
 
 function LobbyHome() {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — salon et salle d'attente unifiés en français.
+  const lang: Lang = 'fr';
   const hostGame = useOnlineStore((s) => s.hostGame);
   const joinByCode = useOnlineStore((s) => s.joinByCode);
   const [code, setCode] = useState(() => {
@@ -749,7 +753,8 @@ function LobbyHome() {
 }
 
 function ConnectingPanel() {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — salon et salle d'attente unifiés en français.
+  const lang: Lang = 'fr';
   const mode = useOnlineStore((s) => s.mode);
   const roomCode = useOnlineStore((s) => s.roomCode);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
@@ -832,7 +837,8 @@ function ConnectingPanel() {
 }
 
 export default function OnlineLobby() {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — salon et salle d'attente unifiés en français.
+  const lang: Lang = 'fr';
   const mode = useOnlineStore((s) => s.mode);
   const table = useOnlineStore((s) => s.table);
   const hostLeft = useOnlineStore((s) => s.hostLeft);

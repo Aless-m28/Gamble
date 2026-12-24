@@ -455,3 +455,38 @@ Version déployée finale : `my1s3tg5-g50bnx` (voir `version.json`).
 - `shots/lot21-settings.png` (panneau « Réglages de table » réservé à l'hôte)
 - `shots/lot21-all-hands.png` (overlay « All hands » avec la liste des mains)
 - `shots/lot21-replay-history.png` (replay lancé depuis l'historique complet)
+
+## 23. Lot 22 — reconnexion fiable, rattrapage, français unifié, spectateur, sons, résumé et siège en partie libre
+
+### Défauts corrigés
+
+- **Reconnexion en cours de partie (défaut 1)** : cause racine trouvée dans le transport. `connectPeerGuest` ouvrait la connexion PeerJS avec `serialization: 'json'` ; or le canal JSON de PeerJS refuse tout message d'environ 16 Ko (`MessageToBig`) sans le découper. Dès que l'historique complet des mains (`handHistory` avec replays) grossissait l'état de table, le message d'état n'arrivait plus, le lien mourait, et le `welcome` de toute reconnexion (ou d'un nouvel onglet) était lui aussi trop gros : l'hôte semblait ne pas répondre. Le transport invité utilise désormais la sérialisation binaire par défaut, qui découpe et réassemble les gros messages. En plus : `HostSession` libère le siège du même jeton avant chaque `hello` et accepte donc un `join` à n'importe quel moment (lobby, main, pause, tournoi) ; `GuestSession` réémet le `hello` toutes les 2,2 s (5 fois max) après un rechargement tant que l'hôte n'a pas répondu ; le bandeau de perte de lien garde le repli par code d'invitation long (`p2p-link-longcode`, panneau `ManualPanel` invité directement dans le bandeau).
+- **Rattrapage après reconnexion (défaut 2)** : l'état reçu de l'hôte (`welcome` ou `state`) remplace d'un coup la table (numéro de main, tapis, pot, tour de parole). Après un rechargement, le dernier état léger connu de l'invité est conservé dans `sessionStorage` (`royale_p2p_last_table_v1`, sans historique lourd) et réaffiché avec le bandeau « ⏳ Rattrapage en cours… » (`p2p-catchup-banner`) jusqu'à la réponse de l'hôte ; le bandeau de resynchronisation affiche aussi « Rattrapage en cours… ». En cas d'échec, le bandeau de lien perdu et le bouton « Se remettre à jour » prennent le relais.
+- **Français unifié (défaut 3)** : tous les composants de la table entre amis (`OnlineTable`, `OnlineLobby`, `Poker3DTable`, `Blackjack3DTable`, `parts`, `OnlineBar`) sont désormais rendus en français, quels que soient les bandeaux, boutons de reconnexion et messages de reconnexion.
+
+### Ajouts
+
+- **Mode spectateur après élimination (tournoi)** : un joueur à 0 jeton reste à la table en spectateur. Son siège est marqué `eliminated` (affiché grisé, classe `online-seat--eliminated`, `p2p-seat-eliminated`) et n'est plus supprimé par `expireDisconnected` ni recréé au remplacement : une reconnexion retrouve le siège à 0 jeton. `TableState.eliminated` déclenche le bandeau spectateur `p2p-eliminated-spectator` avec le bouton `p2p-eliminated-new-table` « Créer une nouvelle table » ; le chat, l'abattage (cartes du gagnant visibles) et « Toutes les mains » restent accessibles, et le bouton « Nouvelle table » figure aussi sur le podium de fin.
+- **Sons d'action** : `PokerState.lastAction` diffuse la dernière action (`check`, `call`, `raise`, `allin`). `sfx.ts` ajoute `tableActionSfx` (parole, mise, relance, tapis, victoire de pot) et `setTableVolume`. `Poker3DTable` joue les sons selon l'action et le résultat de la main, en respectant le réglage émotes de l'hôte (`emotesEnabled`) et le volume `TableState.soundVolume`. Le panneau « Réglages de table » ajoute un curseur `p2p-table-settings-volume` (0 à 100 %, `p2p-table-settings-volume-value`), mémorisé dans les options de table (`soundVolume`, défaut 70) et appliqué à la main suivante.
+- **Résumé de session copiable** : `buildSessionSummaryText` (`onlineLogic.ts`) produit un texte propre (classement complet, mains jouées, plus gros pot gagné, meilleure main, jetons finaux, mention jetons d'entraînement). Le bouton `p2p-copy-session-summary` « Copier le résumé de session » est ajouté sur le podium avec retour « Résumé copié ✓ » et un repli manuel (`p2p-copy-session-summary-fallback`).
+- **Changer de siège aussi en partie libre** : le moteur acceptait déjà `table:changeSeat` en cash game ; le contrôle est maintenant rendu hors du panneau des sièges, dans le dock principal pendant la pause entre deux mains (`p2p-change-seat-box`), avec la même confirmation et la même application au début de la main suivante.
+- **Fichiers** : `src/net/p2p/{transport,session,hostEngine,types,tableOptions,sfx}.ts`, `src/net/onlineStore.ts`, `src/net/onlineLogic.ts`, `src/ui/online/{OnlineTable,OnlineLobby,Poker3DTable,Blackjack3DTable,parts,OnlineBar}.tsx`, `src/styles/poker3d.css`, `src/net/__tests__/lot22.test.ts`, `lot13.test.ts`.
+
+### Tests
+
+- `src/net/__tests__/lot22.test.ts` (7 tests) : acceptation d'un `hello` en pleine main avec réémission de l'état courant et même siège, absence de `serialization: 'json'` et réémission du `hello`, textes français et rattrapage, changement de siège en cash game appliqué à la main suivante, volume des sons + `lastAction` + réglages appliqués à la main suivante, résumé de session copiable, spectateur éliminé (siège conservé, `eliminated`, reconnexion à 0 jeton).
+- `src/net/__tests__/lot13.test.ts` mis à jour (nouveau champ `soundVolume`).
+- Suite complète : 106 fichiers, 1092 tests verts.
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 106 fichiers, 1092 tests verts.
+- `npm run build` : vert.
+- Vérification navigateur locale (serveur Vite, deux onglets `?join=CODE`, salle `95CKWM`, 3 bots, tournoi, 5 joueurs) :
+  - avant correctif : l'invité se figeait sur la main #1 pendant que l'hôte jouait la main #3, puis « L'hôte a ouvert la connexion mais n'a pas répondu » (reproduit le défaut) ;
+  - après correctif : les deux côtés restent synchronisés jusqu'à la main #4 et au-delà (même pot, même joueur à parler, mêmes 5 sièges) ;
+  - rechargement de l'onglet invité en pleine main #4 : retour automatique sur `?join=95CKWM`, même siège, même main #4, pot à jour, 5 sièges, aucun bandeau d'erreur ;
+  - nouvel onglet `?join=95CKWM` en pleine main : accepté par l'hôte, état courant reçu (main #4), siège attribué pour la main suivante ;
+  - libellés de table vérifiés en français (aucun « Connection / Reconnect / All hands / Table settings / Copy link » restant).
+- Vérification sur le déployé, scénario demandé (salle 3 bots, invité `?join=CODE`, siège, 5 joueurs, coupure puis reconnexion) : voir le rapport final ; le détail est ajouté après déploiement.

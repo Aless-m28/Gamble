@@ -62,7 +62,7 @@ export class HostSession {
       const player = sanitizeIdentity(msg.player, fallbackId);
       // Lot 21 — une reconnexion du même joueur remplace son ancien lien AVANT le hello :
       // sinon l'ancien siège encore marqué connecté refuserait le nouveau lien.
-      const stale = [...this.links.entries()].filter(([, id]) => id === player.id);
+      const stale = [...this.links.entries()].filter(([other, id]) => id === player.id && other !== link);
       if (stale.length > 0) {
         for (const [other] of stale) {
           this.links.delete(other);
@@ -74,6 +74,9 @@ export class HostSession {
         }
         this.engine.disconnectHuman(player.id);
       }
+      // Lot 22 — un invité qui revient (nouveau PeerJS, même jeton) doit toujours être accepté,
+      // même en pleine main : on libère son ancien siège avant de le réinscrire.
+      this.engine.disconnectHuman(player.id);
       const res = this.engine.joinOrReconnect(player);
       if (!res.ok) {
         this.send(link, { t: 'notice', text: res.error ?? 'Impossible de rejoindre la table.' });
@@ -197,6 +200,8 @@ export class GuestSession {
   private hostLeftReceived = false;
   /** Dernier refus explicite de l'hôte (salle complète, session terminée…). */
   private lastNotice = '';
+  /** Lot 22 — la demande d'invitation (hello) est réémise après le rechargement tant que l'hôte n'a pas répondu. */
+  private helloRetryTimer: ReturnType<typeof globalThis.setInterval> | null = null;
 
   constructor(opts: GuestSessionOptions) {
     this.opts = opts;
@@ -213,7 +218,15 @@ export class GuestSession {
     this.me = me;
   }
 
+  private stopHelloRetry(): void {
+    if (this.helloRetryTimer !== null) {
+      globalThis.clearInterval(this.helloRetryTimer);
+      this.helloRetryTimer = null;
+    }
+  }
+
   attach(link: DataLink): void {
+    this.stopHelloRetry();
     this.link = link;
     this.welcomed = false;
     this.closedByMe = false;
@@ -221,6 +234,7 @@ export class GuestSession {
     this.lastNotice = '';
     link.onMessage = (raw) => this.handleMessage(raw);
     link.onClose = () => {
+      this.stopHelloRetry();
       if (this.closedByMe || this.link !== link) return;
       this.link = null;
       if (this.welcomed && !this.hostLeftReceived) this.opts.onHostLeft('La connexion avec l’hôte a été interrompue.');
@@ -234,6 +248,17 @@ export class GuestSession {
     };
     link.onOpen = hello;
     if (link.open) hello();
+    // Lot 22 — si le premier hello s'est perdu (rechargement, chan interrompu), on le réémet.
+    let retries = 0;
+    this.helloRetryTimer = globalThis.setInterval(() => {
+      if (this.closedByMe || this.welcomed || this.link !== link || !link.open) return;
+      if (retries >= 5) {
+        this.stopHelloRetry();
+        return;
+      }
+      retries += 1;
+      link.send(serializeMessage({ t: 'hello', player: this.me }));
+    }, 2200);
   }
 
   private handleMessage(raw: string): void {
@@ -242,6 +267,7 @@ export class GuestSession {
     if (msg.t === 'welcome') {
       if (!isTableState(msg.state)) return;
       this.welcomed = true;
+      this.stopHelloRetry();
       this.me = { ...this.me, ...sanitizeIdentity(msg.you, this.me.id, this.me.name) };
       this.opts.onState(msg.state);
       return;
@@ -262,6 +288,7 @@ export class GuestSession {
     }
     if (msg.t === 'host-left') {
       this.hostLeftReceived = true;
+      this.stopHelloRetry();
       this.welcomed = false;
       this.opts.onHostLeft(msg.reason ?? 'L’hôte a quitté la table.');
     }
@@ -281,6 +308,7 @@ export class GuestSession {
   /** Départ volontaire de l'invité : ne déclenche pas l'alerte « hôte parti ». */
   leave(): void {
     this.closedByMe = true;
+    this.stopHelloRetry();
     const link = this.link;
     this.link = null;
     if (link) {

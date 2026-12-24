@@ -5,9 +5,8 @@ import type { Card, PokerHandHistoryEntry, PokerReplay, PokerReplayFrame } from 
 import { tournamentSpeedLabel } from '../../net/p2p/tableOptions';
 import { blindTags, jt } from '../../net/onlineLogic';
 import { shop39Item } from '../../games/phase39/shop39';
-import { startTableAmbience, stopTableAmbience, unlockTableAudio } from '../../net/p2p/sfx';
+import { setTableVolume, startTableAmbience, stopTableAmbience, tableActionSfx, tableSfx, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, msg, type Lang } from '../../polish/polish';
-import { usePolish } from '../../polish/polishStore';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
@@ -55,7 +54,8 @@ function pokerPhaseText(lang: Lang, poker: PokerState): string {
  * Aucune règle ici : l'hôte reste seul maître de l'état.
  */
 export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] }: { table: TableState; poker: PokerState; meId: string; chat?: ChatMessage[] }) {
-  const lang = usePolish((s) => s.lang);
+  // Lot 22 — table de poker entre amis unifiée en français.
+  const lang: Lang = 'fr';
   const low = useGameStore((s) => s.quality === 'low');
   const action = useOnlineStore((s) => s.action);
 
@@ -77,6 +77,10 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
   const [seatChangeChoice, setSeatChangeChoice] = useState<number | null>(null);
   const lastReplay = table.replay ?? null;
   const replay = selectedReplay ?? lastReplay;
+  // Lot 22 — sons d'action : dernier événement sonore joué (évite les répétitions).
+  const sfxSeen = useRef<{ action: string; handOver: boolean }>({ action: '', handOver: false });
+  const eliminated = !!table.eliminated;
+
   const copyFeedback = useCopyFeedback();
   const remaining = useRemaining(table);
   // Lot 18 : horloge locale pour les bulles de messages/émotes et le compte à rebours du tournoi.
@@ -165,6 +169,33 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
     latest.current = { poker: viewPoker, meId };
     sceneRef.current?.sync(viewPoker, meId);
   }, [viewPoker, meId]);
+
+  // Lot 22 — volume des sons de table et sons d'action (parole, mise, relance, tapis, victoire de pot).
+  useEffect(() => {
+    setTableVolume((table.soundVolume ?? 70) / 100);
+  }, [table.soundVolume]);
+  useEffect(() => {
+    if (table.emotesEnabled === false) return;
+    const last = pokerProp.lastAction ?? null;
+    const actionKey = last ? `${pokerProp.handNo}:${last.id}:${last.type}` : '';
+    const handOverNow = pokerProp.phase === 'complete';
+    if (last && actionKey !== sfxSeen.current.action) {
+      sfxSeen.current.action = actionKey;
+      if (last.type === 'check') tableActionSfx('check');
+      else if (last.type === 'call') tableActionSfx('bet');
+      else if (last.type === 'raise') tableActionSfx('raise');
+      else if (last.type === 'allin') tableActionSfx('allin');
+    }
+    if (handOverNow && !sfxSeen.current.handOver) {
+      const result = pokerProp.lastResult;
+      if (result) {
+        if (meId && result.winners.includes(meId)) tableActionSfx('win');
+        else tableSfx('pot');
+      }
+    }
+    if (!handOverNow) sfxSeen.current.handOver = false;
+    else sfxSeen.current.handOver = true;
+  }, [pokerProp, table.emotesEnabled, meId]);
 
   // Lecture automatique du replay, une étape toutes les 900 ms.
   useEffect(() => {
@@ -445,81 +476,6 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
                 {seat.shown && <span className="p3d__seat-bet p3d__seat-shown">{L(lang, 'cartes montrées', 'cards shown')}</span>}
               </div>
             ))}
-            {table.phase === 'handover' && myTableSeat && (
-              <div className="p2p-change-seat" data-testid="p2p-change-seat-box">
-                {pendingSeat !== null ? (
-                  <div className="p2p-change-seat__pending" data-testid="p2p-pending-seat">
-                    <span>{L(lang, `Changement prévu : Siège ${pendingSeat + 1} au début de la main suivante.`, `Seat change planned: Seat ${pendingSeat + 1} at the start of the next hand.`)}</span>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--compact"
-                      data-testid="p2p-change-seat-cancel"
-                      onClick={() => send('table:changeSeat', { seat: null })}
-                    >
-                      {L(lang, 'Annuler', 'Cancel')}
-                    </button>
-                  </div>
-                ) : !seatChangeOpen ? (
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--compact"
-                    data-testid="p2p-change-seat"
-                    onClick={() => {
-                      setSeatChangeChoice(null);
-                      setSeatChangeOpen(true);
-                    }}
-                  >
-                    {L(lang, 'Changer de siège', 'Change seat')}
-                  </button>
-                ) : seatChangeChoice === null ? (
-                  <div className="p2p-change-seat__choices" role="group" aria-label={L(lang, 'Sièges libres', 'Free seats')}>
-                    <span>{L(lang, 'Choisis un siège libre :', 'Pick a free seat:')}</span>
-                    {freeTableSeats.length === 0 ? (
-                      <span className="online-muted">{L(lang, 'Aucun siège libre.', 'No free seat.')}</span>
-                    ) : (
-                      freeTableSeats.map((i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          className="online-chip"
-                          data-testid={`p2p-change-seat-${i}`}
-                          onClick={() => setSeatChangeChoice(i)}
-                        >
-                          {L(lang, `Siège ${i + 1}`, `Seat ${i + 1}`)}
-                        </button>
-                      ))
-                    )}
-                    <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-change-seat-cancel" onClick={() => setSeatChangeOpen(false)}>
-                      {L(lang, 'Annuler', 'Cancel')}
-                    </button>
-                  </div>
-                ) : (
-                  <div className="p2p-change-seat__confirm" data-testid="p2p-change-seat-confirm-box">
-                    <span>{L(lang, `Passer au siège ${seatChangeChoice + 1} au début de la main suivante ?`, `Move to seat ${seatChangeChoice + 1} at the start of the next hand?`)}</span>
-                    <button
-                      type="button"
-                      className="btn btn--gold btn--compact"
-                      data-testid="p2p-change-seat-confirm"
-                      onClick={() => {
-                        send('table:changeSeat', { seat: seatChangeChoice });
-                        setSeatChangeOpen(false);
-                        setSeatChangeChoice(null);
-                      }}
-                    >
-                      {L(lang, 'Confirmer', 'Confirm')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--ghost btn--compact"
-                      data-testid="p2p-change-seat-cancel"
-                      onClick={() => setSeatChangeChoice(null)}
-                    >
-                      {L(lang, 'Annuler', 'Cancel')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -628,6 +584,99 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
         </div>
       )}
 
+      {!replaying && table.phase === 'handover' && myTableSeat && (
+        <div className="p2p-change-seat p2p-change-seat--dock" data-testid="p2p-change-seat-box">
+          {pendingSeat !== null ? (
+            <div className="p2p-change-seat__pending" data-testid="p2p-pending-seat">
+              <span>{L(lang, `Changement prévu : Siège ${pendingSeat + 1} au début de la main suivante.`, `Seat change planned: Seat ${pendingSeat + 1} at the start of the next hand.`)}</span>
+              <button
+                type="button"
+                className="btn btn--ghost btn--compact"
+                data-testid="p2p-change-seat-cancel"
+                onClick={() => send('table:changeSeat', { seat: null })}
+              >
+                {L(lang, 'Annuler', 'Cancel')}
+              </button>
+            </div>
+          ) : !seatChangeOpen ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact"
+              data-testid="p2p-change-seat"
+              onClick={() => {
+                setSeatChangeChoice(null);
+                setSeatChangeOpen(true);
+              }}
+            >
+              {L(lang, 'Changer de siège', 'Change seat')}
+            </button>
+          ) : seatChangeChoice === null ? (
+            <div className="p2p-change-seat__choices" role="group" aria-label={L(lang, 'Sièges libres', 'Free seats')}>
+              <span>{L(lang, 'Choisis un siège libre :', 'Pick a free seat:')}</span>
+              {freeTableSeats.length === 0 ? (
+                <span className="online-muted">{L(lang, 'Aucun siège libre.', 'No free seat.')}</span>
+              ) : (
+                freeTableSeats.map((i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className="online-chip"
+                    data-testid={`p2p-change-seat-${i}`}
+                    onClick={() => setSeatChangeChoice(i)}
+                  >
+                    {L(lang, `Siège ${i + 1}`, `Seat ${i + 1}`)}
+                  </button>
+                ))
+              )}
+              <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-change-seat-cancel" onClick={() => setSeatChangeOpen(false)}>
+                {L(lang, 'Annuler', 'Cancel')}
+              </button>
+            </div>
+          ) : (
+            <div className="p2p-change-seat__confirm" data-testid="p2p-change-seat-confirm-box">
+              <span>{L(lang, `Passer au siège ${seatChangeChoice + 1} au début de la main suivante ?`, `Move to seat ${seatChangeChoice + 1} at the start of the next hand?`)}</span>
+              <button
+                type="button"
+                className="btn btn--gold btn--compact"
+                data-testid="p2p-change-seat-confirm"
+                onClick={() => {
+                  send('table:changeSeat', { seat: seatChangeChoice });
+                  setSeatChangeOpen(false);
+                  setSeatChangeChoice(null);
+                }}
+              >
+                {L(lang, 'Confirmer', 'Confirm')}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--compact"
+                data-testid="p2p-change-seat-cancel"
+                onClick={() => setSeatChangeChoice(null)}
+              >
+                {L(lang, 'Annuler', 'Cancel')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {!replaying && eliminated && (
+        <div className="online-poker-actions p3d__dock p2p-eliminated-dock" data-testid="p2p-eliminated-spectator">
+          <p className="online-muted">
+            👀 {L(lang, 'Tu es éliminé : tu restes à la table en spectateur. Cartes du gagnant visibles à l’abattage, chat et historique accessibles.', 'You are eliminated: you stay at the table as a spectator. Winner cards visible at showdown, chat and hand history available.')}
+          </p>
+          <button
+            type="button"
+            className="btn btn--ghost btn--compact"
+            data-testid="p2p-eliminated-new-table"
+            onClick={() => {
+              useOnlineStore.getState().leaveTable();
+              useGameStore.getState().openPanel('online');
+            }}
+          >
+            {L(lang, 'Créer une nouvelle table', 'Create a new table')}
+          </button>
+        </div>
+      )}
       {recentHands.length > 0 && (
         <section className="online-recent-hands" data-testid="p2p-recent-hands" aria-label={L(lang, 'Dernières mains', 'Recent hands')}>
           <div className="p2p-hands-head">
@@ -664,7 +713,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
         </section>
       )}
 
-      {!replaying && !mine && myTableSeat && (
+      {!replaying && !mine && myTableSeat && !eliminated && (
         <div className="online-poker-actions p3d__dock" data-testid="p2p-poker-actions-away">
           {table.phase !== 'finished' && (
             <div className="online-actions p2p-sitout-row">
@@ -820,7 +869,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
           )}
         </div>
       )}
-      {!replaying && !mine && (
+      {!replaying && !mine && !eliminated && (
         <p className="online-muted" data-testid="p2p-poker-wait">
           {L(lang, 'Tu n’as pas de siège dans cette main : tu regardes la table.', 'You have no seat in this hand: you are watching the table.')}
         </p>

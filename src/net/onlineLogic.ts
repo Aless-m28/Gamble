@@ -93,6 +93,44 @@ export function joinShareLink(origin: string, pathname: string, code: string): s
   return `${origin}${pathname}?join=${encodeURIComponent(clean)}`;
 }
 
+/** Lot 22 — résumé de session copiable (classement, mains, plus gros pot, meilleure main, jetons finaux). */
+export function buildSessionSummaryText(table: {
+  tableName?: string;
+  code?: string | null;
+  seats?: ReadonlyArray<{ name?: string; stack?: number; isBot?: boolean } | null>;
+  tournament?: { standings?: Array<{ place: number; name: string; stack: number; isBot?: boolean }> } | null;
+  sessionSummary?: { handsPlayed?: number; biggestPot?: number; bestHand?: string; finalChips?: number; seatName?: string } | null;
+}): string {
+  const lines: string[] = [];
+  const title = table.tableName?.trim() ? table.tableName.trim() : 'Table entre amis';
+  lines.push(`🏆 ${title}${table.code ? ` · salle ${table.code}` : ''} — résumé de session`);
+  const standings = table.tournament?.standings;
+  if (standings && standings.length > 0) {
+    lines.push('', 'Classement :');
+    const medals: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
+    for (const row of standings) {
+      lines.push(`${medals[row.place] ?? `${row.place}.`} ${row.name}${row.isBot ? ' (bot)' : ''} — ${jt(row.stack)}`);
+    }
+  } else if (table.seats && table.seats.length > 0) {
+    const players = table.seats
+      .filter((s): s is NonNullable<typeof s> => !!s)
+      .slice()
+      .sort((a, b) => (b.stack ?? 0) - (a.stack ?? 0));
+    if (players.length > 0) {
+      lines.push('', 'Classement :');
+      players.forEach((p, i) => lines.push(`${i + 1}. ${p.name ?? 'Joueur'} — ${jt(p.stack ?? 0)}`));
+    }
+  }
+  const s = table.sessionSummary;
+  lines.push('', 'Ta session :');
+  lines.push(`Mains jouées : ${s?.handsPlayed ?? 0}`);
+  lines.push(`Plus gros pot gagné : ${s && (s.biggestPot ?? 0) > 0 ? jt(s.biggestPot ?? 0) : '—'}`);
+  lines.push(`Meilleure main : ${s?.bestHand || '—'}`);
+  lines.push(`Jetons finaux : ${jt(s?.finalChips ?? 0)}`);
+  lines.push('', 'Jetons d’entraînement uniquement, aucun Royal Chip réel en jeu.');
+  return lines.join('\n');
+}
+
 export function avatarAccent(avatar: string | undefined): string {
   if (!avatar) return '#e7b64a';
   // Les couleurs des avatars premium viennent du catalogue de progression.
