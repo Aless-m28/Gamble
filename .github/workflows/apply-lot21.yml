@@ -1,0 +1,25 @@
+name: apply lot 21
+on: push
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Appliquer le patch
+        run: |
+          count=$(ls lot21_parts/q*.txt 2>/dev/null | wc -l)
+          if [ "$count" -lt 16 ]; then echo "waiting $count/16"; exit 0; fi
+          cat lot21_parts/q*.txt | base64 -d > /tmp/lot21.patch.xz
+          xz -t /tmp/lot21.patch.xz
+          xz -d -c /tmp/lot21.patch.xz | git apply --index
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'lot 21: registre siege, suite invite, changement de siege, historique et reglages hote'
+          git push
+          git rm -r lot21_parts .github/workflows/apply-lot21.yml
+          git commit -m 'chore: retire le patch lot 21'
+          git push
