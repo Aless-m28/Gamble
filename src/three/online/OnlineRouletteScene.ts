@@ -27,14 +27,14 @@ const MARKER_ANGLE = Math.PI / 2;
 const POCKET_Y = 0.236;
 const POCKET_RATIO = 0.78;
 
-// Tapis : plan de 3.5 × 1.75 posé à gauche de la roue.
-const MAT_W = 3.5;
-const MAT_D = 1.75;
-const MAT_X = -0.42;
+// Tapis : plan de 3.0 × 1.5 posé à gauche de la roue, sans chevauchement.
+const MAT_W = 3.0;
+const MAT_D = 1.5;
+const MAT_X = -0.72;
 const MAT_Z = 0.0;
-const WHEEL_X = 1.68;
+const WHEEL_X = 1.52;
 const WHEEL_Z = 0.0;
-const WHEEL_R = 0.6;
+const WHEEL_R = 0.62;
 
 function pocketAngle(index: number): number {
   const step = TWO_PI / ROULETTE_WHEEL_ORDER.length;
@@ -170,18 +170,18 @@ export class OnlineRouletteScene implements StageHost {
     const table = new THREE.Group();
     table.name = 'RouletteTable3D';
     this.scene.add(table);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.72, 2.7), darkWood);
-    base.position.set(0.1, 0.36, 0);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.72, 2.5), darkWood);
+    base.position.set(0, 0.36, 0);
     table.add(base);
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(4.78, 0.08, 2.78), gold);
-    trim.position.set(0.1, 0.74, 0);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(4.58, 0.08, 2.58), gold);
+    trim.position.set(0, 0.74, 0);
     table.add(trim);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(4.76, 0.1, 2.76), wood);
-    top.position.set(0.1, 0.84, 0);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(4.56, 0.1, 2.56), wood);
+    top.position.set(0, 0.84, 0);
     table.add(top);
     for (const sz of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(4.86, 0.1, 0.13), this.mat({ color: 0x3d141c, roughness: 0.52 }));
-      rail.position.set(0.1, 0.93, sz * 1.34);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(4.66, 0.1, 0.13), this.mat({ color: 0x3d141c, roughness: 0.52 }));
+      rail.position.set(0, 0.93, sz * 1.24);
       table.add(rail);
     }
     const feltTex = this.track(createRouletteMatTexture());
@@ -224,8 +224,8 @@ export class OnlineRouletteScene implements StageHost {
     cap.position.y = 0.47;
     wheel.add(cap);
     this.ball = new THREE.Mesh(
-      new THREE.SphereGeometry(0.036, 14, 10),
-      this.track(new THREE.MeshStandardMaterial({ color: 0xfff8e8, roughness: 0.25, metalness: 0.1, emissive: 0x554430, emissiveIntensity: 0.35 })),
+      new THREE.SphereGeometry(0.04, 14, 10),
+      this.track(new THREE.MeshBasicMaterial({ color: 0xfff6e0, toneMapped: false })),
     );
     this.ball.position.set(WHEEL_R * 0.72, 0.22, 0);
     wheel.add(this.ball);
@@ -268,9 +268,9 @@ export class OnlineRouletteScene implements StageHost {
     const aspect = w / h;
     this.camera.aspect = aspect;
     const tan = Math.tan((45 * Math.PI) / 360);
-    const dist = Math.max(1.75 / tan, 2.62 / (tan * Math.max(0.6, aspect)), 4.2);
-    this.camera.position.set(0.08, TABLE_TOP + dist, 0.0);
-    this.camera.lookAt(0.08, TABLE_TOP, 0.04);
+    const dist = Math.max(1.52 / tan, 2.38 / (tan * Math.max(0.6, aspect)), 3.9);
+    this.camera.position.set(0, TABLE_TOP + dist, 0.0);
+    this.camera.lookAt(0, TABLE_TOP, 0.0);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.emitLabels();

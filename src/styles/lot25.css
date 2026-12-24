@@ -16,8 +16,8 @@
 
 .p3d--rl .p3d__stage {
   aspect-ratio: 16 / 9;
-  max-height: 58vh;
-  min-height: 280px;
+  max-height: 40vh;
+  min-height: 210px;
 }
 .p3d--rl .p3d__logo {
   color: #ffd772;
@@ -359,14 +359,14 @@
   }
   .online-table--roulette .online-table__head .online-actions {
     width: 100%;
-    gap: 4px;
-    flex-wrap: nowrap;
+    gap: 3px;
+    flex-wrap: wrap;
   }
   .online-table--roulette .online-table__head .online-actions .btn {
-    min-height: 26px;
-    padding: 0 6px;
-    font-size: 0.64rem;
-    flex: 1 1 0;
+    min-height: 24px;
+    padding: 0 5px;
+    font-size: 0.6rem;
+    flex: 1 1 30%;
     min-width: 0;
     white-space: nowrap;
   }
@@ -375,7 +375,7 @@
   }
   .online-table--roulette .p3d__stage {
     aspect-ratio: auto !important;
-    height: min(34vh, 230px);
+    height: min(28vh, 200px);
     min-height: 0 !important;
     border-radius: 10px;
   }
