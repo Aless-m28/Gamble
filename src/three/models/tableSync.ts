@@ -3,6 +3,7 @@ import type { BaccaratRoundResult } from '../../games/baccarat';
 import type { BlackjackRound, Card } from '../../games/blackjack';
 import type { PokerHand } from '../../games/poker';
 import { shop39ChipColor } from '../../games/phase39/shop39Store';
+import { useGameStore } from '../../game/store';
 
 /**
  * Phase 47 — synchronisation des cartes et jetons 3D des tables (blackjack, baccarat, poker).
@@ -198,7 +199,9 @@ reconcileCards(h, desired);
 h.clearChips();
 const pot = hand.players.reduce((sum, p) => sum + p.totalBet, 0);
 const mat = h.chipMat(chipColorFor(Math.max(20, pot)));
-const potStack = Math.min(7, Math.max(1, Math.round(pot / 40)));
+// Étape 8 : en qualité faible, un seul jeton de pot et pas de piles de mise (budget < 60 appels).
+const lowQ = useGameStore.getState().quality === 'low';
+const potStack = lowQ ? 1 : Math.min(7, Math.max(1, Math.round(pot / 40)));
 for (let k = 0; k < potStack; k++) {
 const chip = new THREE.Mesh(h.chipGeo, mat);
 chip.position.set(0.05 + (k % 2) * 0.04, TABLE_TOP + 0.012 + k * 0.026, POKER_POT_Z);
@@ -234,7 +237,7 @@ bot.out = p.out;
 bot.turn = hand.phase === 'betting' && hand.toAct === p.index;
 bot.winner = complete && (hand.outcome?.winnings[p.index] ?? 0) > 0;
 }
-for (const p of hand.players) {
+if (!lowQ) for (const p of hand.players) {
 if (p.bet <= 0) continue;
 const pos = POKER_SEAT_POS[p.index] ?? POKER_SEAT_POS[0]!;
 const spot = p.index === 0 ? { x: 0.46, z: 0.66 } : { x: pos.x * 0.55, z: pos.z * 0.55 };
