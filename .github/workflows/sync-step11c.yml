@@ -1,0 +1,20 @@
+name: sync-step11c
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          echo 'H4sIAAAAAAAAA4VSzXLTMBC+6yn2RjKJHNlxHNclJKVtgENnmGngwnCQpXUi6shGlmkyw3Nw5cID8gisHSj00MEjS7v77X7S/qxdtYdwruNCpDqXSk2TdIrTWV6E8/QsFSqXMc7SQpzhLIGbysIt1hQAQmT9gkiIkK2JJoO1Q8zbooDntnJYl8dV8dsSqGr/gl1Jjxlsdu0YohiuUFFwlICIs3iWxXMYCfrYbZt/QuUz+PD2YnP5+iMslu82a54uPy/Lyi8iEYYZ7bm0GmVLkkba3OJyurg4a9rSy85Jt8sF+yeUTHV1h66LrJw9eZPSC4KEUvab22Lr/pCWz05+yj0mk5bAfZWbEgm4eXNzzd+ja0xlMwgDwS4r69F6vjnWlLDHg5/UpTT2HNROugb9omf66+ekbQp0/NqqShu7zSDNjWfs5/cf3+AVWnRUOg33xu8eqswonF+0fke11vzl8f/155wzaJyaNP5YYjOpd7LBaRKopoGvEMGI4BAKyqp7p92iHpNubIPOU26D0bDTNZbYq3zImDZ0Hedb40FOnqDOnwCYoQ4eQBcyilUSBGIuREx0oRBJHHevfZKTjUajp3lXK+AzEY1pok7HasUAQJuGukB1Kko8nHeWTuDaOBq3vneqKtu97aGtrDMQQThzuD9nHGAvD/zeaL/LIEp74+iRcW/soAfGoGSpBpTFl3vgNA8JGYfDnrWW+tReEUw7ZjrnpxsIpLnUNANOatM2nUvygEh1t3VVa3UGbpvLQUqNEPQnY3JLYyKnYrEoiKc0fewXqMV7BNUDAAA=' | base64 -d | gzip -d | git apply --index
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git commit -m "lot 11: bandeau de résultat du poker borné à la largeur de l'écran mobile"
+          git push origin main
