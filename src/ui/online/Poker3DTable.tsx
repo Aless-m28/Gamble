@@ -8,7 +8,7 @@ import { usePolish } from '../../polish/polishStore';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
-import { copyToClipboard, levelLabel } from './parts';
+import { CopyFeedback, levelLabel, useCopyFeedback } from './parts';
 import { useSeatLabelPositions } from './seatLabelLayout';
 
 function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
@@ -63,7 +63,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const labelPositions = useSeatLabelPositions(anchors, mountRef, hudRef);
   const [floatResult, setFloatResult] = useState(false);
   const [cameraView, setCameraView] = useState<PokerCameraView>('top');
-  const [linkCopied, setLinkCopied] = useState(false);
+  const copyFeedback = useCopyFeedback();
   const remaining = useRemaining(table);
 
   useEffect(() => {
@@ -136,11 +136,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
       : joinShareLink(window.location.origin, window.location.pathname, table.code);
   const copyInviteLink = () => {
     if (!inviteLink) return;
-    void copyToClipboard(inviteLink).then((ok) => {
-      if (!ok) return;
-      setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 1600);
-    });
+    void copyFeedback.copy(inviteLink, 'link');
   };
 
   const send = (act: string, payload: Record<string, unknown> = {}) => {
@@ -306,9 +302,16 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
                 {L(lang, 'Rejouer', 'Replay')}
               </button>
               <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-copy-link" onClick={copyInviteLink}>
-                {linkCopied ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+                {copyFeedback.state.status === 'ok' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
               </button>
             </div>
+          )}
+          {canReplay && (
+            <CopyFeedback
+              state={copyFeedback.state}
+              testId="p2p-poker-copy-fallback"
+              onCopied={() => copyFeedback.markOk('link', inviteLink)}
+            />
           )}
           {myTurn ? (
             <>

@@ -122,8 +122,8 @@ function radial(slot: number): { ux: number; uz: number } {
  * marge que sur la table solo (0,26 m devant le siège), soit 1,08 m ici.
  */
 export const ONLINE_SELF_CARD_Z = POKER_SELF_CARD_Z + 0.16;
-/** Marge entre le bord du feutre et le bord de la carte adverse. */
-const OPPONENT_CARD_INSET = 0.235;
+/** Marge entre le bord du feutre et le centre de la paire adverse (lot 16 : les deux cartes tournées tiennent dans le feutre). */
+const OPPONENT_CARD_INSET = 0.35;
 
 /**
  * Centre des cartes d'un siège : le joueur local devant lui au bord du feutre ;
@@ -160,15 +160,13 @@ export function holeCardRot(slot: number): number {
 }
 
 /**
- * Positions des deux cartes fermées d'un joueur, côte à côte devant son siège.
- * Les deux cartes sont alignées sur la tangente du siège (aucune ne passe sous
- * l'autre) et l'ensemble reste dans le feutre, hors du tableau et du pot.
+ * Lot 16 — positions des deux cartes de chaque joueur, côte à côte devant son siège.
+ * Même règle que la table solo : deux cartes par siège, masquées tant que
+ * l'adversaire n'est pas dévoilé. Les deux cartes sont alignées sur la tangente
+ * du siège (aucune ne passe sous l'autre) et restent dans le feutre, hors du
+ * tableau et du pot. Le paramètre `revealed` est conservé pour compatibilité.
  */
-export function onlineHoleCardSpots(slot: number, revealed: boolean): Array<{ x: number; z: number }> {
-  if (slot !== 0 && !revealed) {
-    const c = holeSpot(slot);
-    return [{ x: c.x, z: c.z }];
-  }
+export function onlineHoleCardSpots(slot: number, _revealed = false): Array<{ x: number; z: number }> {
   return holeCardPositions(slot);
 }
 
@@ -189,12 +187,12 @@ export function holeCardPositions(slot: number): Array<{ x: number; z: number }>
  */
 const BET_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
   POKER_BET_SPOTS[0]!, // 0 : sud (emplacement exact de la table solo)
-  { x: 1.02, z: 0.56 }, // 1 : sud-est
+  { x: 0.86, z: 0.58 }, // 1 : sud-est (lot 16 : décalé vers le centre, hors des deux cartes)
   { x: 1.28, z: 0.02 }, // 2 : est
   { x: 0.92, z: -0.5 }, // 3 : nord-est
   { x: -0.92, z: -0.5 }, // 4 : nord-ouest
   { x: -1.28, z: 0.02 }, // 5 : ouest
-  { x: -1.02, z: 0.56 }, // 6 : sud-ouest (secours)
+  { x: -0.86, z: 0.58 }, // 6 : sud-ouest (secours)
 ];
 
 export function betSpot(slot: number): { x: number; z: number } {

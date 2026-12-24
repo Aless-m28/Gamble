@@ -383,13 +383,13 @@ export class OnlinePokerScene implements StageHost {
       if (!seat || seat.folded) continue;
       const slot = this.slotBySeatIndex[si] ?? 0;
       const visible = seat.hole.length > 0;
-      // Étape 9 : un adversaire non dévoilé n'a qu'une seule carte cachée, centrée devant lui ;
-      // au dévoilement (abattage) il montre ses deux cartes. Le joueur local garde ses deux cartes.
+      // Lot 16 : chaque joueur a deux cartes devant son siège. Un adversaire non dévoilé
+      // garde ses deux cartes face cachée ; au dévoilement (abattage) elles passent face visible.
       const revealed = slot === 0 ? true : visible;
       const spots = onlineHoleCardSpots(slot, revealed);
       const rot = holeCardRot(slot);
       const scale = holeCardScale(slot);
-      const count = slot === 0 ? (visible ? seat.hole.length : 2) : revealed ? 2 : 1;
+      const count = slot === 0 ? (visible ? seat.hole.length : 2) : 2;
       for (let j = 0; j < count && j < 2; j++) {
         const spot = spots[j] ?? spots[0]!;
         const card = seat.hole[j] ?? { r: 'A', s: '♠' };

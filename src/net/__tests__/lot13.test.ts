@@ -84,7 +84,9 @@ describe('Lot 13 — options de table mémorisées', () => {
     // Copie du lien : bouton direct dans l'en-tête + repli presse-papiers mobile.
     const table = src('src/ui/online/OnlineTable.tsx');
     expect(table).toContain('data-testid="p2p-copy-link-top"');
-    expect(table).toContain('copyToClipboard(inviteLink)');
+    // Lot 16 : copie centralisée avec retour visuel et champ de repli.
+    expect(table).toContain('copyFeedback.copy(inviteLink');
+    expect(table).toContain('CopyFeedback');
     const parts = src('src/ui/online/parts.tsx');
     expect(parts).toContain('export async function copyToClipboard');
     expect(parts).toContain("document.execCommand('copy')");

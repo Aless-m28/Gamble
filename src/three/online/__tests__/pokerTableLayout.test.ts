@@ -299,12 +299,13 @@ describe('Phase 53 — table de poker 3D « entre amis » (repères)', () => {
     }
   });
 
-  it('étape 9 — un adversaire caché n’a qu’une carte centrée ; dévoilé, il montre ses deux cartes', () => {
+  it('lot 16 — chaque adversaire a deux cartes devant son siège, masquées puis dévoilées', () => {
     for (let slot = 1; slot < SLOT_POSITIONS.length; slot++) {
       const hidden = onlineHoleCardSpots(slot, false);
-      expect(hidden).toHaveLength(1);
-      expect(hidden[0]!.x).toBeCloseTo(holeSpot(slot).x, 6);
-      expect(hidden[0]!.z).toBeCloseTo(holeSpot(slot).z, 6);
+      expect(hidden).toHaveLength(2);
+      const mid = { x: (hidden[0]!.x + hidden[1]!.x) / 2, z: (hidden[0]!.z + hidden[1]!.z) / 2 };
+      expect(mid.x).toBeCloseTo(holeSpot(slot).x, 6);
+      expect(mid.z).toBeCloseTo(holeSpot(slot).z, 6);
       const revealed = onlineHoleCardSpots(slot, true);
       expect(revealed).toHaveLength(2);
       expect(Math.hypot(revealed[0]!.x - revealed[1]!.x, revealed[0]!.z - revealed[1]!.z)).toBeGreaterThan(CARD_W * holeCardScale(slot));

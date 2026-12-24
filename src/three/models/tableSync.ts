@@ -52,19 +52,18 @@ export function pokerBetSpot(seat: number): { x: number; z: number } {
 const POKER_SIDE_CARD_SHIFT = 0.06;
 
 /**
- * Étape 8 — positions des cartes d'un siège :
- * - joueur (siège 0) : deux cartes face visible devant lui ;
- * - adversaire masqué : une seule carte face cachée devant lui ;
- * - adversaire révélé : deux cartes face visible, sans chevauchement ni collision avec le tableau.
+ * Lot 16 — positions des cartes d'un siège : chaque joueur (masqué ou révélé) a
+ * deux cartes petites devant son siège, côte à côte (ou légèrement décalées pour
+ * les sièges latéraux), sans chevauchement ni collision avec le tableau. Le
+ * joueur local garde ses deux cartes face visible.
  */
-export function pokerCardPositions(seat: number, revealed: boolean): Array<{ x: number; z: number }> {
+export function pokerCardPositions(seat: number, _revealed = false): Array<{ x: number; z: number }> {
   const pos = POKER_SEAT_POS[seat] ?? POKER_SEAT_POS[0]!;
   if (seat === 0) {
     return [-POKER_HOLE_SPACING, POKER_HOLE_SPACING].map((dx) => ({ x: pos.x + dx, z: POKER_SELF_CARD_Z }));
   }
   const side = Math.abs(pos.x) > 0.6;
   const ax = side ? pos.x + Math.sign(pos.x) * POKER_SIDE_CARD_SHIFT : pos.x;
-  if (!revealed) return [{ x: ax, z: pos.z }];
   if (side) return [{ x: ax, z: pos.z - 0.22 }, { x: ax, z: pos.z + 0.22 }];
   return [{ x: ax - POKER_HOLE_SPACING, z: pos.z }, { x: ax + POKER_HOLE_SPACING, z: pos.z }];
 }
@@ -208,8 +207,7 @@ hand.players.forEach((p, seat) => {
 const isRevealed = seat === 0 || reveal.has(seat);
 const slots = pokerCardPositions(seat, isRevealed);
 p.cards.forEach((card, j) => {
-// Étape 8 : un adversaire masqué n'a qu'une seule carte devant lui (pas de tas près du pot).
-if (seat !== 0 && !isRevealed && j > 0) return;
+// Lot 16 : deux cartes devant chaque siège, masquées tant que l'adversaire n'est pas dévoilé.
 const slot = slots[j] ?? slots[slots.length - 1]!;
 desired.set(`h-${handKey}-${seat}-${j}`, { card, hidden: seat !== 0 && !isRevealed, x: slot.x, z: slot.z });
 });

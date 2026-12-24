@@ -219,3 +219,33 @@ Version déployée : voir `version.json` (section mise à jour après déploieme
 
 - Les étiquettes restent dans la scène et peuvent recouvrir une partie du décor (croupier ou joueurs) en vue au siège ; elles ne recouvrent ni les cartes en vue de dessus ni le HUD.
 - En vue au siège, un jeton au premier plan peut passer devant le tableau à l'écran (même cadrage que la table solo) ; les positions au sol restent disjointes.
+
+## 17. Lot 16 — table entre amis : cartes des adversaires et étiquettes sur petits écrans
+
+Version déployée : voir `version.json`.
+
+### Changements
+
+- **Deux cartes par joueur, juste devant son siège** : `onlineHoleCardSpots` renvoie toujours deux positions (`holeCardPositions`) et `OnlinePokerScene` crée deux cartes par siège, masquées tant que l'adversaire n'est pas dévoilé. Les paires sont alignées sur la tangente du siège, tournées vers le centre (lisibles depuis le siège), dans le feutre (`OPPONENT_CARD_INSET = 0,35`). La table solo suit la même règle : `pokerCardPositions` renvoie deux cartes même pour un adversaire masqué et `syncPoker` ne supprime plus la seconde carte. Les mises des sièges sud-est / sud-ouest sont décalées (`0,86 / 0,58`) pour rester hors des paires.
+- **Étiquettes 390×844 visibles et compactes** : calque explicite (canvas `z-index: 0`, étiquettes `z-index: 7`, badges de mise `6`, HUD `8`, panneau des sièges `9`). Sous 520 px de large, les étiquettes font au plus 68 px avec pseudo tronqué + pile ; les 4 adversaires tiennent sur une seule rangée sous le HUD (vérifié avec 5 sièges). L'étiquette locale reste en bas à gauche.
+- **Paysage 844×390** : la scène occupe la hauteur disponible (`flex: 1`, `min-height: 130 px`, sans largeur max 560 px : 832×254 mesurés), les étiquettes sont sur une seule rangée (largeur max 112 px, pseudo tronqué + pile) et le dock tient sur une rangée : statut, Se coucher / Suivre / Tapis, « Relancer à (JT) », Relancer. Aucun débordement horizontal, pas de bande vide sous les boutons.
+- **Copie fiable** (`useCopyFeedback` / `CopyFeedback` dans `src/ui/online/parts.tsx`) : « Lien copié ✓ » / « Code copié ✓ » s'affichent quand le presse-papiers fonctionne ; sinon un champ sélectionnable (sélectionné au focus) avec le lien ou le code et un bouton « Copier » apparaît. Appliqué au bouton d'en-tête, au panneau Partager le code, aux boutons de résultat poker/blackjack et aux codes longs du salon.
+
+### Tests
+
+- `src/net/__tests__/lot16.test.ts` : deux cartes par joueur (solo et en ligne), projection de chaque paire dans la couronne projetée devant son siège (vue dessus et vue au siège, bureau / portrait / paysage), absence de chevauchement avec le pot, le tableau et les autres paires, 5 étiquettes compactes sur une rangée à 390×844, règles CSS de calque et de paysage, présence du retour de copie et du repli.
+- Tests existants adaptés : `pokerTableLayout.test.ts` (deux cartes cachées), `phase44.test.ts` (paires masquées et clés de main), `lot13.test.ts` et `lot15.test.ts` (source de la copie et règle du titre mobile).
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 100 fichiers, 1050 tests verts.
+- `npm run build` : vert.
+- Vérification locale (5 sièges, hôte + 4 bots) : 1024×768 sans scroll, 4 étiquettes adverses sur une rangée + locale en bas, paires de cartes devant les sièges, vue au siège ; 390×844 étiquettes sur une rangée à y = 144, largeurs 44–68 px, calque au-dessus de la scène ; 844×390 scène 832×254, dock une rangée avec champ Relancer et bouton Relancer visibles ; copie réussie → « Lien copié ✓ », copie simulée en échec → champ sélectionnable et bouton « Copier ».
+- Vérification déployée : deux onglets (hôte + `?join=CODE`), main jouée jusqu'à l'abattage, captures `shots/lot16-*`.
+
+### Captures
+
+- `shots/lot16-poker-top-1024.png` (vue de dessus, 5 sièges), `shots/lot16-poker-seat-1024.png` (vue au siège)
+- `shots/lot16-poker-390.png`, `shots/lot16-poker-844x390.png`
+- `shots/lot16-table-zoom.png` (zoom du tapis avec les paires devant les sièges)

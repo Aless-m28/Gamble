@@ -83,7 +83,7 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.x0 < b.x1 - eps && a.x1 > b.x0 + eps && a.z0 < b.z1 - eps && a.z1 > b.z0 + eps;
 }
 
-/** Grille de cartes du poker telle que placée par `syncPoker` (board de 5 + 2 cartes joueur + 1 carte cachée par adversaire). */
+/** Grille de cartes du poker telle que placée par `syncPoker` (board de 5 + 2 cartes par joueur, masquées ou visibles). */
 function pokerCardRects(revealed = false): { name: string; rect: Rect }[] {
   const cards: { name: string; rect: Rect }[] = [];
   for (let i = 0; i < 5; i++) {
@@ -120,9 +120,9 @@ describe('Phase 44 — cartes de poker 3D lisibles et sans chevauchement', () =>
     expect(collisions).toEqual([]);
   });
 
-  it('un adversaire masqué n’a qu’une carte, et l’abattage ne crée aucun chevauchement', () => {
-    // Une seule carte cachée par adversaire (en plus des 2 cartes du joueur et du board de 5).
-    expect(pokerCardRects().filter((c) => c.name.startsWith('seat-'))).toHaveLength(2 + 4);
+  it('lot 16 — chaque adversaire masqué a deux cartes, et l’abattage ne crée aucun chevauchement', () => {
+    // Deux cartes par adversaire (en plus des 2 cartes du joueur et du board de 5).
+    expect(pokerCardRects().filter((c) => c.name.startsWith('seat-'))).toHaveLength(2 + 4 * 2);
     for (const revealed of [false, true]) {
       const cards = pokerCardRects(revealed);
       const collisions: string[] = [];
@@ -493,7 +493,7 @@ describe('Phase 44 — les cartes 3D se mettent à jour à chaque main', () => {
     // Les clés de l'ancienne main ont disparu, celles de la nouvelle existent.
     expect([...second.keys()].some((k) => k.startsWith('c-1-') || k.startsWith('h-1-'))).toBe(false);
     expect([...second.keys()]).toEqual(expect.arrayContaining(['c-2-0', 'c-2-1', 'c-2-2', 'h-2-0-0', 'h-2-4-0']));
-    expect([...second.keys()]).not.toContain('h-2-4-1');
+    expect([...second.keys()]).toContain('h-2-4-1');
     const newBoard = second.get('c-2-0')!;
     const newHole = second.get('h-2-0-0')!;
     expect(newBoard.card).toMatchObject({ rank: '4', suit: '♥' });
@@ -511,9 +511,11 @@ describe('Phase 44 — les cartes 3D se mettent à jour à chaque main', () => {
     expect(xs[1]).toBeCloseTo(0, 5);
     expect(xs[2]).toBeGreaterThan(0);
     // Les cartes des bots non révélées montrent toujours le dos.
-    const botCard = second.get('h-2-4-0')!;
-    expect(botCard.hidden).toBe(true);
-    expect(botCard.mesh.material).toBe(botCard.back);
+    for (const key of ['h-2-4-0', 'h-2-4-1']) {
+      const botCard = second.get(key)!;
+      expect(botCard.hidden).toBe(true);
+      expect(botCard.mesh.material).toBe(botCard.back);
+    }
   });
 
   it('une clé réutilisée met à jour la carte visible, le retournement et le masquage', () => {

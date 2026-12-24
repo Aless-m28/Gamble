@@ -8,7 +8,7 @@ import { usePolish } from '../../polish/polishStore';
 import { OnlineBlackjackScene, type BjAnchor, type BjCameraView } from '../../three/online/OnlineBlackjackScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
-import { AvatarBadge, copyToClipboard, levelLabel } from './parts';
+import { AvatarBadge, CopyFeedback, levelLabel, useCopyFeedback } from './parts';
 import { useSeatLabelPositions } from './seatLabelLayout';
 
 function handTotal(cards: Card[]): number {
@@ -66,7 +66,7 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   const labelPositions = useSeatLabelPositions(anchors, mountRef, hudRef);
   const [cameraView, setCameraView] = useState<BjCameraView>('top');
   const [bet, setBet] = useState(50);
-  const [linkCopied, setLinkCopied] = useState(false);
+  const copyFeedback = useCopyFeedback();
   const remaining = useRemaining(table);
   const bj = table.blackjack;
 
@@ -140,11 +140,7 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
       : joinShareLink(window.location.origin, window.location.pathname, table.code);
   const copyInviteLink = () => {
     if (!inviteLink) return;
-    void copyToClipboard(inviteLink).then((ok) => {
-      if (!ok) return;
-      setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 1600);
-    });
+    void copyFeedback.copy(inviteLink, 'link');
   };
   const send = (act: string, payload: Record<string, unknown> = {}) => void action(act, payload);
 
@@ -252,9 +248,16 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
               {L(lang, 'Rejouer', 'Replay')}
             </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-bj-copy-link" onClick={copyInviteLink}>
-              {linkCopied ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+              {copyFeedback.state.status === 'ok' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
             </button>
           </div>
+        )}
+        {phase === 'result' && (
+          <CopyFeedback
+            state={copyFeedback.state}
+            testId="p2p-bj-copy-fallback"
+            onCopied={() => copyFeedback.markOk('link', inviteLink)}
+          />
         )}
         {myHand && myHand.cards.length > 0 && (
           <p className="online-muted" data-testid="p2p-bj-my-hand">

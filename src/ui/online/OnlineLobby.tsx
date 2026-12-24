@@ -4,31 +4,27 @@ import { useOnlineStore, type P2PGame } from '../../net/onlineStore';
 import { TABLE_BLINDS, TABLE_BOT_COUNTS, TABLE_STARTING_STACKS } from '../../net/p2p/tableOptions';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, gameLabel, hostLeftText, ShareCode } from './parts';
-
-function copyText(text: string): void {
-  try {
-    void navigator.clipboard?.writeText(text);
-  } catch {
-    // presse-papiers indisponible : le code reste sélectionnable à l'écran
-  }
-}
+import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, CopyFeedback, gameLabel, hostLeftText, ShareCode, useCopyFeedback } from './parts';
 
 function CopyButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
-  const [copied, setCopied] = useState(false);
+  const feedback = useCopyFeedback();
   return (
-    <button
-      type="button"
-      className="btn btn--ghost btn--compact"
-      disabled={!text}
-      onClick={() => {
-        copyText(text);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1500);
-      }}
-    >
-      {copied ? copiedLabel : label}
-    </button>
+    <div className="online-copy-inline">
+      <button
+        type="button"
+        className="btn btn--ghost btn--compact"
+        disabled={!text}
+        data-testid="p2p-copy-manual-code"
+        onClick={() => void feedback.copy(text, 'code')}
+      >
+        {feedback.state.status === 'ok' ? copiedLabel : label}
+      </button>
+      <CopyFeedback
+        state={feedback.state}
+        testId="p2p-manual-copy-fallback"
+        onCopied={() => feedback.markOk('code', text)}
+      />
+    </div>
   );
 }
 

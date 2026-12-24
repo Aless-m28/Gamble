@@ -3,7 +3,7 @@ import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineS
 import { jt, joinShareLink } from '../../net/onlineLogic';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, ChatBox, copyToClipboard, hostLeftText, levelLabel, ShareCode } from './parts';
+import { AvatarBadge, ChatBox, CopyFeedback, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
 import Poker3DTable from './Poker3DTable';
 import Blackjack3DTable from './Blackjack3DTable';
 
@@ -39,7 +39,7 @@ export default function OnlineTable() {
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const [shareOpen, setShareOpen] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
+  const copyFeedback = useCopyFeedback();
   if (!table) return null;
   const inviteLink =
     typeof window === 'undefined' || !table.code
@@ -47,11 +47,7 @@ export default function OnlineTable() {
       : joinShareLink(window.location.origin, window.location.pathname, table.code);
   const copyInviteLink = () => {
     if (!inviteLink) return;
-    void copyToClipboard(inviteLink).then((ok) => {
-      if (!ok) return;
-      setLinkCopied(true);
-      window.setTimeout(() => setLinkCopied(false), 1600);
-    });
+    void copyFeedback.copy(inviteLink, 'link');
   };
   const mySeat = table.seats.find((s) => s?.id === table.you) ?? null;
   const game: P2PGame = table.game;
@@ -89,7 +85,7 @@ export default function OnlineTable() {
               disabled={!inviteLink}
               onClick={copyInviteLink}
             >
-              {linkCopied ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+              {copyFeedback.state.status === 'ok' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
             </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-share-open" onClick={() => setShareOpen(true)}>
               {L(lang, 'Partager le code', 'Share code')}
@@ -99,6 +95,11 @@ export default function OnlineTable() {
             </button>
           </div>
         </div>
+        <CopyFeedback
+          state={copyFeedback.state}
+          testId="p2p-copy-fallback-top"
+          onCopied={() => copyFeedback.markOk('link', inviteLink)}
+        />
         <p className="online-muted p2p-table-note">
           {L(lang, 'Aucun RC réel en jeu : ces jetons d’entraînement sont remis au tapis de départ choisi à chaque nouvelle session et ton solde solo n’est jamais modifié.', 'No real RC at stake: these practice chips reset to the chosen starting stack each new session and your solo balance is never changed.')}
         </p>

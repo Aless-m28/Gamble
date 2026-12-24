@@ -88,32 +88,133 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
+export interface CopyFeedbackState {
+  status: 'idle' | 'ok' | 'manual';
+  kind: 'link' | 'code';
+  value: string;
+}
+
+/**
+ * Lot 16 — retour visuel de copie : « Lien copié ✓ » quand le presse-papiers
+ * fonctionne, sinon champ sélectionnable + bouton « Copier » pour récupérer le
+ * lien ou le code à la main (navigateur automatisé, iframe, http).
+ */
+export function useCopyFeedback() {
+  const [state, setState] = useState<CopyFeedbackState>({ status: 'idle', kind: 'link', value: '' });
+  const timerRef = useRef<number | null>(null);
+  const clear = () => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+  useEffect(() => clear, []);
+  const markOk = (kind: 'link' | 'code' = 'link', value = '') => {
+    clear();
+    setState({ status: 'ok', kind, value });
+    timerRef.current = window.setTimeout(() => setState({ status: 'idle', kind, value }), 1800);
+  };
+  const markManual = (kind: 'link' | 'code' = 'link', value = '') => {
+    clear();
+    setState({ status: 'manual', kind, value });
+  };
+  const copy = async (value: string, kind: 'link' | 'code' = 'link') => {
+    if (!value) return false;
+    const ok = await copyToClipboard(value);
+    if (ok) markOk(kind, value);
+    else markManual(kind, value);
+    return ok;
+  };
+  return { state, copy, markOk, markManual };
+}
+
+export function CopyFeedback({
+  state,
+  testId,
+  onCopied,
+}: {
+  state: CopyFeedbackState;
+  testId?: string;
+  onCopied?: () => void;
+}) {
+  const lang = usePolish((s) => s.lang);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (state.status === 'manual' && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [state.status, state.value]);
+  if (state.status === 'idle') return null;
+  const okLabel = state.kind === 'code' ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Lien copié ✓', 'Link copied ✓');
+  if (state.status === 'ok') {
+    return (
+      <div className="online-copy-feedback online-copy-feedback--ok" role="status" aria-live="polite" data-testid={testId}>
+        {okLabel}
+      </div>
+    );
+  }
+  return (
+    <div className="online-copy-feedback online-copy-feedback--manual" data-testid={testId}>
+      <input
+        ref={inputRef}
+        className="online-input"
+        readOnly
+        value={state.value}
+        aria-label={state.kind === 'code' ? L(lang, 'Code de la table', 'Table code') : L(lang, 'Lien de la table', 'Table link')}
+        data-testid={testId ? `${testId}-field` : undefined}
+        onClick={(e) => e.currentTarget.select()}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => e.stopPropagation()}
+      />
+      <button
+        type="button"
+        className="btn btn--gold btn--compact"
+        data-testid={testId ? `${testId}-copy` : undefined}
+        onClick={() => {
+          const input = inputRef.current;
+          input?.focus();
+          input?.select();
+          void copyToClipboard(state.value).then((ok) => {
+            if (ok) onCopied?.();
+            else input?.select();
+          });
+        }}
+      >
+        {L(lang, 'Copier', 'Copy')}
+      </button>
+    </div>
+  );
+}
+
 /** Panneau de partage : code court, lien direct et copie en un clic. */
 export function ShareCode({ code }: { code: string }) {
   const lang = usePolish((s) => s.lang);
-  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const feedback = useCopyFeedback();
   const link =
     typeof window === 'undefined' || !code ? '' : joinShareLink(window.location.origin, window.location.pathname, code);
   const copy = (value: string, kind: 'code' | 'link') => {
     if (!value) return;
-    void copyToClipboard(value).then((ok) => {
-      if (!ok) return;
-      setCopied(kind);
-      window.setTimeout(() => setCopied(null), 1600);
-    });
+    void feedback.copy(value, kind);
   };
+  const ok = feedback.state.status === 'ok';
   return (
     <div className="p2p-share" data-testid="p2p-share">
       <span className="online-eyebrow">{L(lang, 'Code de la table', 'Table code')}</span>
       <strong className="online-room__code" data-testid="p2p-room-code">{code || '------'}</strong>
       <div className="p2p-share__actions">
         <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-copy-code" disabled={!code} onClick={() => copy(code, 'code')}>
-          {copied === 'code' ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Copier le code', 'Copy code')}
+          {ok && feedback.state.kind === 'code' ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Copier le code', 'Copy code')}
         </button>
         <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-copy-link" disabled={!link} onClick={() => copy(link, 'link')}>
-          {copied === 'link' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+          {ok && feedback.state.kind === 'link' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
         </button>
       </div>
+      <CopyFeedback
+        state={feedback.state}
+        testId="p2p-share-fallback"
+        onCopied={() => feedback.markOk(feedback.state.kind, feedback.state.value)}
+      />
       <label className="p2p-share__link-field">
         <span>{L(lang, 'Lien à envoyer à tes potes', 'Link to send to your friends')}</span>
         <input className="online-input p2p-share__link" readOnly value={link} data-testid="p2p-share-link" aria-label={L(lang, 'Lien de la table', 'Table link')} onFocus={(e) => e.currentTarget.select()} />

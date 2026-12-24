@@ -40,6 +40,7 @@
 .p3d__canvas {
   position: absolute;
   inset: 0;
+  z-index: 0;
   width: 100% !important;
   height: 100% !important;
   display: block;
@@ -50,7 +51,7 @@
   left: 0;
   right: 0;
   top: 0;
-  z-index: 4;
+  z-index: 8;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -113,7 +114,7 @@
 
 .p3d__seat {
   position: absolute;
-  z-index: 3;
+  z-index: 7;
   transform: translate(-50%, -50%);
   height: 30px;
   padding: 2px 6px;
@@ -291,7 +292,7 @@
 
 .p3d__seat-panel {
   position: absolute;
-  z-index: 6;
+  z-index: 9;
   right: 12px;
   top: 50px;
   width: min(290px, 52%);
@@ -644,7 +645,7 @@
 .online-result-panel .online-muted { font-size: 0.7rem; }
 .p3d__bet-tag {
   position: absolute;
-  z-index: 5;
+  z-index: 6;
   transform: translate(-50%, -50%);
   padding: 1px 6px;
   border-radius: 999px;
@@ -1111,5 +1112,260 @@
   .online-table--blackjack .p3d__logo {
     font-size: 0.56rem;
     letter-spacing: 0.03em;
+  }
+}
+
+/* ============================================================
+   Lot 16 — cartes des adversaires, étiquettes 390/844 et copie fiable
+   ============================================================ */
+
+/* Retour de copie : message « Lien copié ✓ » ou champ sélectionnable + Copier. */
+.online-copy-feedback {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.74rem;
+  line-height: 1.2;
+}
+.online-copy-feedback--ok {
+  color: #b8f0d0;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(30, 120, 80, 0.18);
+  border: 1px solid rgba(120, 220, 170, 0.45);
+}
+.online-copy-feedback--manual {
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: rgba(231, 182, 74, 0.1);
+  border: 1px solid rgba(231, 182, 74, 0.45);
+}
+.online-copy-feedback--manual .online-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 0.68rem;
+}
+.online-copy-feedback--manual .btn {
+  flex: none;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 0.66rem;
+}
+.online-copy-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+/* 390×844 : étiquettes compactes sur une seule rangée, au-dessus de la scène 3D. */
+@media (max-width: 520px) {
+  .online-table--poker .p3d__seat,
+  .online-table--blackjack .p3d__seat {
+    min-width: 0 !important;
+    max-width: 68px;
+    width: auto;
+    height: auto;
+    padding: 2px 3px;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  .online-table--poker .p3d__seat-name,
+  .online-table--blackjack .p3d__seat-name {
+    display: block;
+    font-size: 0.52rem;
+    line-height: 1.08;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .online-table--poker .p3d__seat-sub,
+  .online-table--blackjack .p3d__seat-sub {
+    display: block;
+    margin-top: 1px;
+    font-size: 0.48rem;
+    line-height: 1.08;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .online-table--poker .p3d__seat-sub .p3d__seat-bet,
+  .online-table--blackjack .p3d__seat-sub .p3d__seat-bet {
+    display: none;
+  }
+}
+
+/* 844×390 : la scène occupe la hauteur disponible, le dock tient sur une rangée
+   (statut + Fold/Call/All-in + champ Raise to + bouton Raise), étiquettes propres. */
+@media (max-width: 900px) and (max-height: 520px) {
+  .online-table--poker .online-table__head,
+  .online-table--blackjack .online-table__head {
+    gap: 2px;
+  }
+  .online-table--poker .online-title,
+  .online-table--blackjack .online-title {
+    font-size: 0.8rem;
+    line-height: 1.08;
+  }
+  .online-table--poker .online-table__meta,
+  .online-table--blackjack .online-table__meta {
+    margin-top: 1px;
+    font-size: 0.6rem;
+  }
+  .online-table--poker .online-table__head .online-actions .btn,
+  .online-table--blackjack .online-table__head .online-actions .btn {
+    min-height: 22px;
+    padding: 0 6px;
+    font-size: 0.6rem;
+  }
+  .online-table--poker .online-table__body,
+  .online-table--blackjack .online-table__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .online-table--poker .online-table__game,
+  .online-table--blackjack .online-table__game {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .online-table--poker .p3d,
+  .online-table--blackjack .p3d {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    gap: 4px;
+  }
+  .online-table--poker .p3d__stage,
+  .online-table--blackjack .p3d__stage {
+    flex: 1 1 auto !important;
+    width: 100%;
+    height: auto !important;
+    min-height: 130px !important;
+    max-height: none !important;
+    max-width: none !important;
+    margin: 0;
+    aspect-ratio: auto !important;
+  }
+  .online-table--poker .online-table__card:has(.online-result-panel) .p3d__stage {
+    height: auto !important;
+    min-height: 110px !important;
+  }
+  .online-table--poker .p3d__dock,
+  .online-table--blackjack .p3d__dock {
+    flex: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 3px 6px;
+    gap: 4px 6px;
+  }
+  .online-table--poker .p3d__dock > .online-game__status,
+  .online-table--blackjack .p3d__dock > .online-game__status {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: 0.6rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .online-table--poker .p3d__dock > .online-muted,
+  .online-table--blackjack .p3d__dock > .online-muted {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    font-size: 0.6rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .online-table--poker .p3d__dock .online-actions,
+  .online-table--blackjack .p3d__dock .online-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    align-items: center;
+  }
+  .online-table--poker .p3d__dock .btn,
+  .online-table--blackjack .p3d__dock .btn {
+    min-height: 26px;
+    padding: 0 7px;
+    font-size: 0.64rem;
+    white-space: nowrap;
+  }
+  .online-table--poker .p2p-raise-row {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+  }
+  .online-table--poker .p2p-raise-row .online-field {
+    margin: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+  }
+  .online-table--poker .p2p-raise-row .online-field > span {
+    font-size: 0.56rem;
+    white-space: nowrap;
+  }
+  .online-table--poker .p2p-raise-row .online-input {
+    width: 56px;
+    min-height: 26px;
+    padding: 0 4px;
+    font-size: 0.66rem;
+  }
+  .online-table--poker .p2p-replay-row {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+  .online-table--poker .p3d__seat,
+  .online-table--blackjack .p3d__seat {
+    min-width: 0 !important;
+    max-width: 112px;
+    width: auto;
+    height: auto;
+    padding: 2px 4px;
+    border-radius: 7px;
+    transform: translate(-50%, -50%);
+    overflow: hidden;
+  }
+  .online-table--poker .p3d__seat-name,
+  .online-table--blackjack .p3d__seat-name {
+    display: block;
+    font-size: 0.56rem;
+    line-height: 1.08;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .online-table--poker .p3d__seat-sub,
+  .online-table--blackjack .p3d__seat-sub {
+    display: block;
+    margin-top: 1px;
+    font-size: 0.5rem;
+    line-height: 1.08;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .online-table--poker .p3d__seat-sub .p3d__seat-bet,
+  .online-table--blackjack .p3d__seat-sub .p3d__seat-bet {
+    display: none;
   }
 }

@@ -84,7 +84,7 @@ describe('Lot 15 — lisibilité des sièges, vues et mise en page', () => {
     expect(css).toContain('height: calc(100vh - 16px)');
     expect(css).toContain('align-items: stretch');
     // Le titre est réaffiché sur mobile par la règle du lot 15.
-    expect(css).toContain('display: inline-block;');
-    expect(css.lastIndexOf('.p3d__logo')).toBeGreaterThan(css.lastIndexOf('display: none'));
+    const logoRules = [...css.matchAll(/\.p3d__logo\s*\{([^}]*)\}/g)].map((m) => m[1] ?? '');
+    expect(logoRules.some((r) => r.includes('display: inline-block') && r.includes('font-size: 0.62rem'))).toBe(true);
   });
 });
