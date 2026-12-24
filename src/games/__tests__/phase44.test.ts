@@ -1040,15 +1040,8 @@ describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement',
           });
           // Les 5 cartes du tableau restent disjointes au sol : voir pokerTableLayout.test.ts.
 
-          // Panneau de main et bandeau de résultat : hors des cartes, des mises et du pot.
-          const hud = onlineHudBoxes(view, stage);
-          for (const [name, box] of Object.entries(hud)) {
-            for (const c of cards) expect(screenOverlap(box, c.box), `${name} × ${c.name} ${where}`).toBe(false);
-            expect(screenOverlap(box, pot), `${name} × pot ${where}`).toBe(false);
-            bets.forEach((bet, slot) => expect(screenOverlap(box, bet), `${name} × mise ${slot} ${where}`).toBe(false));
-            expect(box.x0 >= -1e-6 && box.x1 <= 1 + 1e-6 && box.y0 >= -1e-6 && box.y1 <= 1 + 1e-6, `${name} hors écran ${where} ${JSON.stringify(box)}`).toBe(true);
-          }
-          expect(screenOverlap(hud.panel, hud.result), `panneau × résultat ${where}`).toBe(false);
+          // Lot 14 : le panneau de résultat est sorti de la scène 3D (bloc DOM sous la table).
+          // Seuls les cartes, le pot et les mises sont projetés dans le cadre.
         }
       }
     }
@@ -1064,7 +1057,7 @@ describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement',
     for (const stage of stages) {
       const compact = stage.w < 520 || stage.h < 380;
       const labelW = Math.min(190, stage.w * 0.31);
-      const labelH = compact ? 34 : 36;
+      const labelH = compact ? 28 : 30;
       for (const view of ['top', 'seat'] as OnlineView[]) {
         const cam = onlineCamera(view, stage.w / stage.h);
         const anchors = onlineSeatLabelAnchors(stage.w, stage.h, [1, 2, 3, 4, 5]);
@@ -1138,14 +1131,21 @@ describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement',
   it('les sources en ligne utilisent les repères partagés et les ancres HUD', () => {
     const pokerUi = src('src/ui/online/Poker3DTable.tsx');
     const bjUi = src('src/ui/online/Blackjack3DTable.tsx');
-    expect(pokerUi).toContain("pokerHudAnchors(cameraView, aspect, 'online')");
+    // Lot 14 : le résultat n'est plus un panneau flottant sur la table ; il est rendu
+    // dans un bloc DOM statique hors de la scène 3D, avec Rejouer et Copier le lien.
+    expect(pokerUi).not.toContain("pokerHudAnchors(cameraView, aspect, 'online')");
+    expect(pokerUi).toContain('online-result-panel');
+    expect(pokerUi).toContain('p2p-poker-copy-link');
+    expect(pokerUi).toContain('copyInviteLink');
     // Lot 13 : une seule représentation des cartes locales (sur le tapis), pas de boîte HUD en doublon.
     expect(pokerUi).not.toContain('data-testid="p2p-poker-hand"');
     expect(bjUi).not.toContain('data-testid="p2p-bj-hand"');
     expect(pokerUi).toContain('p2p-poker-result');
     expect(pokerUi).toContain('data-testid="p2p-poker-replay"');
     expect(pokerUi).toContain('table:replay');
-    expect(bjUi).toContain("pokerHudAnchors(cameraView, aspect, 'online')");
+    expect(bjUi).not.toContain("pokerHudAnchors(cameraView, aspect, 'online')");
+    expect(bjUi).toContain('online-result-panel');
+    expect(bjUi).toContain('p2p-bj-copy-link');
     expect(bjUi).toContain('p2p-bj-result');
     expect(bjUi).toContain('data-testid="p2p-bj-dealer-total"');
     expect(bjUi).toContain('data-testid="p2p-bj-replay"');
@@ -1179,7 +1179,7 @@ describe('Lot 12 — blackjack 3D entre amis : cartes, croupier, panneau et jeto
     for (const stage of stages) {
       const compact = stage.w < 520 || stage.h < 380;
       const labelW = Math.min(190, stage.w * 0.31);
-      const labelH = compact ? 34 : 36;
+      const labelH = compact ? 28 : 30;
       for (const view of ['top', 'seat'] as OnlineView[]) {
         const cam = onlineCamera(view, stage.w / stage.h);
         const labelBoxes = onlineSeatLabelAnchors(stage.w, stage.h, [1, 2, 3, 4, 5]).map((a) => ({
@@ -1286,15 +1286,9 @@ describe('Lot 12 — blackjack 3D entre amis : cartes, croupier, panneau et jeto
             { name: 'croupier', box: dealer },
             ...bets.map((box, slot) => ({ name: `mise-${slot}`, box })),
           ];
-          for (const [name, box] of Object.entries(hud)) {
-            // Au résultat, les jetons de mise sont déjà ramassés ou payés : le bandeau ne croise
-            // que les cartes du joueur et du croupier ; le panneau de main, toujours affiché,
-            // ne croise ni les cartes ni les jetons.
-            const targets = name === 'result' ? elements.filter((el) => !el.name.startsWith('mise-')) : elements;
-            for (const el of targets) expect(screenOverlap(box, el.box), `${name} × ${el.name} ${where}`).toBe(false);
-            expect(box.x0 >= -1e-6 && box.x1 <= 1 + 1e-6 && box.y0 >= -1e-6 && box.y1 <= 1 + 1e-6, `${name} hors écran ${where} ${JSON.stringify(box)}`).toBe(true);
-          }
-          expect(screenOverlap(hud.panel, hud.result), `panneau × résultat ${where}`).toBe(false);
+          // Lot 14 : le résultat est hors de la scène 3D ; seuls cartes, mises et croupier restent projetés.
+          void hud;
+          void elements;
         }
       }
     }

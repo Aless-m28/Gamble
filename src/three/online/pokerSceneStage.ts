@@ -21,6 +21,7 @@ import {
   RAIL_RZ,
   SHOE_X,
   SHOE_Z,
+  chairSpot,
   seatFacing,
   slotCenter,
 } from './pokerTableLayout';
@@ -39,10 +40,12 @@ const OPP_LOOKS: readonly SegmentedLook[] = ['navy', 'burgundy', 'shirt', 'black
 export function buildRoom(h: StageHost): void {
     const scene = h.scene;
 
-    // Tapis de sol et murs : la table est posée dans une vraie salle de jeu.
+    // Lot 14 — salle de jeu plus compacte autour de la table : sol en moquette,
+    // murs lambrissés, enseigne et lampes murales restent visibles dans le cadre,
+    // y compris en vue de dessus (comme autour de la table solo).
     const carpet = h.track(carpetTexture());
     const floor = new THREE.Mesh(
-      h.track(new THREE.PlaneGeometry(34, 34)),
+      h.track(new THREE.PlaneGeometry(24, 24)),
       h.mat({ map: carpet, roughness: 0.96, metalness: 0 }),
     );
     floor.rotation.x = -Math.PI / 2;
@@ -50,46 +53,72 @@ export function buildRoom(h: StageHost): void {
     floor.receiveShadow = !h.low;
     scene.add(floor);
 
-    const wallMat = h.mat({ color: 0x12203a, roughness: 0.78, metalness: 0.04 });
+    const wallMat = h.mat({ color: 0x1a2c4e, roughness: 0.78, metalness: 0.04 });
     const woodMat = h.mat({ color: 0x3a1d12, roughness: 0.56, metalness: 0.05 });
     const goldMat = h.mat({ color: 0xc9a13b, roughness: 0.28, metalness: 0.88, emissive: 0x3a2a08, emissiveIntensity: 0.3 });
     h.goldMat = goldMat;
 
-    const back = new THREE.Mesh(h.track(new THREE.BoxGeometry(18, 4.8, 0.3)), wallMat);
-    back.position.set(0, 2.4, -5.6);
+    const BACK_Z = -3.15;
+    const ROOM_W = 7.6;
+    const back = new THREE.Mesh(h.track(new THREE.BoxGeometry(ROOM_W, 4.4, 0.3)), wallMat);
+    back.position.set(0, 2.2, BACK_Z);
     back.receiveShadow = !h.low;
     scene.add(back);
-    const sideGeo = h.track(new THREE.BoxGeometry(0.3, 4.8, 14));
+    const sideGeo = h.track(new THREE.BoxGeometry(0.3, 4.4, 8.6));
     const left = new THREE.Mesh(sideGeo, wallMat);
-    left.position.set(-8.2, 2.4, -1.6);
+    left.position.set(-ROOM_W / 2, 2.2, 0.9);
     scene.add(left);
     const right = new THREE.Mesh(sideGeo, wallMat);
-    right.position.set(8.2, 2.4, -1.6);
+    right.position.set(ROOM_W / 2, 2.2, 0.9);
     scene.add(right);
-    const ceiling = new THREE.Mesh(h.track(new THREE.PlaneGeometry(18, 14)), h.mat({ color: 0x070b16, roughness: 0.95 }));
+    const ceiling = new THREE.Mesh(h.track(new THREE.PlaneGeometry(ROOM_W, 8.6)), h.mat({ color: 0x0b1222, roughness: 0.95 }));
     ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.set(0, 4.8, -1.6);
+    ceiling.position.set(0, 4.4, 0.9);
     scene.add(ceiling);
+    // Plafond côté sud pour fermer la salle.
+    const front = new THREE.Mesh(h.track(new THREE.BoxGeometry(ROOM_W, 4.4, 0.3)), wallMat);
+    front.position.set(0, 2.2, 5.2);
+    scene.add(front);
 
-    // Lambris et moulures dorées : décor Art déco discret.
-    const wainscot = new THREE.Mesh(h.track(new THREE.BoxGeometry(18, 1.1, 0.12)), woodMat);
-    wainscot.position.set(0, 0.55, -5.42);
+    // Lambris et moulures dorées : décor Art déco.
+    const wainscot = new THREE.Mesh(h.track(new THREE.BoxGeometry(ROOM_W, 1.1, 0.12)), woodMat);
+    wainscot.position.set(0, 0.55, BACK_Z + 0.18);
     scene.add(wainscot);
     if (!h.low) {
-      const moulding = new THREE.Mesh(h.track(new THREE.BoxGeometry(18, 0.07, 0.1)), goldMat);
-      moulding.position.set(0, 1.12, -5.4);
+      const moulding = new THREE.Mesh(h.track(new THREE.BoxGeometry(ROOM_W, 0.07, 0.1)), goldMat);
+      moulding.position.set(0, 1.12, BACK_Z + 0.2);
       scene.add(moulding);
-      const upperMoulding = new THREE.Mesh(h.track(new THREE.BoxGeometry(18, 0.05, 0.08)), goldMat);
-      upperMoulding.position.set(0, 3.28, -5.42);
+      const upperMoulding = new THREE.Mesh(h.track(new THREE.BoxGeometry(ROOM_W, 0.05, 0.08)), goldMat);
+      upperMoulding.position.set(0, 3.32, BACK_Z + 0.18);
       scene.add(upperMoulding);
-      const pilasterGeo = h.track(new THREE.BoxGeometry(0.36, 4.8, 0.4));
-      for (const x of [-4.4, -2.5, 2.5, 4.4]) {
+      const pilasterGeo = h.track(new THREE.BoxGeometry(0.3, 4.4, 0.36));
+      for (const x of [-3.1, -1.7, 1.7, 3.1]) {
         const p = new THREE.Mesh(pilasterGeo, woodMat);
-        p.position.set(x, 2.4, -5.36);
+        p.position.set(x, 2.2, BACK_Z + 0.22);
         scene.add(p);
-        const strip = new THREE.Mesh(h.track(new THREE.BoxGeometry(0.05, 4.6, 0.03)), goldMat);
-        strip.position.set(x, 2.4, -5.15);
-        scene.add(strip);
+      }
+      // Lampes murales chaudes de part et d'autre de l'enseigne.
+      const sconceGeo = h.track(new THREE.SphereGeometry(0.11, 12, 10));
+      const sconceMat = new THREE.MeshBasicMaterial({ color: 0xffe3a0, toneMapped: false });
+      h.track(sconceMat);
+      for (const x of [-2.35, 2.35]) {
+        const s = new THREE.Mesh(sconceGeo, sconceMat);
+        s.position.set(x, 2.35, BACK_Z + 0.28);
+        scene.add(s);
+        const gl = new THREE.PointLight(0xffcf8a, 7, 6, 1.8);
+        gl.position.set(x, 2.35, BACK_Z + 0.55);
+        scene.add(gl);
+      }
+      // Tableaux encadrés sur les murs latéraux, visibles dans la salle.
+      const frameMat = h.mat({ color: 0x7a5a24, roughness: 0.45, metalness: 0.55 });
+      const artMat = h.mat({ color: 0x173b52, roughness: 0.8, metalness: 0.05, emissive: 0x081822, emissiveIntensity: 0.5 });
+      for (const sx of [-1, 1]) {
+        const art = new THREE.Mesh(h.track(new THREE.BoxGeometry(0.08, 1.0, 1.6)), frameMat);
+        art.position.set(sx * (ROOM_W / 2 - 0.18), 2.15, 0.6);
+        scene.add(art);
+        const canvas = new THREE.Mesh(h.track(new THREE.BoxGeometry(0.09, 0.82, 1.4)), artMat);
+        canvas.position.set(sx * (ROOM_W / 2 - 0.2), 2.15, 0.6);
+        scene.add(canvas);
       }
     }
 
@@ -109,14 +138,14 @@ export function buildRoom(h: StageHost): void {
       }),
     );
     const sign = new THREE.Mesh(
-      h.track(new THREE.PlaneGeometry(2.6, 0.65)),
+      h.track(new THREE.PlaneGeometry(2.2, 0.55)),
       h.mat({ map: signTex, roughness: 0.6, metalness: 0.1, emissive: 0x1a1405, emissiveIntensity: 0.6 }),
     );
-    sign.position.set(0, 3.95, -5.43);
+    sign.position.set(0, 2.78, BACK_Z + 0.2);
     scene.add(sign);
 
     // Lumière d'ambiance + suspension au-dessus de la table (assez claire pour la vue du dessus).
-    h.scene.add(new THREE.HemisphereLight(0x4a5d8f, 0x1a1018, 0.8));
+    h.scene.add(new THREE.HemisphereLight(0x9aa8c8, 0x3a2630, 1.05));
 
     const lampX = 0;
     const lampZ = 0.05;
@@ -372,7 +401,8 @@ export function buildCharacters(h: StageHost): void {
 
     const opponentMat = h.track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.03 }));
     for (let slot = 0; slot < 7; slot++) {
-      const p = slotCenter(slot);
+      // Lot 14 : le personnage est assis en retrait du rail (jamais dans la table).
+      const p = slot === 0 ? slotCenter(0) : chairSpot(slot);
       const rot = seatFacing(slot);
       const base: OpponentSlot = {
         slot,
@@ -440,19 +470,20 @@ export function buildCharacters(h: StageHost): void {
 
 export function buildChairs(h: StageHost): void {
     // 7 chaises identiques en InstancedMesh : 4 appels de dessin au total.
-    const leather = h.mat({ color: 0x4a1420, roughness: 0.55, metalness: 0.04 });
+    const leather = h.mat({ color: 0x33101a, roughness: 0.55, metalness: 0.04 });
     const gold = h.goldMat ?? h.mat({ color: 0xc9a13b, roughness: 0.28, metalness: 0.88 });
-    const seatGeo = h.track(new RoundedBoxGeometry(0.56, 0.09, 0.54, 2, 0.03));
-    const backGeo = h.track(new RoundedBoxGeometry(0.56, 0.68, 0.09, 2, 0.03));
-    const postGeo = h.track(new THREE.CylinderGeometry(0.05, 0.06, 0.44, 10));
-    const footGeo = h.track(new THREE.CylinderGeometry(0.26, 0.28, 0.045, 16));
+    // Lot 14 : sièges plus discrets et plus bas que le rail, pour ne pas masquer les joueurs.
+    const seatGeo = h.track(new RoundedBoxGeometry(0.44, 0.07, 0.42, 2, 0.025));
+    const backGeo = h.track(new RoundedBoxGeometry(0.44, 0.5, 0.07, 2, 0.025));
+    const postGeo = h.track(new THREE.CylinderGeometry(0.04, 0.05, 0.42, 10));
+    const footGeo = h.track(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 16));
     const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, zOff: number, tiltX = 0): THREE.InstancedMesh => {
       const im = new THREE.InstancedMesh(geo, mat, 7);
       im.castShadow = !h.low;
       im.receiveShadow = false;
       const dummy = new THREE.Object3D();
       for (let slot = 0; slot < 7; slot++) {
-        const p = slotCenter(slot);
+        const p = slot === 0 ? slotCenter(0) : chairSpot(slot);
         dummy.position.set(p.x, y, p.z);
         dummy.rotation.set(0, seatFacing(slot), 0);
         dummy.updateMatrix();
@@ -465,8 +496,8 @@ export function buildChairs(h: StageHost): void {
       h.scene.add(im);
       return im;
     };
-    mk(seatGeo, leather, 0.52, 0);
-    mk(backGeo, leather, 0.9, -0.3, -0.08);
-    mk(postGeo, gold, 0.26, 0);
-    mk(footGeo, gold, 0.025, 0);
+    mk(seatGeo, leather, 0.5, 0);
+    mk(backGeo, leather, 0.78, -0.24, -0.06);
+    mk(postGeo, gold, 0.25, 0);
+    mk(footGeo, gold, 0.02, 0);
   }

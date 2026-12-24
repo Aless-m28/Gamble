@@ -10,9 +10,6 @@ import {
   POKER3D_TOP,
   POT_X,
   POT_Z,
-  SHOE_X,
-  SHOE_Y,
-  SHOE_Z,
   betSpot,
   onlineHoleCardSpots,
   holeSpot,
@@ -26,7 +23,7 @@ import {
   stackOffset,
   stackSpot,
 } from './pokerTableLayout';
-import { MAX_CHIPS, canvasTexture, chipBreakdown, easeInOut, easeOutCubic, playerChipColor, roundedCardGeometry, type OpponentSlot, type StageHost } from './pokerSceneKit';
+import { MAX_CHIPS, canvasTexture, easeInOut, easeOutCubic, playerChipColor, roundedCardGeometry, type OpponentSlot, type StageHost } from './pokerSceneKit';
 import { tableSfx } from '../../net/p2p/sfx';
 import { buildCharacters, buildChips, buildChairs, buildRoom, buildTable } from './pokerSceneStage';
 
@@ -36,6 +33,10 @@ export interface SeatAnchor {
   x: number;
   /** Position verticale du label en pourcentage de la hauteur du canvas. */
   y: number;
+  /** Lot 14 — position écran du tas de mise du siège (pour le montant lisible). */
+  betX?: number;
+  betY?: number;
+  betAmount?: number;
 }
 
 export type PokerCameraView = 'top' | 'seat';
@@ -105,15 +106,14 @@ export class OnlinePokerScene implements StageHost {
   readonly backMat: THREE.MeshBasicMaterial;
   private readonly faceMats = new Map<string, THREE.MeshBasicMaterial>();
   private readonly cards = new Map<string, CardRec>();
-  private readonly shoePos = new THREE.Vector3(SHOE_X, SHOE_Y, SHOE_Z);
 
   chipMesh!: THREE.InstancedMesh;
   private readonly chipRecs: ChipRec[] = [];
   private readonly stackRecs: ChipRec[] = [];
-  private potIndex = 0;
   private paidHandNo = -1;
   private lastBetBySeat = new Map<string, number>();
   private betColumnBySlot = new Map<number, number>();
+  private betBySlot = new Map<number, number>();
 
   dealerRig: SegmentedCharacter | null = null;
   readonly opponents: OpponentSlot[] = [];
@@ -123,7 +123,6 @@ export class OnlinePokerScene implements StageHost {
   private readonly slotBySeatIndex: number[] = [];
   private handNo = -1;
   private lastNewCardAt = -1000;
-  private dealSeq = 0;
 
   private dealPulse = 0;
   private shufflePulse = 0;
@@ -272,8 +271,6 @@ export class OnlinePokerScene implements StageHost {
       this.clearCards();
       this.clearChips();
       this.paidHandNo = -1;
-      this.potIndex = 0;
-      this.dealSeq = 0;
       this.lastNewCardAt = -1000;
       this.lastBetBySeat.clear();
       this.betColumnBySlot.clear();
@@ -352,7 +349,9 @@ export class OnlinePokerScene implements StageHost {
       }
     }
 
-    // ---- Cartes (tableau + mains)
+    // ---- Cartes (tableau + mains) : placées directement à leur place définitive
+    // (aucune attente d'animation : sur un navigateur lent, les cartes ne restent
+    // jamais en vol près du sabot et la main du joueur est toujours visible).
     interface Want {
       card: Card;
       hidden: boolean;
@@ -444,74 +443,41 @@ export class OnlinePokerScene implements StageHost {
         rec.mesh.scale.setScalar(rec.scale);
       }
       rec.to.copy(want.to);
-      if (rec.phase === 'idle' && !want.hidden) {
+      if (rec.phase === 'idle') {
         rec.mesh.position.copy(rec.to);
-        rec.mesh.rotation.set(-Math.PI / 2, rec.rot, 0);
+        rec.mesh.rotation.set(want.hidden ? Math.PI / 2 : -Math.PI / 2, rec.rot, 0);
         rec.mesh.scale.setScalar(rec.scale);
+        rec.mesh.material = want.hidden ? this.backMat : rec.face;
       }
-      // Carte cachée dont la valeur n'était qu'un substitut : rien à retourner.
-      if (!want.hidden && rec.phase === 'idle') rec.mesh.material = rec.face;
     }
 
     // Crée les nouvelles cartes (distribution depuis le sabot, une par une).
     const freshBoard: Array<{ key: string; want: Want }> = [];
     for (const [key, want] of desired) {
       if (this.cards.has(key)) continue;
-      if (want.kind === 'board') {
-        freshBoard.push({ key, want });
-      } else {
-        this.spawnCard(key, want, want.order * 0.17);
-        this.lastNewCardAt = now;
-      }
+      if (want.kind === 'board') freshBoard.push({ key, want });
+      else this.spawnCard(key, want, 0);
     }
-    for (const { key, want } of freshBoard) {
-      const sequential = now - this.lastNewCardAt < 700;
-      const order = sequential ? this.dealSeq : 0;
-      this.spawnCard(key, want, order * 0.22);
-      this.dealSeq = order + 1;
-      this.lastNewCardAt = now;
-    }
-    if (freshBoard.length === 0 && now - this.lastNewCardAt > 700) this.dealSeq = 0;
+    for (const { key, want } of freshBoard) this.spawnCard(key, want, 0);
+    this.lastNewCardAt = now;
 
-    // ---- Jetons de mise et pot
+    // ---- Jetons de mise et pot : reconstruits immédiatement à leur place finale
+    // (pile devant chaque joueur + pot derrière le tableau, comme la table solo).
+    this.betBySlot.clear();
     for (let si = 0; si < n; si++) {
       const seat = seats[si];
       if (!seat) continue;
       const slot = this.slotBySeatIndex[si] ?? 0;
-      const prev = handChanged ? 0 : (this.lastBetBySeat.get(seat.id) ?? 0);
-      if (seat.bet > prev) {
-        const delta = seat.bet - prev;
-        this.pushBetChips(seat.id, slot, delta);
-      }
       this.lastBetBySeat.set(seat.id, seat.bet);
+      if (seat.bet > 0) this.betBySlot.set(slot, seat.bet);
     }
-    // Rangement du pot au centre, puis ramassage par le ou les gagnants.
-    if (poker.phase === 'complete' && poker.lastResult && this.paidHandNo !== poker.handNo) {
+    this.rebuildBetChips(seats);
+    if (poker.phase === 'complete' && this.paidHandNo !== poker.handNo) {
       this.paidHandNo = poker.handNo;
-      const winnerIds2 = poker.lastResult.winners;
-      const potRecs = this.chipRecs.filter((r) => r.inPot);
-      if (winnerIds2.length > 0 && potRecs.length > 0) {
-        winnerIds2.forEach((wid, wi) => {
-          const wIdx = seats.findIndex((s) => s.id === wid);
-          const wSlot = wIdx >= 0 ? (this.slotBySeatIndex[wIdx] ?? 0) : 0;
-          const dest = betSpot(wSlot);
-          const mine = potRecs.filter((_, k) => k % winnerIds2.length === wi);
-          mine.forEach((rec, k) => {
-            const off = stackOffset(k % 9);
-            const to = new THREE.Vector3(dest.x + off.x, POKER3D_TOP + 0.014 + (k % 3) * 0.024, dest.z + off.z);
-            rec.inPot = false;
-            const from = rec.phase === 'stay' || rec.phase === 'hold' || rec.phase === 'move' ? rec.pos.clone() : new THREE.Vector3(POT_X, POKER3D_TOP + 0.02, POT_Z);
-            rec.legs = [{ from, to, delay: 0.12 + k * 0.045, duration: 0.55, arc: 0.16, hold: 0 }];
-            rec.legIndex = 0;
-            rec.phase = 'wait';
-            rec.delayLeft = rec.legs[0]!.delay;
-            rec.visible = false;
-          });
-        });
-        this.collectPulse = 1.0;
-        tableSfx('pot');
-        tableSfx(youId && winnerIds2.includes(youId) ? 'win' : 'lose');
-      }
+      const winnerIds2 = poker.lastResult?.winners ?? [];
+      this.collectPulse = 1.0;
+      tableSfx('pot');
+      if (youId && winnerIds2.length > 0) tableSfx(winnerIds2.includes(youId) ? 'win' : 'lose');
     }
 
     // Tas de jetons posés devant chaque joueur (cave restante).
@@ -538,19 +504,16 @@ export class OnlinePokerScene implements StageHost {
   private spawnCard(
     key: string,
     want: { card: Card; hidden: boolean; to: THREE.Vector3; rot: number; scale: number },
-    delay: number,
+    _delay: number,
   ): void {
     const face = this.frontMat(want.card);
-    const mesh = new THREE.Mesh(this.cardGeo, this.backMat);
+    const mesh = new THREE.Mesh(this.cardGeo, want.hidden ? this.backMat : face);
     mesh.renderOrder = 4;
-    // Ordre YXZ : la carte se retourne autour de son propre axe de largeur, puis s'oriente à plat.
     mesh.rotation.order = 'YXZ';
-    const from = this.shoePos.clone();
-    from.x += (Math.random() - 0.5) * 0.02;
-    from.z += (Math.random() - 0.5) * 0.02;
-    mesh.position.copy(from);
-    mesh.rotation.set(Math.PI / 2, want.rot, 0);
-    mesh.scale.setScalar(0.92 * want.scale);
+    // Lot 14 : pose immédiate à la position finale (aucune carte qui flotte au sabot).
+    mesh.position.copy(want.to);
+    mesh.rotation.set(want.hidden ? Math.PI / 2 : -Math.PI / 2, want.rot, 0);
+    mesh.scale.setScalar(want.scale);
     this.scene.add(mesh);
     const rec: CardRec = {
       key,
@@ -560,12 +523,12 @@ export class OnlinePokerScene implements StageHost {
       hidden: want.hidden,
       rot: want.rot,
       scale: want.scale,
-      phase: 'wait',
+      phase: 'idle',
       t: 0,
-      delay,
-      from,
+      delay: 0,
+      from: want.to.clone(),
       to: want.to.clone(),
-      flipped: false,
+      flipped: true,
     };
     this.cards.set(key, rec);
   }
@@ -580,43 +543,57 @@ export class OnlinePokerScene implements StageHost {
     this.stackRecs.length = 0;
   }
 
-  private pushBetChips(seatId: string, slot: number, amount: number): void {
-    const values = chipBreakdown(amount);
-    if (values.length > 0) tableSfx('chip');
-    const spot = betSpot(slot);
-    const src = stackSpot(slot);
-    const color = playerChipColor(slot);
-    for (let vi = 0; vi < values.length; vi++) {
-      const col = this.betColumnBySlot.get(slot) ?? 0;
-      this.betColumnBySlot.set(slot, col + 1);
-      // Les jetons misés forment une pile compacte devant le joueur, à sa couleur.
-      const off = pileOffset(col);
-      const betPos = new THREE.Vector3(spot.x + off.x, POKER3D_TOP + 0.014 + off.level * 0.025, spot.z + off.z);
-      const potSlot = this.potIndex++;
-      const potOff = stackOffset(potSlot);
-      const potPos = new THREE.Vector3(POT_X + potOff.x, POKER3D_TOP + 0.014 + potOff.level * 0.025, POT_Z + potOff.z);
-      const stackOff = pileOffset(col);
-      const from = new THREE.Vector3(src.x + stackOff.x, POKER3D_TOP + 0.02 + stackOff.level * 0.024, src.z + stackOff.z);
-      const rec: ChipRec = {
-        pos: from.clone(),
-        color: color.clone(),
-        visible: false,
-        phase: 'wait',
-        legs: [
-          { from: from.clone(), to: betPos.clone(), delay: 0.02, duration: 0.32, arc: 0.09, hold: 0.75 },
-          { from: betPos.clone(), to: potPos.clone(), delay: 0, duration: 0.42, arc: 0.12, hold: 0 },
-        ],
-        legIndex: 0,
-        delayLeft: 0.02,
-        t: 0,
-        holdLeft: 0,
-        spin: 0,
-        inPot: true,
-      };
-      rec.pos.copy(from);
-      this.chipRecs.push(rec);
-      void seatId;
+  /** Lot 14 — jetons de mise visibles immédiatement devant chaque joueur + pot au centre. */
+  private rebuildBetChips(seats: PokerState['seats']): void {
+    this.chipRecs.length = 0;
+    let potTotal = 0;
+    let sounds = false;
+    for (let si = 0; si < seats.length; si++) {
+      const seat = seats[si];
+      if (!seat || seat.bet <= 0) continue;
+      potTotal += seat.bet;
+      if (seat.bet > 0) sounds = true;
+      const slot = this.slotBySeatIndex[si] ?? 0;
+      const spot = betSpot(slot);
+      const color = playerChipColor(slot);
+      const count = Math.min(4, Math.max(1, Math.round(seat.bet / 40)));
+      for (let k = 0; k < count; k++) {
+        this.chipRecs.push({
+          pos: new THREE.Vector3(spot.x, POKER3D_TOP + 0.014 + k * 0.025, spot.z),
+          color: color.clone(),
+          visible: true,
+          phase: 'stay',
+          legs: [],
+          legIndex: 0,
+          delayLeft: 0,
+          t: 0,
+          holdLeft: 0,
+          spin: 0,
+          inPot: false,
+        });
+      }
     }
+    if (potTotal > 0) {
+      const potColor = new THREE.Color(0xd4a53a);
+      const potCount = Math.min(24, Math.max(1, Math.round(potTotal / 40)));
+      for (let k = 0; k < potCount; k++) {
+        const off = stackOffset(k);
+        this.chipRecs.push({
+          pos: new THREE.Vector3(POT_X + off.x, POKER3D_TOP + 0.014 + off.level * 0.025, POT_Z + off.z),
+          color: potColor.clone(),
+          visible: true,
+          phase: 'stay',
+          legs: [],
+          legIndex: 0,
+          delayLeft: 0,
+          t: 0,
+          holdLeft: 0,
+          spin: 0,
+          inPot: true,
+        });
+      }
+    }
+    if (sounds && this.lastNewCardAt < 0) tableSfx('chip');
   }
 
   private buildStackChips(seats: PokerState['seats']): void {
@@ -1019,6 +996,16 @@ export class OnlinePokerScene implements StageHost {
     // pour que les étiquettes ne recouvrent jamais les cartes ni ne soient coupées.
     const activeOpp = Array.from(new Set(this.slotBySeatIndex.filter((s) => s > 0)));
     const out: SeatAnchor[] = onlineSeatLabelAnchors(w, h, activeOpp);
+    // Lot 14 — projette le tas de mise pour afficher le montant lisible près des jetons.
+    for (const a of out) {
+      const amount = this.betBySlot.get(a.slot) ?? 0;
+      if (amount <= 0) continue;
+      const spot = betSpot(a.slot);
+      const v = new THREE.Vector3(spot.x, POKER3D_TOP + 0.02, spot.z).project(this.camera);
+      a.betX = Math.round(((v.x + 1) / 2) * w);
+      a.betY = Math.round(((1 - (v.y + 1) / 2)) * h);
+      a.betAmount = amount;
+    }
     this.anchors = out;
     this.onAnchors?.(out);
   }

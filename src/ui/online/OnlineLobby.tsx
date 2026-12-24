@@ -573,15 +573,39 @@ function ConnectingPanel() {
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const p2pError = useOnlineStore((s) => s.p2pError);
   const manual = useOnlineStore((s) => s.manual);
+  const attempt = useOnlineStore((s) => s.connectAttempt);
+  const attempts = useOnlineStore((s) => s.connectAttempts);
+  const joinByCode = useOnlineStore((s) => s.joinByCode);
   const leaveTable = useOnlineStore((s) => s.leaveTable);
+  const [retrying, setRetrying] = useState(false);
+  const connecting = mode === 'guest' && p2pStatus === 'connecting' && !manual.active;
+  const retry = () => {
+    if (retrying || !roomCode) return;
+    setRetrying(true);
+    void joinByCode(roomCode).finally(() => setRetrying(false));
+  };
   return (
-    <div className="p2p-connecting">
+    <div className="p2p-connecting" data-testid="p2p-connecting">
       <p className="online-eyebrow">{L(lang, 'Connexion', 'Connecting')}</p>
-      <p className="online-text" role="status">
-        {mode === 'guest' && p2pStatus === 'connecting' && !manual.active
-          ? L(lang, `Connexion à la salle ${roomCode}…`, `Connecting to room ${roomCode}…`)
-          : L(lang, 'Préparation de la connexion…', 'Preparing the connection…')}
-      </p>
+      {mode === 'guest' ? (
+        connecting ? (
+          <p className="online-text" role="status" data-testid="p2p-connect-status">
+            {L(
+              lang,
+              `Connexion à la salle ${roomCode}…${attempt > 1 ? ` nouvel essai ${attempt}/${attempts} (environ ${Math.round((attempts * 14 + (attempts - 1) * 1.5))} s au total)` : ' première tentative, patiente quelques secondes'}`,
+              `Connecting to room ${roomCode}…${attempt > 1 ? ` retry ${attempt}/${attempts} (about ${Math.round((attempts * 14 + (attempts - 1) * 1.5))} s total)` : ' first try, please wait a few seconds'}`,
+            )}
+          </p>
+        ) : (
+          <p className="online-text" role="status" data-testid="p2p-connect-status">
+            {L(lang, 'La connexion n’est pas encore établie.', 'The connection is not established yet.')}
+          </p>
+        )
+      ) : (
+        <p className="online-text" role="status">
+          {L(lang, 'Préparation du salon…', 'Preparing the room…')}
+        </p>
+      )}
       {p2pError && (
         <p className="online-error" role="alert" data-testid="p2p-connect-error">
           {p2pError.startsWith('Salle introuvable')
@@ -589,12 +613,38 @@ function ConnectingPanel() {
             : msg(lang, p2pError)}
         </p>
       )}
+      {mode === 'guest' && !manual.active && (
+        <p className="online-muted p2p-connect-help" data-testid="p2p-connect-help">
+          {p2pError && p2pError.startsWith('Salle introuvable')
+            ? L(lang, 'Vérifie le code à 6 caractères avec ton pote, ou demande-lui de recréer une salle.', 'Check the 6-character code with your friend, or ask them to create a new room.')
+            : L(
+                lang,
+                '3 essais automatiques sur environ 45 s. Vérifie que l’hôte a bien son lobby ouvert et connecté, puis appuie sur Réessayer. Tu peux aussi utiliser le code d’invitation long ci-dessous.',
+                '3 automatic tries over about 45 s. Check that the host has their lobby open and connected, then press Retry. You can also use the long invite code below.',
+              )}
+        </p>
+      )}
       {manual.active && <ManualPanel role={manual.role ?? 'guest'} />}
       <div className="online-actions">
+        {mode === 'guest' && (
+          <button
+            type="button"
+            className="btn btn--gold btn--compact"
+            data-testid="p2p-retry"
+            disabled={retrying || connecting || !roomCode}
+            onClick={retry}
+          >
+            {retrying ? L(lang, 'Nouvel essai…', 'Retrying…') : L(lang, 'Réessayer', 'Retry')}
+          </button>
+        )}
         <button type="button" className="btn btn--ghost btn--compact" onClick={() => leaveTable()}>
           {L(lang, 'Annuler', 'Cancel')}
         </button>
       </div>
+      <details className="p2p-manual-details" open={manual.active}>
+        <summary>{L(lang, 'Code court indisponible ? Utiliser un code d’invitation long', 'Short code not working? Use a long invite code')}</summary>
+        {!manual.active && <ManualPanel role="guest" />}
+      </details>
     </div>
   );
 }

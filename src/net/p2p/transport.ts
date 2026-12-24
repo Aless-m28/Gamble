@@ -178,14 +178,23 @@ export function startPeerHost(code: string, opts: PeerHostOptions): PeerHostHand
   let closed = false;
   let ready = false;
   let peer: PeerInstance | null = null;
+  let keepAlive: ReturnType<typeof globalThis.setInterval> | null = null;
   const timer = globalThis.setTimeout(() => {
     fail('Le service de code court ne répond pas.');
-  }, 7000);
+  }, 14000);
+
+  function stopKeepAlive(): void {
+    if (keepAlive !== null) {
+      globalThis.clearInterval(keepAlive);
+      keepAlive = null;
+    }
+  }
 
   function fail(error: string): void {
     if (closed || ready) return;
     closed = true;
     globalThis.clearTimeout(timer);
+    stopKeepAlive();
     try {
       peer?.destroy();
     } catch {
@@ -203,6 +212,19 @@ export function startPeerHost(code: string, opts: PeerHostOptions): PeerHostHand
         if (closed) return;
         ready = true;
         globalThis.clearTimeout(timer);
+        // Lot 14 : garde le Peer de l'hôte connecté au service de code court
+        // pendant que le lobby attend (sinon l'invité tombe sur un délai dépassé).
+        stopKeepAlive();
+        keepAlive = globalThis.setInterval(() => {
+          if (closed || !peer) return;
+          if ((peer as unknown as { disconnected?: boolean }).disconnected) {
+            try {
+              peer.reconnect();
+            } catch {
+              // PeerJS retentera au prochain tour
+            }
+          }
+        }, 2500);
         opts.onReady?.();
       });
       p.on('connection', (conn) => {
@@ -219,76 +241,13 @@ export function startPeerHost(code: string, opts: PeerHostOptions): PeerHostHand
         }
       });
       p.on('error', (err: { type?: string }) => {
-        if (!closed && !ready) fail(peerErrorMessage(err.type));
-      });
-    })
-    .catch(() => fail('Service de code court indisponible.'));
-
-  return {
-    close: () => {
-      if (closed) return;
-      closed = true;
-      globalThis.clearTimeout(timer);
-      try {
-        peer?.destroy();
-      } catch {
-        // rien
-      }
-    },
-  };
-}
-
-export interface PeerGuestOptions {
-  onLink: (link: DataLink) => void;
-  onFatal: (error: string) => void;
-}
-
-/** Invité : se connecte directement au navigateur de l'hôte via PeerJS public (chargé à la demande). */
-export function connectPeerGuest(code: string, opts: PeerGuestOptions): PeerHostHandle {
-  if (typeof RTCPeerConnection === 'undefined') {
-    opts.onFatal('WebRTC indisponible dans ce navigateur.');
-    return { close: () => {} };
-  }
-  let closed = false;
-  let linked = false;
-  let peer: PeerInstance | null = null;
-  const timer = globalThis.setTimeout(() => {
-    fail('Délai dépassé : l’hôte ne répond pas.');
-  }, 9000);
-
-  function fail(error: string): void {
-    if (closed || linked) return;
-    closed = true;
-    globalThis.clearTimeout(timer);
-    try {
-      peer?.destroy();
-    } catch {
-      // rien
-    }
-    opts.onFatal(error);
-  }
-
-  void import('peerjs')
-    .then(({ Peer }) => {
-      if (closed) return;
-      const p = new Peer({ config: { iceServers: ICE_SERVERS }, debug: 0 });
-      peer = p;
-      p.on('open', () => {
         if (closed) return;
-        const conn = p.connect(peerIdForRoom(code), { reliable: true, serialization: 'json' });
-        const link = wrapDataConnection(conn);
-        conn.on('open', () => {
-          if (closed) return;
-          linked = true;
-          globalThis.clearTimeout(timer);
-        });
-        opts.onLink(link);
-      });
-      p.on('error', (err: { type?: string }) => {
-        if (!closed && !linked) fail(peerErrorMessage(err.type));
-      });
-      p.on('disconnected', () => {
-        if (!closed && linked) {
+        if (!ready) {
+          fail(peerErrorMessage(err.type));
+          return;
+        }
+        // Après l'ouverture, une coupure du service de code court se répare sans tuer le salon.
+        if (err.type === 'network' || err.type === 'socket-error' || err.type === 'server-error' || err.type === 'disconnected') {
           try {
             p.reconnect();
           } catch {
@@ -304,11 +263,164 @@ export function connectPeerGuest(code: string, opts: PeerGuestOptions): PeerHost
       if (closed) return;
       closed = true;
       globalThis.clearTimeout(timer);
+      stopKeepAlive();
       try {
         peer?.destroy();
       } catch {
         // rien
       }
+    },
+  };
+}
+
+export interface PeerGuestOptions {
+  onLink: (link: DataLink) => void;
+  onFatal: (error: string) => void;
+  /** Appelé au début de chaque tentative (1 à total). */
+  onAttempt?: (attempt: number, total: number) => void;
+  /** Lot 14 — 3 essais sur ~45 s par défaut. */
+  attempts?: number;
+  attemptTimeoutMs?: number;
+  retryDelayMs?: number;
+}
+
+/**
+ * Lot 14 — invité : se connecte via PeerJS public, avec plusieurs tentatives
+ * automatiques (nouveau Peer à chaque essai) pour laisser le temps à l'hôte
+ * de se reconnecter au service de code court. Un code réellement inconnu
+ * (peer-unavailable) échoue tout de suite pour garder le message clair.
+ */
+export function connectPeerGuest(code: string, opts: PeerGuestOptions): PeerHostHandle {
+  if (typeof RTCPeerConnection === 'undefined') {
+    opts.onFatal('WebRTC indisponible dans ce navigateur.');
+    return { close: () => {} };
+  }
+  const total = Math.max(1, Math.min(6, Math.trunc(opts.attempts ?? 3)));
+  const attemptTimeoutMs = Math.max(2000, Math.min(30000, Math.trunc(opts.attemptTimeoutMs ?? 14000)));
+  const retryDelayMs = Math.max(0, Math.min(5000, Math.trunc(opts.retryDelayMs ?? 1500)));
+  let closed = false;
+  let linked = false;
+  let attempt = 0;
+  let peer: PeerInstance | null = null;
+  let attemptTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  let retryTimer: ReturnType<typeof globalThis.setTimeout> | null = null;
+  let lastError = 'Délai dépassé : l’hôte ne répond pas.';
+  let mod: typeof import('peerjs') | null = null;
+
+  function clearTimers(): void {
+    if (attemptTimer !== null) {
+      globalThis.clearTimeout(attemptTimer);
+      attemptTimer = null;
+    }
+    if (retryTimer !== null) {
+      globalThis.clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  }
+
+  function destroyPeer(): void {
+    try {
+      peer?.destroy();
+    } catch {
+      // rien
+    }
+    peer = null;
+  }
+
+  function fail(error: string): void {
+    if (closed || linked) return;
+    closed = true;
+    clearTimers();
+    destroyPeer();
+    opts.onFatal(error);
+  }
+
+  function nextAttempt(): void {
+    if (closed || linked) return;
+    attempt += 1;
+    if (attempt > total) {
+      fail(`${lastError} (${total} essais sur ${Math.round((total * attemptTimeoutMs + (total - 1) * retryDelayMs) / 1000)} s)`);
+      return;
+    }
+    destroyPeer();
+    opts.onAttempt?.(attempt, total);
+    if (!mod) {
+      fail('Service de code court indisponible.');
+      return;
+    }
+    const p = new mod.Peer({ config: { iceServers: ICE_SERVERS }, debug: 0 });
+    peer = p;
+    let attemptDone = false;
+    const finishAttempt = (error: string | null, fatalNow = false) => {
+      if (closed || linked || attemptDone) return;
+      attemptDone = true;
+      if (attemptTimer !== null) {
+        globalThis.clearTimeout(attemptTimer);
+        attemptTimer = null;
+      }
+      if (error) lastError = error;
+      destroyPeer();
+      if (fatalNow) {
+        fail(error ?? lastError);
+        return;
+      }
+      if (closed) return;
+      retryTimer = globalThis.setTimeout(() => {
+        retryTimer = null;
+        nextAttempt();
+      }, retryDelayMs);
+    };
+    attemptTimer = globalThis.setTimeout(() => {
+      finishAttempt('Délai dépassé : l’hôte ne répond pas.');
+    }, attemptTimeoutMs);
+    p.on('open', () => {
+      if (closed || linked || attemptDone) return;
+      const conn = p.connect(peerIdForRoom(code), { reliable: true, serialization: 'json' });
+      const link = wrapDataConnection(conn);
+      conn.on('open', () => {
+        if (closed || linked || attemptDone) return;
+        linked = true;
+        clearTimers();
+        opts.onLink(link);
+      });
+      conn.on('error', () => {
+        if (!linked) finishAttempt('La connexion avec l’hôte a échoué.');
+      });
+    });
+    p.on('error', (err: { type?: string }) => {
+      if (linked || attemptDone) return;
+      const type = err?.type;
+      if (type === 'peer-unavailable') {
+        // Code inconnu ou salle fermée : inutile d'attendre 45 s.
+        finishAttempt(peerErrorMessage(type), true);
+        return;
+      }
+      finishAttempt(peerErrorMessage(type));
+    });
+    p.on('disconnected', () => {
+      if (!closed && linked) {
+        try {
+          p.reconnect();
+        } catch {
+          // rien
+        }
+      }
+    });
+  }
+
+  void import('peerjs')
+    .then((m) => {
+      mod = m;
+      if (!closed) nextAttempt();
+    })
+    .catch(() => fail('Service de code court indisponible.'));
+
+  return {
+    close: () => {
+      if (closed) return;
+      closed = true;
+      clearTimers();
+      destroyPeer();
     },
   };
 }

@@ -7,8 +7,8 @@ import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
-import { pokerHudAnchors } from '../table/pokerHudLayout';
-import { levelLabel } from './parts';
+import { joinShareLink } from '../../net/onlineLogic';
+import { copyToClipboard, levelLabel } from './parts';
 
 function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
   return (
@@ -60,9 +60,8 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const [anchors, setAnchors] = useState<SeatAnchor[]>([]);
   const [floatResult, setFloatResult] = useState(false);
   const [cameraView, setCameraView] = useState<PokerCameraView>('top');
-  const [aspect, setAspect] = useState(1.6);
+  const [linkCopied, setLinkCopied] = useState(false);
   const remaining = useRemaining(table);
-  const hud = pokerHudAnchors(cameraView, aspect, 'online');
 
   useEffect(() => {
     startTableAmbience('poker');
@@ -74,16 +73,6 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
       window.removeEventListener('keydown', unlock);
       stopTableAmbience();
     };
-  }, []);
-
-  useEffect(() => {
-    const el = mountRef.current;
-    if (!el) return;
-    const measure = () => setAspect(el.clientWidth / Math.max(1, el.clientHeight));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
@@ -138,6 +127,18 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const canReplay = !!result && (poker.phase === 'complete' || table.phase === 'handover');
   const winnerIds = new Set(result?.winners ?? []);
   const n = poker.seats.length;
+  const inviteLink =
+    typeof window === 'undefined' || !table.code
+      ? ''
+      : joinShareLink(window.location.origin, window.location.pathname, table.code);
+  const copyInviteLink = () => {
+    if (!inviteLink) return;
+    void copyToClipboard(inviteLink).then((ok) => {
+      if (!ok) return;
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1600);
+    });
+  };
 
   const send = (act: string, payload: Record<string, unknown> = {}) => {
     void action(act, payload);
@@ -219,38 +220,21 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
           );
         })}
 
-        {result && (
-          <div
-            className="online-poker-result p3d__result p3d__result--anchored"
-            style={{ left: `${(hud.result.x * 100).toFixed(2)}%`, top: `${(hud.result.y * 100).toFixed(2)}%` }}
-            data-testid="p2p-poker-result"
-          >
-            <strong>
-              {result.type === 'fold'
-                ? L(lang, 'Victoire sans abattage', 'Win without showdown')
-                : L(lang, 'Abattage', 'Showdown')}
-              {' · '}
-              {L(lang, 'Pot', 'Pot')} {jt(result.pot)}
-            </strong>
-            {result.winners.map((wid) => {
-              const ws = poker.seats.find((s) => s.id === wid);
-              return (
-                <span key={wid}>
-                  🏆 {ws?.name ?? L(lang, 'Joueur', 'Player')} +{jt(result.payouts[wid] ?? 0)}
-                </span>
-              );
-            })}
-            {result.revealed.map((r) => {
-              const rs = poker.seats.find((s) => s.id === r.id);
-              return (
-                <span key={`rev-${r.id}`} className="online-poker-result__hand">
-                  {rs?.name ?? L(lang, 'Joueur', 'Player')} : {r.hole.map((c) => `${c.r}${c.s}`).join(' ')} — {msg(lang, r.hand)}
-                </span>
-              );
-            })}
-            <span className="online-muted">{L(lang, 'Prochaine main dans quelques secondes, ou appuie sur Rejouer.', 'Next hand in a few seconds, or press Replay.')}</span>
-          </div>
-        )}
+        {poker.seats.map((seat) => {
+          const slot = slotForSeat(seat.seat, myIndex, n);
+          const a = anchors.find((x) => x.slot === slot);
+          if (!a || !a.betAmount || a.betX == null || a.betY == null) return null;
+          return (
+            <span
+              key={`bet-${seat.id}`}
+              className="p3d__bet-tag"
+              style={{ left: `${a.betX}px`, top: `${a.betY - 22}px` }}
+              data-testid={`p2p-bet-tag-${seat.seat}`}
+            >
+              {jt(a.betAmount)}
+            </span>
+          );
+        })}
 
         {floatResult && (
           <div className="p3d__seat-panel" data-testid="p2p-seat-panel">
@@ -280,6 +264,35 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
         )}
       </div>
 
+      {canReplay && result && (
+        <div className="online-result-panel" data-testid="p2p-poker-result">
+          <strong>
+            {result.type === 'fold'
+              ? L(lang, 'Victoire sans abattage', 'Win without showdown')
+              : L(lang, 'Abattage', 'Showdown')}
+            {' · '}
+            {L(lang, 'Pot', 'Pot')} {jt(result.pot)}
+          </strong>
+          {result.winners.map((wid) => {
+            const ws = poker.seats.find((s) => s.id === wid);
+            return (
+              <span key={wid}>
+                🏆 {ws?.name ?? L(lang, 'Joueur', 'Player')} +{jt(result.payouts[wid] ?? 0)}
+              </span>
+            );
+          })}
+          {result.revealed.map((r) => {
+            const rs = poker.seats.find((s) => s.id === r.id);
+            return (
+              <span key={`rev-${r.id}`} className="online-poker-result__hand">
+                {rs?.name ?? L(lang, 'Joueur', 'Player')} : {r.hole.map((c) => `${c.r}${c.s}`).join(' ')} — {msg(lang, r.hand)}
+              </span>
+            );
+          })}
+          <span className="online-muted">{L(lang, 'Prochaine main dans quelques secondes, ou appuie sur Rejouer.', 'Next hand in a few seconds, or press Replay.')}</span>
+        </div>
+      )}
+
       {mine && (
         <div className="online-poker-actions p3d__dock" data-testid="p2p-poker-actions">
           {canReplay && (
@@ -287,7 +300,9 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
               <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-poker-replay" onClick={() => send('table:replay')}>
                 {L(lang, 'Rejouer', 'Replay')}
               </button>
-              <span className="online-muted">{L(lang, 'Nouvelle main immédiate avec les mêmes réglages.', 'Next hand right away with the same settings.')}</span>
+              <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-copy-link" onClick={copyInviteLink}>
+                {linkCopied ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+              </button>
             </div>
           )}
           {myTurn ? (

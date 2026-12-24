@@ -374,3 +374,10 @@ body:has(.online-table) .session-bar {
 
 .online-table__meta { flex-wrap: wrap; gap: 6px 10px; }
 .online-seat__tag--warn { background: rgba(200, 60, 60, 0.22); border-color: rgba(200, 60, 60, 0.5); color: #ffc7c7; }
+
+/* Lot 14 — aide de connexion et bouton Réessayer. */
+.p2p-connect-help {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}

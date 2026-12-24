@@ -13,9 +13,6 @@ import {
   CARD_H,
   CARD_W,
   POKER3D_TOP,
-  SHOE_X,
-  SHOE_Y,
-  SHOE_Z,
   bjBetSpot,
   bjDealerSpots,
   bjPlayerCardSpots,
@@ -81,7 +78,6 @@ export class OnlineBlackjackScene implements StageHost {
   readonly backMat: THREE.MeshBasicMaterial;
   private readonly faceMats = new Map<string, THREE.MeshBasicMaterial>();
   private readonly cards = new Map<string, CardRec>();
-  private readonly shoePos = new THREE.Vector3(SHOE_X, SHOE_Y, SHOE_Z);
   signText = 'ROYALE BLACKJACK';
   goldMat: THREE.MeshStandardMaterial | null = null;
   chipMesh: THREE.InstancedMesh | null = null;
@@ -362,15 +358,13 @@ export class OnlineBlackjackScene implements StageHost {
 
   private spawnCard(key: string, want: { card: Card; hidden: boolean; to: THREE.Vector3; rot: number; scale: number }, delay: number): void {
     const face = this.frontMat(want.card);
-    const mesh = new THREE.Mesh(this.cardGeo, this.backMat);
+    const mesh = new THREE.Mesh(this.cardGeo, want.hidden ? this.backMat : face);
     mesh.renderOrder = 4;
     mesh.rotation.order = 'YXZ';
-    const from = this.shoePos.clone();
-    from.x += (Math.random() - 0.5) * 0.02;
-    from.z += (Math.random() - 0.5) * 0.02;
+    const from = want.to.clone();
     mesh.position.copy(from);
-    mesh.rotation.set(Math.PI / 2, want.rot, 0);
-    mesh.scale.setScalar(0.92 * want.scale);
+    mesh.rotation.set(want.hidden ? Math.PI / 2 : -Math.PI / 2, want.rot, 0);
+    mesh.scale.setScalar(want.scale);
     this.scene.add(mesh);
     this.cards.set(key, {
       key,
@@ -380,13 +374,14 @@ export class OnlineBlackjackScene implements StageHost {
       hidden: want.hidden,
       rot: want.rot,
       scale: want.scale,
-      phase: 'wait',
+      phase: 'idle',
       t: 0,
-      delay,
+      delay: 0,
       from,
       to: want.to.clone(),
-      flipped: false,
+      flipped: true,
     });
+    void delay;
   }
 
   private clearCards(): void {

@@ -7,8 +7,8 @@ import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { OnlineBlackjackScene, type BjAnchor, type BjCameraView } from '../../three/online/OnlineBlackjackScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
-import { pokerHudAnchors } from '../table/pokerHudLayout';
-import { AvatarBadge, levelLabel } from './parts';
+import { joinShareLink } from '../../net/onlineLogic';
+import { AvatarBadge, copyToClipboard, levelLabel } from './parts';
 
 function handTotal(cards: Card[]): number {
   let total = 0;
@@ -62,10 +62,9 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   const sceneRef = useRef<OnlineBlackjackScene | null>(null);
   const [anchors, setAnchors] = useState<BjAnchor[]>([]);
   const [cameraView, setCameraView] = useState<BjCameraView>('top');
-  const [aspect, setAspect] = useState(1.6);
   const [bet, setBet] = useState(50);
+  const [linkCopied, setLinkCopied] = useState(false);
   const remaining = useRemaining(table);
-  const hud = pokerHudAnchors(cameraView, aspect, 'online');
   const bj = table.blackjack;
 
   useEffect(() => {
@@ -78,16 +77,6 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
       window.removeEventListener('keydown', unlock);
       stopTableAmbience();
     };
-  }, []);
-
-  useEffect(() => {
-    const el = mountRef.current;
-    if (!el) return;
-    const measure = () => setAspect(el.clientWidth / Math.max(1, el.clientHeight));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
@@ -142,6 +131,18 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
   const hideHole = phase === 'player' || phase === 'betting';
   const clampBet = (n: number) => Math.max(table.minBet, Math.min(table.maxBet, Math.min(Math.max(0, myStack), Math.round(n) || 0)));
   const canBet = phase === 'betting' && !myHand && myStack >= table.minBet;
+  const inviteLink =
+    typeof window === 'undefined' || !table.code
+      ? ''
+      : joinShareLink(window.location.origin, window.location.pathname, table.code);
+  const copyInviteLink = () => {
+    if (!inviteLink) return;
+    void copyToClipboard(inviteLink).then((ok) => {
+      if (!ok) return;
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1600);
+    });
+  };
   const send = (act: string, payload: Record<string, unknown> = {}) => void action(act, payload);
 
   const statusText =
@@ -218,30 +219,27 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
           );
         })}
 
-        {phase === 'result' && (
-          <div
-            className="online-poker-result p3d__result p3d__result--anchored"
-            style={{ left: `${(hud.result.x * 100).toFixed(2)}%`, top: `${(hud.result.y * 100).toFixed(2)}%` }}
-            data-testid="p2p-bj-result"
-          >
-            <strong>
-              {L(lang, 'Banque', 'Dealer')} : {dealerTotal}
-              {dealerTotal > 21 ? ` — ${L(lang, 'la banque saute !', 'dealer busts!')}` : ''}
-            </strong>
-            {humans.map(({ seat }) => {
-              const hand = seat.id ? bj.hands[seat.id] : undefined;
-              if (!hand) return null;
-              return (
-                <span key={`res-${seat.id ?? seat.index}`}>
-                  {seat.name} : {handTotal(hand.cards)} — {bjOutcomeLabel(lang, hand)}
-                  {hand.returned > 0 ? ` (+${jt(hand.returned)})` : ''}
-                </span>
-              );
-            })}
-            <span className="online-muted">{L(lang, 'Nouvelle manche dans quelques secondes, ou appuie sur Rejouer.', 'Next round in a few seconds, or press Replay.')}</span>
-          </div>
-        )}
       </div>
+
+      {phase === 'result' && (
+        <div className="online-result-panel" data-testid="p2p-bj-result">
+          <strong>
+            {L(lang, 'Banque', 'Dealer')} : {dealerTotal}
+            {dealerTotal > 21 ? ` — ${L(lang, 'la banque saute !', 'dealer busts!')}` : ''}
+          </strong>
+          {humans.map(({ seat }) => {
+            const hand = seat.id ? bj.hands[seat.id] : undefined;
+            if (!hand) return null;
+            return (
+              <span key={`res-${seat.id ?? seat.index}`}>
+                {seat.name} : {handTotal(hand.cards)} — {bjOutcomeLabel(lang, hand)}
+                {hand.returned > 0 ? ` (+${jt(hand.returned)})` : ''}
+              </span>
+            );
+          })}
+          <span className="online-muted">{L(lang, 'Nouvelle manche dans quelques secondes, ou appuie sur Rejouer.', 'Next round in a few seconds, or press Replay.')}</span>
+        </div>
+      )}
 
       <div className="online-poker-actions p3d__dock" data-testid="p2p-bj-actions-dock">
         {phase === 'result' && (
@@ -249,7 +247,9 @@ export default function Blackjack3DTable({ table, meId }: { table: TableState; m
             <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-bj-replay" onClick={() => send('table:replay')}>
               {L(lang, 'Rejouer', 'Replay')}
             </button>
-            <span className="online-muted">{L(lang, 'Nouvelle manche immédiate avec les mêmes réglages.', 'Next round right away with the same settings.')}</span>
+            <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-bj-copy-link" onClick={copyInviteLink}>
+              {linkCopied ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
+            </button>
           </div>
         )}
         {myHand && myHand.cards.length > 0 && (

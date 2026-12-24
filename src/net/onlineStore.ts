@@ -151,6 +151,9 @@ export interface OnlineState {
   roomCode: string;
   p2pStatus: P2PStatus;
   p2pError: string | null;
+  /** Lot 14 — tentative de connexion en cours (1 à connectAttempts). */
+  connectAttempt: number;
+  connectAttempts: number;
   transportMode: P2PTransportMode;
   signaling: 'idle' | 'peerjs' | 'failed' | 'manual';
   manual: ManualState;
@@ -338,7 +341,7 @@ function resetSessions(): void {
 
 function resetTransient(): Pick<
   OnlineState,
-  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'autoStart'
+  'mode' | 'game' | 'roomCode' | 'p2pStatus' | 'p2pError' | 'connectAttempt' | 'connectAttempts' | 'transportMode' | 'signaling' | 'manual' | 'table' | 'hostId' | 'hostLeft' | 'hostLeftReason' | 'tableChat' | 'autoStart'
 > {
   return {
     autoStart: false,
@@ -347,6 +350,8 @@ function resetTransient(): Pick<
     roomCode: '',
     p2pStatus: 'idle',
     p2pError: null,
+    connectAttempt: 0,
+    connectAttempts: 3,
     transportMode: null,
     signaling: 'idle',
     manual: { ...emptyManual },
@@ -534,12 +539,13 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         // rien
       }
       set({
-        p2pError: 'L’hôte n’a pas répondu. Utilise le code d’invitation long ci-dessous.',
+        p2pError: 'L’hôte a ouvert la connexion mais n’a pas répondu. Vérifie que son lobby est bien ouvert, puis appuie sur Réessayer ou utilise le code d’invitation long ci-dessous.',
         p2pStatus: 'idle',
         signaling: 'failed',
+        connectAttempt: 0,
         manual: { active: true, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
       });
-    }, 8000);
+    }, 12000);
   }
 
   function failGuestShortCode(error: string): void {
@@ -553,9 +559,12 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     guestTransport = null;
     const roomMissing = /introuvable|Aucune salle trouvée/i.test(error);
     set({
-      p2pError: roomMissing ? 'Salle introuvable, vérifie le code (ou l’hôte a fermé la salle).' : error,
+      p2pError: roomMissing
+        ? 'Salle introuvable, vérifie le code (ou l’hôte a fermé la salle).'
+        : `${error} Vérifie que l’hôte a bien son lobby ouvert, puis appuie sur Réessayer (ou utilise le code long ci-dessous).`,
       p2pStatus: 'idle',
       signaling: 'failed',
+      connectAttempt: 0,
       // Code inconnu / salle fermée : message clair, sans repli manuel inutile.
       manual: { active: !roomMissing, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
     });
@@ -578,6 +587,8 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
     hostLeftReason: '',
     tableChat: [],
     notice: null,
+    connectAttempt: 0,
+    connectAttempts: 3,
     fillBots: true,
     tableOptions: loadTableOptions(),
     autoStart: false,
@@ -696,14 +707,33 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         mode: 'guest',
         roomCode: code,
         p2pStatus: 'connecting',
+        connectAttempt: 0,
+        connectAttempts: 3,
         signaling: 'peerjs',
         transportMode: 'peerjs',
         manual: { active: false, role: 'guest', phase: 'idle', localCode: '', remoteCode: '', error: null },
       });
-      guestTransport = connectPeerGuest(code, {
-        onLink: (link) => startGuestLink(link),
-        onFatal: (error) => failGuestShortCode(error),
+      const transport = connectPeerGuest(code, {
+        attempts: 3,
+        attemptTimeoutMs: 14000,
+        retryDelayMs: 1500,
+        onAttempt: (attempt, total) => {
+          if (get().mode !== 'guest' || get().table) return;
+          set({ p2pStatus: 'connecting', p2pError: null, connectAttempt: attempt, connectAttempts: total });
+        },
+        onLink: (link) => {
+          if (guestTransport !== transport) {
+            link.close();
+            return;
+          }
+          startGuestLink(link);
+        },
+        onFatal: (error) => {
+          if (guestTransport !== transport) return;
+          failGuestShortCode(error);
+        },
       });
+      guestTransport = transport;
       return { ok: true };
     },
 

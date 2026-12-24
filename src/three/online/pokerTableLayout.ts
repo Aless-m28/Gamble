@@ -60,16 +60,32 @@ export const SHOE_Y = POKER3D_TOP + 0.085;
 export const DEALER_X = 0;
 export const DEALER_Z = -2.12;
 
-/** 7 emplacements autour de la table (le nord reste libre pour le croupier). */
+/**
+ * Lot 14 — 7 emplacements logiques des sièges sur le bord du rail (le nord reste
+ * libre pour le croupier). Les cartes et les mises sont posées juste devant chaque
+ * siège, dans le feutre, à moins de 0,5 m de ce repère (même règle que la table solo).
+ * Les personnages et les chaises sont reculés hors du rail via `chairSpot`.
+ */
 export const SLOT_POSITIONS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: 0, z: 1.92 }, // 0 : sud (joueur local, caméra derrière lui)
-  { x: 1.78, z: 1.36 }, // 1 : sud-est
-  { x: 2.24, z: 0.1 }, // 2 : est
-  { x: 1.66, z: -1.24 }, // 3 : nord-est (à côté du croupier)
-  { x: -1.66, z: -1.24 }, // 4 : nord-ouest (à côté du croupier)
-  { x: -2.24, z: 0.1 }, // 5 : ouest
-  { x: -1.78, z: 1.36 }, // 6 : sud-ouest
+  { x: 0, z: 1.46 }, // 0 : sud (joueur local, caméra derrière lui)
+  { x: 1.64, z: 0.9 }, // 1 : sud-est
+  { x: 2.08, z: 0 }, // 2 : est
+  { x: 1.64, z: -0.9 }, // 3 : nord-est (à côté du croupier)
+  { x: -1.64, z: -0.9 }, // 4 : nord-ouest (à côté du croupier)
+  { x: -2.08, z: 0 }, // 5 : ouest
+  { x: -1.64, z: 0.9 }, // 6 : sud-ouest
 ];
+
+/**
+ * Lot 14 — place physique du personnage et de la chaise : 0,46 m en retrait du
+ * siège logique, comme sur la table solo, pour que le corps ne traverse jamais le rail.
+ */
+export const CHAIR_OFFSET = 0.46;
+export function chairSpot(slot: number): { x: number; z: number } {
+  const p = slotCenter(slot);
+  const len = Math.hypot(p.x, p.z) || 1;
+  return { x: p.x + (p.x / len) * CHAIR_OFFSET, z: p.z + (p.z / len) * CHAIR_OFFSET };
+}
 
 /** Ordre d'occupation des emplacements pour 2 à 6 joueurs (le joueur local prend toujours le sud). */
 export const SLOT_ORDER: Record<number, readonly number[]> = {
@@ -101,18 +117,18 @@ function radial(slot: number): { ux: number; uz: number } {
 }
 
 /**
- * Lot 13 — cartes du joueur local : même règle que la table solo (devant le siège,
- * hors de l'anneau de mise), mais la table en ligne est plus grande : on les pose
- * au bord du feutre côté joueur (la constante solo 0,92 tombait dans l'anneau).
+ * Lot 14 — cartes du joueur local : même règle que la table solo (devant le siège,
+ * hors de l'anneau de mise). `POKER_SELF_CARD_Z` (0,92 m) est décalé de la même
+ * marge que sur la table solo (0,26 m devant le siège), soit 1,08 m ici.
  */
-export const ONLINE_SELF_CARD_Z = POKER_SELF_CARD_Z + 0.18;
-/** Marge entre le bord du feutre et le centre des cartes des adversaires. */
-const OPPONENT_CARD_INSET = 0.24;
+export const ONLINE_SELF_CARD_Z = POKER_SELF_CARD_Z + 0.16;
+/** Marge entre le bord du feutre et le bord de la carte adverse. */
+const OPPONENT_CARD_INSET = 0.235;
 
 /**
  * Centre des cartes d'un siège : le joueur local devant lui au bord du feutre ;
  * chaque adversaire juste devant son siège, à l'intérieur du feutre et hors de
- * l'anneau central (calcul le long du rayon du siège, puis repli vers le centre).
+ * l'anneau central. Chaque carte reste à moins de 0,5 m de son siège logique.
  */
 export function holeSpot(slot: number): { x: number; z: number } {
   const s = Math.max(0, Math.min(SLOT_POSITIONS.length - 1, slot));
@@ -120,12 +136,9 @@ export function holeSpot(slot: number): { x: number; z: number } {
   const p = slotCenter(s);
   const boundary = 1 / Math.sqrt((p.x / FELT_RX) ** 2 + (p.z / FELT_RZ) ** 2);
   const len = Math.hypot(p.x, p.z) || 1;
-  // Les sièges du fond (3 et 4) reculent un peu plus leur main pour rester sous
-  // la bande du haut (étiquettes et bandeau de résultat) en vue de dessus.
-  const inset = s === 3 || s === 4 ? 0.48 : OPPONENT_CARD_INSET;
   return {
-    x: p.x * boundary - (p.x / len) * inset,
-    z: p.z * boundary - (p.z / len) * inset,
+    x: p.x * boundary - (p.x / len) * OPPONENT_CARD_INSET,
+    z: p.z * boundary - (p.z / len) * OPPONENT_CARD_INSET,
   };
 }
 
@@ -175,13 +188,13 @@ export function holeCardPositions(slot: number): Array<{ x: number; z: number }>
  * ses cartes et le pot, sans toucher le tableau, le pot ni les cartes.
  */
 const BET_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
-  POKER_BET_SPOTS[0]!, // 0 : sud (emplacement de la table solo)
-  POKER_BET_SPOTS[4]!, // 1 : sud-est
-  { x: 1.25, z: 0.1 }, // 2 : est (lot 12 : décalé pour ne pas passer devant le tableau ni les cartes)
-  POKER_BET_SPOTS[3]!, // 3 : nord-est
-  POKER_BET_SPOTS[2]!, // 4 : nord-ouest
-  POKER_BET_SPOTS[1]!, // 5 : ouest
-  { x: -1.25, z: 0.1 }, // 6 : sud-ouest (secours)
+  POKER_BET_SPOTS[0]!, // 0 : sud (emplacement exact de la table solo)
+  { x: 1.02, z: 0.56 }, // 1 : sud-est
+  { x: 1.28, z: 0.02 }, // 2 : est
+  { x: 0.92, z: -0.5 }, // 3 : nord-est
+  { x: -0.92, z: -0.5 }, // 4 : nord-ouest
+  { x: -1.28, z: 0.02 }, // 5 : ouest
+  { x: -1.02, z: 0.56 }, // 6 : sud-ouest (secours)
 ];
 
 export function betSpot(slot: number): { x: number; z: number } {
@@ -190,13 +203,13 @@ export function betSpot(slot: number): { x: number; z: number } {
 
 /** Zone de la pile de jetons (cave) du joueur : à côté de ses cartes, jamais dessous. */
 const STACK_SPOTS: ReadonlyArray<{ x: number; z: number }> = [
-  { x: -1.62, z: 0.55 }, // 0 : sud (cave à gauche, la mise est à droite)
-  { x: 0.86, z: 0.92 }, // 1 : sud-est
-  { x: 1.44, z: 0.35 }, // 2 : est
-  { x: 1.44, z: -0.28 }, // 3 : nord-est
-  { x: -1.44, z: -0.28 }, // 4 : nord-ouest
-  { x: -1.44, z: 0.35 }, // 5 : ouest
-  { x: -0.86, z: 0.92 }, // 6 : sud-ouest
+  { x: -1.62, z: 0.45 }, // 0 : sud (cave à gauche, la mise est à droite)
+  { x: 1.62, z: 0.36 }, // 1 : sud-est
+  { x: 1.8, z: -0.48 }, // 2 : est
+  { x: 1.35, z: -0.35 }, // 3 : nord-est
+  { x: -1.35, z: -0.35 }, // 4 : nord-ouest
+  { x: -1.8, z: -0.42 }, // 5 : ouest
+  { x: -1.8, z: 0.55 }, // 6 : sud-ouest
 ];
 
 export function stackSpot(slot: number): { x: number; z: number } {
@@ -285,13 +298,17 @@ export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number): Onlin
   if (view === 'top') {
     const fov = 45;
     const tan = Math.tan((Math.PI / 180) * (fov / 2));
-    const halfH = 2.12;
-    const halfW = 2.55;
+    // Lot 14 : cadrage large sur bureau (salle, moquette et joueurs entiers),
+    // plus serré sur mobile pour que la table occupe la largeur disponible.
+    const wide = aspect >= 1.45;
+    const halfH = wide ? 1.75 : 1.95;
+    const halfW = wide ? 2.95 : 2.65;
+    const lookZ = wide ? -0.25 : -0.25;
     const dist = Math.max(halfH / tan, halfW / (tan * aspect));
     return {
       fov,
-      position: { x: 0, y: POKER3D_TOP + dist, z: -0.3 },
-      look: { x: 0, y: POKER3D_TOP, z: -0.3 },
+      position: { x: 0, y: POKER3D_TOP + dist, z: lookZ },
+      look: { x: 0, y: POKER3D_TOP, z: lookZ },
       up: { x: 0, y: 0, z: -1 },
     };
   }
@@ -332,8 +349,9 @@ export function onlineSeatLabelAnchors(
   const opp = order.filter((s) => activeSlots.includes(s));
   if (opp.length === 0) return out;
   const rows: number[][] = opp.length <= 3 ? [opp] : [opp.slice(0, 3), opp.slice(3)];
-  const row1 = compact ? Math.max(56, Math.round(h * 0.175)) : 65;
-  const rowY = [row1, compact ? row1 + 35 : 102];
+  // Lot 14 : deux rangées compactes sous la barre du haut, au-dessus des cartes.
+  const row1 = compact ? 54 : 60;
+  const rowY = [row1, compact ? 82 : 90];
   rows.forEach((row, ri) => {
     const cols = row.length <= 1 ? [0.5] : row.length === 2 ? [0.3, 0.7] : [0.17, 0.5, 0.83];
     row.forEach((slot, i) => {

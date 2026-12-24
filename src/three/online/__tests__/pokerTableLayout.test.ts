@@ -314,3 +314,31 @@ describe('Phase 53 — table de poker 3D « entre amis » (repères)', () => {
     expect(onlineHoleCardSpots(0, true)).toHaveLength(2);
   });
 });
+
+// Lot 14 — exigence utilisateur : chaque carte (locale, adversaire, tableau) doit être
+// placée à moins de 0,5 m du siège auquel elle appartient, comme sur la table solo.
+import { onlineHoleCardSpots as lot14HoleSpots, slotCenter as lot14SlotCenter, boardCardSpots as lot14BoardSpots, SLOT_POSITIONS as lot14Slots } from '../pokerTableLayout';
+
+describe('Lot 14 — disposition des cartes près des sièges', () => {
+  it('chaque carte du joueur local et de chaque adversaire est à moins de 0,5 m de son siège', () => {
+    for (let slot = 0; slot < lot14Slots.length; slot++) {
+      const seat = lot14SlotCenter(slot);
+      for (const revealed of [false, true]) {
+        for (const c of lot14HoleSpots(slot, revealed)) {
+          const d = Math.hypot(c.x - seat.x, c.z - seat.z);
+          expect(d, `siège ${slot} révélé=${revealed} carte (${c.x.toFixed(2)},${c.z.toFixed(2)})`).toBeLessThan(0.5);
+        }
+      }
+    }
+  });
+
+  it('les 5 cartes du tableau sont au centre, groupées autour du point central de la table', () => {
+    const cards = lot14BoardSpots(5);
+    expect(cards).toHaveLength(5);
+    const cx = cards.reduce((s, c) => s + c.x, 0) / cards.length;
+    const cz = cards.reduce((s, c) => s + c.z, 0) / cards.length;
+    expect(Math.abs(cx)).toBeLessThan(0.05);
+    expect(Math.abs(cz)).toBeLessThan(0.3);
+    for (const c of cards) expect(Math.abs(c.x)).toBeLessThan(1.0);
+  });
+});

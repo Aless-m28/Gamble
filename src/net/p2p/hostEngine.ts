@@ -39,8 +39,10 @@ export const P2P_MAX_SEATS = 6;
 export const POKER_TURN_MS = 20000;
 export const BJ_TURN_MS = 20000;
 export const BJ_BETTING_MS = 15000;
-export const POKER_HANDOVER_MS = 5000;
-export const BJ_RESULT_MS = 5000;
+// Lot 14 : 12 s pour laisser le temps de lire le résultat et de cliquer Rejouer
+// (ou Copier le lien) avant la relance automatique.
+export const POKER_HANDOVER_MS = 12000;
+export const BJ_RESULT_MS = 12000;
 export const DISCONNECT_GRACE_MS = 60000;
 const BOT_DELAY_MS = 800;
 
