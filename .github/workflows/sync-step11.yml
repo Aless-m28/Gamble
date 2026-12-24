@@ -1,0 +1,22 @@
+name: sync-step11
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          curl -fsSL -o /tmp/p.patch.gz https://tmpfiles.org/dl/wsAAmRoSHnlE/step11.patch.gz
+          gzip -t /tmp/p.patch.gz
+          gunzip -c /tmp/p.patch.gz | git apply --index
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git commit -m "lot 11: cartes du joueur au bord du tapis, panneau et résultat hors des cartes, jetons hors tableau"
+          git push origin main
