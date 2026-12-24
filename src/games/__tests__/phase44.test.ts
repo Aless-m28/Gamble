@@ -1057,13 +1057,14 @@ describe('Lot 12 — poker 3D entre amis : projection écran sans recouvrement',
   it('lot 13 — les étiquettes tiennent dans le cadre, sans recouvrir les cartes, à 1024 et 390 px', () => {
     const stages = [
       { name: '1024', w: 661, h: 413 },
+      { name: '1024 réel', w: 628, h: 393 },
       { name: '390', w: 334, h: 320 },
       { name: '390 réel', w: 301, h: 320 },
     ];
     for (const stage of stages) {
       const compact = stage.w < 520 || stage.h < 380;
       const labelW = Math.min(190, stage.w * 0.31);
-      const labelH = compact ? 30 : 38;
+      const labelH = compact ? 34 : 36;
       for (const view of ['top', 'seat'] as OnlineView[]) {
         const cam = onlineCamera(view, stage.w / stage.h);
         const anchors = onlineSeatLabelAnchors(stage.w, stage.h, [1, 2, 3, 4, 5]);
@@ -1171,13 +1172,14 @@ describe('Lot 12 — blackjack 3D entre amis : cartes, croupier, panneau et jeto
   it('lot 13 — les étiquettes ne recouvrent ni les cartes des joueurs ni celles du croupier à 1024 et 390 px', () => {
     const stages = [
       { name: '1024', w: 661, h: 413 },
+      { name: '1024 réel', w: 628, h: 393 },
       { name: '390', w: 334, h: 320 },
       { name: '390 réel', w: 301, h: 320 },
     ];
     for (const stage of stages) {
       const compact = stage.w < 520 || stage.h < 380;
       const labelW = Math.min(190, stage.w * 0.31);
-      const labelH = compact ? 30 : 38;
+      const labelH = compact ? 34 : 36;
       for (const view of ['top', 'seat'] as OnlineView[]) {
         const cam = onlineCamera(view, stage.w / stage.h);
         const labelBoxes = onlineSeatLabelAnchors(stage.w, stage.h, [1, 2, 3, 4, 5]).map((a) => ({

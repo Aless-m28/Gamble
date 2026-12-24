@@ -332,8 +332,8 @@ export function onlineSeatLabelAnchors(
   const opp = order.filter((s) => activeSlots.includes(s));
   if (opp.length === 0) return out;
   const rows: number[][] = opp.length <= 3 ? [opp] : [opp.slice(0, 3), opp.slice(3)];
-  const row1 = compact ? Math.max(56, Math.round(h * 0.18)) : 70;
-  const rowY = [row1, compact ? row1 + 30 : 110];
+  const row1 = compact ? Math.max(56, Math.round(h * 0.175)) : 65;
+  const rowY = [row1, compact ? row1 + 35 : 102];
   rows.forEach((row, ri) => {
     const cols = row.length <= 1 ? [0.5] : row.length === 2 ? [0.3, 0.7] : [0.17, 0.5, 0.83];
     row.forEach((slot, i) => {
