@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { avatarAccent, joinShareLink } from '../../net/onlineLogic';
+import { avatarAccent, jt, joinShareLink, prizeStructure } from '../../net/onlineLogic';
 import { useOnlineStore, type Card, type ChatMessage } from '../../net/onlineStore';
 
 import { AVATAR_EMOJI, FREE_AVATARS } from '../../progression/catalog';
@@ -265,6 +265,36 @@ export function CopyFeedback({
         {L(lang, 'Copier', 'Copy')}
       </button>
       {closeBtn}
+    </div>
+  );
+}
+
+/** Lot 23 — structure de dotation d'un tournoi entre amis (avant et après le tournoi). */
+export function PrizeStructure({ buyIn, players, compact }: { buyIn: number; players: number; compact?: boolean }) {
+  const lang: Lang = 'fr';
+  const ps = prizeStructure(buyIn, players);
+  if (!ps) return null;
+  return (
+    <div className={`p2p-prize-structure${compact ? ' p2p-prize-structure--compact' : ''}`} data-testid="p2p-prize-structure">
+      <h3 className="online-h3">{L(lang, 'Dotation', 'Prize pool')}</h3>
+      <p className="online-text" data-testid="p2p-prize-pool">
+        {L(lang, 'Dotation totale', 'Total prize pool')} : {jt(ps.pool)}{' '}
+        <span className="online-muted">({jt(ps.buyIn)} × {ps.players} {L(lang, ps.players > 1 ? 'joueurs' : 'joueur', ps.players > 1 ? 'players' : 'player')})</span>
+      </p>
+      {ps.winnerTakesAll ? (
+        <p className="online-muted" data-testid="p2p-prize-winner-takes">
+          {L(lang, 'Le gagnant rafle tout', 'Winner takes all')} : {jt(ps.pool)}
+        </p>
+      ) : null}
+      <ul className="p2p-prize-list">
+        {ps.slices.map((s) => (
+          <li key={s.place} data-testid={`p2p-prize-place-${s.place}`}>
+            <span>{s.place === 1 ? '🥇' : s.place === 2 ? '🥈' : '🥉'} {L(lang, s.place === 1 ? '1er' : `${s.place}e`, s.place === 1 ? '1st' : `${s.place}nd`)}</span>
+            <span>{s.percent} %</span>
+            <strong>{jt(s.amount)}</strong>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -93,12 +93,127 @@ export function joinShareLink(origin: string, pathname: string, code: string): s
   return `${origin}${pathname}?join=${encodeURIComponent(clean)}`;
 }
 
+import { tournamentSpeedLabel } from './p2p/tableOptions';
+
+/** Lot 23 — structure de dotation d'un tournoi entre amis : cave × joueurs, répartition par place. */
+export interface PrizeSlice {
+  place: number;
+  percent: number;
+  amount: number;
+}
+export interface PrizeStructure {
+  buyIn: number;
+  players: number;
+  pool: number;
+  winnerTakesAll: boolean;
+  slices: PrizeSlice[];
+}
+
+export function prizeStructure(buyIn: number, players: number): PrizeStructure | null {
+  const n = Math.max(0, Math.trunc(Number.isFinite(players) ? players : 0));
+  const stake = Math.max(0, Math.round(Number.isFinite(buyIn) ? buyIn : 0));
+  if (n < 2 || stake <= 0) return null;
+  const pool = stake * n;
+  // 2 joueurs : le gagnant rafle tout. 3 joueurs : 65/35. 4 et plus : 60/25/15.
+  const percents = n === 2 ? [100] : n === 3 ? [65, 35] : [60, 25, 15];
+  const amounts = percents.map((p, i) => (i === 0 ? 0 : Math.floor((pool * p) / 100)));
+  amounts[0] = pool - amounts.slice(1).reduce((sum, v) => sum + v, 0);
+  const slices: PrizeSlice[] = percents.map((percent, i) => ({
+    place: i + 1,
+    percent,
+    amount: amounts[i] ?? 0,
+  }));
+  return { buyIn: stake, players: n, pool, winnerTakesAll: n === 2, slices };
+}
+
+/** Lot 23 — libellé de la structure de blindes (cave et blindes de départ) pour le résumé de session. */
+export function blindStructureLabel(table: {
+  smallBlind?: number | null;
+  bigBlind?: number | null;
+  baseSmallBlind?: number | null;
+  baseBigBlind?: number | null;
+  tournament?: { enabled?: boolean; speed?: string; intervalMs?: number } | null;
+}): string {
+  const sb = table.baseSmallBlind ?? table.smallBlind;
+  const bb = table.baseBigBlind ?? table.bigBlind;
+  if (!sb || !bb) return '—';
+  const base = `${sb}/${bb}`;
+  if (!table.tournament?.enabled) return base;
+  const speed = tournamentSpeedLabel(table.tournament.speed, 'fr');
+  const sec = table.tournament.intervalMs ? Math.round(table.tournament.intervalMs / 1000) : 0;
+  return sec > 0 ? `${base} · ${speed} (×2 toutes les ${sec} s)` : `${base} · ${speed}`;
+}
+
+/** Lot 23 — nombre de joueurs humains éliminés qui restent à la table en spectateurs. */
+export function countTournamentSpectators(table: {
+  tournament?: { enabled?: boolean } | null;
+  seats?: ReadonlyArray<{ isBot?: boolean; eliminated?: boolean; stack?: number } | null>;
+} | null | undefined): number {
+  if (!table?.tournament?.enabled || !Array.isArray(table.seats)) return 0;
+  let n = 0;
+  for (const seat of table.seats) {
+    if (!seat || seat.isBot) continue;
+    if (seat.eliminated || (seat.stack ?? 0) <= 0) n += 1;
+  }
+  return n;
+}
+
+/** Lot 23 — une main en texte clair (numéro, cartes communes, gagnant, pot). */
+export function handSummaryLine(hand: {
+  handNo: number;
+  board?: Array<{ r: string; s: string }>;
+  winners?: Array<{ name?: string; amount?: number }>;
+  pot?: number;
+}): string {
+  const board = hand.board && hand.board.length > 0 ? hand.board.map((c) => `${c.r}${c.s}`).join(' ') : '—';
+  const winners =
+    hand.winners && hand.winners.length > 0
+      ? hand.winners.map((w) => `${w.name ?? 'Joueur'} +${jt(w.amount ?? 0)}`).join(' · ')
+      : 'Sans gagnant';
+  return `#${hand.handNo} · Cartes : ${board} · Gagnant : ${winners} · Pot : ${jt(hand.pot ?? 0)}`;
+}
+
+export function buildHandText(hand: Parameters<typeof handSummaryLine>[0]): string {
+  return `Main ${handSummaryLine(hand)}`;
+}
+
+/** Lot 23 — historique complet des mains de la table en texte, prêt à copier. */
+export function buildHandHistoryText(table: {
+  tableName?: string;
+  code?: string | null;
+  poker?: {
+    handHistory?: Array<{ summary: Parameters<typeof handSummaryLine>[0] }>;
+    recentHands?: Array<Parameters<typeof handSummaryLine>[0]>;
+  } | null;
+}): string {
+  const title = table.tableName?.trim() ? table.tableName.trim() : 'Table entre amis';
+  const history = table.poker?.handHistory?.map((e) => e.summary) ?? [];
+  const hands = (history.length > 0 ? history : table.poker?.recentHands ?? [])
+    .slice()
+    .sort((a, b) => a.handNo - b.handNo);
+  const lines: string[] = [];
+  lines.push(`♠ ${title}${table.code ? ` · salle ${table.code}` : ''} — historique des mains (${hands.length})`);
+  lines.push('');
+  if (hands.length === 0) {
+    lines.push('Aucune main terminée.');
+  } else {
+    for (const hand of hands) lines.push(handSummaryLine(hand));
+  }
+  lines.push('', 'Jetons d’entraînement uniquement, aucun Royal Chip réel en jeu.');
+  return lines.join('\n');
+}
+
 /** Lot 22 — résumé de session copiable (classement, mains, plus gros pot, meilleure main, jetons finaux). */
 export function buildSessionSummaryText(table: {
   tableName?: string;
   code?: string | null;
   seats?: ReadonlyArray<{ name?: string; stack?: number; isBot?: boolean } | null>;
-  tournament?: { standings?: Array<{ place: number; name: string; stack: number; isBot?: boolean }> } | null;
+  buyIn?: number | null;
+  smallBlind?: number | null;
+  bigBlind?: number | null;
+  baseSmallBlind?: number | null;
+  baseBigBlind?: number | null;
+  tournament?: { enabled?: boolean; speed?: string; intervalMs?: number; level?: number; standings?: Array<{ place: number; name: string; stack: number; isBot?: boolean }> } | null;
   sessionSummary?: { handsPlayed?: number; biggestPot?: number; bestHand?: string; finalChips?: number; seatName?: string } | null;
 }): string {
   const lines: string[] = [];
@@ -120,6 +235,12 @@ export function buildSessionSummaryText(table: {
       lines.push('', 'Classement :');
       players.forEach((p, i) => lines.push(`${i + 1}. ${p.name ?? 'Joueur'} — ${jt(p.stack ?? 0)}`));
     }
+  }
+  const blinds = blindStructureLabel(table);
+  if (table.buyIn != null || blinds !== '—') {
+    lines.push('', 'Structure de la partie :');
+    if (table.buyIn != null) lines.push(`Cave : ${jt(table.buyIn)}`);
+    if (blinds !== '—') lines.push(`Blindes : ${blinds}`);
   }
   const s = table.sessionSummary;
   lines.push('', 'Ta session :');

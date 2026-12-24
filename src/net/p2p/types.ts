@@ -225,6 +225,9 @@ export interface TableState {
   emotesEnabled?: boolean;
   /** Lot 22 — volume des sons d'action (0 à 100), réglable dans les réglages de table. */
   soundVolume?: number;
+  /** Lot 23 — blindes de départ (niveau 0), pour rappeler la structure dans le résumé. */
+  baseSmallBlind?: number;
+  baseBigBlind?: number;
   /** Lot 22 — joueur éliminé en tournoi : il reste à la table en spectateur. */
   eliminated?: boolean;
   /** Toujours vrai : session d'entraînement, aucun RC réel en jeu. */

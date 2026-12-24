@@ -3,14 +3,14 @@ import { useGameStore } from '../../game/store';
 import { useOnlineStore, type ChatMessage, type PokerSeatState, type PokerState, type TableState } from '../../net/onlineStore';
 import type { Card, PokerHandHistoryEntry, PokerReplay, PokerReplayFrame } from '../../net/p2p/types';
 import { tournamentSpeedLabel } from '../../net/p2p/tableOptions';
-import { blindTags, jt } from '../../net/onlineLogic';
+import { blindTags, buildHandText, jt } from '../../net/onlineLogic';
 import { shop39Item } from '../../games/phase39/shop39';
 import { setTableVolume, startTableAmbience, stopTableAmbience, tableActionSfx, tableSfx, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, msg, type Lang } from '../../polish/polish';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
-import { CopyFeedback, copyAnchor, levelLabel, useCopyFeedback } from './parts';
+import { CopyFeedback, copyAnchor, copyToClipboard, levelLabel, useCopyFeedback } from './parts';
 import { useSeatLabelPositions } from './seatLabelLayout';
 
 function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
@@ -21,7 +21,7 @@ function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState
       {!compact && seat.isBot && seat.level && <span className="online-seat__tag">{levelLabel(lang, seat.level)}</span>}
       {seat.isBot && !compact && <span className="online-seat__tag">{L(lang, 'bot', 'bot')}</span>}
       {!seat.isBot && seat.connected === false && <span className="online-seat__tag online-seat__tag--warn">{L(lang, 'hors ligne', 'offline')}</span>}
-      {seat.sitOut && <span className="online-seat__tag online-seat__tag--away">{L(lang, 'away', 'away')}</span>}
+      {seat.sitOut && <span className="online-seat__tag online-seat__tag--away">{L(lang, 'en pause', 'away')}</span>}
     </>
   );
 }
@@ -72,6 +72,9 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
   const [replayPlaying, setReplayPlaying] = useState(false);
   const [selectedReplay, setSelectedReplay] = useState<PokerReplay | null>(null);
   const [allHandsOpen, setAllHandsOpen] = useState(false);
+  // Lot 23 — « Copier cette main » dans le panneau « Toutes les mains ».
+  const [copiedHand, setCopiedHand] = useState<number | null>(null);
+  const [handCopyFallback, setHandCopyFallback] = useState<string | null>(null);
   // Lot 21 — changement de siège entre deux mains, avec confirmation.
   const [seatChangeOpen, setSeatChangeOpen] = useState(false);
   const [seatChangeChoice, setSeatChangeChoice] = useState<number | null>(null);
@@ -221,6 +224,8 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
   useEffect(() => {
     setSelectedReplay(null);
     setAllHandsOpen(false);
+    setCopiedHand(null);
+    setHandCopyFallback(null);
     setSeatChangeOpen(false);
     setSeatChangeChoice(null);
   }, [pokerProp.handNo]);
@@ -356,8 +361,8 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
               <span className="p3d__tourney" data-testid="p2p-tournament-info">
                 {L(
                   lang,
-                  `T · ${tournamentSpeedLabel(tourney.speed, 'fr')} · Lv ${tourney.level + 1} · ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`,
-                  `T · ${tournamentSpeedLabel(tourney.speed, 'en')} · Lv ${tourney.level + 1} · ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`,
+                  `T · ${tournamentSpeedLabel(tourney.speed, 'fr')} · Niv. ${tourney.level + 1} · ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`,
+                  `T · ${tournamentSpeedLabel(tourney.speed, 'en')} · Niv. ${tourney.level + 1} · ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`,
                 )}
               </span>
             )}
@@ -394,7 +399,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
               data-slot={slot}
             >
               {seat.sitOut && (
-                <span className="p3d__seat-away" data-testid={`p2p-seat-away-${seat.seat}`}>{L(lang, 'away', 'away')}</span>
+                <span className="p3d__seat-away" data-testid={`p2p-seat-away-${seat.seat}`}>{L(lang, 'en pause', 'away')}</span>
               )}
               <div className="p3d__seat-name">
                 {seat.name}
@@ -512,7 +517,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
       {replaying && replay && replayFrame && (
         <div className="p3d__replay-bar" data-testid="p2p-replay-bar">
           <strong className="p3d__replay-title">
-            {L(lang, `Replay main #${replay.handNo}`, `Replay hand #${replay.handNo}`)} · {replayIndex! + 1}/{replay.frames.length}
+            {L(lang, `Relecture main #${replay.handNo}`, `Replay hand #${replay.handNo}`)} · {replayIndex! + 1}/{replay.frames.length}
           </strong>
           <span className="p3d__replay-step" data-testid="p2p-replay-frame">
             {replayFrame.street === 'deal'
@@ -578,7 +583,7 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
                 setSelectedReplay(null);
               }}
             >
-              {L(lang, 'Quitter le replay', 'Exit replay')}
+              {L(lang, 'Quitter la relecture', 'Exit replay')}
             </button>
           </div>
         </div>
@@ -723,12 +728,12 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
                 </button>
               ) : (
                 <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-sitout" onClick={() => send('poker:sitout')}>
-                  {L(lang, 'Sit out', 'Sit out')}
+                  {L(lang, 'Me mettre en pause', 'Sit out')}
                 </button>
               )}
               {mySitOut && (
                 <span className="online-muted p2p-sitout-note" data-testid="p2p-poker-away-note">
-                  {L(lang, 'away : tu passes ton tour, aucune blinde prélevée. Reviens quand tu veux.', 'away: you sit out, no blinds taken. Come back anytime.')}
+                  {L(lang, 'En pause : tu passes ton tour, aucune blinde prélevée. Reviens quand tu veux.', 'away: you sit out, no blinds taken. Come back anytime.')}
                 </span>
               )}
               {canReplay && hasReplay && (
@@ -755,12 +760,12 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
                 </button>
               ) : (
                 <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-sitout" onClick={() => send('poker:sitout')}>
-                  {L(lang, 'Sit out', 'Sit out')}
+                  {L(lang, 'Me mettre en pause', 'Sit out')}
                 </button>
               )}
               {mySitOut && (
                 <span className="online-muted p2p-sitout-note" data-testid="p2p-poker-away-note">
-                  {L(lang, 'away : tu passes ton tour, aucune blinde prélevée.', 'away: you sit out, no blinds taken.')}
+                  {L(lang, 'En pause : tu passes ton tour, aucune blinde prélevée.', 'away: you sit out, no blinds taken.')}
                 </span>
               )}
             </div>
@@ -886,38 +891,72 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
         >
           <div className="p2p-overlay__card p2p-summary-card p2p-all-hands-card" onClick={(e) => e.stopPropagation()}>
             <h2 className="online-title">{L(lang, 'Toutes les mains', 'All hands')} ({handHistory.length})</h2>
-            <p className="online-muted">{L(lang, 'Clique sur une main pour lancer son replay.', 'Click a hand to play its replay.')}</p>
+            <p className="online-muted">{L(lang, 'Clique sur une main pour lancer sa relecture.', 'Click a hand to play its replay.')}</p>
             <div className="p2p-all-hands-list" data-testid="p2p-all-hands-list">
               {handHistory.length === 0 && <p className="online-muted">{L(lang, 'Aucune main terminée.', 'No finished hand yet.')}</p>}
               {handHistory.map((entry) => {
                 const h = entry.summary;
                 return (
-                  <button
-                    key={h.handNo}
-                    type="button"
-                    className="online-recent-hands__row p2p-all-hands__row"
-                    data-testid={`p2p-all-hand-${h.handNo}`}
-                    disabled={!entry.replay || entry.replay.frames.length <= 1}
-                    onClick={() => openHandReplay(entry)}
-                  >
-                    <span className="online-recent-hands__no">#{h.handNo}</span>
-                    <span className="online-recent-hands__board">
-                      {h.board.length > 0
-                        ? h.board.map((c, i) => (
-                            <span key={i} className={`online-card online-recent-hands__card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
-                              {c.r}{c.s}
-                            </span>
-                          ))
-                        : '—'}
-                    </span>
-                    <span className="online-recent-hands__win">
-                      🏆 {h.winners.length > 0 ? h.winners.map((w) => `${w.name} +${jt(w.amount)}`).join(' · ') : L(lang, 'Sans gagnant', 'No winner')}
-                    </span>
-                    <span className="online-recent-hands__pot">{L(lang, 'Pot', 'Pot')} {jt(h.pot)}</span>
-                  </button>
+                  <div key={h.handNo} className="p2p-all-hands__row-wrap">
+                    <button
+                      type="button"
+                      className="online-recent-hands__row p2p-all-hands__row"
+                      data-testid={`p2p-all-hand-${h.handNo}`}
+                      disabled={!entry.replay || entry.replay.frames.length <= 1}
+                      onClick={() => openHandReplay(entry)}
+                    >
+                      <span className="online-recent-hands__no">#{h.handNo}</span>
+                      <span className="online-recent-hands__board">
+                        {h.board.length > 0
+                          ? h.board.map((c, i) => (
+                              <span key={i} className={`online-card online-recent-hands__card${c.s === '♥' || c.s === '♦' ? ' online-card--red' : ''}`}>
+                                {c.r}{c.s}
+                              </span>
+                            ))
+                          : '—'}
+                      </span>
+                      <span className="online-recent-hands__win">
+                        🏆 {h.winners.length > 0 ? h.winners.map((w) => `${w.name} +${jt(w.amount)}`).join(' · ') : L(lang, 'Sans gagnant', 'No winner')}
+                      </span>
+                      <span className="online-recent-hands__pot">{L(lang, 'Pot', 'Pot')} {jt(h.pot)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--compact p2p-copy-hand-btn"
+                      data-testid={`p2p-copy-hand-${h.handNo}`}
+                      onClick={() => {
+                        const text = buildHandText(h);
+                        void copyToClipboard(text).then((ok) => {
+                          if (ok) {
+                            setCopiedHand(h.handNo);
+                            setHandCopyFallback(null);
+                          } else {
+                            setCopiedHand(null);
+                            setHandCopyFallback(text);
+                          }
+                        });
+                      }}
+                    >
+                      {copiedHand === h.handNo ? L(lang, 'Main copiée ✓', 'Hand copied ✓') : L(lang, 'Copier cette main', 'Copy this hand')}
+                    </button>
+                  </div>
                 );
               })}
             </div>
+            {handCopyFallback && (
+              <label className="online-field" data-testid="p2p-copy-hand-fallback">
+                <span>{L(lang, 'Copie manuelle de la main', 'Manual copy of the hand')}</span>
+                <textarea
+                  className="online-input p2p-code-box"
+                  readOnly
+                  rows={3}
+                  value={handCopyFallback}
+                  data-testid="p2p-copy-hand-fallback-text"
+                  onFocus={(e) => e.currentTarget.select()}
+                  onClick={(e) => e.currentTarget.select()}
+                />
+              </label>
+            )}
             <div className="online-actions">
               <button type="button" className="btn btn--gold" data-testid="p2p-all-hands-close" onClick={() => setAllHandsOpen(false)}>
                 {L(lang, 'Retour à la table', 'Back to the table')}

@@ -14,7 +14,7 @@ import {
 } from '../../net/p2p/tableOptions';
 import { shop39Item } from '../../games/phase39/shop39';
 import { L, msg, type Lang } from '../../polish/polish';
-import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, CopyFeedback, copyAnchor, gameLabel, hostLeftText, ShareCode, useCopyFeedback } from './parts';
+import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, CopyFeedback, copyAnchor, gameLabel, hostLeftText, PrizeStructure, ShareCode, useCopyFeedback } from './parts';
 
 function CopyButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
   const feedback = useCopyFeedback();
@@ -551,9 +551,12 @@ function RoomPanel() {
         </div>
       )}
 
-      {isHost ? (
+                {isHost ? (
         <>
           <TableOptionsFields showBlinds={table.game === 'poker'} />
+          {tableOptions.tournament && humans.length + botsPlanned >= 2 && (
+            <PrizeStructure buyIn={tableOptions.startingStack} players={humans.length + botsPlanned} compact />
+          )}
           <div className="online-actions">
             <button type="button" className="btn btn--gold p46-start-btn" data-testid="p2p-start" disabled={busy} onClick={() => void start()}>
               {busy

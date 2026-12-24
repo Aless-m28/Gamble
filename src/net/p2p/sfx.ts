@@ -123,6 +123,27 @@ export function tableActionSfx(kind: 'check' | 'bet' | 'raise' | 'allin' | 'win'
   }
 }
 
+/**
+ * Lot 23 — bouton « Tester le son » : joue 3 sons courts (carte distribuée, jetons poussés, gain)
+ * au volume courant. Renvoie « blocked » si l'appareil bloque l'audio (pas de AudioContext ou
+ * contexte suspendu malgré le clic).
+ */
+export async function playTableSoundTest(volumePct: number): Promise<'played' | 'blocked'> {
+  setTableVolume(volumePct / 100);
+  const c = ensure();
+  if (!c) return 'blocked';
+  try {
+    if (c.state === 'suspended') await c.resume();
+  } catch {
+    return 'blocked';
+  }
+  if (c.state !== 'running') return 'blocked';
+  tableSfx('deal');
+  window.setTimeout(() => tableSfx('chip'), 260);
+  window.setTimeout(() => tableSfx('win'), 560);
+  return 'played';
+}
+
 /** Joue un son court de table (carte, jeton, gain). Silencieux avant le premier geste. */
 export function tableSfx(kind: TableSfx): void {
   switch (kind) {

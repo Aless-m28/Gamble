@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineStore';
-import { buildSessionSummaryText, countSeatedPlayers, jt, joinShareLink } from '../../net/onlineLogic';
+import { blindStructureLabel, buildHandHistoryText, buildSessionSummaryText, countSeatedPlayers, countTournamentSpectators, jt, joinShareLink } from '../../net/onlineLogic';
+import { playTableSoundTest } from '../../net/p2p/sfx';
 import { TABLE_NAME_MAX, TABLE_TOURNAMENT_SPEEDS, tournamentSpeedLabel } from '../../net/p2p/tableOptions';
 import { L, type Lang } from '../../polish/polish';
-import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, copyToClipboard, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
+import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, copyToClipboard, hostLeftText, levelLabel, PrizeStructure, ShareCode, useCopyFeedback } from './parts';
 import { ManualPanel } from './OnlineLobby';
 import Poker3DTable from './Poker3DTable';
 import Blackjack3DTable from './Blackjack3DTable';
@@ -17,7 +18,7 @@ function PlayerTags({ seat, meId, hostId, lang }: { seat: { id?: string; isBot?:
       {seat.isBot && seat.level && <span className="online-seat__tag">{levelLabel(lang, seat.level)}</span>}
       {seat.isBot && <span className="online-seat__tag">{L(lang, 'bot', 'bot')}</span>}
       {seat.connected === false && <span className="online-seat__tag online-seat__tag--warn">{L(lang, 'hors ligne', 'offline')}</span>}
-      {seat.sitOut && <span className="online-seat__tag online-seat__tag--away" data-testid="p2p-seat-away-tag">{L(lang, 'away', 'away')}</span>}
+      {seat.sitOut && <span className="online-seat__tag online-seat__tag--away" data-testid="p2p-seat-away-tag">{L(lang, 'en pause', 'away')}</span>}
     </>
   );
 }
@@ -75,6 +76,12 @@ function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang })
         <div><dt>{L(lang, 'Meilleure main', 'Best hand')}</dt><dd data-testid="p2p-summary-hand">{s?.bestHand || '—'}</dd></div>
         <div><dt>{L(lang, 'Jetons', 'Chips')}</dt><dd data-testid="p2p-summary-chips">{jt(s?.finalChips ?? 0)}</dd></div>
       </dl>
+      {(table.buyIn != null || blindStructureLabel(table) !== '—') && (
+        <p className="online-muted p2p-summary-structure" data-testid="p2p-summary-structure">
+          {table.buyIn != null && <>{L(lang, 'Cave', 'Buy-in')} : {jt(table.buyIn)} · </>}
+          {L(lang, 'Blindes', 'Blinds')} : {blindStructureLabel(table)}
+        </p>
+      )}
       <StackCurve history={s?.stackHistory ?? []} lang={lang} />
     </div>
   );
@@ -122,6 +129,8 @@ export default function OnlineTable() {
   const [settingsVolume, setSettingsVolume] = useState(70);
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [summaryState, setSummaryState] = useState<'idle' | 'ok' | 'manual'>('idle');
+  const [handsState, setHandsState] = useState<'idle' | 'ok' | 'manual'>('idle');
+  const [soundTest, setSoundTest] = useState<'idle' | 'played' | 'blocked'>('idle');
   const [longCodeOpen, setLongCodeOpen] = useState(false);
   const copyFeedback = useCopyFeedback();
   if (!table) return null;
@@ -140,6 +149,7 @@ export default function OnlineTable() {
   const finished = table.phase === 'finished';
   const occupied = table.seats.filter((s): s is NonNullable<typeof s> => !!s);
   const spectators = occupied.filter((s) => s.connected === false);
+  const eliminatedSpectators = countTournamentSpectators(table);
 
   return (
     <div
@@ -161,6 +171,11 @@ export default function OnlineTable() {
               <span className="online-seat">{L(lang, 'Salle', 'Room')} <strong data-testid="p2p-table-code">{table.code}</strong></span>
               <span className="online-seat p2p-training-pill">🎲 {L(lang, 'Jetons d’entraînement', 'Practice chips')}</span>
               {isTournament && <span className="online-seat p2p-tournament-pill" data-testid="p2p-tournament-pill">🏆 {L(lang, 'Tournoi entre amis', 'Friends tournament')}</span>}
+              {isTournament && table.phase !== 'lobby' && (
+                <span className="online-seat p2p-spectators-pill" data-testid="p2p-spectator-count" aria-label={L(lang, `Spectateurs : ${eliminatedSpectators}`, `Spectators: ${eliminatedSpectators}`)}>
+                  👀 {eliminatedSpectators} {L(lang, eliminatedSpectators > 1 ? 'spectateurs' : 'spectateur', eliminatedSpectators > 1 ? 'spectators' : 'spectator')}
+                </span>
+              )}
               <span className="online-table__balance" data-testid="p2p-my-stack">
                 {L(lang, 'Ta cave', 'Your stack')} : {jt(mySeat?.stack ?? 0)}
               </span>
@@ -193,6 +208,7 @@ export default function OnlineTable() {
                   setSettingsEmotes(table.emotesEnabled !== false);
                   setSettingsVolume(table.soundVolume ?? 70);
                   setSettingsSaved(false);
+                  setSoundTest('idle');
                   setSettingsOpen(true);
                 }}
               >
@@ -403,22 +419,48 @@ export default function OnlineTable() {
               />
               <span>{L(lang, 'Émotes et sons autorisés', 'Emotes and sounds allowed')}</span>
             </label>
-            <label className="online-field p2p-settings-volume">
-              <span>
-                {L(lang, 'Volume des sons d’action', 'Action sound volume')} :{' '}
-                <strong data-testid="p2p-table-settings-volume-value">{settingsVolume}%</strong>
-              </span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={settingsVolume}
-                data-testid="p2p-table-settings-volume"
-                aria-label={L(lang, 'Volume des sons d’action', 'Action sound volume')}
-                onChange={(e) => setSettingsVolume(Number(e.target.value))}
-              />
-            </label>
+            <div className="p2p-settings-volume-row">
+              <label className="online-field p2p-settings-volume">
+                <span>
+                  {L(lang, 'Volume des sons d’action', 'Action sound volume')} :{' '}
+                  <strong data-testid="p2p-table-settings-volume-value">{settingsVolume}%</strong>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={settingsVolume}
+                  data-testid="p2p-table-settings-volume"
+                  aria-label={L(lang, 'Volume des sons d’action', 'Action sound volume')}
+                  onChange={(e) => {
+                    setSettingsVolume(Number(e.target.value));
+                    setSoundTest('idle');
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn--ghost btn--compact p2p-sound-test-btn"
+                data-testid="p2p-table-settings-sound-test"
+                onClick={() => {
+                  setSoundTest('idle');
+                  void playTableSoundTest(settingsVolume).then((res) => setSoundTest(res));
+                }}
+              >
+                {L(lang, 'Tester le son', 'Test sound')}
+              </button>
+            </div>
+            {soundTest === 'played' && (
+              <p className="online-muted" role="status" data-testid="p2p-table-settings-sound-test-result">
+                🔊 {L(lang, `Son de test joué : carte distribuée, jetons poussés, gain (volume ${settingsVolume} %).`, `Test sound played: card dealt, chips pushed, win (volume ${settingsVolume}%).`)}
+              </p>
+            )}
+            {soundTest === 'blocked' && (
+              <p className="online-error" role="alert" data-testid="p2p-table-settings-sound-test-blocked">
+                ⚠ {L(lang, 'Ton appareil bloque l’audio avant un clic : clique une fois dans la page puis réessaie.', 'Your device blocks audio before a click: click once on the page, then try again.')}
+              </p>
+            )}
             {settingsSaved && (
               <p className="online-muted" role="status" data-testid="p2p-table-settings-saved">
                 ✓ {L(lang, 'Enregistré : appliqué au début de la main suivante.', 'Saved: applied at the start of the next hand.')}
@@ -486,6 +528,9 @@ export default function OnlineTable() {
                     <li key={p.id}><span>{p.place}. {p.name}</span><span>{jt(p.stack)}</span></li>
                   ))}
                 </ol>
+                {table.buyIn != null && table.tournament.entrants >= 2 && (
+                  <PrizeStructure buyIn={table.buyIn} players={table.tournament.entrants} />
+                )}
                 <SessionSummaryBlock table={table} lang={lang} />
                 <div className="online-actions">
                   <button type="button" className="btn btn--gold" data-testid="p2p-tournament-replay" onClick={() => void tableAction('table:replay')}>
@@ -503,6 +548,19 @@ export default function OnlineTable() {
                     {summaryState === 'ok'
                       ? L(lang, 'Résumé copié ✓', 'Summary copied ✓')
                       : L(lang, 'Copier le résumé de session', 'Copy session summary')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    data-testid="p2p-copy-hands-history"
+                    onClick={() => {
+                      const text = buildHandHistoryText(table);
+                      void copyToClipboard(text).then((ok) => setHandsState(ok ? 'ok' : 'manual'));
+                    }}
+                  >
+                    {handsState === 'ok'
+                      ? L(lang, 'Historique copié ✓', 'History copied ✓')
+                      : L(lang, 'Exporter l’historique des mains (texte)', 'Export hand history (text)')}
                   </button>
                   <button
                     type="button"
@@ -528,6 +586,20 @@ export default function OnlineTable() {
                       rows={8}
                       value={buildSessionSummaryText(table)}
                       data-testid="p2p-copy-session-summary-text"
+                      onFocus={(e) => e.currentTarget.select()}
+                      onClick={(e) => e.currentTarget.select()}
+                    />
+                  </label>
+                )}
+                {handsState === 'manual' && (
+                  <label className="online-field" data-testid="p2p-copy-hands-history-fallback">
+                    <span>{L(lang, 'Copie manuelle de l’historique des mains', 'Manual copy of the hand history')}</span>
+                    <textarea
+                      className="online-input p2p-code-box"
+                      readOnly
+                      rows={8}
+                      value={buildHandHistoryText(table)}
+                      data-testid="p2p-copy-hands-history-text"
                       onFocus={(e) => e.currentTarget.select()}
                       onClick={(e) => e.currentTarget.select()}
                     />

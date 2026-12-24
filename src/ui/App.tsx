@@ -473,7 +473,7 @@ export default function App() {
         </Suspense>
       )}
       {!error && <ProgressToasts />}
-      {!error && screen === 'playing' && <SessionBar />}
+      {!error && screen === 'playing' && !onlineTable && <SessionBar />}
       {!error && screen === 'playing' && !hudHidden && <DayNightBadge />}
       {!error && screen === 'playing' && !hudHidden && <GrandSoirBanner />}
       {!error && <VfxLayer />}
