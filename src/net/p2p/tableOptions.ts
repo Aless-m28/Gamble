@@ -2,6 +2,8 @@
  * Lot 13 — options de table « entre amis » (entraînement, sans serveur).
  * Purement local : ces réglages sont mémorisés dans le navigateur de l'hôte
  * et ne touchent jamais au solde solo, aux succès ni aux jetons Royal Chips.
+ * Lot 18 — mode tournoi et cosmétiques de table (dos de cartes, tapis) repris
+ * du catalogue de la boutique.
  */
 export const TABLE_STARTING_STACKS = [500, 1000, 2000, 5000] as const;
 export type TableStartingStack = (typeof TABLE_STARTING_STACKS)[number];
@@ -15,16 +17,40 @@ export type TableBlinds = (typeof TABLE_BLINDS)[number]['id'];
 export const TABLE_BOT_COUNTS = [1, 2, 3, 4, 5] as const;
 export type TableBotCount = (typeof TABLE_BOT_COUNTS)[number];
 
+/** Dos de cartes du catalogue de la boutique (objets `cardback`). */
+export const TABLE_CARDBACKS = ['cb-classique', 'cb-or', 'cb-as', 'cb-dragon', 'cb-neon', 'cb-monogramme'] as const;
+export type TableCardBack = (typeof TABLE_CARDBACKS)[number];
+
+/** Tapis du catalogue de la boutique (objets `felt`). */
+export const TABLE_FELTS = ['felt-classique', 'felt-bordeaux', 'felt-nuit', 'felt-emeraude', 'felt-or', 'felt-violet'] as const;
+export type TableFelt = (typeof TABLE_FELTS)[number];
+
+/** Lot 18 — palier de tournoi : les blindes doublent toutes les minutes. */
+export const TOURNAMENT_LEVEL_MS = 60_000;
+export function tournamentBlinds(baseSmallBlind: number, baseBigBlind: number, level: number): { smallBlind: number; bigBlind: number } {
+  const mult = 2 ** Math.max(0, Math.min(12, Math.trunc(level)));
+  return {
+    smallBlind: Math.max(1, Math.round(baseSmallBlind * mult)),
+    bigBlind: Math.max(2, Math.round(baseBigBlind * mult)),
+  };
+}
+
 export interface TableOptions {
   startingStack: TableStartingStack;
   blinds: TableBlinds;
   bots: TableBotCount;
+  tournament: boolean;
+  cardBack: TableCardBack;
+  felt: TableFelt;
 }
 
 export const DEFAULT_TABLE_OPTIONS: TableOptions = {
   startingStack: 1000,
   blinds: '10/20',
   bots: 2,
+  tournament: false,
+  cardBack: 'cb-classique',
+  felt: 'felt-classique',
 };
 
 const TABLE_OPTIONS_KEY = 'royale_p2p_table_options_v1';
@@ -39,7 +65,13 @@ export function sanitizeTableOptions(raw: unknown): TableOptions {
   const bots = TABLE_BOT_COUNTS.includes(botsNum as TableBotCount)
     ? (botsNum as TableBotCount)
     : DEFAULT_TABLE_OPTIONS.bots;
-  return { startingStack: stack, blinds, bots };
+  const cardBack = TABLE_CARDBACKS.includes(obj.cardBack as TableCardBack)
+    ? (obj.cardBack as TableCardBack)
+    : DEFAULT_TABLE_OPTIONS.cardBack;
+  const felt = TABLE_FELTS.includes(obj.felt as TableFelt)
+    ? (obj.felt as TableFelt)
+    : DEFAULT_TABLE_OPTIONS.felt;
+  return { startingStack: stack, blinds, bots, tournament: !!obj.tournament, cardBack, felt };
 }
 
 export function loadTableOptions(): TableOptions {
@@ -53,7 +85,7 @@ export function loadTableOptions(): TableOptions {
   }
 }
 
-export function saveTableOptions(options: TableOptions): void {
+export function saveTableOptions(options: Partial<TableOptions>): void {
   if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(TABLE_OPTIONS_KEY, JSON.stringify(sanitizeTableOptions(options)));

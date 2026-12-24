@@ -69,6 +69,35 @@ export interface PokerRecentHand {
   winners: Array<{ id: string; name: string; amount: number }>;
 }
 
+export interface TournamentStanding {
+  id: string;
+  name: string;
+  place: number;
+  stack: number;
+  isBot: boolean;
+}
+
+export interface TournamentState {
+  enabled: boolean;
+  level: number;
+  intervalMs: number;
+  nextLevelAt: number;
+  smallBlind: number;
+  bigBlind: number;
+  entrants: number;
+  standings: TournamentStanding[];
+  podium: TournamentStanding[];
+  finished: boolean;
+}
+
+export interface SessionSummary {
+  seatName: string;
+  handsPlayed: number;
+  biggestPot: number;
+  bestHand: string;
+  finalChips: number;
+}
+
 export interface PokerState {
   handNo: number;
   button: number;
@@ -122,6 +151,12 @@ export interface TableState {
   prizePool: number | null;
   blackjack?: { actor: string | null; dealer: Card[]; hands: Record<string, BjHand>; phase: string };
   poker?: PokerState | null;
+  /** Lot 18 — cosmétiques de table choisis à la création (catalogue boutique). */
+  cosmetics?: { cardBack: string; felt: string };
+  /** Lot 18 — état du tournoi entre amis (blindes montantes, éliminations, podium). */
+  tournament?: TournamentState | null;
+  /** Lot 18 — résumé de session du joueur qui regarde la table. */
+  sessionSummary?: SessionSummary | null;
   /** Toujours vrai : session d'entraînement, aucun RC réel en jeu. */
   training: true;
 }

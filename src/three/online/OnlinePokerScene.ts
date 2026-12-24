@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createCardTexture, createPlayingCardTexture } from '../materials/roomTextures';
 import { shop39CardBack } from '../../games/phase39/shop39Store';
 import type { SegmentedCharacter } from '../models/SegmentedCharacter';
+import type { CardBackLook } from '../../games/phase39/shop39';
 import type { Card, PokerState } from '../../net/p2p/types';
 import {
   boardCardSpots,
@@ -43,6 +44,9 @@ export type PokerCameraView = 'top' | 'seat';
 
 export interface OnlinePokerSceneOptions {
   quality?: 'low' | 'high';
+  /** Lot 18 — cosmétiques de table choisis à la création de la salle. */
+  felt?: string;
+  cardBack?: CardBackLook | null;
   onAnchors?: (anchors: SeatAnchor[]) => void;
   onCameraView?: (view: PokerCameraView) => void;
 }
@@ -100,6 +104,8 @@ export class OnlinePokerScene implements StageHost {
   private readonly onCameraView?: (view: PokerCameraView) => void;
   /** Vue par défaut : de dessus, cadrée sur le tapis et les cartes. */
   private cameraMode: PokerCameraView = 'top';
+  private rawAspect = 16 / 10;
+  readonly feltColor: string;
   private readonly disposables: Array<{ dispose(): void }> = [];
 
   readonly cardGeo: THREE.ShapeGeometry;
@@ -139,6 +145,7 @@ export class OnlinePokerScene implements StageHost {
     this.low = opts.quality === 'low';
     this.onAnchors = opts.onAnchors;
     this.onCameraView = opts.onCameraView;
+    this.feltColor = opts.felt ?? '#0b5c3c';
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.low,
@@ -165,8 +172,9 @@ export class OnlinePokerScene implements StageHost {
 
     this.cardGeo = roundedCardGeometry(CARD_W, CARD_H, 0.028);
     this.disposables.push(this.cardGeo);
+    const explicitBack = opts.cardBack === undefined ? (shop39CardBack() ?? undefined) : (opts.cardBack ?? undefined);
     this.backMat = new THREE.MeshBasicMaterial({
-      map: createCardTexture('back', shop39CardBack() ?? undefined),
+      map: createCardTexture('back', explicitBack),
       side: THREE.DoubleSide,
       toneMapped: false,
     });
@@ -974,7 +982,10 @@ export class OnlinePokerScene implements StageHost {
 
   /** Place la caméra selon la vue et le ratio de l'écran (aucun lacet ni roulis en vue du dessus). */
   private applyCamera(): void {
-    const pose = onlineCameraPose(this.cameraMode, this.camera.aspect || 1.6, 'poker');
+    const pose = onlineCameraPose(this.cameraMode, this.rawAspect, 'poker');
+    // Lot 18 : en paysage très large, la caméra est étirée horizontalement pour que
+    // la table occupe la largeur disponible sans rogner le bord proche ni le croupier.
+    this.camera.aspect = this.rawAspect / (pose.stretchX ?? 1);
     this.camera.fov = pose.fov;
     this.camera.up.set(pose.up.x, pose.up.y, pose.up.z);
     this.camera.position.set(pose.position.x, pose.position.y, pose.position.z);
@@ -1021,7 +1032,8 @@ export class OnlinePokerScene implements StageHost {
     const w = Math.max(200, this.container.clientWidth);
     const h = Math.max(160, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    this.rawAspect = w / h;
+    this.camera.aspect = this.rawAspect;
     this.applyCamera();
     this.updateAnchors();
   }

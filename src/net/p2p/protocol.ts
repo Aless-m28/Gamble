@@ -143,7 +143,7 @@ export type HostToGuestMessage =
 export type GuestToHostMessage =
   | { t: 'hello'; player: P2PIdentity }
   | { t: 'action'; action: string; payload?: Record<string, unknown> }
-  | { t: 'guest-chat'; text: string }
+  | { t: 'guest-chat'; text: string; kind?: string }
   | { t: 'ping' };
 
 export type P2PMessage = HostToGuestMessage | GuestToHostMessage;

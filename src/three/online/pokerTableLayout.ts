@@ -289,6 +289,8 @@ export interface OnlineCameraPose {
   position: { x: number; y: number; z: number };
   look: { x: number; y: number; z: number };
   up: { x: number; y: number; z: number };
+  /** Lot 18 — étirement horizontal de la caméra en paysage très large (la scène remplit la largeur). */
+  stretchX?: number;
 }
 
 export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number, game: 'poker' | 'blackjack' = 'poker'): OnlineCameraPose {
@@ -325,6 +327,8 @@ export function onlineCameraPose(view: 'top' | 'seat', aspectRaw: number, game: 
         position: { x: 0, y: POKER3D_TOP + dist, z: lookZ },
         look: { x: 0, y: POKER3D_TOP, z: lookZ },
         up: { x: 0, y: 0, z: -1 },
+        // Lot 18 — la table entière reste dans la hauteur et occupe la largeur disponible.
+        stretchX: 2.2,
       };
     }
     const wide = aspect >= 1.45;

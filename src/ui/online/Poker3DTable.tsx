@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../game/store';
-import { useOnlineStore, type PokerSeatState, type PokerState, type TableState } from '../../net/onlineStore';
+import { useOnlineStore, type ChatMessage, type PokerSeatState, type PokerState, type TableState } from '../../net/onlineStore';
 import { blindTags, jt } from '../../net/onlineLogic';
+import { shop39Item } from '../../games/phase39/shop39';
 import { startTableAmbience, stopTableAmbience, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { OnlinePokerScene, type PokerCameraView, type SeatAnchor } from '../../three/online/OnlinePokerScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
-import { CopyFeedback, levelLabel, useCopyFeedback } from './parts';
+import { CopyFeedback, copyAnchor, levelLabel, useCopyFeedback } from './parts';
 import { useSeatLabelPositions } from './seatLabelLayout';
 
 function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
@@ -50,7 +51,7 @@ function pokerPhaseText(lang: Lang, poker: PokerState): string {
  * adversaires assis, cartes, jetons) + HUD DOM (pot, sièges, actions au clic).
  * Aucune règle ici : l'hôte reste seul maître de l'état.
  */
-export default function Poker3DTable({ table, poker, meId }: { table: TableState; poker: PokerState; meId: string }) {
+export default function Poker3DTable({ table, poker, meId, chat = [] }: { table: TableState; poker: PokerState; meId: string; chat?: ChatMessage[] }) {
   const lang = usePolish((s) => s.lang);
   const low = useGameStore((s) => s.quality === 'low');
   const action = useOnlineStore((s) => s.action);
@@ -65,6 +66,12 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   const [cameraView, setCameraView] = useState<PokerCameraView>('top');
   const copyFeedback = useCopyFeedback();
   const remaining = useRemaining(table);
+  // Lot 18 : horloge locale pour les bulles de messages/émotes et le compte à rebours du tournoi.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     startTableAmbience('poker');
@@ -81,8 +88,13 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
   useEffect(() => {
     const el = mountRef.current;
     if (!el) return;
+    const cosmetics = table.cosmetics ?? { cardBack: 'cb-classique', felt: 'felt-classique' };
+    const cardBackLook = shop39Item(cosmetics.cardBack)?.cardback ?? null;
+    const feltLook = cosmetics.felt === 'felt-classique' ? '#0b5c3c' : shop39Item(cosmetics.felt)?.felt ?? '#0b5c3c';
     const scene = new OnlinePokerScene(el, {
       quality: low ? 'low' : 'high',
+      felt: feltLook,
+      cardBack: cardBackLook,
       onAnchors: (next) => setAnchors(next),
       onCameraView: (view) => setCameraView(view),
     });
@@ -135,9 +147,21 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
     typeof window === 'undefined' || !table.code
       ? ''
       : joinShareLink(window.location.origin, window.location.pathname, table.code);
-  const copyInviteLink = () => {
+  const copyInviteLink = (el?: HTMLElement | null) => {
     if (!inviteLink) return;
-    void copyFeedback.copy(inviteLink, 'link');
+    void copyFeedback.copy(inviteLink, 'link', copyAnchor(el));
+  };
+  const tourney = table.tournament?.enabled ? table.tournament : null;
+  const tourneyLeft = tourney && tourney.nextLevelAt > 0 ? Math.max(0, Math.ceil((tourney.nextLevelAt - Math.max(nowTick, table.now)) / 1000)) : 0;
+  const bubbleFor = (seatId: string) => {
+    for (let i = chat.length - 1; i >= 0; i--) {
+      const m = chat[i]!;
+      if (m.from.id !== seatId) continue;
+      const age = nowTick - m.at;
+      if (age <= 6500) return m;
+      break;
+    }
+    return null;
   };
 
   const send = (act: string, payload: Record<string, unknown> = {}) => {
@@ -158,6 +182,11 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
               <span className="p3d__timer" data-testid="p2p-p3d-timer"> ⏱ {remaining} s</span>
             )}
           </span>
+          {tourney && !tourney.finished && (
+            <span className="p3d__tourney" data-testid="p2p-tournament-info">
+              🏆 {L(lang, `Tournoi · Niv. ${tourney.level + 1} · blindes ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`, `Tournament · Lv ${tourney.level + 1} · blinds ${tourney.smallBlind}/${tourney.bigBlind} · +${tourneyLeft} s`)}
+            </span>
+          )}
           <button
             type="button"
             className="p3d__toggle-result p3d__toggle-camera"
@@ -223,6 +252,24 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
                   </span>
                 )}
               </div>
+            </div>
+          );
+        })}
+
+        {poker.seats.map((seat) => {
+          const bubble = bubbleFor(seat.id);
+          if (!bubble) return null;
+          const slot = slotForSeat(seat.seat, myIndex, n);
+          const lp = labelPositions[slot] ?? anchors.find((x) => x.slot === slot);
+          if (!lp) return null;
+          return (
+            <div
+              key={`bubble-${seat.id}`}
+              className={`p3d__seat-bubble${bubble.kind === 'emote' ? ' p3d__seat-bubble--emote' : ''}`}
+              style={{ left: `${lp.x}px`, top: `${lp.y - 34}px` }}
+              data-testid={`p2p-seat-bubble-${seat.seat}`}
+            >
+              {bubble.text}
             </div>
           );
         })}
@@ -339,7 +386,7 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
                   {L(lang, 'Montrer mes cartes', 'Show my cards')}
                 </button>
               )}
-              <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-copy-link" onClick={copyInviteLink}>
+              <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-poker-copy-link" onClick={(e) => copyInviteLink(e.currentTarget)}>
                 {copyFeedback.state.status === 'ok' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
               </button>
             </div>
@@ -353,7 +400,9 @@ export default function Poker3DTable({ table, poker, meId }: { table: TableState
             <CopyFeedback
               state={copyFeedback.state}
               testId="p2p-poker-copy-fallback"
-              onCopied={() => copyFeedback.markOk('link', inviteLink)}
+              floating
+              onCopied={() => copyFeedback.markOk('link', inviteLink, copyFeedback.state.anchor)}
+              onClose={copyFeedback.dismiss}
             />
           )}
           {myTurn ? (

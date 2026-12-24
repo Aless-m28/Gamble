@@ -381,6 +381,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         startingStack: opt.startingStack,
         smallBlind: blinds.smallBlind,
         bigBlind: blinds.bigBlind,
+        tournament: opt.tournament,
+        cardBack: opt.cardBack,
+        felt: opt.felt,
       });
       if (started.ok) hostSession?.broadcastState();
     }
@@ -641,6 +644,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
           startingStack: options.startingStack,
           smallBlind: blinds.smallBlind,
           bigBlind: blinds.bigBlind,
+          tournament: options.tournament,
+          cardBack: options.cardBack,
+          felt: options.felt,
         });
       } catch (err) {
         return { ok: false, error: errorText(err, 'Impossible de créer la salle.') };
@@ -881,6 +887,9 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         startingStack: opt.startingStack,
         smallBlind: blinds.smallBlind,
         bigBlind: blinds.bigBlind,
+        tournament: opt.tournament,
+        cardBack: opt.cardBack,
+        felt: opt.felt,
       });
       if (res.ok) {
         hostSession?.broadcastState();
@@ -912,9 +921,10 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
       const text = sanitizeChatText(payload.text ?? payload.quick ?? payload.emote ?? '');
       if (!text) return;
       if (s.mode === 'host' && hostSession) {
+        const pub = hostEngine?.player(s.me.id);
         const message: ChatMessage = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          from: { id: s.me.id, pseudo: s.me.name, avatar: s.me.avatar },
+          from: { id: pub?.id ?? s.me.id, pseudo: pub?.name ?? s.me.name, avatar: pub?.avatar ?? s.me.avatar },
           text,
           kind: payload.emote ? 'emote' : 'text',
           at: Date.now(),
@@ -922,7 +932,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         pushChat(message);
         hostSession.broadcastChat(message);
       } else if (s.mode === 'guest' && guestSession) {
-        guestSession.sendChat(text);
+        guestSession.sendChat(text, payload.emote ? 'emote' : 'text');
       }
     },
 

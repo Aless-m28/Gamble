@@ -95,16 +95,35 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
+export interface CopyAnchor {
+  x: number;
+  y: number;
+}
+
+/** Lot 18 — point d'ancrage sous le bouton cliqué (coordonnées écran). */
+export function copyAnchor(el: Element | null | undefined): CopyAnchor | null {
+  if (!el || typeof window === 'undefined') return null;
+  const r = el.getBoundingClientRect();
+  const panelW = Math.min(380, window.innerWidth - 12);
+  return {
+    x: Math.max(6, Math.min(r.left, window.innerWidth - panelW - 6)),
+    y: Math.max(6, Math.min(r.bottom + 6, window.innerHeight - 56)),
+  };
+}
+
 export interface CopyFeedbackState {
   status: 'idle' | 'ok' | 'manual';
   kind: 'link' | 'code';
   value: string;
+  anchor?: CopyAnchor | null;
 }
 
 /**
  * Lot 16 — retour visuel de copie : « Lien copié ✓ » quand le presse-papiers
  * fonctionne, sinon champ sélectionnable + bouton « Copier » pour récupérer le
  * lien ou le code à la main (navigateur automatisé, iframe, http).
+ * Lot 18 — le panneau manuel s'ancre sous le bouton, a une croix, se ferme
+ * seul après 8 s, au clic ailleurs ou avec Échap.
  */
 export function useCopyFeedback() {
   const [state, setState] = useState<CopyFeedbackState>({ status: 'idle', kind: 'link', value: '' });
@@ -116,61 +135,109 @@ export function useCopyFeedback() {
     }
   };
   useEffect(() => clear, []);
-  const markOk = (kind: 'link' | 'code' = 'link', value = '') => {
+  const dismiss = () => {
     clear();
-    setState({ status: 'ok', kind, value });
+    setState((prev) => ({ ...prev, status: 'idle' }));
+  };
+  const markOk = (kind: 'link' | 'code' = 'link', value = '', anchor?: CopyAnchor | null) => {
+    clear();
+    setState({ status: 'ok', kind, value, anchor: anchor ?? null });
     // Lot 17 : le message de succès reste affiché au moins 3,5 s.
-    timerRef.current = window.setTimeout(() => setState({ status: 'idle', kind, value }), 3500);
+    timerRef.current = window.setTimeout(() => setState((prev) => (prev.status === 'ok' ? { ...prev, status: 'idle' } : prev)), 3500);
   };
-  const markManual = (kind: 'link' | 'code' = 'link', value = '') => {
+  const markManual = (kind: 'link' | 'code' = 'link', value = '', anchor?: CopyAnchor | null) => {
     clear();
-    setState({ status: 'manual', kind, value });
+    setState({ status: 'manual', kind, value, anchor: anchor ?? null });
+    // Lot 18 : fermeture automatique du panneau de secours après 8 s.
+    timerRef.current = window.setTimeout(() => setState((prev) => (prev.status === 'manual' ? { ...prev, status: 'idle' } : prev)), 8000);
   };
-  const copy = async (value: string, kind: 'link' | 'code' = 'link') => {
+  const copy = async (value: string, kind: 'link' | 'code' = 'link', anchor?: CopyAnchor | null) => {
     if (!value) return false;
     const ok = await copyToClipboard(value);
-    if (ok) markOk(kind, value);
-    else markManual(kind, value);
+    if (ok) markOk(kind, value, anchor);
+    else markManual(kind, value, anchor);
     return ok;
   };
-  return { state, copy, markOk, markManual };
+  return { state, copy, markOk, markManual, dismiss };
 }
 
 export function CopyFeedback({
   state,
   testId,
   onCopied,
+  onClose,
   floating,
 }: {
   state: CopyFeedbackState;
   testId?: string;
   onCopied?: () => void;
+  onClose?: () => void;
   floating?: boolean;
 }) {
   const lang = usePolish((s) => s.lang);
   const inputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (state.status === 'manual' && inputRef.current) {
       inputRef.current.focus();
       inputRef.current.select();
     }
   }, [state.status, state.value]);
+  useEffect(() => {
+    if (state.status !== 'manual' || !onClose) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const timer = window.setTimeout(() => window.addEventListener('pointerdown', onDown), 0);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onDown);
+    };
+  }, [state.status, onClose]);
   if (state.status === 'idle') return null;
   const okLabel = state.kind === 'code' ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Lien copié ✓', 'Link copied ✓');
-  if (state.status === 'ok') {
-      return (
-    <div
-      className={`online-copy-feedback online-copy-feedback--ok${floating ? ' online-copy-feedback--floating' : ''}`}
-      role="status"
-      aria-live="polite"
-      data-testid={testId}
+  const anchoredStyle = state.anchor
+    ? ({ position: 'fixed', left: `${state.anchor.x}px`, top: `${state.anchor.y}px`, transform: 'none' } as const)
+    : undefined;
+  const closeBtn = onClose ? (
+    <button
+      type="button"
+      className="online-copy-feedback__close"
+      data-testid={testId ? `${testId}-close` : undefined}
+      aria-label={L(lang, 'Fermer', 'Close')}
+      onClick={onClose}
     >
+      ✕
+    </button>
+  ) : null;
+  const anchorClass = state.anchor ? ' online-copy-feedback--anchored' : '';
+  if (state.status === 'ok') {
+    return (
+      <div
+        ref={rootRef}
+        className={`online-copy-feedback online-copy-feedback--ok${floating ? ' online-copy-feedback--floating' : ''}${anchorClass}`}
+        style={anchoredStyle}
+        role="status"
+        aria-live="polite"
+        data-testid={testId}
+      >
         {okLabel}
+        {closeBtn}
       </div>
     );
   }
   return (
-    <div className={`online-copy-feedback online-copy-feedback--manual${floating ? ' online-copy-feedback--floating' : ''}`} data-testid={testId}> 
+    <div
+      ref={rootRef}
+      className={`online-copy-feedback online-copy-feedback--manual${floating ? ' online-copy-feedback--floating' : ''}${anchorClass}`}
+      style={anchoredStyle}
+      data-testid={testId}
+    >
       <input
         ref={inputRef}
         className="online-input"
@@ -198,6 +265,7 @@ export function CopyFeedback({
       >
         {L(lang, 'Copier', 'Copy')}
       </button>
+      {closeBtn}
     </div>
   );
 }
@@ -208,9 +276,9 @@ export function ShareCode({ code }: { code: string }) {
   const feedback = useCopyFeedback();
   const link =
     typeof window === 'undefined' || !code ? '' : joinShareLink(window.location.origin, window.location.pathname, code);
-  const copy = (value: string, kind: 'code' | 'link') => {
+  const copy = (value: string, kind: 'code' | 'link', el?: HTMLElement | null) => {
     if (!value) return;
-    void feedback.copy(value, kind);
+    void feedback.copy(value, kind, copyAnchor(el));
   };
   const ok = feedback.state.status === 'ok';
   return (
@@ -218,17 +286,19 @@ export function ShareCode({ code }: { code: string }) {
       <span className="online-eyebrow">{L(lang, 'Code de la table', 'Table code')}</span>
       <strong className="online-room__code" data-testid="p2p-room-code">{code || '------'}</strong>
       <div className="p2p-share__actions">
-        <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-copy-code" disabled={!code} onClick={() => copy(code, 'code')}>
+        <button type="button" className="btn btn--gold btn--compact" data-testid="p2p-copy-code" disabled={!code} onClick={(e) => copy(code, 'code', e.currentTarget)}>
           {ok && feedback.state.kind === 'code' ? L(lang, 'Code copié ✓', 'Code copied ✓') : L(lang, 'Copier le code', 'Copy code')}
         </button>
-        <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-copy-link" disabled={!link} onClick={() => copy(link, 'link')}>
+        <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-copy-link" disabled={!link} onClick={(e) => copy(link, 'link', e.currentTarget)}>
           {ok && feedback.state.kind === 'link' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
         </button>
       </div>
       <CopyFeedback
         state={feedback.state}
         testId="p2p-share-fallback"
-        onCopied={() => feedback.markOk(feedback.state.kind, feedback.state.value)}
+        floating
+        onCopied={() => feedback.markOk(feedback.state.kind, feedback.state.value, feedback.state.anchor)}
+        onClose={feedback.dismiss}
       />
       <label className="p2p-share__link-field">
         <span>{L(lang, 'Lien à envoyer à tes potes', 'Link to send to your friends')}</span>
@@ -299,7 +369,7 @@ export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProp
     <div className="online-chat">
       <div className="online-chat__head">
         <span>{title}</span>
-        <button type="button" className="online-link" onClick={() => setShowQuick((v) => !v)} disabled={disabled}>
+        <button type="button" className="online-link" data-testid="p2p-quick-toggle" onClick={() => setShowQuick((v) => !v)} disabled={disabled}>
           {L(lang, 'Messages rapides', 'Quick messages')}
         </button>
       </div>
@@ -317,13 +387,13 @@ export function ChatBox({ title, messages, disabled, onSend, meId }: ChatBoxProp
       {showQuick && (
         <div className="online-chat__quick">
           {quickMessages(lang).map((q, i) => (
-            <button key={q} type="button" className="online-chip" onClick={() => onSend({ quick: QUICK_MESSAGES[i] ?? q })} disabled={disabled}>
+            <button key={q} type="button" className="online-chip" data-testid={`p2p-quick-${i}`} onClick={() => onSend({ quick: QUICK_MESSAGES[i] ?? q })} disabled={disabled}>
               {q}
             </button>
           ))}
           <span className="online-chat__emotes">
-            {EMOTES.map((e) => (
-              <button key={e} type="button" className="online-emote" onClick={() => onSend({ emote: e })} disabled={disabled} aria-label={L(lang, `Émote ${e}`, `Emote ${e}`)}>
+            {EMOTES.map((e, i) => (
+              <button key={e} type="button" className="online-emote" data-testid={`p2p-emote-${i}`} onClick={() => onSend({ emote: e })} disabled={disabled} aria-label={L(lang, `Émote ${e}`, `Emote ${e}`)}>
                 {e}
               </button>
             ))}

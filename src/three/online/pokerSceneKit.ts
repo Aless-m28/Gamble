@@ -33,6 +33,8 @@ export interface StageHost {
   opponents: OpponentSlot[];
   /** Enseigne au fond de la salle (poker ou blackjack). */
   signText?: string;
+  /** Lot 18 — couleur du tapis choisie à la création de la salle. */
+  feltColor?: string;
 }
 
 export const MAX_CHIPS = 360;

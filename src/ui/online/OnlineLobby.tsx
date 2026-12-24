@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useOnlineStore, type P2PGame } from '../../net/onlineStore';
-import { TABLE_BLINDS, TABLE_BOT_COUNTS, TABLE_STARTING_STACKS } from '../../net/p2p/tableOptions';
+import { TABLE_BLINDS, TABLE_BOT_COUNTS, TABLE_CARDBACKS, TABLE_FELTS, TABLE_STARTING_STACKS } from '../../net/p2p/tableOptions';
+import { shop39Item } from '../../games/phase39/shop39';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, CopyFeedback, gameLabel, hostLeftText, ShareCode, useCopyFeedback } from './parts';
+import { AvatarBadge, AVATAR_EMOJI, AVATAR_LIST, CopyFeedback, copyAnchor, gameLabel, hostLeftText, ShareCode, useCopyFeedback } from './parts';
 
 function CopyButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
   const feedback = useCopyFeedback();
@@ -15,14 +16,16 @@ function CopyButton({ text, label, copiedLabel }: { text: string; label: string;
         className="btn btn--ghost btn--compact"
         disabled={!text}
         data-testid="p2p-copy-manual-code"
-        onClick={() => void feedback.copy(text, 'code')}
+        onClick={(e) => void feedback.copy(text, 'code', copyAnchor(e.currentTarget))}
       >
         {feedback.state.status === 'ok' ? copiedLabel : label}
       </button>
       <CopyFeedback
         state={feedback.state}
         testId="p2p-manual-copy-fallback"
-        onCopied={() => feedback.markOk('code', text)}
+        floating
+        onCopied={() => feedback.markOk('code', text, feedback.state.anchor)}
+        onClose={feedback.dismiss}
       />
     </div>
   );
@@ -106,23 +109,98 @@ function TableOptionsFields({ showBlinds }: { showBlinds: boolean }) {
         </div>
       </div>
       {showBlinds && (
-        <div className="p2p-options__row">
-          <span className="p2p-options__label">{L(lang, 'Blindes', 'Blinds')}</span>
-          <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Blindes', 'Blinds')}>
-            {TABLE_BLINDS.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={`p2p-opt${options.blinds === b.id ? ' p2p-opt--on' : ''}`}
-                data-testid={`p2p-opt-blinds-${b.id.replace('/', '-')}`}
-                aria-pressed={options.blinds === b.id}
-                onClick={() => setTableOptions({ blinds: b.id })}
-              >
-                {b.id}
-              </button>
-            ))}
+        <>
+          <div className="p2p-options__row">
+            <span className="p2p-options__label">{L(lang, 'Blindes', 'Blinds')}</span>
+            <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Blindes', 'Blinds')}>
+              {TABLE_BLINDS.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className={`p2p-opt${options.blinds === b.id ? ' p2p-opt--on' : ''}`}
+                  data-testid={`p2p-opt-blinds-${b.id.replace('/', '-')}`}
+                  aria-pressed={options.blinds === b.id}
+                  disabled={options.tournament}
+                  onClick={() => setTableOptions({ blinds: b.id })}
+                >
+                  {b.id}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+          <div className="p2p-options__row">
+            <span className="p2p-options__label">{L(lang, 'Mode', 'Mode')}</span>
+            <div className="p2p-options__choices" role="group" aria-label={L(lang, 'Mode de partie', 'Game mode')}>
+              <button
+                type="button"
+                className={`p2p-opt${!options.tournament ? ' p2p-opt--on' : ''}`}
+                data-testid="p2p-opt-cash"
+                aria-pressed={!options.tournament}
+                onClick={() => setTableOptions({ tournament: false })}
+              >
+                {L(lang, 'Partie libre', 'Cash game')}
+              </button>
+              <button
+                type="button"
+                className={`p2p-opt${options.tournament ? ' p2p-opt--on' : ''}`}
+                data-testid="p2p-opt-tournament"
+                aria-pressed={options.tournament}
+                onClick={() => setTableOptions({ tournament: true })}
+              >
+                🏆 {L(lang, 'Tournoi entre amis', 'Friends tournament')}
+              </button>
+            </div>
+          </div>
+          {options.tournament && (
+            <p className="online-muted p2p-options__hint" data-testid="p2p-tournament-hint">
+              {L(lang, 'Blindes x2 toutes les 60 s, joueurs éliminés à 0 jeton, classement et podium à la fin.', 'Blinds x2 every 60 s, players eliminated at 0 chips, final standings and podium.')}
+            </p>
+          )}
+          <div className="p2p-options__row">
+            <span className="p2p-options__label">{L(lang, 'Dos de cartes', 'Card back')}</span>
+            <div className="p2p-options__choices p2p-options__choices--swatches" role="group" aria-label={L(lang, 'Dos de cartes', 'Card back')}>
+              {TABLE_CARDBACKS.map((id) => {
+                const item = shop39Item(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`p2p-swatch${options.cardBack === id ? ' p2p-swatch--on' : ''}`}
+                    data-testid={`p2p-opt-cardback-${id}`}
+                    aria-pressed={options.cardBack === id}
+                    aria-label={item?.name ?? id}
+                    title={item?.name ?? id}
+                    style={{ background: item?.preview ?? '#3a1220' }}
+                    onClick={() => setTableOptions({ cardBack: id })}
+                  >
+                    <span aria-hidden="true">🂠</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="p2p-options__row">
+            <span className="p2p-options__label">{L(lang, 'Tapis', 'Felt')}</span>
+            <div className="p2p-options__choices p2p-options__choices--swatches" role="group" aria-label={L(lang, 'Couleur du tapis', 'Felt colour')}>
+              {TABLE_FELTS.map((id) => {
+                const item = shop39Item(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`p2p-swatch${options.felt === id ? ' p2p-swatch--on' : ''}`}
+                    data-testid={`p2p-opt-felt-${id}`}
+                    aria-pressed={options.felt === id}
+                    aria-label={item?.name ?? id}
+                    title={item?.name ?? id}
+                    style={{ background: item?.preview ?? '#0b5c3c' }}
+                    onClick={() => setTableOptions({ felt: id })}
+                  ></button>
+                );
+              })}
+            </div>
+          </div>
+        </>
       )}
       <div className="p2p-options__row">
         <label className="p2p-options__label" htmlFor="p2p-opt-bots">{L(lang, 'Bots', 'Bots')}</label>

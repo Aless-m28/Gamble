@@ -263,8 +263,8 @@ export function buildTable(h: StageHost): void {
       table.add(railLip);
     }
 
-    // Tapis de feutre vert.
-    const feltTex = h.track(createFeltTexture('#0b5c3c', 'rgba(255,255,255,0.05)'));
+    // Tapis de feutre : couleur choisie à la création de la salle (défaut vert).
+    const feltTex = h.track(createFeltTexture(h.feltColor ?? '#0b5c3c', 'rgba(255,255,255,0.05)'));
     feltTex.repeat.set(3, 2);
     const feltMat = h.track(
       new THREE.MeshPhysicalMaterial({

@@ -283,3 +283,45 @@ Version déployée : voir `version.json`.
 - `shots/lot17-poker-390.png` (390×844, tapis agrandi sans bande de sol)
 - `shots/lot17-poker-844x390.png` (844×390, table entière et dock complet)
 - `shots/lot17-copy-fallback.png` (panneau « lien de secours » quand le presse-papiers est refusé)
+
+## 19. Lot 18 — correctifs table entre amis, tournoi, cosmétiques, messages rapides et résumé de session
+
+Version déployée : voir `version.json`.
+
+### Changements
+
+- **Pastille du bandeau 3D** : `OnlineBar` affiche le compte réel des joueurs assis (`countSeatedPlayers`) dès que la table quitte le salon ou que la manche tourne, des deux côtés (hôte et invité). Le libellé « waiting » ne reste que pour l'attente réelle en salon.
+- **Panneau de secours du lien ancré** : `CopyAnchor` / `copyAnchor(el)` mémorisent le bouton cliqué ; `CopyFeedback` s'affiche en `position: fixed` juste sous ce bouton (largeur 380 px, décalage 6 px), avec une croix `✕`, fermeture automatique après 8 s, fermeture au clic ailleurs et à Échap. Le succès (« Lien copié ✓ ») reste 3,5 s. Même comportement pour le partage du code et les boutons de la salle d'attente.
+- **Cadrage 844×390** : en vue du dessus ultra-large (`aspect ≥ 2,15`), `onlineCameraPose` renvoie `stretchX = 2,2` ; la scène applique `camera.aspect = rawAspect / stretchX` à partir de l'aspect brut mémorisé, ce qui élargit la table et remplit la largeur disponible sans rogner le bord proche ni le croupier. Les projections des jetons et des bulles utilisent la caméra étirée.
+- **« Dernières mains » sur une ligne** : la bande passe à 34 px de haut (28 px en paysage 844×390, 30 px sur mobile 390×844) avec une liste horizontale scrollable (`flex-direction: row; overflow-x: auto`) ; la table 3D récupère la hauteur perdue en 1024×768.
+- **Mode tournoi entre amis** : option à la création (`p2p-opt-tournament`), blindes qui doublent toutes les 60 s (`TOURNAMENT_LEVEL_MS`, `tournamentBlinds`), niveau, blindes courantes et compte à rebours affichés dans le HUD (`p2p-tournament-info`). En tournoi, pas de recharge automatique entre les mains : un joueur à 0 jeton est éliminé et classé selon le nombre de joueurs encore en course ; la partie se termine quand il reste moins de deux joueurs actifs. L'overlay de fin (`p2p-tournament-end`) affiche le podium (`p2p-tournament-podium`, places 1 à 3), le classement complet et un bouton « Rejouer » (`p2p-tournament-replay`) qui réinitialise jetons, blindes, statistiques et historique. Les joueurs éliminés portent le tag « éliminé » dans la liste des sièges.
+- **Cosmétiques de table** : choix du dos de cartes (`cb-classique`, `cb-or`, `cb-as`, `cb-dragon`, `cb-neon`, `cb-monogramme`) et de la couleur du tapis (`felt-classique`, `felt-bordeaux`, `felt-nuit`, `felt-emeraude`, `felt-or`, `felt-violet`) à la création, repris du catalogue de la boutique (`shop39Item`). Les identifiants sont validés par `sanitizeTableOptions`, diffusés dans `TableState.cosmetics` et rendus en 3D pour tous les joueurs (matériau du dos de cartes et couleur du feutre `h.feltColor`).
+- **Messages rapides et émotes** : 6 messages rapides (`p2p-quick-0..5`) et 12 émotes (`p2p-emote-0..11`) envoient un message de chat typé (`kind: 'text' | 'emote'`) de l'invité vers l'hôte puis diffusé à tous. Chaque siège affiche une bulle `p3d__seat-bubble` au-dessus du siège (`p2p-seat-bubble-{siège}`) pendant 6,5 s, avec un style distinct pour les émotes.
+- **Résumé de session** : `HostEngine.sessionStats` suit par siège les mains jouées, le plus gros pot gagné, la meilleure main évaluée et les jetons finaux ; `TableState.sessionSummary` est filtré pour chaque joueur (`sessionSummaryFor`). Le bouton « Quitter la table » ouvre l'overlay `p2p-leave-overlay` avec le résumé (`p2p-summary-hands`, `p2p-summary-pot`, `p2p-summary-hand`, `p2p-summary-chips`) avant de confirmer ou rester. L'overlay de fin de tournoi ou de session sans jetons affiche le même résumé.
+
+### Tests
+
+- `src/net/__tests__/lot18.test.ts` : pastille non « waiting » et compte réel, panneau de copie ancré/croix/auto-fermeture, projection de la table élargie en 844×390 sans rognage, bande « Dernières mains » sur une ligne avec défilement horizontal, tournoi (montée des blindes, élimination à 0 jeton, podium, redémarrage par `table:replay`), validation et diffusion des cosmétiques + rendu 3D, envoi des messages rapides/émotes avec `kind` et bulles de siège, résumé de session (mains, pot, meilleure main, jetons finaux) et overlays.
+- Suites existantes mises à jour : `lot13.test.ts` (nouvelles valeurs par défaut des options), `lot17.test.ts` conservé.
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : 102 fichiers, 1063 tests verts.
+- `npm run build` : vert.
+- Vérification locale (2 onglets, 1024×768, salle XFBZMH, hôte + invité + 3 bots, tournoi, dos `cb-dragon`, tapis `felt-bordeaux`) : titre « Poker entre amis · 5 joueurs » et pastille « 5 joueurs » sur les deux onglets ; HUD « Tournoi · Niv. 1 · blindes 25/50 » ; « Dernières mains » hauteur 28 px en 844×390 et 30 px en 390×844, liste `row` / `auto` ; stage 832×222 sans scroll en 844×390, stage 378×560 sans scroll en 390×844 (`scrollWidth = innerWidth`, `scrollHeight = innerHeight`).
+- Copie refusée (`NotAllowedError`) : panneau ancré sous « Copier le lien » (bord gauche 32 px = bouton, haut 179 px = bas du bouton 173 + 6 px, largeur 380 px), sans chevaucher le titre ni les boutons ; croix fonctionnelle, fermeture au clic ailleurs fonctionnelle.
+- Messages : message rapide « Bonne chance ! » puis émote 😀 → chat et bulle `p2p-seat-bubble-*` visibles sur les deux onglets.
+- Résumé : clic sur « Quitter la table » → overlay avec mains jouées, plus gros pot, meilleure main et jetons finaux, boutons « Quitter la table » / « Rester à la table ».
+- Vérification déployée : deux onglets (hôte + `?join=CODE`) en 1024×768, 390×844 et 844×390, captures `shots/lot18-*`.
+
+### Captures
+
+- `shots/lot18-top-1024.png` (1024×768, 5 joueurs, tournoi, cosmétiques, « Dernières mains » sur une ligne)
+- `shots/lot18-copy-fallback.png` (panneau de secours ancré sous « Copier le lien », avec croix)
+- `shots/lot18-844x390.png` (844×390, table élargie sur toute la largeur, bande sur une ligne)
+- `shots/lot18-390x844.png` (390×844, sans bande de sol vide)
+- `shots/lot18-quick-emote.png` (message rapide et émote avec bulle au-dessus du siège)
+- `shots/lot18-leave-summary.png` (résumé de session avant de quitter la table)
+- `shots/lot18-tournament-end.png` (podium, classement et résumé de fin de tournoi)
+- `shots/lot18-guest-1024.png` (onglet invité `?join=CODE`, même compte et mêmes cosmétiques)

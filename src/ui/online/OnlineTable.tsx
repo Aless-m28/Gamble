@@ -3,7 +3,7 @@ import { useOnlineStore, type P2PGame, type TableState } from '../../net/onlineS
 import { countSeatedPlayers, jt, joinShareLink } from '../../net/onlineLogic';
 import { L, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
-import { AvatarBadge, ChatBox, CopyFeedback, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
+import { AvatarBadge, ChatBox, CopyFeedback, copyAnchor, hostLeftText, levelLabel, ShareCode, useCopyFeedback } from './parts';
 import Poker3DTable from './Poker3DTable';
 import Blackjack3DTable from './Blackjack3DTable';
 
@@ -28,6 +28,21 @@ export function tableStatusText(lang: Lang, table: TableState): string {
   return L(lang, `Blackjack entre amis · ${n} joueur${n > 1 ? 's' : ''} · jetons d’entraînement`, `Blackjack with friends · ${n} player${n > 1 ? 's' : ''} · practice chips`);
 }
 
+function SessionSummaryBlock({ table, lang }: { table: TableState; lang: Lang }) {
+  const s = table.sessionSummary;
+  return (
+    <div className="p2p-session-summary" data-testid="p2p-session-summary">
+      <h3 className="online-h3">{L(lang, 'Résumé de session', 'Session summary')}{s?.seatName ? ` · ${s.seatName}` : ''}</h3>
+      <dl className="p2p-session-summary__grid">
+        <div><dt>{L(lang, 'Mains jouées', 'Hands played')}</dt><dd data-testid="p2p-summary-hands">{s?.handsPlayed ?? 0}</dd></div>
+        <div><dt>{L(lang, 'Plus gros pot gagné', 'Biggest pot won')}</dt><dd data-testid="p2p-summary-pot">{s && s.biggestPot > 0 ? jt(s.biggestPot) : '—'}</dd></div>
+        <div><dt>{L(lang, 'Meilleure main', 'Best hand')}</dt><dd data-testid="p2p-summary-hand">{s?.bestHand || '—'}</dd></div>
+        <div><dt>{L(lang, 'Jetons finaux', 'Final chips')}</dt><dd data-testid="p2p-summary-chips">{jt(s?.finalChips ?? 0)}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
 export default function OnlineTable() {
   const lang = usePolish((s) => s.lang);
   const table = useOnlineStore((s) => s.table);
@@ -37,19 +52,22 @@ export default function OnlineTable() {
   const tableChat = useOnlineStore((s) => s.tableChat);
   const sendTableChat = useOnlineStore((s) => s.sendTableChat);
   const leaveTable = useOnlineStore((s) => s.leaveTable);
+  const tableAction = useOnlineStore((s) => s.action);
   const clearHostLeft = useOnlineStore((s) => s.clearHostLeft);
   const p2pStatus = useOnlineStore((s) => s.p2pStatus);
   const [shareOpen, setShareOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const copyFeedback = useCopyFeedback();
   if (!table) return null;
   const inviteLink =
     typeof window === 'undefined' || !table.code
       ? ''
       : joinShareLink(window.location.origin, window.location.pathname, table.code);
-  const copyInviteLink = () => {
+  const copyInviteLink = (el?: HTMLElement | null) => {
     if (!inviteLink) return;
-    void copyFeedback.copy(inviteLink, 'link');
+    void copyFeedback.copy(inviteLink, 'link', copyAnchor(el));
   };
+  const isTournament = table.game === 'poker' && !!table.tournament?.enabled;
   const mySeat = table.seats.find((s) => s?.id === table.you) ?? null;
   const game: P2PGame = table.game;
   const disconnected = mode === 'guest' && p2pStatus !== 'connected';
@@ -73,6 +91,7 @@ export default function OnlineTable() {
             <div className="online-table__meta">
               <span className="online-seat">{L(lang, 'Salle', 'Room')} <strong data-testid="p2p-table-code">{table.code}</strong></span>
               <span className="online-seat p2p-training-pill">🎲 {L(lang, 'Jetons d’entraînement', 'Practice chips')}</span>
+              {isTournament && <span className="online-seat p2p-tournament-pill" data-testid="p2p-tournament-pill">🏆 {L(lang, 'Tournoi entre amis', 'Friends tournament')}</span>}
               <span className="online-table__balance" data-testid="p2p-my-stack">
                 {L(lang, 'Ta cave', 'Your stack')} : {jt(mySeat?.stack ?? 0)}
               </span>
@@ -84,14 +103,14 @@ export default function OnlineTable() {
               className="btn btn--gold btn--compact"
               data-testid="p2p-copy-link-top"
               disabled={!inviteLink}
-              onClick={copyInviteLink}
+              onClick={(e) => copyInviteLink(e.currentTarget)}
             >
               {copyFeedback.state.status === 'ok' ? L(lang, 'Lien copié ✓', 'Link copied ✓') : L(lang, 'Copier le lien', 'Copy link')}
             </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-share-open" onClick={() => setShareOpen(true)}>
               {L(lang, 'Partager le code', 'Share code')}
             </button>
-            <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-leave-table" onClick={() => leaveTable()}>
+            <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-leave-table" onClick={() => setSummaryOpen(true)}>
               {L(lang, 'Quitter la table', 'Leave table')}
             </button>
           </div>
@@ -100,7 +119,8 @@ export default function OnlineTable() {
           state={copyFeedback.state}
           testId="p2p-copy-fallback-top"
           floating
-          onCopied={() => copyFeedback.markOk('link', inviteLink)}
+          onCopied={() => copyFeedback.markOk('link', inviteLink, copyFeedback.state.anchor)}
+          onClose={copyFeedback.dismiss}
         />
         <p className="online-muted p2p-table-note">
           {L(lang, 'Aucun RC réel en jeu : ces jetons d’entraînement sont remis au tapis de départ choisi à chaque nouvelle session et ton solde solo n’est jamais modifié.', 'No real RC at stake: these practice chips reset to the chosen starting stack each new session and your solo balance is never changed.')}
@@ -109,7 +129,7 @@ export default function OnlineTable() {
         <div className="online-table__body">
           <div className="online-table__game">
             {game === 'poker' && table.poker ? (
-              <Poker3DTable table={table} poker={table.poker} meId={table.you ?? ''} />
+              <Poker3DTable table={table} poker={table.poker} meId={table.you ?? ''} chat={tableChat} />
             ) : game === 'blackjack' && table.blackjack ? (
               <Blackjack3DTable table={table} meId={table.you ?? ''} />
             ) : (
@@ -129,6 +149,9 @@ export default function OnlineTable() {
                 <span key={s.id ?? s.index} className={`online-seat${s.connected ? '' : ' online-seat--off'}`}>
                   <AvatarBadge avatar={s.avatar} size={20} /> {s.name}
                   <PlayerTags seat={s} meId={table.you ?? ''} hostId={table.hostId} lang={lang} />
+                  {isTournament && (s.stack ?? 0) <= 0 && (
+                    <span className="online-seat__tag online-seat__tag--warn">{L(lang, 'éliminé', 'eliminated')}</span>
+                  )}
                 </span>
               ))}
             </div>
@@ -177,16 +200,66 @@ export default function OnlineTable() {
         </div>
       )}
 
+      {!hostLeft && !finished && summaryOpen && (
+        <div className="p2p-overlay" role="dialog" aria-modal="true" aria-label={L(lang, 'Résumé avant de quitter la table', 'Summary before leaving the table')} data-testid="p2p-leave-overlay" onClick={() => setSummaryOpen(false)}>
+          <div className="p2p-overlay__card p2p-summary-card" onClick={(e) => e.stopPropagation()}>
+            <h2 className="online-title">{L(lang, 'Quitter la table ?', 'Leave the table?')}</h2>
+            <SessionSummaryBlock table={table} lang={lang} />
+            <div className="online-actions">
+              <button type="button" className="btn btn--gold" data-testid="p2p-leave-confirm" onClick={() => leaveTable()}>
+                {L(lang, 'Quitter la table', 'Leave table')}
+              </button>
+              <button type="button" className="btn btn--ghost" data-testid="p2p-leave-cancel" onClick={() => setSummaryOpen(false)}>
+                {L(lang, 'Rester à la table', 'Stay at the table')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {!hostLeft && finished && (
-        <div className="p2p-overlay" role="alertdialog" aria-modal="true" aria-label={L(lang, 'Session terminée', 'Session over')}>
-          <div className="p2p-overlay__card">
-            <h2 className="online-title">{L(lang, 'Session d’entraînement terminée', 'Practice session over')}</h2>
-            <p className="online-text">
-              {L(lang, 'Il faut au moins deux joueurs avec des jetons pour continuer. Tes jetons d’entraînement seront remis au tapis de départ à la prochaine session.', 'At least two players with chips are needed to continue. Your practice chips will reset to the starting stack next session.')}
-            </p>
-            <button type="button" className="btn btn--gold" onClick={() => leaveTable()}>
-              {L(lang, 'Fermer la table', 'Close table')}
-            </button>
+        <div className="p2p-overlay p2p-tournament-end" role="alertdialog" aria-modal="true" aria-label={L(lang, isTournament ? 'Tournoi terminé' : 'Session terminée', isTournament ? 'Tournament over' : 'Session over')} data-testid={isTournament ? 'p2p-tournament-end' : 'p2p-session-end'}>
+          <div className="p2p-overlay__card p2p-summary-card">
+            <h2 className="online-title">{isTournament ? `🏆 ${L(lang, 'Tournoi terminé', 'Tournament over')}` : L(lang, 'Session d’entraînement terminée', 'Practice session over')}</h2>
+            {isTournament && table.tournament && (
+              <>
+                <p className="online-text">{L(lang, 'Classement final et podium de la table entre amis.', 'Final standings and podium for the friends table.')}</p>
+                <ol className="p2p-podium" data-testid="p2p-tournament-podium">
+                  {table.tournament.podium.map((p) => (
+                    <li key={p.id} className={`p2p-podium__row p2p-podium__row--${p.place}`} data-testid={`p2p-podium-${p.place}`}>
+                      <span className="p2p-podium__place">{p.place === 1 ? '🥇' : p.place === 2 ? '🥈' : '🥉'} {p.place}</span>
+                      <span className="p2p-podium__name">{p.name}{p.isBot ? ` · ${L(lang, 'bot', 'bot')}` : ''}</span>
+                      <span className="p2p-podium__chips">{jt(p.stack)}</span>
+                    </li>
+                  ))}
+                </ol>
+                <ol className="p2p-standings" data-testid="p2p-tournament-standings">
+                  {table.tournament.standings.slice(3).map((p) => (
+                    <li key={p.id}><span>{p.place}. {p.name}</span><span>{jt(p.stack)}</span></li>
+                  ))}
+                </ol>
+                <SessionSummaryBlock table={table} lang={lang} />
+                <div className="online-actions">
+                  <button type="button" className="btn btn--gold" data-testid="p2p-tournament-replay" onClick={() => void tableAction('table:replay')}>
+                    {L(lang, 'Rejouer', 'Replay')}
+                  </button>
+                  <button type="button" className="btn btn--ghost" onClick={() => leaveTable()}>
+                    {L(lang, 'Fermer la table', 'Close table')}
+                  </button>
+                </div>
+              </>
+            )}
+            {!isTournament && (
+              <>
+                <p className="online-text">
+                  {L(lang, 'Il faut au moins deux joueurs avec des jetons pour continuer. Tes jetons d’entraînement seront remis au tapis de départ à la prochaine session.', 'At least two players with chips are needed to continue. Your practice chips will reset to the starting stack next session.')}
+                </p>
+                <SessionSummaryBlock table={table} lang={lang} />
+                <button type="button" className="btn btn--gold" onClick={() => leaveTable()}>
+                  {L(lang, 'Fermer la table', 'Close table')}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -114,7 +114,7 @@ export class HostSession {
         id: `${Date.now()}-${++this.chatSeq}`,
         from: { id: player.id, pseudo: player.name, avatar: player.avatar },
         text,
-        kind: 'text',
+        kind: msg.kind === 'emote' ? 'emote' : 'text',
         at: Date.now(),
       };
       this.opts.onChat?.(message);
@@ -257,9 +257,9 @@ export class GuestSession {
     return { ok: true };
   }
 
-  sendChat(text: string): void {
+  sendChat(text: string, kind: 'text' | 'emote' = 'text'): void {
     if (!this.link || !this.link.open) return;
-    this.link.send(serializeMessage({ t: 'guest-chat', text }));
+    this.link.send(serializeMessage({ t: 'guest-chat', text, kind }));
   }
 
   /** Départ volontaire de l'invité : ne déclenche pas l'alerte « hôte parti ». */

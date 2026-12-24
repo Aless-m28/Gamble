@@ -27,8 +27,9 @@ import {
   type Card as BjCard,
 } from '../../games/blackjack';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
-import type { BjHand, Card, P2PIdentity, P2PGame, PokerRecentHand, PokerSeatState, PokerState, SeatInfo, TableState } from './types';
+import type { BjHand, Card, P2PIdentity, P2PGame, PokerRecentHand, PokerSeatState, PokerState, SeatInfo, TableState, TournamentStanding, TournamentState } from './types';
 import { sanitizeAvatar, sanitizeChatText, sanitizePlayerName } from './protocol';
+import { TABLE_CARDBACKS, TABLE_FELTS, TOURNAMENT_LEVEL_MS, tournamentBlinds } from './tableOptions';
 
 export const TRAINING_START_STACK = 1000;
 export const TRAINING_MIN_BET = 10;
@@ -85,6 +86,10 @@ export interface HostEngineOptions {
   startingStack?: number;
   smallBlind?: number;
   bigBlind?: number;
+  /** Lot 18 — tournoi (blindes montantes, éliminations) et cosmétiques de table. */
+  tournament?: boolean;
+  cardBack?: string;
+  felt?: string;
 }
 
 export interface IntentResult {
@@ -130,6 +135,14 @@ export class HostEngine {
   private startingStack: number;
   private smallBlind: number;
   private bigBlind: number;
+  private tournament: boolean;
+  private cardBack: string;
+  private felt: string;
+  private tournamentStartedAt = 0;
+  private tournamentLevel = 0;
+  private tournamentEntrants = 0;
+  private tournamentEliminated: Array<{ id: string; name: string; place: number }> = [];
+  private sessionStats = new Map<string, { handsPlayed: number; biggestPot: number; bestHand: string; bestScore: number[] | null }>();
   private seats: Array<EngineSeat | null> = [];
   private phase: 'lobby' | 'betting' | 'hand' | 'handover' | 'player' | 'dealer' | 'result' | 'finished' = 'lobby';
   private deadline: number | null = null;
@@ -169,6 +182,9 @@ export class HostEngine {
     const bb = this.validBlind(opts.bigBlind);
     this.smallBlind = sb ?? TRAINING_SMALL_BLIND;
     this.bigBlind = bb && bb >= this.smallBlind ? bb : TRAINING_BIG_BLIND;
+    this.tournament = opts.tournament === true;
+    this.cardBack = TABLE_CARDBACKS.includes(opts.cardBack as (typeof TABLE_CARDBACKS)[number]) ? (opts.cardBack as string) : TABLE_CARDBACKS[0];
+    this.felt = TABLE_FELTS.includes(opts.felt as (typeof TABLE_FELTS)[number]) ? (opts.felt as string) : TABLE_FELTS[0];
     this.nowMs = this.clock();
     for (let i = 0; i < this.maxSeats; i++) this.seats.push(null);
     this.seats[0] = this.makeHumanSeat(opts.host, 0);
@@ -339,6 +355,9 @@ export class HostEngine {
       startingStack?: number;
       smallBlind?: number;
       bigBlind?: number;
+      tournament?: boolean;
+      cardBack?: string;
+      felt?: string;
     } = {},
   ): { ok: boolean; error?: string; bots?: number } {
     if (hostToken !== this.hostToken) return { ok: false, error: 'Seul l’hôte peut lancer la partie.' };
@@ -349,6 +368,9 @@ export class HostEngine {
     const bb = this.validBlind(opts.bigBlind);
     if (sb !== null) this.smallBlind = sb;
     if (bb !== null && bb >= this.smallBlind) this.bigBlind = bb;
+    if (opts.tournament !== undefined) this.tournament = opts.tournament === true;
+    if (TABLE_CARDBACKS.includes(opts.cardBack as (typeof TABLE_CARDBACKS)[number])) this.cardBack = opts.cardBack as string;
+    if (TABLE_FELTS.includes(opts.felt as (typeof TABLE_FELTS)[number])) this.felt = opts.felt as string;
     // Les réglages choisis avant la partie s'appliquent à tous les sièges déjà assis.
     for (const seat of this.seats) if (seat) seat.stack = this.startingStack;
     const fillBots = opts.fillBots !== false;
@@ -387,6 +409,12 @@ export class HostEngine {
     const now = this.clock();
     this.nowMs = now;
     this.roundId++;
+    this.sessionStats.clear();
+    this.recentPokerHands = [];
+    this.tournamentStartedAt = this.tournament ? now : 0;
+    this.tournamentLevel = 0;
+    this.tournamentEliminated = [];
+    this.tournamentEntrants = this.seats.filter(Boolean).length;
     if (this.game === 'poker') {
       this.handNo = 0;
       this.lastButtonSeat = -1;
@@ -404,13 +432,94 @@ export class HostEngine {
     return this.seats.filter((s): s is EngineSeat => !!s && (s.stack ?? 0) > 0);
   }
 
+  private tournamentActiveLevel(now: number): number {
+    if (!this.tournament || this.tournamentStartedAt <= 0) return 0;
+    return Math.max(0, Math.floor((now - this.tournamentStartedAt) / TOURNAMENT_LEVEL_MS));
+  }
+
+  private blindsAt(now: number): { smallBlind: number; bigBlind: number; level: number } {
+    const level = this.tournamentActiveLevel(now);
+    if (!this.tournament) return { smallBlind: this.smallBlind, bigBlind: this.bigBlind, level: 0 };
+    return { ...tournamentBlinds(this.smallBlind, this.bigBlind, level), level };
+  }
+
+  private registerTournamentBusts(): void {
+    if (!this.tournament) return;
+    const done = new Set(this.tournamentEliminated.map((e) => e.id));
+    const out = this.seats.filter((s): s is EngineSeat => !!s && s.stack <= 0 && !done.has(s.id));
+    if (out.length === 0) return;
+    const remaining = this.seats.filter((s) => !!s && s.stack > 0).length;
+    out.forEach((seat, i) => {
+      this.tournamentEliminated.push({ id: seat.id, name: seat.name, place: remaining + (out.length - i) });
+    });
+  }
+
+  private finishTournament(): void {
+    this.registerTournamentBusts();
+    this.phase = 'finished';
+    this.deadline = null;
+    this.touch();
+  }
+
+  private tournamentState(now: number): TournamentState | null {
+    if (!this.tournament) return null;
+    const level = this.tournamentActiveLevel(now);
+    const blinds = tournamentBlinds(this.smallBlind, this.bigBlind, level);
+    const active = this.activePokerSeats()
+      .slice()
+      .sort((a, b) => b.stack - a.stack);
+    const standings: TournamentStanding[] = [
+      ...active.map((s, i) => ({ id: s.id, name: s.name, place: i + 1, stack: s.stack, isBot: s.isBot })),
+      ...this.tournamentEliminated
+        .slice()
+        .sort((a, b) => a.place - b.place)
+        .map((e) => ({
+          id: e.id,
+          name: e.name,
+          place: e.place,
+          stack: 0,
+          isBot: this.seats.find((s) => s?.id === e.id)?.isBot ?? false,
+        })),
+    ];
+    return {
+      enabled: true,
+      level,
+      intervalMs: TOURNAMENT_LEVEL_MS,
+      nextLevelAt: this.tournamentStartedAt > 0 ? this.tournamentStartedAt + (level + 1) * TOURNAMENT_LEVEL_MS : 0,
+      smallBlind: blinds.smallBlind,
+      bigBlind: blinds.bigBlind,
+      entrants: this.tournamentEntrants,
+      standings,
+      podium: standings.slice(0, 3),
+      finished: this.phase === 'finished',
+    };
+  }
+
+  private sessionSummaryFor(seat: EngineSeat | null): NonNullable<TableState['sessionSummary']> {
+    const stats = seat ? this.sessionStats.get(seat.id) : undefined;
+    return {
+      seatName: seat?.name ?? '',
+      handsPlayed: stats?.handsPlayed ?? 0,
+      biggestPot: stats?.biggestPot ?? 0,
+      bestHand: stats?.bestHand ?? '',
+      finalChips: seat?.stack ?? 0,
+    };
+  }
+
   private startNextPokerHand(now: number): void {
-    // Jetons d'entraînement : recharge automatique au tapis de départ choisi quand ils sont presque épuisés.
-    for (const seat of this.seats) {
-      if (seat && seat.stack < this.bigBlind * 5) seat.stack = this.startingStack;
+    // Jetons d'entraînement : recharge automatique en partie libre uniquement ;
+    // en tournoi, un joueur à 0 jeton est éliminé et rejoint le classement.
+    if (!this.tournament) {
+      for (const seat of this.seats) {
+        if (seat && seat.stack < this.bigBlind * 5) seat.stack = this.startingStack;
+      }
     }
     const active = this.activePokerSeats();
     if (active.length < 2) {
+      if (this.tournament) {
+        this.finishTournament();
+        return;
+      }
       this.phase = 'finished';
       this.deadline = null;
       this.pokerHand = null;
@@ -420,10 +529,12 @@ export class HostEngine {
     const nextButton = (cur + 1) % active.length;
     this.lastButtonSeat = active[nextButton]!.index;
     this.handNo++;
+    const blinds = this.blindsAt(now);
+    this.tournamentLevel = blinds.level;
     const defs = active.map((s) => ({ id: s.id, name: s.name, style: s.style, stack: s.stack }));
     const hand = startHand(
       defs,
-      { handNumber: this.handNo, button: nextButton, smallBlind: this.smallBlind, bigBlind: this.bigBlind },
+      { handNumber: this.handNo, button: nextButton, smallBlind: blinds.smallBlind, bigBlind: blinds.bigBlind },
       this.rng,
     );
     this.pokerHand = hand;
@@ -528,6 +639,34 @@ export class HostEngine {
         board: toUiCards(hand.community),
       };
     }
+    // Lot 18 — statistiques de session par siège (résumé de fin de session).
+    hand.players.forEach((p, idx) => {
+      const st = this.sessionStats.get(p.id) ?? { handsPlayed: 0, biggestPot: 0, bestHand: '', bestScore: null as number[] | null };
+      st.handsPlayed += 1;
+      const won = payouts[p.id] ?? 0;
+      if (won > st.biggestPot) st.biggestPot = won;
+      const hv = outcome?.hands[idx];
+      if (hv) {
+        const score = [hv.category, ...hv.tiebreak];
+        let better = !st.bestScore;
+        if (st.bestScore) {
+          for (let i = 0; i < Math.max(score.length, st.bestScore.length); i++) {
+            const a = score[i] ?? 0;
+            const b = st.bestScore[i] ?? 0;
+            if (a !== b) {
+              better = a > b;
+              break;
+            }
+          }
+        }
+        if (better) {
+          st.bestHand = hv.name;
+          st.bestScore = score;
+        }
+      }
+      this.sessionStats.set(p.id, st);
+    });
+    if (this.tournament) this.registerTournamentBusts();
     this.phase = 'handover';
     this.deadline = now + POKER_HANDOVER_MS;
     this.touch();
@@ -912,6 +1051,24 @@ export class HostEngine {
     // Lot 13 — « Rejouer » : relance immédiate d'une main avec les mêmes réglages.
     if (action === 'table:replay') {
       if (this.game === 'poker') {
+        if (this.phase === 'finished' && this.tournament) {
+          for (const seat of this.seats) if (seat) seat.stack = this.startingStack;
+          this.sessionStats.clear();
+          this.recentPokerHands = [];
+          this.tournamentEliminated = [];
+          this.tournamentStartedAt = now;
+          this.tournamentLevel = 0;
+          this.tournamentEntrants = this.seats.filter(Boolean).length;
+          this.handNo = 0;
+          this.lastButtonSeat = -1;
+          this.pokerHand = null;
+          this.shownThisHand.clear();
+          this.lastPokerResult = null;
+          this.phase = 'hand';
+          this.startNextPokerHand(now);
+          this.touch();
+          return { ok: true };
+        }
         if (this.phase !== 'handover') return { ok: false, error: 'La main n’est pas encore terminée.' };
         this.startNextPokerHand(now);
         return { ok: true };
@@ -928,6 +1085,13 @@ export class HostEngine {
   tick(now = this.clock()): boolean {
     this.nowMs = now;
     let changed = this.expireDisconnected(now);
+    if (this.game === 'poker' && this.tournament) {
+      const level = this.tournamentActiveLevel(now);
+      if (level !== this.tournamentLevel) {
+        this.tournamentLevel = level;
+        changed = true;
+      }
+    }
     if (this.game === 'poker') changed = this.pokerTick(now) || changed;
     else changed = this.blackjackTick(now) || changed;
     if (changed) this.touch();
@@ -951,6 +1115,7 @@ export class HostEngine {
           }
         : null,
     );
+    const currentBlinds = this.blindsAt(this.nowMs);
     const base: TableState = {
       id: `p2p-${this.roomCode}`,
       game: this.game,
@@ -963,8 +1128,8 @@ export class HostEngine {
       mode: 'training',
       minBet: this.minBet,
       maxBet: this.maxBet,
-      bigBlind: this.game === 'poker' ? this.bigBlind : null,
-      smallBlind: this.game === 'poker' ? this.smallBlind : null,
+      bigBlind: this.game === 'poker' ? currentBlinds.bigBlind : null,
+      smallBlind: this.game === 'poker' ? currentBlinds.smallBlind : null,
       buyIn: null,
       maxSeats: this.maxSeats,
       seats,
@@ -974,6 +1139,9 @@ export class HostEngine {
       roundId: this.roundId,
       history: [],
       prizePool: null,
+      cosmetics: { cardBack: this.cardBack, felt: this.felt },
+      tournament: this.game === 'poker' ? this.tournamentState(this.nowMs) : null,
+      sessionSummary: this.sessionSummaryFor(viewerSeat),
       training: true,
     };
     if (this.game === 'poker') {

@@ -16,12 +16,15 @@ export default function OnlineBar() {
   const table = useOnlineStore((s) => s.table);
   const active = mode !== 'idle';
   const connected = status === 'connected';
-  const waiting = active && (status === 'waiting' || status === 'starting' || status === 'connecting');
+  // Lot 18 : la pastille montre le nombre réel de joueurs assis des deux côtés
+  // (hôte et invité) dès le début de la manche, au lieu de rester sur « en attente ».
+  const humans = countSeatedPlayers(table);
+  const showCount = !!table && (table.phase !== 'lobby' || humans > 1 || connected);
+  const waiting = active && !showCount;
   const label = active
     ? `${L(lang, 'Salle', 'Room')} ${roomCode || '…'} · ${L(lang, 'entraînement', 'practice')}`
     : L(lang, 'Entre amis · entraînement', 'Play with friends · practice');
   // Lot 17 : pastille = nombre réel de joueurs assis (humains et bots).
-  const humans = countSeatedPlayers(table);
   const openLobby = () => useGameStore.getState().openPanel('online');
   return (
     <button
