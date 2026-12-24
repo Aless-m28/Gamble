@@ -13,7 +13,8 @@ jobs:
       - name: Apply lot24
         run: |
           set -euo pipefail
-          cat lot24parts/d* > /tmp/lot24.b64
+          for f in lot24parts/d*; do cat "$f"; echo; done > /tmp/lot24.raw
+          sed 's/^DATA://' /tmp/lot24.raw > /tmp/lot24.b64
           base64 -d /tmp/lot24.b64 | gunzip > /tmp/lot24.patch
           git apply --whitespace=nowarn /tmp/lot24.patch
           git config user.name "Aless-m28"
