@@ -1,0 +1,21 @@
+name: sync-step8b
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply step8b patch
+        run: |
+          curl -fsSL -o /tmp/p.patch.gz "https://tmpfiles.org/dl/1798076013.7ed3b0d4e1a93597/wKAKmGMYQtj0/step8b.patch.gz"
+          gzip -dc /tmp/p.patch.gz > /tmp/p.patch
+          git apply --index /tmp/p.patch
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git commit -m "perf(step8): masque les petites cartes des tables du fond en qualite faible"
+          git push origin main
