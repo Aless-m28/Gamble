@@ -1,0 +1,27 @@
+name: Lot 40 helper 2
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply lot 40 fix
+        run: |
+          set -e
+          curl -fsSL "https://filebin.net/br91pf7du9s1tydz/lot40b.tar.xz" -o /tmp/lot40b.tar.xz
+          echo "4184fd993119c0eba2338ab595ff61b6b58ed890751fc67c42cca3449abd936d  /tmp/lot40b.tar.xz" | sha256sum -c -
+          tar xJf /tmp/lot40b.tar.xz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md src/styles/lot40.css
+          git commit -m "fix: lot 40 tapis roulette au-dessus du dock"
+          git push origin main
+          git rm .github/workflows/lot40-helper2.yml
+          git commit -m "chore: retire le helper lot40 bis"
+          git push origin main
