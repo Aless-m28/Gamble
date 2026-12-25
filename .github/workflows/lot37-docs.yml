@@ -1,0 +1,30 @@
+name: lot37-docs
+on:
+  push:
+    paths: ['.github/workflows/lot37-docs.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply lot 37 docs
+        run: |
+          BIN=lot37d1798203670
+          SHA=ff5bb2043b1bbac3ca93a11292d2dbb4686949cf9a3a3d2ced7b0913fc5ad2e5
+          curl -fsSL "https://filebin.net/$BIN/lot37-docs.tar.xz" -o /tmp/lot37-docs.tar.xz
+          echo "$SHA  /tmp/lot37-docs.tar.xz" | sha256sum -c -
+          tar xJf /tmp/lot37-docs.tar.xz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/PHASE47.md README.md
+          git add -f shots/lot37-roulette-reprise-390x844.png shots/lot37-accueil-reprendre-390x844.png shots/lot37-plein-ecran-table-390x844.png shots/lot37-plein-ecran-table-844x390.png
+          git commit -m "docs: lot 37 reprise accueil et plein ecran (section 38 de PHASE47)"
+          git rm -f .github/workflows/lot37-docs.yml
+          git commit -m "chore: retire le helper lot37 docs"
+          git push origin HEAD:main
