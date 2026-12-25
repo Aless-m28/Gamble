@@ -1,0 +1,36 @@
+name: Lot 46 helper
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply Lot 46 CSS fix
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('src/styles/lot40.css')
+          s = p.read_text()
+          assert '.social-emote {' not in s
+          css = '''
+          /* Lot 46 - emotes Social 44 px et onglets Pass/Bonus non ecrases en paysage 844x390. */
+          .social-emote{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+          .bonus-card>.bonus-tabs,.bonus-modal .bonus-tabs,.meta-modal .bonus-tabs,.social-modal .bonus-tabs{flex:0 0 auto!important;min-height:44px!important;overflow-y:hidden!important}
+          @media (max-height:500px) and (orientation:landscape){
+          .bonus-modal .bonus-tabs,.meta-modal .bonus-tabs{padding-top:.35rem!important;padding-bottom:.35rem!important}
+          .bonus-modal .bonus-tab,.meta-modal .bonus-tab{min-height:44px!important}
+          }
+          '''
+          p.write_text(s.rstrip() + '\n' + css.lstrip('\n'))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/styles/lot40.css
+          git commit -m 'Lot 46 : emotes Social 44 px et onglets Pass/Bonus non ecrases en paysage'
+          git rm .github/workflows/lot46-helper.yml
+          git commit -m 'chore: retirer le helper Lot 46'
+          git push origin HEAD:main
