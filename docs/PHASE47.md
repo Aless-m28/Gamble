@@ -736,3 +736,79 @@ Version `my262m3t-wb4k1t` (`builtAt 2026-12-24T23:02:22.152Z`), `https://aless-m
 - **Casino War** : égalité Bataille/Abandon non testée, pas de capture de résultat final.
 - **Entre amis sur le déployé final** : pas rejoué de bout en bout sur `my2f31ra-xvphb4`.
 - **Réservation de siège par l'hôte** : pas de fonctionnalité existante ; seul le premier siège libre / changement de siège différé est garanti.
+
+---
+
+## Section 31 — Lot 30 : Casino War sur égalité, panneaux paysage 844×390, table entre amis sur le déployé final
+
+Périmètre : fermer les trois trous du lot 29, sans toucher à GD ni à The Last Call, sans changement d'interface publique ni de budget de performance. Jeu en FR, mobile/téléphone d'abord.
+
+### Version en ligne et commits
+
+- **Déployé final** : version `my2j69fr-bo6law` (`builtAt 2026-12-25T05:09:07.332Z`), `version.json` vérifié en ligne ; HTML déployé référençant `assets/index-DuRTLTTF.css`, sha256 `febaf15fbd60c77521894a6909ce3f6f347affb968136d393786f538b8a8ce9a` identique au CSS du build local. `main` validé localement après `git fetch origin main`.
+- **Code final sur `main`** : `7b0f4fe` (retrait du helper `apply-lot30f`) et `fc2b2b2` (bouton « Titre » du Profil à 44 px, `.prog-link`) ; avant : `68897a2` (helper), `75c8c4c` (retrait helper lot30e), `b76c328` (sélecteur `data-testid="p2p-quick-toggle"`), `7288287`, `d8542e3`, `fdc36da` (CSS chat), `eb94b74`, `04202e1`, `7ed166b` (max-height modales + 44 px), `3f33607`, `43554cb`, `fb6cfb2` (overlay 2D paysage compact), `1d8946e`, `bf223d2`, `9ca3637` (lot 30 initial). Base lot 29 : `ee4dc19` / `my2f31ra-xvphb4`.
+- **Fichiers touchés (code)** : `src/styles/lot30.css` (nouveau, importé dans `src/main.tsx` après `lot29.css`), `src/games/casinoWar.ts` (`CasinoWarRig`, `warDebugRig(search)`, option `rig` de `startCasinoWarRound`), `src/games/cercle/cercleTableStore.ts` (transmet `rig` au deal Casino War), `src/ui/__tests__/lot30.test.ts` (8 tests).
+- **Docs et captures** : section 31 ci-dessous + `shots/lot30-*` (42 PNG) ajoutés par le commit docs/captures qui suit `7b0f4fe`.
+
+### 1. Casino War — égalité provoquée en mise au point (fait, joué et mesuré)
+
+- **Moyen de mise au point** : paramètre d'URL `?war=tie`, `?war=tie-win`, `?war=tie-lose`, lu uniquement par `warDebugRig(search)` et passé en option `rig` au deal. Aucun réglage ni bouton dans l'interface publique ; le mode normal est inchangé. Cartes forcées : `tie` → 8♠ (joueur) / 8♥ (croupier) ; `tie-win` → 8♠/8♥ puis K♣ (joueur) / 5♦ (croupier) ; `tie-lose` → 8♠/8♥ puis 5♣ (joueur) / K♦ (croupier).
+- **Soldes RC (nouveau profil à chaque cas, affichés à l'écran)** :
+
+| Cas `?war=` | Avant | Après mise (25 RC) | Après action | Net jeu | Détail |
+|---|---:|---:|---:|---:|---|
+| `tie` — **Abandon** | 10 000 RC | 9 975 RC | **10 107 RC** | −13 RC | Rendu moitié = 12 RC ; +120 RC de succès « Membre du Cercle » (premier pas sur un profil neuf) ; `10 107 − 120 = 9 987` ; pill « Mise principale : ↩️ 12 RC » |
+| `tie-win` — **Bataille gagnée** | 10 000 RC | 9 975 RC | **10 145 RC** | +25 RC | Gain 50 RC (mise doublée 25 + 25) ; +120 RC de succès ; `10 145 − 120 = 10 025` ; pill « ✅ +25 RC » ; `8♠ K♣` vs `8♥ 5♦` |
+| `tie-lose` — **Bataille perdue** | 10 000 RC | 9 975 RC | **10 070 RC** | −50 RC | Mise doublée perdue ; +120 RC de succès ; `10 070 − 120 = 9 950` ; pill « ❌ -50 RC » ; `8♠ 5♣` vs `8♥ K♦` |
+
+  Les soldes « Après action » sont les soldes RC bruts affichés (succès inclus) ; le net jeu isole la partie Casino War. Les mêmes valeurs sont observées en 390×844 et en 844×390.
+- **Écrans et captures (18 fichiers)** : `shots/lot30-war-{abandon,win,lose}-{bet,tie,result}-{390x844,844x390}.png`. Le choix Bataille (doubler) et Abandon est visible sur l'écran `tie`, le résultat et le solde après action sur `result`. Captures portrait prises sur le déployé lot 30 `my2gdnyz`, captures paysage sur `my2hd8w3` (CSS overlay compact) ; le code jeu et le CSS de l'overlay n'ont plus changé ensuite (seuls panneaux, Profil et chat ont été ajustés).
+- **Mesures overlay** : portrait 390×844, carte `[6,60,384,688]` (tie) / `[6,60,384,615]` (result), page 390×844, boutons 44/52 px. Paysage 844×390, carte `[4,61,840,329]` (tie) / `[4,15,840,375]` (result), page 844×390, Abandon 44 px, Bataille 52 px, « Manche suivante » 185,7×52 dans l'écran `[15,314,200,366]`, FR/EN non chevauché (Quitter finit x=741).
+
+### 2. Panneaux — mesures finales 390×844 et 844×390 (fait, mesuré)
+
+Correctifs lot 30 : suppression des `transform`/`animation` sur les cartes de modales, modales fixes plein écran, cartes `max-height: calc(100dvh - 8px - safe)` avec défilement interne, cibles ≥ 44 px (dont `.prog-link` du bouton « Titre » du Profil, `.prog-name-edit button`, `.audio-mute/.audio-reset`, `.prog-name-edit`, `.p34-btn`, `[data-testid="p2p-quick-toggle"]`), overlay 2D paysage compact avec actions principales collantes, `.p34-sub` masqué. Les 20 captures de panneaux sont dans `shots/lot30-panel-<nom>-{844x390,390x844}.png`.
+
+Légende : carte = rectangle `[gauche, haut, droite, bas]` de la carte de la modale dans la fenêtre ; « petit » = nombre de boutons visibles < 44 px en largeur ou hauteur ; défilement = conteneur interne qui défile (scrollHeight / clientHeight).
+
+| Panneau | 844×390 : carte | 844×390 : petit btn | 844×390 : défilement interne | 390×844 : carte | 390×844 : petit btn | 390×844 : défilement interne |
+|---|---|---:|---|---|---:|---|
+| Profil | `[16.9,4,827.1,386]` | 0 / 23 | `.prog-body` 774/218 ; `.prog-tabs` horizontal 64/31 | `[6,4,384,840]` | 0 / 23 | `.prog-body` 1284/486 |
+| Banque | `[12,4,832,386]` | 0 / 7 | carte `overflow-y: auto` | `[6,4,384,840]` | 0 / 7 | carte 1135/834 |
+| Boutique | `[82,4,762,386]` | 0 / 27 | carte (contenu long, scroll interne) | `[6,4,384,840]` | 0 / 27 | carte 3997/834 |
+| Réglages | `[6,4,838,386]` | 0 / 9 | carte `overflow-y: auto` | `[6,4,384,840]` | 0 / 9 | carte 891/834 |
+| Son (Audio) | `[224,4,620,386]` | 0 / 8 | carte / contenu audio | `[6,4,384,840]` | 0 / 8 | carte 990/834 |
+| Missions | `[16.9,4,827.1,386]` | 0 / 25 | `.prog-body` (scroll interne) | `[6,4,384,840]` | 0 / 25 | `.prog-body` 2468/486 |
+| Classements | `[16.9,4,827.1,386]` | 0 / 17 | `.prog-body` (scroll interne) | `[6,4,384,840]` | 0 / 17 | `.prog-body` 737/486 |
+| Succès | `[16.9,4,827.1,386]` | 0 / 7 | `.prog-body` (scroll interne) | `[6,4,384,840]` | 0 / 7 | `.prog-body` 13412/486 |
+| Tournois | `[6,4,838,386]` | 0 / 5 | `.p41-body` (scroll interne) | `[6,4,384,840]` | 0 / 5 | `.p41-body` 1246/556 |
+| Carrière | `[6,4,838,386]` | 0 / 5 | `.p20-body` 7133/104 (carte `overflow: hidden`) | `[6,4,384,840]` | 0 / 5 | `.p19-body` 14736/457 (carte `overflow: hidden`) |
+
+- **Résultat** : sur les 10 panneaux, dans les deux orientations, aucune carte ne dépasse la fenêtre (page = 390×844 ou 844×390 exactement, aucun débordement horizontal ni vertical de page), **0 bouton < 44 px**, contenu long accessible par défilement interne. Les débordements du lot 29 sont fermés : Banque `[18,21,826,397]` → `[12,4,832,386]` en paysage, Boutique `[87,25,757,393]` → `[82,4,762,386]`, boutons 43 → 44 px, en-tête Audio 34 → 44 px.
+- **Origine des mesures** (honnêteté) : Profil (les deux orientations), Banque (portrait), Boutique (portrait), Réglages (portrait), Son (portrait), Missions, Classements, Succès, Tournois (portrait) et Carrière (les deux orientations) remesurés sur `my2j69fr-bo6law` ; Banque, Boutique, Réglages, Son, Missions, Classements et Succès en paysage sont repris de `my2iu70y-msvzb4`, inchangés par le seul correctif suivant (`.prog-link` du Profil) ; Tournois en paysage est repris de `my2hd8w3`, aucune règle lot 30 le concernant n'ayant changé depuis. Les captures de panneaux datent des déployés lot 30 `my2hd8w3`/`my2i1zxx` (avant le dernier ajustement de 4 px et `.prog-link`) ; les mesures finales ci-dessus font foi.
+- **Limite restante** : en Carrière, le pied d'actions est dans le flux de `.p20-body` (pas collant) et le contenu est très long (7 133 px en paysage, 14 736 px en portrait) : les actions sont atteignables par défilement interne, mais demandent un long scroll. Le pied de Carrière n'est pas rendu fixe.
+
+### 3. Table entre amis sur le déployé final `my2j69fr-bo6law` (fait, joué et mesuré)
+
+- **Salle finale** : `NDQYHV`, hôte `?v=lot30finalnet&touch=1` et invitée `?join=NDQYHV&touch=1&v=lot30finalnetg`, deux pages du même contexte navigateur (identité localStorage partagée, les deux joueurs s'appellent donc « Joueur »). 3 joueurs : hôte + invité + bot « Comtesse Vera ». Main jouée jusqu'au bout par clics réels sur `p2p-poker-call` / `p2p-poker-check` (8 clics).
+- **Chat 844×390** : tiroir `[458,6,838,384]` (380×378), `scrollWidth 363 = clientWidth 363`, `scrollHeight 544`, `clientHeight 376` (défilement interne) ; zone chat 343×168, `scrollHeight 484` ; 27 boutons visibles, **0 < 44 px**, dont `p2p-quick-toggle` 131,3×44 ; page 844×390. Message « Salut lot30 final » + émote 😀 envoyés, visibles côté hôte. Capture `shots/lot30-friends-chat-844x390.png`.
+- **Chat 390×844** : tiroir `[10.8,54.4,379.2,810]` dans la fenêtre 390×844, largeur 368,4 (aucun débordement horizontal), zone chat 366,4×623,6, `scrollHeight 624 = clientHeight 624` ; 26 boutons visibles, **0 < 44 px**, dont `p2p-quick-toggle` 127,3×44 (corrigé depuis le constat de 40 px sur `my2ihr70`) ; page 390×844, `scrollY 0`. Message « Portrait lot30 final » + émote 😂 envoyés, visibles côté hôte. Capture `shots/lot30-friends-chat-390x844.png`.
+- **Main #2 jouée jusqu'à l'abattage** : les deux côtés affichent exactement « Main terminée · Main #2 · Pot 300 JT » et « Abattage · Pot 300 JT | 🏆 Joueur +300 JT | Joueur : 10♣ 5♥ — Paire de 9 | Comtesse Vera : A♣ 3♣ — Paire de 9 | Joueur : 7♠ 2♠ — Double paire (9 et 2) » (pot 300 JT identique des deux côtés). Capture `shots/lot30-friends-hand-844x390.png` (844×390).
+- **Main suivante** : distribution automatique de la **Main #3** des deux côtés, même état : « Enchères en cours · Main #3 · Pot 300 JT », « À Joueur » côté hôte / « ⚡ À toi de jouer » côté invité, mêmes tapis `Joueur=275 JT`, `Comtesse Vera=225 JT`, `Joueur=700 JT`. Capture `shots/lot30-friends-next-844x390.png` (844×390).
+- **Note** : les deux joueurs partageant le même pseudo « Joueur », la liste des tapis contient deux lignes « Joueur » (275 et 700 JT) ; les valeurs et l'ordre sont identiques sur les deux pages, le bot est à 225 JT. La salle précédente `SCQ9GH` (déployé `my2ihr70`) avait montré le même comportement sur la Main #4 (pot 1 200 JT, gain « Joueur +1 200 JT ») et la Main #5 (pot 125 JT) ; la vérification de référence est celle de `NDQYHV` sur `my2j69fr-bo6law`.
+- **Section 3 du lot 29 (accueil paysage, panneau LE SALON qui défile en interne, `?table=poker`)** : non modifiée par ce lot (aucune règle lot 30 sur l'accueil), rien de nouveau à signaler ; elle reste comme mesurée en section 30.
+
+### Tests et build
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : suite complète verte, **1175 tests / 116 fichiers** (dont `src/ui/__tests__/lot30.test.ts` : 8 tests — `warDebugRig` et remises, CSS lot 30, ordre d'import). Dernière exécution complète sur l'arbre final : verte ; `lot30.test.ts` revérifié après le dernier changement de sélecteur (`.prog-link`).
+- `npm run build` : vert, CSS local `assets/index-DuRTLTTF.css`, sha256 `febaf15f…`, identique au CSS déployé.
+- `deploy.yml` : dispatché sur `main` après `7b0f4fe` ; `version.json` en ligne = `my2j69fr-bo6law`, `builtAt 2026-12-25T05:09:07.332Z`.
+
+### Ce qui reste cassé ou non fait
+
+- **Carrière** : pied d'actions non collant et contenu très long (scroll interne de 7 133 px en paysage, 14 736 px en portrait) ; actions atteignables mais peu pratiques. Non corrigé dans ce lot (pas demandé au-delà de l'accessibilité par défilement).
+- **Captures** : les captures de panneaux et de Casino War datent de déployés lot 30 antérieurs au tout dernier CSS (`.prog-link`, `max-height` 4 px, `p2p-quick-toggle`) ; les mesures finales du tableau et de la table entre amis ont été refaites sur `my2j69fr-bo6law`. Les captures de panneaux n'ont pas toutes été reprises sur la version finale.
+- **Casino War** : l'égalité reste uniquement provoquable par URL de mise au point (`?war=tie*`) ; aucune interface publique n'a été ajoutée, volontairement. Le solde brut après action inclut +120 RC de succès « Membre du Cercle » sur un profil neuf (détaillé dans le tableau).
+- **Entre amis** : deux pages du même navigateur partagent le même pseudo « Joueur » (limite du test, pas du jeu) ; aucun test avec deux appareils physiques distincts dans ce lot.
+- **Hors périmètre** : GD et The Last Call non touchés ; budget de performance inchangé.
