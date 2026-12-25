@@ -1,0 +1,24 @@
+name: apply-lot30e
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply archive
+        run: |
+          set -e
+          curl -fsSL -o /tmp/lot30e.tar.xz 'https://tmpfiles.org/dl/1798174905.6b63eec86deee73a/w4AbPkzzdGOw/lot30e.tar.xz'
+          echo "186c7cd21c8e033f297764086fc1caf64b794ba201e8a441b9309fce9c23c541  /tmp/lot30e.tar.xz" | sha256sum -c
+          tar xJf /tmp/lot30e.tar.xz -C .
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add src/styles/lot30.css
+          git commit -m "Lot 30 : selecteur data-testid du bouton Messages rapides a 44 px en portrait"
+          git rm .github/workflows/apply-lot30e.yml
+          git commit -m "chore(lot30): retrait du helper apply lot30e"
+          git push origin HEAD:main
