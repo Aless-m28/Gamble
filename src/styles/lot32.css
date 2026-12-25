@@ -1,0 +1,94 @@
+/* Lot 32 — durcissement téléphone : zones sûres, pas de zoom/highlight/sélection,
+   cibles tactiles stables en portrait et en paysage. */
+
+/* 1. Boutons et liens : pas de surbrillance bleue, pas de sélection de texte,
+   pas de zoom double-tap (touch-action: manipulation). Les champs de saisie
+   restent sélectionnables. */
+button,
+a,
+[role='button'],
+summary,
+input[type='button'],
+input[type='submit'],
+.p34-btn,
+.chip-btn,
+.p3d__dock .btn {
+  -webkit-tap-highlight-color: transparent !important;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* 2. Overlays 2D (Stud, Cercle, Studio, Enchères…) : respect des zones sûres. */
+.p34-overlay {
+  padding: calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom))
+    calc(18px + var(--safe-left));
+}
+
+.p34-card {
+  max-height: calc(100dvh - 36px - var(--safe-top) - var(--safe-bottom));
+}
+
+@media (max-width: 700px) {
+  .p34-overlay.p35-overlay {
+    padding: calc(60px + var(--safe-top)) calc(6px + var(--safe-right)) calc(8px + var(--safe-bottom))
+      calc(6px + var(--safe-left));
+  }
+
+  .p35-overlay .p35-card {
+    max-height: calc(100dvh - 68px - var(--safe-top) - var(--safe-bottom));
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 950px) {
+  .p34-overlay,
+  .p34-overlay.p35-overlay {
+    padding: calc(4px + var(--safe-top)) calc(6px + var(--safe-right)) calc(4px + var(--safe-bottom))
+      calc(6px + var(--safe-left)) !important;
+  }
+
+  .p34-overlay .p34-card,
+  .p34-overlay .p35-card,
+  .p35-overlay .p35-card,
+  .p35-overlay .p34-card {
+    max-height: calc(100dvh - 8px - var(--safe-top) - var(--safe-bottom)) !important;
+  }
+}
+
+/* 3. Table entre amis : dock d'actions et panneau de chat au-dessus de la barre gestuelle. */
+.p3d__dock,
+.online-poker-actions {
+  padding-bottom: calc(6px + var(--safe-bottom));
+  padding-left: calc(6px + var(--safe-left));
+  padding-right: calc(6px + var(--safe-right));
+}
+
+@media (max-width: 700px) {
+  .online-poker-actions,
+  .p3d__dock {
+    bottom: calc(0px + var(--safe-bottom));
+  }
+}
+
+/* 4. Bascule FR/EN : toujours sous l'encoche et à l'intérieur des bords sûrs. */
+.lang-toggle {
+  top: calc(6px + var(--safe-top));
+  right: calc(6px + var(--safe-right));
+}
+
+@media (max-width: 700px), (max-height: 500px) and (orientation: landscape) {
+  .lang-toggle {
+    top: calc(4px + var(--safe-top));
+    right: calc(4px + var(--safe-right));
+  }
+}
+
+/* 5. Bannière démo et barre de session : ne passent pas sous l'encoche. */
+.session-bar {
+  top: calc(8px + var(--safe-top));
+}
+
+.online-bar {
+  bottom: calc(18px + var(--safe-bottom));
+}

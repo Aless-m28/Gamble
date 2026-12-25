@@ -42,8 +42,10 @@ import './styles/lot28.css';
 import './styles/lot29.css';
 import './styles/lot30.css';
 import './styles/lot31.css';
+import './styles/lot32.css';
 import { registerSW } from './pwa/registerSW';
 import { installMapHotkey } from './ui/mapHotkey';
+import { installMobileHarden } from './ui/mobile/mobileHarden';
 
 // Lot 21 — un fichier (chunk) manquant hors rendu React affiche le panneau lisible,
 // jamais un écran noir. Le panneau est fourni par le filet inline de index.html.
@@ -62,6 +64,7 @@ if (typeof window !== 'undefined') {
 
 registerSW();
 installMapHotkey();
+installMobileHarden();
 
 const container = document.getElementById('root');
 if (!container) {

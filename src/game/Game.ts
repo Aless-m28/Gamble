@@ -624,6 +624,11 @@ export class Game extends GameBase {
     }
   }
 
+  /** Lot 32 — point d'entrée public pour le bouton retour Android / navigateur. */
+  handleBackButton(): void {
+    this.handleEscape();
+  }
+
   protected handleEscape(): void {
     const store = useGameStore.getState();
     if (useTurfRoomStore.getState().shopOpen) {
@@ -652,6 +657,39 @@ export class Game extends GameBase {
     }
     if (store.bank) {
       this.closeBank();
+      return;
+    }
+    if (store.p29) {
+      store.closeP29();
+      return;
+    }
+    if (store.stud) {
+      store.closeStud();
+      return;
+    }
+    if (store.cercle) {
+      store.closeCercle();
+      useCercleTableStore.getState().leave();
+      return;
+    }
+    if (store.quiz) {
+      store.closeQuiz();
+      return;
+    }
+    if (store.bjSwitch) {
+      store.closeSwitch();
+      return;
+    }
+    if (store.auction) {
+      store.closeAuction();
+      return;
+    }
+    if (store.cascades) {
+      store.closeCascades();
+      return;
+    }
+    if (store.baccaratRoyal) {
+      store.closeBaccaratRoyal();
       return;
     }
     if (store.panel === 'map') {
@@ -691,11 +729,19 @@ export class Game extends GameBase {
       }
       return;
     }
-    if (store.screen !== 'playing') return;
-    if (store.panel === null) {
-      store.setPaused(true);
-    } else {
+    if (useOnlineStore.getState().table) {
+      useOnlineStore.getState().leaveTable();
+      return;
+    }
+    if (store.panel !== null) {
       this.closePanelAndResume();
+      return;
+    }
+    if (store.screen !== 'playing') return;
+    // Lot 32 : Échap / retour Android ne met plus la pause par surprise ;
+    // sans panneau ouvert, on revient au hall (ou on y reste).
+    if (store.room && store.room !== 'hall') {
+      this.returnToHall();
     }
   }
 

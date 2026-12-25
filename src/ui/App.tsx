@@ -8,6 +8,8 @@ import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
 import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
+import { createWakeLockController } from './mobile/wakeLock';
+import { installBackNavigation } from './mobile/backNavigation';
 import { useTurfRoomStore } from '../games/turf/turfRoomStore';
 import Hud from './Hud';
 import MainMenu from './MainMenu';
@@ -139,6 +141,23 @@ export default function App() {
   useEffect(() => {
     (window as unknown as { __royaleBootReady?: () => void }).__royaleBootReady?.();
   }, []);
+
+  // Lot 32 — l'écran ne se met pas en veille pendant une main (si le navigateur le permet).
+  const wakeLockRef = useRef<ReturnType<typeof createWakeLockController> | null>(null);
+  useEffect(() => {
+    const controller = createWakeLockController();
+    wakeLockRef.current = controller;
+    return () => {
+      controller.dispose();
+      if (wakeLockRef.current === controller) wakeLockRef.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    wakeLockRef.current?.setActive(screen === 'playing');
+  }, [screen]);
+
+  // Lot 32 — bouton retour Android / navigateur : ferme le panneau, sinon hall.
+  useEffect(() => installBackNavigation(), []);
 
   // Connexion automatique au serveur multijoueur et abonnements aux stores de jeu,
   // chargés à la demande (après le premier écran) pour alléger le JS initial.
