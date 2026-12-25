@@ -1,0 +1,24 @@
+name: lot38-apply
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/lot38.tar.xz https://filebin.net/pmdpj1152ck7f1ot/lot38.tar.xz
+          echo "1d4d482cf7887e7891e8bf1907590ba51c853314a75c314135bda2dcd991f06a  /tmp/lot38.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/lot38.tar.xz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/game/Game.ts src/games/cercle/cercleTableStore.ts src/games/stud/studTableStore.ts src/games/tableStore.ts src/games/mobileTracking.ts src/games/resumeSession.ts src/slots/slotStore.ts src/progression/catalog.ts src/progression/engine.ts src/progression/profileStore.ts src/progression/mobileAchievements.ts src/haptics.ts src/main.tsx src/ui/App.tsx src/ui/AudioPanel.tsx src/ui/Hud.tsx src/ui/MainMenu.tsx src/ui/PauseMenu.tsx src/ui/FullscreenButton.tsx src/ui/table/TableGame.tsx src/ui/table/backToHall.ts src/ui/mobile/mobileHarden.ts src/styles/lot38.css src/ui/__tests__/lot37.test.ts src/ui/__tests__/lot38.test.ts
+          git commit -m "Lot 38: reprise sans credit, plein ecran hall, haptique et succes mobile"
+          git rm -f .github/workflows/lot38-apply.yml
+          git commit -m "chore: retirer helper lot38"
+          git push origin HEAD:main
