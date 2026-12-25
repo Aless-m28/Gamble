@@ -107,11 +107,17 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
             activeLines: clampLines(config, Number(hydrate.lastSpinBet.activeLines) || activeLines),
           }
         : null;
+    // Lot 47 — reprise de la manche en cours : seul un tour encore en cours de
+    // rotation est rejoué avec son outcome sauvegardé, sans nouveau débit.
+    const restoredOutcome = hydrate?.outcome ?? null;
+    const restoredPhase: SlotPhase = hydrate?.phase === 'spinning' && restoredOutcome ? 'spinning' : 'idle';
+    const restoredToken = restoredPhase === 'spinning' ? get().spinToken + 1 : get().spinToken;
     set({
       machineId: id,
-      phase: 'idle',
-      outcome: null,
+      phase: restoredPhase,
+      outcome: restoredPhase === 'spinning' ? restoredOutcome : null,
       stoppedReels: 0,
+      spinToken: restoredToken,
       overlay: null,
       notice: null,
       jackpotBonus: 0,
@@ -296,6 +302,7 @@ function currentSlotSnapshot(state: ReturnType<typeof useSlotStore.getState>): P
     activeLines: wallet.activeLines,
     lastSpinBet: state.lastSpinBet,
     phase: state.phase,
+    outcome: state.outcome,
   };
 }
 useSlotStore.subscribe((state, prev) => {

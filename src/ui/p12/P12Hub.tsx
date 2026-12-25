@@ -105,6 +105,20 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
                         <button type="button" className="btn btn--ghost btn--small" onClick={() => { audio.click(); onOpenAstral('astral-bonus'); }}>{L(lang, '🎡 Tour de bonus Astral (roue 3D)', '🎡 Astral Bonus Wheel (3D wheel)')}</button>
                       </div>
                     )}
+                    {room.id === 'astral' && onEnterRoom && (
+                      <div className="p12-room__games">
+                        <button type="button" className="btn btn--gold btn--small" data-testid="p12-enter-astral" onClick={() => { audio.click(); onEnterRoom('astral'); }}>
+                          {L(lang, '🌌 Entrer dans le Salon Astral', '🌌 Enter Astral Lounge')}
+                        </button>
+                      </div>
+                    )}
+                    {room.id === 'taverne' && onEnterRoom && (
+                      <div className="p12-room__games">
+                        <button type="button" className="btn btn--gold btn--small" data-testid="p12-enter-taverne" onClick={() => { audio.click(); onEnterRoom('taverne'); }}>
+                          {L(lang, '🏴‍☠️ Entrer à la Taverne du Pirate', '🏴‍☠️ Enter Pirate Tavern')}
+                        </button>
+                      </div>
+                    )}
                     {room.id === 'astral' && (
                       <p className="polish-hint">{L(lang, 'La machine Cascade Astrale 243 (GLB astral_cascade_slot) et la roue Tour de bonus Astral (GLB astral_bonus_wheel) sont cliquables dans la salle 3D.', 'The Astral Cascade 243 machine (astral_cascade_slot GLB) and the Astral Bonus Wheel (astral_bonus_wheel GLB) are clickable in the 3D room.')}</p>
                     )}

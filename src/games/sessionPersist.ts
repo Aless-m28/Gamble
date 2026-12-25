@@ -4,6 +4,9 @@ import type { CaribbeanStudState, CaribbeanStudSettlement } from './caribbeanStu
 import type { CasinoWarState, CasinoWarSettlement } from './casinoWar';
 import type { ThreeCardSettlement } from './threeCardPoker';
 import type { LetItRideSettlement } from './letItRide';
+import type { SpinOutcome } from '../slots/resolveSpin';
+import type { TurfMarket } from './turf/turf';
+import type { TurfSettlementView } from './turf/turfRoomStore';
 
 /**
  * Lot 36/37/38/39 — sauvegarde locale de la session en cours (tables classiques,
@@ -15,8 +18,9 @@ export const TABLE_SESSION_KEY = 'royale-casino:v2:session-table';
 export const SLOT_SESSION_KEY = 'royale-casino:v2:session-slot';
 export const CERCLE_SESSION_KEY = 'royale-casino:v2:session-cercle';
 export const STUD_SESSION_KEY = 'royale-casino:v2:session-stud';
+export const TURF_SESSION_KEY = 'royale-casino:v2:session-turf';
 
-const ALL_SESSION_KEYS = [TABLE_SESSION_KEY, SLOT_SESSION_KEY, CERCLE_SESSION_KEY, STUD_SESSION_KEY] as const;
+const ALL_SESSION_KEYS = [TABLE_SESSION_KEY, SLOT_SESSION_KEY, CERCLE_SESSION_KEY, STUD_SESSION_KEY, TURF_SESSION_KEY] as const;
 
 export interface PersistedRouletteSession {
   v: 1;
@@ -55,6 +59,8 @@ export interface PersistedSlotSession {
   activeLines: number;
   lastSpinBet: { betPerLine: number; activeLines: number } | null;
   phase: 'idle' | 'spinning' | 'result';
+  /** Lot 47 — résultat du tour en cours pour reprendre les rouleaux sans rejouer la mise. */
+  outcome?: SpinOutcome | null;
 }
 
 export interface PersistedCercleSession {
@@ -76,6 +82,18 @@ export interface PersistedCercleSession {
   notice: string;
   lastAnte: number;
   lastTieBet: number;
+}
+
+export interface PersistedTurfSession {
+  v: 1;
+  kind: 'turf';
+  seedBase: number;
+  raceIndex: number;
+  seed: number;
+  phase: 'betting' | 'racing' | 'result';
+  phaseTime: number;
+  market: TurfMarket;
+  lastSettlement: TurfSettlementView | null;
 }
 
 export interface PersistedStudSession {
@@ -211,6 +229,36 @@ export function writeCercleSession(session: PersistedCercleSession | null): void
   }
 }
 
+export function readTurfSession(): PersistedTurfSession | null {
+  const v = readJson<PersistedTurfSession>(TURF_SESSION_KEY);
+  if (!v || typeof v !== 'object' || v.v !== 1 || v.kind !== 'turf') return null;
+  if (!Number.isFinite(v.seedBase) || !Number.isFinite(v.seed)) return null;
+  if (!Number.isFinite(v.raceIndex) || v.raceIndex < 0) return null;
+  if (v.phase !== 'betting' && v.phase !== 'racing' && v.phase !== 'result') return null;
+  if (!Number.isFinite(v.phaseTime) || v.phaseTime < 0) return null;
+  if (!v.market || typeof v.market !== 'object' || !Array.isArray(v.market.tickets)) return null;
+  if (!v.market.race || !Array.isArray(v.market.race.runners)) return null;
+  if (v.market.phase !== 'betting' && v.market.phase !== 'running' && v.market.phase !== 'settled') return null;
+  return v;
+}
+
+export function writeTurfSession(session: PersistedTurfSession | null): void {
+  const s = storage();
+  if (!s) return;
+  try {
+    if (!session) {
+      s.removeItem(TURF_SESSION_KEY);
+      notifySessionChange();
+      return;
+    }
+    removeOtherSessions(s, TURF_SESSION_KEY);
+    s.setItem(TURF_SESSION_KEY, JSON.stringify(session));
+    notifySessionChange();
+  } catch {
+    /* quota / navigation privée : la sauvegarde est simplement ignorée */
+  }
+}
+
 export function readStudSession(): PersistedStudSession | null {
   const v = readJson<PersistedStudSession>(STUD_SESSION_KEY);
   if (!v || typeof v !== 'object' || v.v !== 1) return null;
@@ -242,6 +290,7 @@ export function readPersistedSession():
   | { machineId: string }
   | { cercleGame: 'caribbeanstud' | 'casinowar'; tableId: string }
   | { studGame: 'threecard' | 'letitride'; tableId: string }
+  | { turf: true }
   | null {
   const table = readTableSession();
   if (table) return { tableId: table.tableId, kind: table.kind };
@@ -251,6 +300,8 @@ export function readPersistedSession():
   if (cercle) return { cercleGame: cercle.game, tableId: cercle.tableId };
   const stud = readStudSession();
   if (stud) return { studGame: stud.game, tableId: stud.tableId };
+  const turf = readTurfSession();
+  if (turf) return { turf: true };
   return null;
 }
 

@@ -12,6 +12,8 @@ import {
 } from '../../../games/turf/turfRoomStore';
 import { turfBetOnCycle, turfCancelOnCycle, turfSettleCycle, type TurfWallet } from '../../../games/turf/turfBetting';
 import { recordTurfSettlement } from '../../../games/turf/turfCareer';
+import { readTurfSession, writeTurfSession } from '../../../games/sessionPersist';
+import { useGameStore } from '../../../game/store';
 import { bankBalance, bankCredit, bankRefund, bankStake } from '../../../economy/bank';
 import { useProfile } from '../../../progression/profileStore';
 import type { SceneKit } from './kit';
@@ -598,6 +600,17 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
 
   // --- Cycle de course + peloton + tableaux + publication de l'état en direct ---
   const cycle = new TurfRoomCycle(TURF_ROOM_SEED);
+  // Lot 47 — reprise locale du Turf : course, phase, minuteur et tickets en cours.
+  const restoredTurf = readTurfSession();
+  if (restoredTurf) {
+    cycle.raceIndex = Math.max(0, Math.trunc(restoredTurf.raceIndex));
+    cycle.seed = restoredTurf.seed;
+    cycle.phase = restoredTurf.phase;
+    cycle.phaseTime = Math.min(Math.max(0, restoredTurf.phaseTime), cycle.phaseDuration - 0.001);
+    cycle.market = restoredTurf.market;
+    cycle.race = restoredTurf.market.race;
+    cycle.result = restoredTurf.market.result;
+  }
   const horses = createHorseField(kit);
 
   // Étape 3 — paris du guichet : la banque existante fournit solde, débit, remboursement et gain.
@@ -607,7 +620,21 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
     refund: (amount) => bankRefund(amount),
     credit: (amount, label) => bankCredit(amount, label, 'bonus'),
   };
-  let lastSettlement: TurfSettlementView | null = null;
+  let lastSettlement: TurfSettlementView | null = restoredTurf?.lastSettlement ?? null;
+  let turfSaveTimer = 0;
+  const saveTurfSession = (): void => {
+    writeTurfSession({
+      v: 1,
+      kind: 'turf',
+      seedBase: cycle.seedBase,
+      raceIndex: cycle.raceIndex,
+      seed: cycle.seed,
+      phase: cycle.phase,
+      phaseTime: cycle.phaseTime,
+      market: cycle.market,
+      lastSettlement,
+    });
+  };
 
   const runnerName = (id: number): string => cycle.race.runners.find((r) => r.id === id)?.name ?? `Cheval ${id}`;
 
@@ -657,11 +684,13 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
     place: (request) => {
       const res = turfBetOnCycle(cycle, request, wallet);
       publish();
+      saveTurfSession();
       return res;
     },
     cancel: (ticketId) => {
       const res = turfCancelOnCycle(cycle, ticketId, wallet);
       publish();
+      saveTurfSession();
       return res;
     },
   });
@@ -681,8 +710,12 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
   drawLiveBoard(liveBoard, cycle);
   horses.update(cycle, 0);
   publish();
+  saveTurfSession();
 
   kit.animations.push((dt, elapsed) => {
+    // Lot 47 — pause automatique (onglet en arrière-plan) ou manuelle : le cycle
+    // de course et le minuteur des paris sont gelés, la manche reste intacte.
+    if (useGameStore.getState().paused) return;
     const changed = cycle.update(dt);
     // Arrivée : paiement automatique des tickets (une seule fois par course).
     if (cycle.phase === 'result') {
@@ -729,6 +762,11 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
     if (publishTimer >= 0.2 || changed) {
       publishTimer = 0;
       publish();
+    }
+    turfSaveTimer += dt;
+    if (changed || turfSaveTimer >= 0.8) {
+      turfSaveTimer = 0;
+      saveTurfSession();
     }
     horses.update(cycle, elapsed);
   });
