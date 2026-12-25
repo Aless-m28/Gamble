@@ -28,7 +28,7 @@ describe('Lot 27 — HUD en salle sur téléphone', () => {
   it('Voyage rapide, bandeau des Soirées et Grand Soir ne se chevauchent plus', () => {
     expect(lot27).toMatch(/\.hud__fast-travel\s*\{[^}]*top:\s*calc\(9\.3rem/s);
     expect(lot27).toMatch(/\.casino-events-banner\s*\{[^}]*top:\s*calc\(12\.6rem/s);
-    expect(lot27).toMatch(/body \.p29-soir\s*\{[^}]*top:\s*calc\(17\.2rem/s);
+    expect(lot27).toMatch(/body \.p29-soir\s*\{[^}]*top:\s*calc\(19rem/s);
   });
 });
 

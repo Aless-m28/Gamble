@@ -44,7 +44,7 @@
 
   /* Le bandeau du Grand Soir passe sous celui des Soirées du Cercle. */
   body .p29-soir {
-    top: calc(17.2rem + var(--safe-top, 0px)) !important;
+    top: calc(19rem + var(--safe-top, 0px)) !important;
     bottom: auto !important;
     max-width: calc(100vw - 1.2rem);
   }
