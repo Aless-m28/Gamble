@@ -1,0 +1,23 @@
+name: apply-lot28b
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Appliquer le lot 28 (portrait defilant + chat)
+        run: |
+          curl -fsSL -o /tmp/l28-code2.tar.xz "https://tmpfiles.org/dl/1798165910.24fadf964761cd06/wSA5PRvx9Ogj/l28-code2.tar.xz"
+          echo "99cbdacef9b000d3d8db66707b98f0d9af4632ed3e0b2af19d4b0ba2f25bd2c2  /tmp/l28-code2.tar.xz" | sha256sum -c
+          tar xJf /tmp/l28-code2.tar.xz -C .
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add src/styles/lot28.css src/main.tsx src/ui/__tests__/lot28.test.ts
+          git commit -m "Lot 28: chat entre amis visible et table defilante en portrait"
+          git rm .github/workflows/apply-lot28b.yml
+          git commit -m "chore: retirer le workflow temporaire apply-lot28b"
+          git push origin HEAD:main
