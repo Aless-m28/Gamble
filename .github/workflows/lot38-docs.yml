@@ -1,0 +1,25 @@
+name: lot38-docs
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/lot38docs.tar.xz https://filebin.net/j13d1a951itrn87y/lot38docs.tar.xz
+          echo "e6fd11730a814057db0bca85872f385f9ae1ca280c7c6306fdda6b1d10284971  /tmp/lot38docs.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/lot38docs.tar.xz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/PHASE47.md
+          git add -f shots/lot38-hall-390x844.png shots/lot38-hall-844x390.png shots/lot38-classic-slots-390x844.png
+          git commit -m "docs: section 39 et captures lot 38"
+          git rm -f .github/workflows/lot38-docs.yml
+          git commit -m "chore: retirer helper docs lot38"
+          git push origin HEAD:main
