@@ -621,3 +621,37 @@ Version `my262m3t-wb4k1t` (`builtAt 2026-12-24T23:02:22.152Z`), `https://aless-m
 - **Poker entre amis** : le second onglet `?join=CODE` a été testé sur un même navigateur (même stockage), il a affiché l’écran de reprise « Réessayer » (l’hôte était dans un autre onglet cloud) ; un essai sur deux vrais téléphones reste à faire.
 - **Lobby pages longues** : le salon et le menu défilent intérieurement (normal sur 390×844) ; la page elle-même ne défile pas.
 
+## 28. Lot 27 — finitions téléphone : HUD en salle, Stud/Cercle, panneaux, sièges, perf
+
+### Ajouts et correctifs
+
+- **Nouveau fichier `src/styles/lot27.css`**, importé après `lot26.css` dans `src/main.tsx` :
+  - **HUD en salle (≤ 560 px, portrait)** : la pastille de pièce ne passe plus sous la bascule FR/EN fixe (`.hud__topleft` borné à `calc(100% - 100px)`, marque décorative masquée sur téléphone, pièce seule sur sa ligne) ; « Plan / Voyage rapide » descend à `9.3rem` ; le bandeau des Soirées du Cercle passe à `12.6rem` et le bandeau du Grand Soir à `19rem`, ce qui supprime les trois chevauchements mesurés en 390×844 (pièce/toggle, Voyage rapide/bandeau, bandeau/Grand Soir).
+  - **Stud et Cercle en fenêtre 2D (≤ 700 px)** : la carte commence sous la bascule FR/EN (`padding-top: 60px + safe-top`), reste dans l’écran (`max-height: 100%`, défilement interne), le titre n’est plus écrasé sur trois lignes, le paragraphe de règles long est masqué (les règles restent dans « ? Aide »), les boutons d’action font 44–46 px, les cartes 40×54 px, les mains sont compactées et **la barre d’action principale est collée en bas** (`.p19-actions:last-of-type { position: sticky }`). En paysage bas, la zone des mains passe en deux colonnes.
+  - **Profil / missions / classements / succès / portefeuille / boutique** : `progression.css` forçait `padding: 0 !important`, ce qui annulait la marge du haut de `lot26.css` ; `lot27.css` rétablit `padding-top: 60px + safe-top !important`, passe l’en-tête en deux lignes (titre du joueur pleine largeur, `overflow-wrap: anywhere`), place la croix de fermeture à droite en 44×44 px. Vérifié sur le déployé : le titre « JOUEUR » et l’en-tête ne croisent plus la bascule FR/EN.
+  - **Réglages & aide** : le bouton « Fermer » collant ne recouvre plus le contenu (`.polish-panel { padding-bottom: 84px }`, pied remonté dans cette marge).
+  - **Bar et Lagon** : le panneau de siège est ancré en bas (`0.6rem + safe-bottom`), large de `100vw - 1rem`, défilable si besoin, carte des boissons sur 2 colonnes, boissons 48 px et boutons 46 px.
+  - **Entre amis** : liste du chat ramenée à 132 px sur téléphone pour ne pas pousser les mises hors écran, émotes et champ de saisie conservés à 44 px.
+- **Stud / Cercle — plus de résultat en double** : dans `StudTableOverlay.tsx` et `CercleTableOverlay.tsx`, la notice transitoire (`p34-notice`) n’est plus rendue à l’étape `result` (le bandeau de résultat contient déjà le gain, le retour et les paiements).
+- **Tests** : `src/ui/__tests__/lot27.test.ts` (10 tests) — import de `lot27.css` après `lot26.css`, HUD sans chevauchement (pièce/toggle, Voyage rapide/bandeau, Grand Soir), carte Stud/Cercle sous la bascule + défilement + action collante + cibles 44 px, absence de doublon de résultat dans les deux overlays, en-tête de progression et fermeture 44 px, marge du panneau Réglages, panneau de siège défilable et boissons 48 px.
+- **Fichiers** : `src/styles/lot27.css`, `src/main.tsx`, `src/ui/stud/StudTableOverlay.tsx`, `src/ui/cercle/CercleTableOverlay.tsx`, `src/ui/__tests__/lot27.test.ts`, `docs/PHASE47.md`.
+
+### Vérifications
+
+- `npx tsc -b` : 0 erreur. `npx vitest run src/ui/__tests__/lot26.test.ts src/ui/__tests__/lot27.test.ts` : 22 tests verts. `npm run build` : vert (`index-cvSDXcef.css`).
+- **Le Stud — Let It Ride joué au doigt en 390×844 sur le déployé** (voyage rapide → Le Stud → déplacement tactile jusqu’au prompt « Jouer au Let It Ride », interaction) : mise par défaut 50 RC × 3, « Distribuer la main », « Garder la mise 2 » (carte du croupier retournée), « Garder la mise 3 », résultat « Paire de valets · Main payée ×1 : +150 RC nets (retour 300 RC) », solde 9 850 → 10 150 RC, bouton « Main suivante ». Captures avant : `shots/lot27-before-stud-open-390x844.png`, `-decision`, `-decision2`, `-result`.
+- **HUD en salle (après)**, mesures DOM en 390×844 : pièce `[111,30,274,57]` vs bascule `[286,6,384,58]` → aucun recouvrement ; Voyage rapide `[10,114,219,160]` vs bandeau `[98,202,293,261]` → aucun ; bandeau vs Grand Soir `[98,304,293,368]` → aucun. Capture `shots/lot27-after-hud-hall-390x844.png`.
+- **Profil et Réglages (après)** en 390×844 : en-tête `[9,82,381,192]`, titre `[21,108,369,129]`, bascule `[286,6,384,58]` → aucun recouvrement ; croix `44×44` à `[325,137]` ; panneau Réglages défile (`1046/774`), « Fermer » à `[772,816]`, marge basse 84 px. Captures `shots/lot27-after-panel-profil-390x844.png`, `lot27-after-panel-reglages-390x844.png`.
+- **Panneaux ouverts avant correctif en 390×844** (captures `shots/lot27-before-panel-*`) : banque, profil, portefeuille, missions, classements, succès, boutique, décorations, carrière, ligue, son, événements, tournoi en direct — tous s’ouvrent en plein écran mobile, contenu défilant, boutons ≥ 44 px ; aucun débordement horizontal mesuré (`scrollWidth = 390`).
+- **Performance mobile (`?perf=1&touch=1`, 390×844, déployé avant lot 27)** : panneau « PERF · Faible (auto) » → la qualité faible automatique se déclenche bien sur petit écran ; canvas 312×675 pour 390×844 (DPR plafonné) ; hall : 23 draw calls, 27 482 triangles au repos (relevé par salle : 97 calls / 90 951 triangles / 51 maillages) ; FPS non significatif dans le navigateur cloud (2–3 FPS, rendu logiciel, pics de chargement) — à confirmer sur un vrai téléphone. Captures `shots/lot27-before-perf-menu-390x844.png`, `shots/lot27-before-perf-hall-390x844.png`.
+- **Version déployée** : `my2ati34-qv5vvb` (`builtAt 2026-12-25T01:15:14.995Z`), `main` = `d0f124aeaf914b4d8ee472b14be5f3eeae7ab241`, CSS déployé `assets/index-cvSDXcef.css` (sha256 identique au build local).
+
+### Restes connus sur téléphone
+
+- **Le Cercle** (Caribbean Stud / Casino War) : le trajet tactile jusqu’aux deux tables n’a pas été refait après déploiement ; l’overlay partage les mêmes règles CSS que Le Stud (vérifiées sur Let It Ride), mais aucune main du Cercle n’a été jouée au doigt dans ce lot.
+- **Three Card Poker** : non rouvert spécifiquement après correctif ; même overlay et même docker que Let It Ride.
+- **Bar et Lagon** : le panneau de siège et la carte des boissons ont été ajustés par CSS (2 colonnes, 48 px, défilement), mais l’achat d’une boisson et le transat n’ont pas été rejoués au doigt dans le navigateur cloud pendant ce lot.
+- **Entre amis** : le flux complet chat/émotes/Relancer/Banque de temps/?join=CODE n’a pas été rejoué après lot 27 (lot 26 l’avait testé avec un second onglet sur le même navigateur) ; seules les retouches CSS mobiles du chat/émotes sont nouvelles.
+- **Paysage 844×390 sur Stud/Cercle** : règle CSS ajoutée (carte sous la bascule, mains en 2 colonnes), non capturée sur le déployé.
+- **Qualité faible** : confirmée « Faible (auto) » en 390×844 ; la fluidité réelle (FPS) reste à juger sur un téléphone physique, le navigateur cloud mesurant 2–3 FPS en rendu logiciel.
+
