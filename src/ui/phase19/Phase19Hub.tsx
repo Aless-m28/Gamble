@@ -51,7 +51,7 @@ export default function Phase19Hub({ onClose }: { onClose: () => void }) {
       <div className="modal__card p19-card">
         <header className="p19-head">
           <div>
-            <p className="modal__eyebrow">{L(lang, 'Royale Casino · Phase 19 · Monnaie virtuelle uniquement', 'Royale Casino · Phase 19 · Virtual currency only')}</p>
+            <p className="modal__eyebrow">{L(lang, 'Royale Casino · Monnaie virtuelle uniquement', 'Royale Casino · Virtual currency only')}</p>
             <h2 id="p19-title" className="modal__title">{L(lang, 'Le Casino Vivant', 'The Living Casino')}</h2>
           </div>
           <div className="p19-head__actions">

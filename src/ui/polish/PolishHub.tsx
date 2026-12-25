@@ -6,6 +6,7 @@ import {
 } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { getCacheInfo, getPwaState, promptInstall, subscribePwa, type CacheInfo } from '../../pwa/registerSW';
+import { isDevMode } from '../../config/devMode';
 
 type TabId = 'install' | 'lang' | 'tutorial' | 'help' | 'demo' | 'perf';
 
@@ -17,6 +18,7 @@ interface PolishHubProps {
 /** Hub « Réglages & aide » : PWA, langue, accessibilité, tutoriel, aide par jeu, mode démo, perf mobile. */
 export default function PolishHub({ onClose, initialTab = 'install' }: PolishHubProps) {
   const lang = usePolish((s) => s.lang);
+  const dev = isDevMode();
   const fontSize = usePolish((s) => s.fontSize);
   const motion = usePolish((s) => s.motion);
   const perfMode = usePolish((s) => s.perfMode);
@@ -225,10 +227,14 @@ export default function PolishHub({ onClose, initialTab = 'install' }: PolishHub
               </div>
               <ul className="polish-status">
                 <li>{L(lang, 'Palier actif', 'Active tier')} : <strong>{tier}</strong> · DPR {perfBudget(tier).dpr} · {L(lang, 'ombres', 'shadows')} {perfBudget(tier).shadows ? L(lang, 'on', 'on') : L(lang, 'off', 'off')} · {L(lang, 'particules', 'particles')} ×{perfBudget(tier).particleScale}</li>
-                <li>FPS : <strong>{fps}</strong> · {L(lang, 'GLB chargés à la demande', 'GLBs lazy-loaded')} : {perfBudget(tier).lazyGlb ? L(lang, 'oui', 'yes') : L(lang, 'non', 'no')}</li>
-                <li>{L(lang, 'Statistiques détaillées : ajoutez', 'Detailed stats: add')} <code>?perf=1</code> {L(lang, 'à l’URL (FPS, draw calls, triangles, mémoire).', 'to the URL (FPS, draw calls, triangles, memory).')}</li>
+                {dev && (
+                  <>
+                    <li>FPS : <strong>{fps}</strong> · {L(lang, 'GLB chargés à la demande', 'GLBs lazy-loaded')} : {perfBudget(tier).lazyGlb ? L(lang, 'oui', 'yes') : L(lang, 'non', 'no')}</li>
+                    <li>{L(lang, 'Statistiques détaillées : ajoutez', 'Detailed stats: add')} <code>?perf=1</code> {L(lang, 'à l’URL (FPS, draw calls, triangles, mémoire).', 'to the URL (FPS, draw calls, triangles, memory).')}</li>
+                  </>
+                )}
               </ul>
-              <p className="polish-hint">{L(lang, 'Le mode faible allège le hub bonus et les UI (animations coupées, flous retirés), réduit la résolution 3D et charge les modèles à la demande. Testé en 390×844 (portrait) et 844×390 (paysage).', 'Low-end mode lightens the bonus hub and UI (animations off, blurs removed), lowers 3D resolution and loads models on demand. Tested at 390×844 (portrait) and 844×390 (landscape).')}</p>
+              <p className="polish-hint">{L(lang, 'Le mode faible allège le hub bonus et les UI (animations coupées, flous retirés), réduit la résolution 3D et charge les modèles à la demande. Optimisé pour téléphone en 390×844 (portrait) et 844×390 (paysage).', 'Low-end mode lightens the bonus hub and UI (animations off, blurs removed), lowers 3D resolution and loads models on demand. Optimised for phones at 390×844 (portrait) and 844×390 (landscape).')}</p>
               <p className="polish-hint">{L(lang, 'Poids du cache hors ligne', 'Offline cache weight')} : <strong>{cache ? `${cacheWeightLabel(cache.bytes)} (${formatBytesMo(cache.bytes)})` : '…'}</strong></p>
             </section>
           )}

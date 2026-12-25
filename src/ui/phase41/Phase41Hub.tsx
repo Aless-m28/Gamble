@@ -7,6 +7,7 @@ import { usePolish } from '../../polish/polishStore';
 import EventsView from './EventsView';
 import LiveTournamentView from './LiveTournamentView';
 import TrackingView from './TrackingView';
+import { isDevMode } from '../../config/devMode';
 
 const TABS: Array<{ id: Phase41Tab; icon: string; fr: string; en: string }> = [
   { id: 'tournament', icon: '🏆', fr: 'Tournoi en direct', en: 'Live tournament' },
@@ -28,6 +29,8 @@ const TITLES: Record<Phase41Tab, { fr: string; en: string }> = {
 export default function Phase41Hub() {
   const tab = useGameStore((s) => s.p41);
   const lang = usePolish((s) => s.lang);
+  const dev = isDevMode();
+  const visibleTabs = dev ? TABS : TABS.filter((t) => t.id !== 'tracking');
 
   useEffect(() => {
     if (!tab) return undefined;
@@ -43,14 +46,15 @@ export default function Phase41Hub() {
   }, [tab]);
 
   if (!tab) return null;
-  const title = TITLES[tab];
+  const activeTab = tab === 'tracking' && !dev ? 'tournament' : tab;
+  const title = TITLES[activeTab];
 
   return createPortal(
     <div className="modal p41-modal" role="dialog" aria-modal="true" aria-labelledby="p41-title" data-testid="p41-hub">
       <div className="modal__card p41-card">
         <header className="p41-head">
           <div className="p41-head__titles">
-            <p className="modal__eyebrow">{L(lang, 'Royale Casino · Phase 41 · 100 % local, hors-ligne', 'Royale Casino · Phase 41 · 100% local, offline')}</p>
+            <p className="modal__eyebrow">{dev ? L(lang, 'Royale Casino · Phase 41 · 100 % local, hors-ligne', 'Royale Casino · Phase 41 · 100% local, offline') : L(lang, 'Royale Casino · 100 % local, hors-ligne', 'Royale Casino · 100% local, offline')}</p>
             <h2 id="p41-title" className="modal__title">{L(lang, title.fr, title.en)}</h2>
           </div>
           <button
@@ -64,15 +68,15 @@ export default function Phase41Hub() {
           </button>
         </header>
 
-        <nav className="p41-tabs" role="tablist" aria-label={L(lang, 'Sections Phase 41', 'Phase 41 sections')}>
-          {TABS.map((t) => (
+        <nav className="p41-tabs" role="tablist" aria-label={dev ? L(lang, 'Sections Phase 41', 'Phase 41 sections') : L(lang, 'Sections tournois et événements', 'Tournament and event sections')}>
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               type="button"
               role="tab"
-              aria-selected={tab === t.id}
+              aria-selected={activeTab === t.id}
               data-testid={`p41-tab-${t.id}`}
-              className={`p41-tab${tab === t.id ? ' is-active' : ''}`}
+              className={`p41-tab${activeTab === t.id ? ' is-active' : ''}`}
               onClick={() => {
                 audio.unlock();
                 audio.click();
@@ -85,9 +89,9 @@ export default function Phase41Hub() {
         </nav>
 
         <div className="p41-body">
-          {tab === 'tournament' && <LiveTournamentView />}
-          {tab === 'events' && <EventsView />}
-          {tab === 'tracking' && <TrackingView />}
+          {activeTab === 'tournament' && <LiveTournamentView />}
+          {activeTab === 'events' && <EventsView />}
+          {activeTab === 'tracking' && dev && <TrackingView />}
         </div>
       </div>
     </div>,

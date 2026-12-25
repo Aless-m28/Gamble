@@ -103,7 +103,7 @@ export default function DecorationShopPanel({ onClose }: { onClose: () => void }
       <div className="modal__card p26-card p26-card--decor">
         <header className="p26-head">
           <div>
-            <p className="modal__eyebrow">{L(lang, 'Phase 26 · Boutique de décorations · RC ou clés de coffre', 'Phase 26 · Decoration shop · RC or chest keys')}</p>
+            <p className="modal__eyebrow">{L(lang, 'Boutique de décorations · RC ou clés de coffre', 'Decoration shop · RC or chest keys')}</p>
             <h2 id="p26-decor-title" className="modal__title">🛋️ {L(lang, 'Boutique de décorations', 'Decoration shop')}</h2>
           </div>
           <button type="button" className="prog-close" aria-label={L(lang, 'Fermer', 'Close')} onClick={onClose}>✕</button>

@@ -77,7 +77,7 @@ export default function AstralBonusWheel({ onClose }: { onClose: () => void }) {
   return (
     <div className="modal modal--p12" role="dialog" aria-modal="true" aria-labelledby="astral-bonus-title">
       <div className="modal__card modal__card--wide p12-card astral-card">
-        <p className="modal__eyebrow">{L(lang, 'Royale Casino · Phase 14 · Salon Astral', 'Royale Casino · Phase 14 · Astral Lounge')}</p>
+        <p className="modal__eyebrow">{L(lang, 'Royale Casino · Salon Astral', 'Royale Casino · Astral Lounge')}</p>
         <h2 id="astral-bonus-title" className="modal__title">{L(lang, '🎡 Tour de bonus Astral', '🎡 Astral Bonus Wheel')}</h2>
         <div className="modal__rule" aria-hidden="true" />
         <p className="polish-hint">{L(lang, 'Roue de 12 secteurs : petits gains ×1,5, multi ×2 et ×3, jackpot astral, tour perdu et relance gratuite (le tour suivant ne coûte rien). 3 niveaux de mise. Monnaie virtuelle uniquement.', 'Wheel of 12 sectors: small wins ×1.5, ×2 and ×3 multipliers, astral jackpot, lost round and free respin (next round costs nothing). 3 stake levels. Virtual currency only.')}</p>

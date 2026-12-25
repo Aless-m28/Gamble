@@ -117,7 +117,7 @@ export default function GrandTournoiPanel({ onClose }: { onClose: () => void }) 
       <div className="modal__card p26-card p26-card--grand">
         <header className="p26-head">
           <div>
-            <p className="modal__eyebrow">{L(lang, 'Phase 26 · Grand Tournoi quotidien · Monnaie virtuelle uniquement', 'Phase 26 · Daily Grand Tournament · Virtual currency only')}</p>
+            <p className="modal__eyebrow">{L(lang, 'Grand Tournoi quotidien · Monnaie virtuelle uniquement', 'Daily Grand Tournament · Virtual currency only')}</p>
             <h2 id="p26-grand-title" className="modal__title">🏟️ {L(lang, 'Le Grand Tournoi', 'The Grand Tournament')}</h2>
           </div>
           <div className="p19-head__actions">

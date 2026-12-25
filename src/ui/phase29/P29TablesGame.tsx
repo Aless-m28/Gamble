@@ -59,7 +59,7 @@ export function PaiGowGame({ fromTable = false }: { fromTable?: boolean } = {}) 
     <div className="p29-card" data-testid="paigow-game" data-soir={isGrandSoir() ? '1' : '0'}>
       <div className="p19-game__head">
         <div>
-          <p className="modal__eyebrow">{L(lang, 'Pai Gow poker · Phase 29', 'Pai Gow poker · Phase 29')}</p>
+          <p className="modal__eyebrow">{L(lang, 'Pai Gow poker', 'Pai Gow poker')}</p>
           <h3>{L(lang, 'Pai Gow : 7 cartes et un joker contre la banque', 'Pai Gow: 7 cards and a joker against the house')}</h3>
         </div>
         <div className="p19-actions p19-actions--tight"><HelpButton id="poker" /></div>
@@ -138,7 +138,7 @@ export function CheminDeFerGame({ fromTable = false }: { fromTable?: boolean } =
     <div className="p29-card" data-testid="chemin-game">
       <div className="p19-game__head">
         <div>
-          <p className="modal__eyebrow">{L(lang, 'Baccarat Chemin de fer · Phase 29', 'Baccarat Chemin de fer · Phase 29')}</p>
+          <p className="modal__eyebrow">{L(lang, 'Baccarat Chemin de fer', 'Baccarat Chemin de fer')}</p>
           <h3>{L(lang, 'Chemin de fer : la banque tourne, sabot de 416 cartes', 'Chemin de fer: rotating bank, 416-card shoe')}</h3>
         </div>
         <div className="p19-actions p19-actions--tight"><HelpButton id="baccara" /></div>

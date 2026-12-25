@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useGameStore } from '../../game/store';
 import { useBankBalance } from '../../economy/bank';
 import {
@@ -9,14 +9,16 @@ import {
   careerProgress,
   isPrestigeUnlocked,
 } from '../../games/phase20/career';
+import { CAREER_SEASONS, seasonForChapter } from '../../games/phase20/careerSeasons';
 import { useCareerStore } from '../../games/phase20/careerStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 
 /**
  * Phase 20 — Page Carrière : mode solo « Devenir un habitué ».
- * Affiche les chapitres, le fil avec le personnel, les objectifs, les récompenses
- * et le récapitulatif de carrière. Permet de rejouer un chapitre terminé.
+ * Lot 31 — sections repliables par saison (saison en cours ouverte, les autres
+ * fermées avec un résumé d'une ligne), statistiques secondaires repliées et
+ * pied d'actions fixe sous le corps défilant.
  */
 export default function CareerPanel() {
   const lang = usePolish((s) => s.lang);
@@ -38,8 +40,27 @@ export default function CareerPanel() {
   const activeDef = CAREER_CHAPTERS[activeIndex] ?? CAREER_CHAPTERS[0]!;
   const activeIsReplay = replayId === activeDef.id;
   const activeTitle = lang === 'en' ? activeDef.titleEn : activeDef.titleFr;
+  const activeSeason = seasonForChapter(activeDef.number);
+  const [openSeasons, setOpenSeasons] = useState<Set<string>>(() => new Set([activeSeason.id]));
+
+  useEffect(() => {
+    setOpenSeasons((prev) => (prev.has(activeSeason.id) ? prev : new Set(prev).add(activeSeason.id)));
+  }, [activeSeason.id]);
+
+  const toggleSeason = (id: string) => {
+    setOpenSeasons((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   const continueToActive = () => {
-    document.querySelector('[data-p20-active="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setOpenSeasons((prev) => (prev.has(activeSeason.id) ? prev : new Set(prev).add(activeSeason.id)));
+    window.setTimeout(() => {
+      document.querySelector('[data-p20-active="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
   };
 
   return (
@@ -47,14 +68,14 @@ export default function CareerPanel() {
       <div className="modal__card p19-card p20-card">
         <header className="p19-head p20-head">
           <div>
-            <p className="modal__eyebrow">{L(lang, 'Carrière solo · Saisons 1, 2 & 3', 'Solo career · Seasons 1, 2 & 3')}</p>
+            <p className="modal__eyebrow">{L(lang, 'Carrière solo · Saisons 1 à 8', 'Solo career · Seasons 1 to 8')}</p>
             <h2 id="career-title" className="modal__title p20-title">
               {L(lang, 'Devenir une légende', 'Become a legend')}
             </h2>
             <p className="p19-sub">
               {L(lang,
-                'Trente chapitres en trois saisons : « Devenir un habitué » (1 à 10), « Devenir une légende » (11 à 20), puis « Les gens du casino et la Roue de la Fortune » (21 à 30) avec la fréquentation des salles, les machines à sous, le jackpot commun et la grande roue de 54 secteurs. Objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques.',
-                'Thirty chapters across three seasons: “Become a regular” (1 to 10), “Become a legend” (11 to 20), then “The casino people and the Wheel of Fortune” (21 to 30) with room visits, slot machines, the shared jackpot and the great 54-sector wheel. Concrete goals, virtual Royal Chips rewards and cosmetics.')}
+                'Quatre-vingts chapitres en huit saisons : objectifs concrets, récompenses en Royal Chips virtuels et cosmétiques. Seule la saison en cours est ouverte ; touchez une autre saison pour la déplier.',
+                'Eighty chapters across eight seasons: concrete goals, virtual Royal Chips rewards and cosmetics. Only the current season is open; tap another season to expand it.')}
             </p>
           </div>
           <div className="p20-head__right">
@@ -83,42 +104,53 @@ export default function CareerPanel() {
                 <span className="p20-stat__label">{L(lang, 'Chapitres terminés', 'Chapters completed')}</span>
               </div>
               <div className="p20-stat">
+                <span className="p20-stat__value">{level}</span>
+                <span className="p20-stat__label">{L(lang, 'Niveau', 'Level')}</span>
+              </div>
+              <div className="p20-stat">
                 <span className="p20-stat__value">{metrics.gamesPlayed}</span>
                 <span className="p20-stat__label">{L(lang, 'Manches jouées', 'Rounds played')}</span>
-              </div>
-              <div className="p20-stat">
-                <span className="p20-stat__value">{metrics.blackjackNetWon} RC</span>
-                <span className="p20-stat__label">{L(lang, 'Gains nets blackjack', 'Blackjack net winnings')}</span>
-              </div>
-              <div className="p20-stat">
-                <span className="p20-stat__value">{metrics.bestRouletteSessionProfit} RC</span>
-                <span className="p20-stat__label">{L(lang, 'Meilleure session roulette', 'Best roulette session')}</span>
-              </div>
-              <div className="p20-stat">
-                <span className="p20-stat__value">{metrics.prestigeRounds}</span>
-                <span className="p20-stat__label">{L(lang, 'Manches Prestige', 'Prestige rounds')}</span>
-              </div>
-              <div className="p20-stat">
-                <span className="p20-stat__value">{replays}</span>
-                <span className="p20-stat__label">{L(lang, 'Chapitres rejoués', 'Chapters replayed')}</span>
-              </div>
-              <div className="p20-stat">
-                <span className="p20-stat__value">{metrics.baccaratWins}</span>
-                <span className="p20-stat__label">{L(lang, 'Mains gagnées au baccara', 'Baccarat hands won')}</span>
-              </div>
-              <div className="p20-stat">
-                <span className="p20-stat__value">{metrics.crapsWins}</span>
-                <span className="p20-stat__label">{L(lang, 'Lancers gagnés au craps', 'Craps rolls won')}</span>
-              </div>
-              <div className="p20-stat">
-                <span className="p20-stat__value">{metrics.wheelSpins}</span>
-                <span className="p20-stat__label">{L(lang, 'Tours de la Roue de la Fortune', 'Wheel of Fortune spins')}</span>
               </div>
               <div className="p20-stat">
                 <span className="p20-stat__value">{metrics.visitedRooms.length}</span>
                 <span className="p20-stat__label">{L(lang, 'Salles visitées', 'Rooms visited')}</span>
               </div>
             </div>
+
+            <details className="p20-more" data-testid="career-more-stats">
+              <summary>{L(lang, 'Statistiques détaillées', 'Detailed statistics')}</summary>
+              <div className="p20-summary__stats p20-summary__stats--more">
+                <div className="p20-stat">
+                  <span className="p20-stat__value">{metrics.blackjackNetWon} RC</span>
+                  <span className="p20-stat__label">{L(lang, 'Gains nets blackjack', 'Blackjack net winnings')}</span>
+                </div>
+                <div className="p20-stat">
+                  <span className="p20-stat__value">{metrics.bestRouletteSessionProfit} RC</span>
+                  <span className="p20-stat__label">{L(lang, 'Meilleure session roulette', 'Best roulette session')}</span>
+                </div>
+                <div className="p20-stat">
+                  <span className="p20-stat__value">{metrics.prestigeRounds}</span>
+                  <span className="p20-stat__label">{L(lang, 'Manches Prestige', 'Prestige rounds')}</span>
+                </div>
+                <div className="p20-stat">
+                  <span className="p20-stat__value">{replays}</span>
+                  <span className="p20-stat__label">{L(lang, 'Chapitres rejoués', 'Chapters replayed')}</span>
+                </div>
+                <div className="p20-stat">
+                  <span className="p20-stat__value">{metrics.baccaratWins}</span>
+                  <span className="p20-stat__label">{L(lang, 'Mains gagnées au baccara', 'Baccarat hands won')}</span>
+                </div>
+                <div className="p20-stat">
+                  <span className="p20-stat__value">{metrics.crapsWins}</span>
+                  <span className="p20-stat__label">{L(lang, 'Lancers gagnés au craps', 'Craps rolls won')}</span>
+                </div>
+                <div className="p20-stat">
+                  <span className="p20-stat__value">{metrics.wheelSpins}</span>
+                  <span className="p20-stat__label">{L(lang, 'Tours de la Roue de la Fortune', 'Wheel of Fortune spins')}</span>
+                </div>
+              </div>
+            </details>
+
             <div className="p20-prestige">
               <div>
                 <h4>
@@ -171,85 +203,154 @@ export default function CareerPanel() {
             </section>
           )}
 
-          <div className="p20-chapters">
-            {CAREER_CHAPTERS.map((chapter, idx) => {
-              const done = completed.includes(chapter.id);
-              const isActive = idx === activeIndex;
-              const isReplay = replayId === chapter.id;
-              const staff = CAREER_STAFF[chapter.speaker];
-              const progress = isReplay
-                ? careerProgress(chapter, metrics, replayBaseline, true)
-                : done
-                  ? { value: chapter.objective.target, target: chapter.objective.target, ratio: 1, done: true }
-                  : isActive
-                    ? careerProgress(chapter, metrics, baseline, true)
-                    : { value: 0, target: chapter.objective.target, ratio: 0, done: false };
-              const pct = Math.round(Math.min(1, progress.ratio) * 100);
-              const title = lang === 'en' ? chapter.titleEn : chapter.titleFr;
-              const scene = lang === 'en' ? chapter.sceneEn : chapter.sceneFr;
-              const objective = lang === 'en' ? chapter.objective.en : chapter.objective.fr;
-              const staffLabel = lang === 'en' ? staff.en : staff.fr;
-              const stateClass = done ? 'is-done' : isActive ? 'is-active' : 'is-locked';
+          <div className="p20-seasons">
+            {CAREER_SEASONS.map((season) => {
+              const isOpen = openSeasons.has(season.id);
+              const doneCount = season.chapters.filter((c) => completed.includes(c.id)).length;
+              const activeHere = season.id === activeSeason.id;
+              const nextChapter = season.chapters.find((c) => !completed.includes(c.id)) ?? null;
+              const seasonTitle = lang === 'en' ? season.titleEn : season.titleFr;
               return (
-                <article key={chapter.id} data-p20-active={isActive ? 'true' : undefined} className={`p20-chapter ${stateClass}${isReplay ? ' is-replay' : ''}`} style={{ ['--chapter-accent' as string]: chapter.accent }}>
-                  <div className="p20-chapter__head">
-                    <span className="p20-chapter__num">{done ? '✓' : chapter.number}</span>
-                    <div className="p20-chapter__titles">
-                      <h3>{title}</h3>
-                      <span className="p20-chapter__staff">{staffLabel}</span>
+                <section
+                  key={season.id}
+                  className={`p20-season${isOpen ? ' is-open' : ''}${activeHere ? ' is-active' : ''}`}
+                  data-season={season.number}
+                  data-open={isOpen ? 'true' : 'false'}
+                >
+                  <button
+                    type="button"
+                    className="p20-season__head"
+                    aria-expanded={isOpen}
+                    data-testid={`career-season-${season.number}`}
+                    onClick={() => toggleSeason(season.id)}
+                  >
+                    <span className="p20-season__num">S{season.number}</span>
+                    <span className="p20-season__title">{seasonTitle}</span>
+                    <span className="p20-season__sum">
+                      {doneCount}/{season.chapters.length}
+                      {nextChapter
+                        ? ` · ${L(lang, 'Ch.', 'Ch.')} ${nextChapter.number}`
+                        : ` · ${L(lang, 'Terminé', 'Done')}`}
+                    </span>
+                    <span className="p20-season__chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+                  </button>
+
+                  {isOpen && (
+                    <div className="p20-season__body">
+                      <div className="p20-chapters">
+                        {season.chapters.map((chapter) => {
+                          const idx = CAREER_CHAPTERS.findIndex((c) => c.id === chapter.id);
+                          const done = completed.includes(chapter.id);
+                          const isActive = idx === activeIndex;
+                          const isReplay = replayId === chapter.id;
+                          const title = lang === 'en' ? chapter.titleEn : chapter.titleFr;
+                          if (!isActive && !isReplay) {
+                            return (
+                              <div
+                                key={chapter.id}
+                                className={`p20-chapter-row${done ? ' is-done' : ' is-locked'}`}
+                                data-chapter={chapter.number}
+                              >
+                                <span className="p20-chapter__num">{done ? '✓' : chapter.number}</span>
+                                <span className="p20-chapter-row__title">{title}</span>
+                                <span className={`p20-chapter__state${done ? ' is-done' : ''}`}>
+                                  {done ? L(lang, 'Terminé', 'Completed') : L(lang, 'Verrouillé', 'Locked')}
+                                </span>
+                                {done && (
+                                  <button
+                                    type="button"
+                                    className="btn btn--ghost p20-row-replay"
+                                    onClick={() => useCareerStore.getState().replayChapter(chapter.id)}
+                                  >
+                                    ↻ {L(lang, 'Rejouer', 'Replay')}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          }
+                          const staff = CAREER_STAFF[chapter.speaker];
+                          const progress = isReplay
+                            ? careerProgress(chapter, metrics, replayBaseline, true)
+                            : done
+                              ? { value: chapter.objective.target, target: chapter.objective.target, ratio: 1, done: true }
+                              : careerProgress(chapter, metrics, baseline, true);
+                          const pct = Math.round(Math.min(1, progress.ratio) * 100);
+                          const scene = lang === 'en' ? chapter.sceneEn : chapter.sceneFr;
+                          const objective = lang === 'en' ? chapter.objective.en : chapter.objective.fr;
+                          const staffLabel = lang === 'en' ? staff.en : staff.fr;
+                          const stateClass = done ? 'is-done' : isActive ? 'is-active' : 'is-locked';
+                          return (
+                            <article
+                              key={chapter.id}
+                              data-p20-active={isActive ? 'true' : undefined}
+                              data-chapter={chapter.number}
+                              className={`p20-chapter ${stateClass}${isReplay ? ' is-replay' : ''}`}
+                              style={{ ['--chapter-accent' as string]: chapter.accent }}
+                            >
+                              <div className="p20-chapter__head">
+                                <span className="p20-chapter__num">{done ? '✓' : chapter.number}</span>
+                                <div className="p20-chapter__titles">
+                                  <h3>{title}</h3>
+                                  <span className="p20-chapter__staff">{staffLabel}</span>
+                                </div>
+                                <span className={`p20-chapter__state${done ? ' is-done' : ''}`}>
+                                  {done
+                                    ? L(lang, 'Terminé', 'Completed')
+                                    : isActive
+                                      ? L(lang, 'En cours', 'In progress')
+                                      : L(lang, 'Verrouillé', 'Locked')}
+                                </span>
+                              </div>
+                              {(isActive || done || isReplay) && <p className="p20-chapter__scene">« {scene} »</p>}
+                              <div className="p20-chapter__goal">
+                                <span>{objective}</span>
+                                <strong>{Math.min(progress.value, progress.target).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} / {progress.target.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')}</strong>
+                              </div>
+                              <div className="p20-bar" aria-hidden="true">
+                                <span style={{ width: `${pct}%`, background: chapter.accent }} />
+                              </div>
+                              <div className="p20-chapter__foot">
+                                <span className="p19-badge">
+                                  🎁 +{chapter.reward.rc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC
+                                  {chapter.reward.itemId ? ` · ${L(lang, 'cosmétique', 'cosmetic')}` : ''}
+                                </span>
+                                {done && (
+                                  <button
+                                    type="button"
+                                    className="btn btn--ghost p20-replay-btn"
+                                    disabled={isReplay && !replayDone}
+                                    onClick={() => useCareerStore.getState().replayChapter(chapter.id)}
+                                  >
+                                    {isReplay
+                                      ? replayDone
+                                        ? L(lang, 'Rejouer à nouveau', 'Replay again')
+                                        : L(lang, 'Rejeu en cours…', 'Replay running…')
+                                      : L(lang, 'Rejouer le chapitre', 'Replay chapter')}
+                                  </button>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <span className={`p20-chapter__state${done ? ' is-done' : ''}`}>
-                      {done
-                        ? L(lang, 'Terminé', 'Completed')
-                        : isActive
-                          ? L(lang, 'En cours', 'In progress')
-                          : L(lang, 'Verrouillé', 'Locked')}
-                    </span>
-                  </div>
-                  {(isActive || done || isReplay) && <p className="p20-chapter__scene">« {scene} »</p>}
-                  <div className="p20-chapter__goal">
-                    <span>{objective}</span>
-                    <strong>{Math.min(progress.value, progress.target).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} / {progress.target.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')}</strong>
-                  </div>
-                  <div className="p20-bar" aria-hidden="true">
-                    <span style={{ width: `${pct}%`, background: chapter.accent }} />
-                  </div>
-                  <div className="p20-chapter__foot">
-                    <span className="p19-badge">
-                      🎁 +{chapter.reward.rc.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} RC
-                      {chapter.reward.itemId ? ` · ${L(lang, 'cosmétique', 'cosmetic')}` : ''}
-                    </span>
-                    {done && (
-                      <button
-                        type="button"
-                        className="btn btn--ghost p20-replay-btn"
-                        disabled={isReplay && !replayDone}
-                        onClick={() => useCareerStore.getState().replayChapter(chapter.id)}
-                      >
-                        {isReplay
-                          ? replayDone
-                            ? L(lang, 'Rejouer à nouveau', 'Replay again')
-                            : L(lang, 'Rejeu en cours…', 'Replay running…')
-                          : L(lang, 'Rejouer le chapitre', 'Replay chapter')}
-                      </button>
-                    )}
-                  </div>
-                </article>
+                  )}
+                </section>
               );
             })}
           </div>
+        </div>
 
-          <div className="p20-actions">
-            <button type="button" className="btn btn--gold p46d-secondary" onClick={() => useGameStore.getState().openPanel('league')}>
-              {L(lang, '🏆 Ouvrir la Ligue hebdomadaire', '🏆 Open the weekly League')}
-            </button>
-            <button type="button" className="btn btn--gold p46d-secondary" onClick={() => useGameStore.getState().openPanel('map')}>
-              {L(lang, 'Ouvrir le plan du casino', 'Open the casino map')}
-            </button>
-            <button type="button" className="btn btn--ghost" onClick={() => useGameStore.getState().closePanel()}>
-              {L(lang, 'Fermer', 'Close')}
-            </button>
-          </div>
+        <div className="p20-actions">
+          <button type="button" className="btn btn--gold p46d-secondary" onClick={() => useGameStore.getState().openPanel('league')}>
+            {L(lang, '🏆 Ligue hebdo', '🏆 Weekly League')}
+          </button>
+          <button type="button" className="btn btn--gold p46d-secondary" onClick={() => useGameStore.getState().openPanel('map')}>
+            {L(lang, '🗺️ Plan du casino', '🗺️ Casino map')}
+          </button>
+          <button type="button" className="btn btn--ghost" onClick={() => useGameStore.getState().closePanel()}>
+            {L(lang, 'Fermer', 'Close')}
+          </button>
         </div>
       </div>
     </div>

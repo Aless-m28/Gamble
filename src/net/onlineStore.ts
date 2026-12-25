@@ -23,6 +23,7 @@ import {
   sanitizeAvatar,
   sanitizeChatText,
   sanitizePlayerName,
+  defaultTabPlayerName,
 } from './p2p/protocol';
 import { GuestSession, HostSession } from './p2p/session';
 import {
@@ -324,11 +325,14 @@ function loadIdentity(): P2PIdentity {
     id = randomId();
     storageSet(ID_KEY, id);
   }
-  let name = 'Joueur';
+  // Lot 31 — pseudo par défaut distinct par onglet tant que le joueur ne l'a pas changé.
+  const fallbackName = defaultTabPlayerName(id);
+  let name = fallbackName;
   let avatar = DEFAULT_AVATAR;
   try {
     const parsed = JSON.parse(storageGet(IDENTITY_KEY) || '{}') as { name?: unknown; avatar?: unknown };
-    name = sanitizePlayerName(parsed.name, 'Joueur');
+    const storedName = sanitizePlayerName(parsed.name, fallbackName);
+    name = storedName === 'Joueur' ? fallbackName : storedName;
     avatar = sanitizeAvatar(parsed.avatar);
   } catch {
     // identité par défaut

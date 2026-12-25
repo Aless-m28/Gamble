@@ -179,7 +179,7 @@ export default function Holdem4Game() {
     <div className="p19-holdem p28-holdem">
       <div className="p19-game__head">
         <div>
-          <p className="modal__eyebrow">{L(lang, 'Texas Hold’em · 4-max · Phase 28', 'Texas Hold’em · 4-max · Phase 28')}</p>
+          <p className="modal__eyebrow">{L(lang, 'Texas Hold’em · 4-max', 'Texas Hold’em · 4-max')}</p>
           <h3>{L(lang, 'Hold’em 4-max : vous contre 3 adversaires IA', '4-max Hold’em: you against 3 AI opponents')}</h3>
         </div>
         <div className="p19-actions p19-actions--tight">

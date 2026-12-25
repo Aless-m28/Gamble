@@ -45,7 +45,7 @@ export default function AstralCascadeGame({ onClose }: { onClose: () => void }) 
   return (
     <div className="modal modal--p12" role="dialog" aria-modal="true" aria-labelledby="astral-cascade-title">
       <div className="modal__card modal__card--wide p12-card astral-card">
-        <p className="modal__eyebrow">{L(lang, 'Royale Casino · Phase 14 · Salon Astral', 'Royale Casino · Phase 14 · Astral Lounge')}</p>
+        <p className="modal__eyebrow">{L(lang, 'Royale Casino · Salon Astral', 'Royale Casino · Astral Lounge')}</p>
         <h2 id="astral-cascade-title" className="modal__title">{L(lang, '🪐 Cascade Astrale 243', '🪐 Astral Cascade 243')}</h2>
         <div className="modal__rule" aria-hidden="true" />
         <p className="polish-hint">{L(lang, 'Machine à sous du Salon Astral : 5 rouleaux, 3 rangées, 243 façons. Chaque cascade gagnante retire les symboles, fait tomber les autres et augmente le multiplicateur (×1 → ×8). 4 cascades = jackpot cosmique. Monnaie virtuelle uniquement.', 'Astral Lounge slot machine: 5 reels, 3 rows, 243 ways. Each winning cascade removes symbols, drops the others and raises the multiplier (×1 → ×8). 4 cascades = cosmic jackpot. Virtual currency only.')}</p>

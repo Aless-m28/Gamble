@@ -7,6 +7,7 @@ import ChallengesPanel from './arcade/ChallengesPanel';
 import BoutiquePanel from './phase39/BoutiquePanel';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
+import { isDevMode } from '../config/devMode';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
@@ -14,6 +15,7 @@ export default function PauseMenu() {
   const perfVisible = useGameStore((s) => s.perfVisible);
   const isTouch = useGameStore((s) => s.isTouch);
   const lang = usePolish((s) => s.lang);
+  const dev = isDevMode();
   const [showChallenges, setShowChallenges] = useState(false);
   const [showBoutique, setShowBoutique] = useState(false);
 
@@ -61,14 +63,16 @@ export default function PauseMenu() {
               'Auto baisse le palier si les images ralentissent. Le changement est immédiat : ombres, reflets, bloom et résolution s’adaptent sans recharger la scène.',
               'Auto lowers the preset when frame rate drops. Changes apply instantly: shadows, reflections, bloom and resolution adapt without reloading the scene.')}
           </p>
-          <button
-            type="button"
-            className={`btn btn--ghost quality-btn${perfVisible ? ' is-active' : ''}`}
-            aria-pressed={perfVisible}
-            onClick={() => useGameStore.getState().setPerfVisible(!perfVisible)}
-          >
-            {L(lang, `Diagnostic perf : ${perfVisible ? 'affiché' : 'masqué'}`, `Perf diagnostics: ${perfVisible ? 'shown' : 'hidden'}`)}
-          </button>
+          {dev && (
+            <button
+              type="button"
+              className={`btn btn--ghost quality-btn${perfVisible ? ' is-active' : ''}`}
+              aria-pressed={perfVisible}
+              onClick={() => useGameStore.getState().setPerfVisible(!perfVisible)}
+            >
+              {L(lang, `Diagnostic perf : ${perfVisible ? 'affiché' : 'masqué'}`, `Perf diagnostics: ${perfVisible ? 'shown' : 'hidden'}`)}
+            </button>
+          )}
         </section>
 
         <section className="pause-section">
@@ -130,7 +134,7 @@ export default function PauseMenu() {
         </section>
 
         <section className="pause-section">
-          <h3>{L(lang, 'Nouveautés Phase 41', 'Phase 41 highlights')}</h3>
+          <h3>{L(lang, 'Tournois & événements', 'Tournaments & events')}</h3>
           <button
             type="button"
             className="btn btn--gold pause-map-btn p41-pause-tournament"
@@ -147,14 +151,16 @@ export default function PauseMenu() {
           >
             {L(lang, '🎆 Événements saisonniers · bonus & récompenses exclusives', '🎆 Seasonal events · bonuses & exclusive rewards')}
           </button>
-          <button
-            type="button"
-            className="btn btn--ghost pause-map-btn"
-            data-testid="pause-p41-tracking"
-            onClick={() => useGameStore.getState().openP41('tracking')}
-          >
-            {L(lang, '🎯 Suivi des succès & missions Phase 41', '🎯 Phase 41 achievements & missions tracking')}
-          </button>
+          {dev && (
+            <button
+              type="button"
+              className="btn btn--ghost pause-map-btn"
+              data-testid="pause-p41-tracking"
+              onClick={() => useGameStore.getState().openP41('tracking')}
+            >
+              {L(lang, '🎯 Suivi des succès & missions Phase 41', '🎯 Phase 41 achievements & missions tracking')}
+            </button>
+          )}
         </section>
 
         <section className="pause-section">

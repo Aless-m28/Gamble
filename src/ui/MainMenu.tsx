@@ -10,6 +10,7 @@ import RankBadge from './phase26/RankBadge';
 import RoyalCrest from './RoyalCrest';
 import { useMeta } from '../games/meta/metaStore';
 import { ROOM_LIST } from '../data/rooms';
+import { isDevMode } from '../config/devMode';
 
 // Phase 27 — hubs secondaires chargés à la demande (bundle initial plus léger).
 const BonusHub = lazy(() => import('./bonus/BonusHub'));
@@ -58,6 +59,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
   // Étape 6 : le nombre de salles affiché vient de la liste réelle des salles (jamais codé en dur).
   const roomCount = ROOM_LIST.length;
   const passLevel = Math.floor(passTier / 150);
+  const dev = isDevMode();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -223,9 +225,11 @@ export default function MainMenu({ ready }: MainMenuProps) {
                 <button type="button" className="btn btn--gold menu__career-btn p32-chip p46-chip" onClick={() => useGameStore.getState().openPanel('career')}>
                   🎬 {L(lang, 'Carrière', 'Career')}
                 </button>
-                <button type="button" className="btn btn--ghost p41-menu-btn p32-chip p46-chip" data-testid="menu-p41-tracking" onClick={() => useGameStore.getState().openP41('tracking')}>
-                  🎯 {L(lang, 'Suivi P41', 'P41 tracking')}
-                </button>
+                {dev && (
+                  <button type="button" className="btn btn--ghost p41-menu-btn p32-chip p46-chip" data-testid="menu-p41-tracking" onClick={() => useGameStore.getState().openP41('tracking')}>
+                    🎯 {L(lang, 'Suivi P41', 'P41 tracking')}
+                  </button>
+                )}
               </div>
             </section>
 

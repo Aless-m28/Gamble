@@ -115,6 +115,17 @@ export function sanitizePlayerName(raw: unknown, fallback = 'Joueur'): string {
   return clean;
 }
 
+/**
+ * Lot 31 — pseudo par défaut distinct par onglet : « Joueur 1 » à « Joueur 999 ».
+ * Déterministe à partir de l'identifiant aléatoire de session de l'onglet, sans
+ * stockage partagé entre onglets. Le joueur peut le remplacer à tout moment.
+ */
+export function defaultTabPlayerName(tabId: string): string {
+  let hash = 0;
+  for (let i = 0; i < tabId.length; i++) hash = (hash * 31 + tabId.charCodeAt(i)) >>> 0;
+  return `Joueur ${1 + (hash % 999)}`;
+}
+
 export function sanitizeAvatar(raw: unknown): string {
   return typeof raw === 'string' && AVATARS.includes(raw) ? raw : DEFAULT_AVATAR;
 }

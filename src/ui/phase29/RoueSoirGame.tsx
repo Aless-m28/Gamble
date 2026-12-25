@@ -51,7 +51,7 @@ export default function RoueSoirGame() {
     <div className="p29-card" data-testid="roue-soir-game">
       <div className="p19-game__head">
         <div>
-          <p className="modal__eyebrow">{L(lang, 'Roue du Grand Soir · Phase 30', 'Grand Soir wheel · Phase 30')}</p>
+          <p className="modal__eyebrow">{L(lang, 'Roue du Grand Soir', 'Grand Soir wheel')}</p>
           <h3>{L(lang, 'Roue du Grand Soir : 12 secteurs, mise de 20 RC', 'Grand Soir wheel: 12 sectors, 20 RC stake')}</h3>
         </div>
       </div>
