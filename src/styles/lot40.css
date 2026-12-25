@@ -650,3 +650,11 @@
     min-height: 44px !important;
   }
 }
+
+/* Lot 41 — roulette paysage : titre sur 20 px pour que le tapis commence sous l'en-tête. */
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+  .app--table .table--roulette .table__top .slot__title {
+    height: 20px !important;
+    max-height: 20px !important;
+  }
+}
