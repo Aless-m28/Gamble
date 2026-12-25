@@ -112,3 +112,112 @@
     flex-wrap: wrap;
   }
 }
+
+/* Lot 35 — correction de la rotation portrait -> paysage sur machine à sous.
+   En paysage téléphone (844x390), la règle mobile <=860 px mettait la grille
+   dans le flux et le pupitre, avec overflow-y:auto, se faisait écraser par
+   flexbox (hauteur 13 px, boutons hors écran). Le pupitre ne doit jamais
+   rétrécir ; il reste compact sur une seule rangée et la grille repasse en
+   surimpression au centre. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .slot {
+    justify-content: flex-start;
+    overflow-y: auto;
+    gap: 0.25rem;
+  }
+
+  .slot .slot__grid-wrap,
+  .slot.slot--2d .slot__grid-wrap {
+    position: absolute;
+    left: 50%;
+    right: auto;
+    top: 48%;
+    transform: translate(-50%, -50%);
+    order: 0;
+    margin: 0;
+    align-self: auto;
+    max-width: min(22rem, calc(100vw - 9rem - var(--safe-left) - var(--safe-right)));
+    max-height: 38dvh;
+    overflow-y: auto;
+    padding: 0.25rem 0.5rem;
+    background: rgba(8, 7, 12, 0.78);
+  }
+
+  .slot .slot__grid-label {
+    display: none;
+  }
+
+  .slot .slot__dock {
+    flex: 0 0 auto;
+    order: 3;
+    width: min(1020px, 100%);
+    margin: auto auto 0;
+    max-height: none;
+    overflow: visible;
+    padding: 0.3rem 0.6rem 0.35rem;
+  }
+
+  .slot .slot__dock .t40-shortcuts {
+    display: none;
+  }
+
+  .slot .slot__dock .slot-controls {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: none;
+    gap: 0.35rem 0.6rem;
+    align-items: center;
+  }
+
+  .slot .slot__dock .slot-controls > * {
+    grid-area: auto;
+  }
+
+  .slot .slot__dock .slot-controls__bets {
+    flex-wrap: wrap;
+    gap: 0.3rem 0.55rem;
+    justify-content: flex-start;
+  }
+
+  .slot .slot__dock .slot-controls__spin {
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .slot .slot__dock .slot-controls__side {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.3rem;
+  }
+
+  .slot .slot__dock .slot-controls__diagram,
+  .slot .slot__dock .slot-controls__total {
+    display: none;
+  }
+
+  .slot .slot__dock .spin-btn {
+    width: 60px;
+    height: 60px;
+  }
+
+  .slot .slot__dock .spin-btn__label {
+    font-size: 0.68rem;
+  }
+
+  .slot .slot__dock .stepper__btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .slot .slot__dock .stepper__value {
+    min-width: 60px;
+    font-size: 0.8rem;
+  }
+
+  .slot .slot__dock .slot-repeat-btn {
+    min-height: 44px;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.72rem;
+  }
+}
