@@ -244,7 +244,7 @@ export default function MapModal({ currentRoom, onPick, onClose }: MapModalProps
               </h3>
               <p className="map-wing__tag">{L(lang, wing.tagline, wing.tagline)}</p>
               <div className="map-wing__rooms">
-                {roomsOfWing(wing.id).filter((roomId) => isUpperRoom(roomId) === (floor === 1)).map((roomId) => {
+                {roomsOfWing(wing.id).map((roomId) => {
                   const room = ROOM_LIST.find((r) => r.id === roomId);
                   if (!room) return null;
                   const locked = (room.id === 'prestige' && !prestigeUnlocked && !vipArmed) || (room.id === 'belvedere' && !belvedereUnlocked) || (room.id === 'studio' && !studioUnlocked) || (room.id === 'encheres' && !encheresUnlocked) || (room.id === 'cercle' && !cercleUnlocked);

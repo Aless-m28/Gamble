@@ -11,6 +11,7 @@ import {
 } from '../../games/p12/games';
 import { p12SeasonState, useP12 } from '../../games/p12/p12Store';
 import type { AstralGameId } from '../../game/store';
+import type { RoomId } from '../../data/rooms';
 import HelpButton from '../help/HelpButton';
 
 type Tab = 'rooms' | 'games' | 'season';
@@ -24,10 +25,10 @@ const GAME_OPTIONS: Record<P12GameId, Array<[string, string, string]>> = {
   'cascade-243': [['main', 'Cascade 243 : 5 rouleaux, 3 rangées, 243 façons', 'Cascade 243: 5 reels, 3 rows, 243 ways']],
 };
 
-interface P12HubProps { onClose: () => void; initialTab?: Tab; initialGame?: P12GameId; onOpenAstral?: (game: AstralGameId) => void }
+interface P12HubProps { onClose: () => void; initialTab?: Tab; initialGame?: P12GameId; onOpenAstral?: (game: AstralGameId) => void; onEnterRoom?: (roomId: RoomId) => void }
 
 /** Hub « Salles & nouveaux jeux » : Salon Astral, Taverne du Pirate, jeux p12, Cascade Astrale 243, Tour de bonus Astral (Phase 14) et Saison 2. */
-export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onOpenAstral }: P12HubProps) {
+export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onOpenAstral, onEnterRoom }: P12HubProps) {
   const lang = usePolish((s) => s.lang);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
@@ -111,6 +112,21 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
                   </article>
                 );
               })}
+              <article className="p12-room p12-room--turf" style={{ borderColor: '#d9b24a' }}>
+                <h3>{L(lang, 'Le Turf', 'Le Turf')}</h3>
+                <p>{L(lang, 'Hippodrome du casino : huit partants, courses en direct et paris au guichet.', 'Casino racecourse: eight runners, live races and betting desk.')}</p>
+                <p>{L(lang, 'Salle jouable', 'Playable room')} :</p>
+                <div className="p12-room__games">
+                  <button
+                    type="button"
+                    className="btn btn--gold btn--small"
+                    data-testid="p12-enter-turf"
+                    onClick={() => { audio.click(); onEnterRoom?.('turf'); }}
+                  >
+                    {L(lang, '🏇 Entrer dans la salle Le Turf', '🏇 Enter Le Turf room')}
+                  </button>
+                </div>
+              </article>
             </div>
           )}
 

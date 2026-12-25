@@ -9,7 +9,7 @@ import AudioPanel from './AudioPanel';
 import RankBadge from './phase26/RankBadge';
 import RoyalCrest from './RoyalCrest';
 import { useMeta } from '../games/meta/metaStore';
-import { ROOM_LIST } from '../data/rooms';
+import { ROOM_LIST, type RoomId } from '../data/rooms';
 import { isDevMode } from '../config/devMode';
 import { clearPersistedSessions, readPersistedSession } from '../games/sessionPersist';
 import { resumeSavedSession } from '../games/resumeSession';
@@ -62,6 +62,20 @@ export default function MainMenu({ ready }: MainMenuProps) {
   // Lot 37 — bouton « Reprendre ta partie » : visible seulement si une sauvegarde existe.
   const [hasSession, setHasSession] = useState(() => readPersistedSession() !== null);
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
+  // Lot 45 : accès direct à la salle Le Turf depuis le menu et « Salles & jeux ».
+  const enterRoom = (roomId: RoomId) => {
+    if (!ready) return;
+    audio.unlock();
+    audio.click();
+    const store = useGameStore.getState();
+    store.closePanel();
+    store.enterGame();
+    const game = getCurrentGame();
+    if (game) {
+      game.teleportToRoom(roomId);
+      if (!isCoarsePointer()) game.requestPointerLock();
+    }
+  };
   // Étape 6 : le nombre de salles affiché vient de la liste réelle des salles (jamais codé en dur).
   const roomCount = ROOM_LIST.length;
   const passLevel = Math.floor(passTier / 150);
@@ -246,6 +260,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
                 <button type="button" className="btn btn--gold p32-chip p46-chip" onClick={() => setShowP12(true)}>
                   🌌 {L(lang, 'Salles & jeux', 'Rooms & games')}
                 </button>
+                <button type="button" className="btn btn--gold p32-chip p46-chip" data-testid="menu-turf" disabled={!ready} onClick={() => enterRoom('turf')}>
+                  🏇 {L(lang, 'Le Turf', 'Le Turf')}
+                </button>
                 <button type="button" className="btn btn--ghost p32-chip p46-chip" onClick={() => setShowP12(true)}>
                   🎁 {L(lang, 'Saison 2', 'Season 2')}
                 </button>
@@ -359,6 +376,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
         <P12Hub
           onClose={() => setShowP12(false)}
           onOpenAstral={(game) => { setShowP12(false); useGameStore.getState().openAstral(game); }}
+          onEnterRoom={(roomId) => { setShowP12(false); enterRoom(roomId); }}
         />
       )}
 
