@@ -1029,3 +1029,49 @@ Toutes ces mesures sont dans la zone utile (aucun chevauchement encoche/barre ge
 - `npm run build` : vert ; build local CSS `assets/index-a_gQ_I3K.css`, JS `assets/index-DD9bdU4Y.js`.
 - **Commit / push / déploiement** : commit code `7af9c599d4c709fa963e7308e7cbb012cf7ae146` (« Lot 35 : pupitre machine apres rotation, tests et captures War »), `deploy.yml` vert ; `version.json` du déploiement code : **`my2ww1zl-r3eij6`**, `builtAt 2026-12-25T11:33:05.582Z`. Un redéploiement automatique suit la création du helper de documentation (même code) : la version en ligne finale est indiquée dans la réponse du lot.
 - **Limites** : mesures sur serveur local avec zones sûres simulées, pas sur téléphone physique ; `--safe-bottom` valait 0 dans le premier passage paysage de craps/Stud/Cercle (les boutons restent dans l'écran et remontent avec une barre basse comme mesuré sur baccara) ; P2P non capturé ; GD et The Last Call non touchés, budgets de performance inchangés.
+
+## Section 37 — Lot 36 : « Répéter » sur Caribbean Stud, Three Card Poker et Casino War, reprise de table après refresh
+
+### 1. « Répéter la dernière mise » sur les trois tables du Cercle et de la guerre
+
+- **Avant (constat lot 35)** : Caribbean Stud, Three Card Poker et Casino War n'avaient aucun bouton « Répéter » (pause seulement) ; pause mesurée 48×48 en 390×844 et 46×46 en 844×390 ; aucune autre action de répétition.
+- **Implémentation** : `lastAnte` / `lastTieBet` (Cercle) et `lastAnte` / `lastPairPlus` (Stud) enregistrés uniquement quand `deal()` engage la manche ; action `repeatLastBets()` qui remet les mises exactes sans aucun appel bancaire (`bankStake`/`bankCredit` absents de l'action) ; bouton `className=\"p34-btn lot33-repeat\"` dans le pupitre 3D (`repeat-<game>-3d`) et dans l'overlay 2D (`repeat-<game>`), libellé `Répéter · X RC` (X = mise totale de la manche précédente), texte « Répéter » et `disabled` tant qu'aucune mise précédente n'existe (ou si la mise dépasse le solde), hauteur 44 px minimum (règle `.lot33-repeat` du lot 33 bis). Casino War : X = Ante + pari d'égalité ; Three Card Poker : X = Ante + Pair Plus.
+- **Mesures après (code final, serveur local, zones sûres simulées : portrait haut 47 / bas 34, paysage gauche/droite 44 / bas 21 ; tous les boutons sont dans l'écran)** :
+
+| Table | 390×844 avant manche | 390×844 après manche | 844×390 après manche | Distribuer / pause |
+|---|---|---|---|---|
+| Caribbean Stud | « Répéter » désactivé 84×44 `[80,643,164,687]` | « Répéter · 50 RC » 130×44 `[57,643,187,687]` | 130×44 `[219,279,348,323]` | 214×53 `[88,694,302,747]` / pause 48×48 `[334,398,382,446]` ; paysage 214×53 `[502,275,716,328]` / pause 46×46 `[748,172,794,218]` |
+| Casino War | « Répéter » désactivé 84×44 `[80,643,164,687]` | « Répéter · 25 RC » 129×44 `[57,643,186,687]` | 129×44 `[219,279,348,323]` | 214×53 `[88,694,302,747]` / pause 48×48 `[334,398,382,446]` ; paysage 214×53 `[502,275,716,328]` / pause 46×46 `[748,172,794,218]` |
+| Three Card Poker | « Répéter » désactivé 84×44 `[226,643,310,687]` | « Répéter · 50 RC » 130×44 `[204,643,333,687]` | 130×44 `[336,279,466,323]` | 272×53 `[59,694,331,747]` / pause 48×48 `[334,398,382,446]` ; paysage 272×53 `[473,275,745,328]` / pause 46×46 `[748,172,794,218]` |
+
+- **Preuve d'un seul débit (clics réels sur les boutons, solde lu dans le portefeuille)** :
+  - Caribbean Stud : `9925 → 9925` (1er clic Répéter) `→ 9925` (2e clic) `→ 9875` (Distribuer, −50 RC, étape `decision`).
+  - Casino War (forcé égalité `?war=tie`, sans pari d'égalité) : `9862 → 9862 → 9862 → 9837` (Distribuer, −25 RC, étape `tie`).
+  - Three Card Poker : `9787 → 9787 → 9787 → 9737` (Distribuer, −50 RC, étape `decision`).
+  - Deux clics sur « Répéter » ne débitent donc rien ; la manche suivante débite exactement une fois.
+
+### 2. Reprise de la table après verrouillage ou refresh
+
+- **Module `src/games/sessionPersist.ts`** : clés `royale-casino:v2:session-table` (blackjack, roulette) et `royale-casino:v2:session-slot` (`classic-slots`), une seule session active à la fois ; lecture/écriture tolérantes aux erreurs et au stockage indisponible. Aucun appel à `bankStake`, `bankCredit` ou `setBetting` n'est fait à la restauration.
+- **Blackjack** : sauvegarde `bjBet`, `bjLastBet`, `bjRound` (seulement si `phase !== 'settled'`), `bjShoe`. À la reprise : manche en cours restaurée (cartes, étape `player`/`dealer`/`insurance`), `bjBet` = mise initiale de la manche, `bjLastBet` conservé ; si la manche était déjà réglée, `bjRound = null`, `bjBet = bjLastBet` (dernière mise seulement, pas de gain repris), solde inchangé.
+- **Roulette** : sauvegarde mises en préparation, `rouletteLastBets`, phase, résultat, mise engagée et jeton de tour. À la reprise : préparation restaurée telle quelle sans débit ; tour `spinning` restauré avec son résultat et réglé une seule fois par le mécanisme existant (`finishRoulette`), sans double crédit ; manche `result` → phase `betting`, `rouletteBets = rouletteLastBets` (dernière mise préparée), `rouletteResult = null`, aucun crédit/débit.
+- **classic-slots** : sauvegarde `betPerLine`, `activeLines`, `lastSpinBet`, phase. À la reprise : machine, mise en préparation et `lastSpinBet` restaurés sans débit/crédit ; un tour interrompu pendant `spinning` n'est pas rejoué (pas de gain ni de remise en jeu à la restauration), la dernière mise reste disponible pour « Répéter ». Les tables et machines hors périmètre ne sont jamais sauvegardées.
+- **Restauration automatique (`App.tsx`)** : au chargement sans `?table=`/`?slot=`, lit la session et ouvre la même table (blackjack/roulette) ou `classic-slots` après `teleportToRoom`, sans toucher au solde.
+- **Bug détecté et corrigé** : lors de la vérification sur le déployé `my2xueij-cfuakh`, un refresh après une main de blackjack rouvrait bien la table et conservait le solde (`12249 RC`) mais repartait sur une mise neuve (`bjLastBet = 0`, main perdue) : `teleportToRoom()` appelle `leaveTable()`/`leaveMachine()` au démarrage et le nouvel abonnement de sauvegarde effaçait la session avant sa lecture. Correctif : les abonnements ignorent un `leaveTable()`/`leaveMachine()` sans table/machine ouverte (`state.tableId === prev.tableId && state.kind === prev.kind`, idem `machineId`). Test dédié ajouté dans `lot36.test.ts`.
+- **Tests unitaires `src/ui/__tests__/lot36.test.ts` (13 tests)** : présence des boutons et classes/libellés ; répétition sans débit et débit unique pour les trois tables ; blackjack main en cours restaurée puis réglée une seule fois, manche réglée → dernière mise seulement, mise préparée ; roulette préparation, tour en cours crédité une seule fois, manche réglée → dernière mise préparée ; `classic-slots` mise + dernier tour sans crédit/débit ; périmètre fermé (baccara, `royal-five` non sauvegardés) ; téléportation au démarrage sans perte de sauvegarde. La vérification navigateur du correctif final n'a pas pu être refaite (plafond de 8 appels navigateur atteint).
+
+### Captures
+
+- `shots/lot36-caribbeanstud-390x844.png`, `shots/lot36-caribbeanstud-844x390.png`
+- `shots/lot36-casinowar-390x844.png`, `shots/lot36-casinowar-844x390.png`
+- `shots/lot36-threecard-390x844.png`, `shots/lot36-threecard-844x390.png`
+
+### Tests, build, commits et version en ligne
+
+- `npx tsc -b` : **0 erreur**.
+- `npx vitest run` : **1 229 tests / 122 fichiers verts** (dont `lot36.test.ts`, 13 tests).
+- `npm run build` : vert (JS local `assets/index-XVJJQ1cF.js`, CSS `assets/index-a_gQ_I3K.css`).
+- **Commits code** : `c9d328fcbc9c9218d4fc2c5d82da1150610a5254` (« Lot 36 : Repeter sur Cercle/War et reprise de table apres refresh ») puis `3723011acd7f7622e666af1327b6eac819372442` (« Lot 36 : la teleportation au demarrage ne perd plus la session sauvegardee ») ; déploiements `deploy.yml` verts.
+- **Version en ligne finale** : `version.json` **`my2ym4mg-sogv87`**, `builtAt 2026-12-25T12:21:21.720Z` ; assets en ligne `assets/index-DxMB0_p4.js` et `assets/index-a_gQ_I3K.css`.
+- **Vérifié sur le déployé public avec `?v=lot36-deploy-1`** : `?table=blackjack` ouvre la table, la mise par défaut et « Répéter » désactivé (84×44) sont présents, `Distribuer · 50 RC` débite 50 RC et enregistre la session (`bjBet=50, bjLastBet=50, phase=player, 2 cartes`). Après rechargement sans paramètre, la table était rouverte et le solde inchangé, mais le bug de téléportation ci-dessus a été constaté puis corrigé ; le comportement final corrigé est couvert par les tests unitaires et le build déployé `my2ym4mg-sogv87`, sans nouveau test navigateur (plafond atteint).
+- **Limites** : mesures et captures réalisées sur serveur local avec zones sûres simulées (pas de téléphone physique) ; vérification navigateur de la reprise après refresh sur le déployé final non refaite après le correctif ; reprise roulette et `classic-slots` validée par tests unitaires seulement en navigateur ; GD, The Last Call et budgets de performance non touchés.
