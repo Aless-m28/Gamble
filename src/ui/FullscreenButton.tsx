@@ -96,6 +96,8 @@ export default function FullscreenButton({ variant = 'fab', className }: Fullscr
       } catch {
         setActive(false);
       }
+    } else if (nextMode === 'native') {
+      setActive(activeFullscreenElement() !== null);
     }
     const sync = () => {
       if (nextMode === 'ios') {
@@ -157,23 +159,39 @@ export default function FullscreenButton({ variant = 'fab', className }: Fullscr
     }
   }, [mode, active]);
 
-  // Repli iOS : Échap quitte aussi le plein écran simulé.
+  // Échap quitte le plein écran (natif ou simulé iOS) sans fermer la table :
+  // le listener est en phase de capture pour passer avant les raccourcis du jeu.
   useEffect(() => {
-    if (mode !== 'ios') return;
+    if (mode === 'none') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       try {
-        const root = document.documentElement;
-        if (!root.classList.contains('is-pseudo-fullscreen')) return;
-        root.classList.remove('is-pseudo-fullscreen');
-        setActive(false);
+        if (mode === 'ios') {
+          const root = document.documentElement;
+          if (!root.classList.contains('is-pseudo-fullscreen')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          root.classList.remove('is-pseudo-fullscreen');
+          setActive(false);
+          window.dispatchEvent(new Event('royale-fullscreen-change'));
+          return;
+        }
+        if (!activeFullscreenElement()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const d = document as FsDocument;
+        if (typeof d.exitFullscreen === 'function') void d.exitFullscreen();
+        else if (typeof d.webkitExitFullscreen === 'function') void d.webkitExitFullscreen();
+        else if (typeof d.msExitFullscreen === 'function') void d.msExitFullscreen();
         window.dispatchEvent(new Event('royale-fullscreen-change'));
       } catch {
         /* ignoré */
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [mode]);
 
   if (mode === 'none') return null;

@@ -139,6 +139,8 @@ describe('Lot 37 — bouton « Plein écran »', () => {
     expect(src).toContain("exitFullscreen");
     expect(src).toContain("fullscreenchange");
     expect(src).toContain("e.key !== 'Escape'");
+    expect(src).toContain("window.addEventListener('keydown', onKey, true)");
+    expect(src).toMatch(/activeFullscreenElement\(\)[\s\S]*e\.stopImmediatePropagation\(\)[\s\S]*exitFullscreen\(\)/);
     expect(src).toContain("is-pseudo-fullscreen");
     expect(src).toContain("if (mode === 'none') return null");
     expect(src).toContain("aria-pressed={active}");
