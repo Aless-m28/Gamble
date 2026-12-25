@@ -1830,8 +1830,11 @@ function currentTableSnapshot(state: ReturnType<typeof useTableStore.getState>):
   }
   return null;
 }
-useTableStore.subscribe((state) => {
+useTableStore.subscribe((state, prev) => {
   const snap = currentTableSnapshot(state);
+  // Lot 36 : un leaveTable() sans table ouverte (téléportation au démarrage) ne doit
+  // pas effacer la session sauvegardée qu'on s'apprête à restaurer.
+  if (snap === null && state.tableId === prev.tableId && state.kind === prev.kind) return;
   const json = JSON.stringify(snap);
   if (json === lastTableSnapshot) return;
   lastTableSnapshot = json;

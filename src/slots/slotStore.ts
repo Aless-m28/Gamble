@@ -291,8 +291,11 @@ function currentSlotSnapshot(state: ReturnType<typeof useSlotStore.getState>): P
     phase: state.phase,
   };
 }
-useSlotStore.subscribe((state) => {
+useSlotStore.subscribe((state, prev) => {
   const snap = currentSlotSnapshot(state);
+  // Lot 36 : un leaveMachine() sans machine ouverte (téléportation au démarrage) ne doit
+  // pas effacer la session sauvegardée qu'on s'apprête à restaurer.
+  if (snap === null && state.machineId === prev.machineId) return;
   const json = JSON.stringify(snap);
   if (json === lastSlotSnapshot) return;
   lastSlotSnapshot = json;

@@ -401,6 +401,41 @@ describe('Lot 36 — reprise locale blackjack, roulette et classic-slots', () =>
     expect(useWallet.getState().balance).toBe(settledBalance - cost);
   });
 
+  it('téléportation au démarrage : leaveTable/leaveMachine sans table ouverte ne perd pas la sauvegarde', () => {
+    useTableStore.getState().enterTable('bj-1');
+    useTableStore.getState().setBjBet(100);
+    useTableStore.getState().dealBlackjack(scripted([c('A'), c('9'), c('K'), c('8')]));
+    const savedTable = localStorage.getItem(TABLE_SESSION_KEY);
+    resetTableStore();
+    localStorage.setItem(TABLE_SESSION_KEY, savedTable!);
+    // teleportToRoom() appelle leaveTable() alors que le store est encore vide.
+    useTableStore.getState().leaveTable();
+    expect(readTableSession()).not.toBeNull();
+    useTableStore.getState().enterTable('bj-1');
+    expect(useTableStore.getState().bjLastBet).toBe(100);
+    expect(useTableStore.getState().bjRound?.phase).toBe('dealer');
+    expect(useWallet.getState().balance).toBe(9_900);
+
+    const config = getSlotConfig('classic-slots');
+    const betA = config!.betSteps[0] ?? 1;
+    resetSlotStore();
+    useSlotStore.getState().enterMachine('classic-slots');
+    useSlotStore.getState().setBetPerLine(betA);
+    useSlotStore.getState().setActiveLines(2);
+    useSlotStore.getState().spin();
+    for (let reel = 0; reel < (config!.reels ?? 3); reel += 1) useSlotStore.getState().notifyReelStopped(reel);
+    const savedSlot = localStorage.getItem(SLOT_SESSION_KEY);
+    resetSlotStore();
+    localStorage.setItem(SLOT_SESSION_KEY, savedSlot!);
+    // Au démarrage, la machine est vide : leaveMachine() ne doit pas effacer la sauvegarde.
+    useSlotStore.getState().leaveMachine();
+    expect(readSlotSession()).not.toBeNull();
+    const balance = useWallet.getState().balance;
+    useSlotStore.getState().enterMachine('classic-slots');
+    expect(useSlotStore.getState().lastSpinBet).toEqual({ betPerLine: betA, activeLines: 2 });
+    expect(useWallet.getState().balance).toBe(balance);
+  });
+
   it('aucune sauvegarde pour les tables ou machines hors périmètre', () => {
     useTableStore.getState().enterTable('vip-baccarat');
     expect(localStorage.getItem(TABLE_SESSION_KEY)).toBeNull();
