@@ -812,3 +812,55 @@ Légende : carte = rectangle `[gauche, haut, droite, bas]` de la carte de la mod
 - **Casino War** : l'égalité reste uniquement provoquable par URL de mise au point (`?war=tie*`) ; aucune interface publique n'a été ajoutée, volontairement. Le solde brut après action inclut +120 RC de succès « Membre du Cercle » sur un profil neuf (détaillé dans le tableau).
 - **Entre amis** : deux pages du même navigateur partagent le même pseudo « Joueur » (limite du test, pas du jeu) ; aucun test avec deux appareils physiques distincts dans ce lot.
 - **Hors périmètre** : GD et The Last Call non touchés ; budget de performance inchangé.
+
+## Section 32 — Lot 31 : accueil propre sans `?dev=1`, Carrière repliable, pseudo par onglet, captures finales
+
+### 1. Entrées, titres et boutons de développement / test masqués hors `?dev=1`
+
+- **Drapeau** : `src/config/devMode.ts` expose `isDevMode(search?)` qui ne lit que `?dev=1` ou `?dev=true`. Sans ce paramètre, un joueur ne voit que des fonctions réelles ; avec `?dev=1`, les outils de mise au point restent disponibles.
+- **Menu du hall** : « 🎯 Suivi P41 » n'est plus rendu que sous `{dev && …}`. Vérifié en ligne sur `my2l48xy-f5ctoe` en 390×844 : 24 boutons visibles, aucun « Suivi P41 » ni « P41 ».
+- **Menu pause** : `pause-p41-tracking` et « Diagnostic perf » sont masqués hors mode dev ; le titre « Nouveautés Phase 41 » devient « Tournois & événements ».
+- **Hub P41** : l'onglet « 🎯 Suivi P41 » est filtré hors dev (`TABS.filter((t) => t.id !== 'tracking')`), le contenu `TrackingView` n'est monté que si `dev`, et l'eyebrow / l'aria-label ne contiennent « Phase 41 » qu'en mode dev. Vérifié en ligne : onglets `🏆 Tournoi en direct` et `🎆 Événements` uniquement, aucun onglet Suivi, aucun titre « Phase 41 ».
+- **Social** : « Simuler une demande (démo solo) » et « Enregistrer un coup (exemple) » masqués hors dev ; les mentions « Phase 14 » des explications sont retirées.
+- **Réglages & aide (Polish)** : les lignes FPS et `?perf=1` sont réservées à `?dev=1` ; « Mode démo » et « Tester le son » restent visibles (fonctions réelles). Le texte « Testé en… » est reformulé sans numéro de phase.
+- **Titres de phase nettoyés dans les panneaux publics** : `Phase19Hub`, `GrandTournoiPanel`, `DecorationShopPanel`, `P12Hub` (3 occurrences « Phase 14 »), `P29TablesGame` (2), `RoueSoirGame`, `AstralBonusWheel`, `AstralCascadeGame`, `Holdem4Game` (« Phase 28 »), `SocialHub`, `PauseMenu`, `Phase41Hub`.
+
+### 2. Carrière : sections repliables et pied d'actions toujours visible
+
+- **Avant (section 31 / capture `lot31-carriere-avant-*`)** : `.p20-body` défilait sur **14 736 px** en portrait 390×844 (`clientHeight` 457) et **7 133 px** en paysage 844×390 (`clientHeight` 104) ; carte `[6,4,384,840]` / `[6,4,838,386]` ; pied d'actions non collant, loin sous le contenu.
+- **Après (en ligne `my2l48xy-f5ctoe`, CSS `index-CBOnADec.css` sha256 `721f23524824b11d24caa7cb34135c3940e3f2781f5cd32e7b055bf0144f0d98`) :**
+  - **Portrait 390×844** : saison 1 ouverte, saisons 2 à 8 fermées avec un résumé d'une ligne (`Sx | titre | x/10 · Ch. N | chevron`) ; `scrollHeight` **1 701 px** (objectif < 3 000), `clientHeight` 458, corps `[7,322.3,383,780]`, carte `[6,4,384,840]`, page 390×844. Pied d'actions **`[7,780,383,839]`** (59 px, visible sans défiler), 3 boutons de **116×44 px**, **0 bouton < 44 px**. Autres états : saison 2 ouverte en plus → **2 210 px** ; statistiques détaillées dépliées → **2 059 px** (tous < 3 000).
+  - **Paysage 844×390** : `scrollHeight` **1 403 px** (objectif < 2 000), `clientHeight` 190, corps `[7,142.2,837,332]`, carte `[6,4,838,386]`, page 844×390. Pied d'actions **`[7,332,837,385]`** (53 px, visible sans défiler), 3 boutons de **267,3×44 px**, **0 bouton < 44 px**. Autres états : saison 2 ouverte en plus → **1 912 px** ; statistiques détaillées dépliées → **1 591 px** (tous < 2 000).
+- **Implémentation** : `src/games/phase20/careerSeasons.ts` regroupe les 80 chapitres en 8 saisons de 10 (`CAREER_SEASONS`, `seasonNumberForChapter`, `seasonForChapter`). `CareerPanel.tsx` n'ouvre par défaut que la saison active ; dans la saison ouverte, seul le chapitre actif est une carte complète, les autres sont des lignes compactes `.p20-chapter-row` (bouton Rejouer sur les chapitres terminés) ; les statistiques secondaires sont dans `<details class="p20-more">` ; `.p20-actions` est un frère hors `.p20-body` dans `.p20-card`, en ligne compacte sur mobile grâce à `src/styles/lot31.css` (importé après `lot30.css`).
+- **Captures** : `shots/lot30-panel-carriere-{390x844,844x390}.png` remplacées sur la version finale ; états détaillés dans `shots/lot31-carriere-{portrait,paysage}-{defaut,saison2,stats}.png` ; avant conservé dans `shots/lot31-carriere-avant-{390x844,844x390}.png`.
+
+### 3. Table entre amis : pseudo par défaut distinct par onglet
+
+- **Implémentation** : `defaultTabPlayerName(tabId)` dans `src/net/p2p/protocol.ts` dérive un pseudo déterministe `Joueur 1..999` de l'identifiant aléatoire de session propre à l'onglet (sessionStorage) ; `loadIdentity` dans `src/net/onlineStore.ts` l'utilise comme valeur par défaut et remplace un nom stocké égal à « Joueur ». Aucun localStorage n'est utilisé pour l'identité (le test existant `localStorage.length === 0` reste vert).
+- **Vérification en ligne sur `my2l48xy-f5ctoe`, deux onglets du même contexte navigateur (390×844), salle `3H5PTV`** :
+  - Pseudos par défaut distincts : **`Joueur 590`** (hôte) et **`Joueur 155`** (invité) ; liste des joueurs de la salle : `Joueur 590` (hôte), `Joueur 155` (prêt).
+  - Main #1 jouée jusqu'à l'abattage (clics réels `p2p-poker-check` / `p2p-poker-call`), 4 joueurs (2 humains + bots `Comtesse Vera` et `Marco « Lux »`). Les deux pages affichent exactement le même état : **`Main terminée · Main #1 · Pot 220 JT`** et **`Abattage · Pot 220 JT | 🏆 Comtesse Vera +220 JT | Joueur 590 : 4♠ A♣ — Paire de 9 | Joueur 155 : 9♦ A♠ — Brelan de 9 | Comtesse Vera : 6♣ 5♣ — Suite (10 haut) | Marco « Lux » : Q♠ K♦ — Paire de 9`**.
+  - Tapis identiques des deux côtés : `Joueur 590 = 945 JT`, `Joueur 155 = 945 JT`, `Comtesse Vera = 1 165 JT`, `Marco « Lux » = 945 JT` ; les deux lignes humaines sont maintenant lisibles et distinctes.
+  - Captures : `shots/lot31-amis-final-p1-390x844.png` et `shots/lot31-amis-final-p2-390x844.png`.
+
+### 4. Captures refaites sur la version finale `my2l48xy-f5ctoe`
+
+- **10 panneaux × 2 orientations (20 fichiers, remplacés dans `shots/`)** : `lot30-panel-{banque,boutique,carriere,classements,missions,profil,reglages,son,succes,tournois}-{390x844,844x390}.png`. Banque capturée après fermeture du tutoriel qui s'ouvre à la première visite (panneau `La Banque Royale` bien visible) ; Tournois = hub P41 onglet `Tournoi en direct` ; Carrière = nouvel écran repliable. Aucun bouton < 44 px relevé sur la Banque et le panneau Actifs.
+- **Casino War égalité (18 fichiers, remplacés dans `shots/`)** : `lot30-war-{abandon,win,lose}-{bet,tie,result}-{390x844,844x390}.png`, refaits avec `?war=tie`, `?war=tie-win`, `?war=tie-lose` sur profil neuf. Paysage capturé en `Vue 2D` pour montrer cartes, décision et résultat. Soldes observés (profil neuf, +120 RC de succès « Membre du Cercle » inclus) : abandon `10 000 → 9 975 → 10 107` (net −13) ; bataille gagnée `10 000 → 9 975 → 10 145` (net +25) ; bataille perdue `10 000 → 9 975 → 10 070` (net −50). Textes de résultat identiques aux captures lot 30 : abandon `Abandon : 12 RC rendus`, gain `+25 RC nets… Retour : 75 RC`, perte `−50 RC nets… Retour : 0 RC`.
+- **Table entre amis** : captures `lot31-amis-final-p1/p2-390x844.png` ajoutées ; les anciennes captures `lot30-friends-*` ne sont pas remplacées (hors demande du lot 31).
+
+### Tests, build et déploiement
+
+- `npx tsc -b` : **0 erreur**.
+- `npx vitest run` (suite complète) : **1 185 tests / 117 fichiers verts**, dont `src/ui/__tests__/lot31.test.ts` (10 tests : `isDevMode`, masquage dev dans MainMenu/PauseMenu/Phase41Hub/Social, `defaultTabPlayerName`, 8 saisons × 10 chapitres, CSS lot31 importé après lot30).
+- `npm run build` : vert ; CSS local `assets/index-CBOnADec.css`, sha256 `721f23524824b11d24caa7cb34135c3940e3f2781f5cd32e7b055bf0144f0d98`, identique au CSS déployé.
+- **Version en ligne vérifiée** : `version.json` = `my2l48xy-f5ctoe`, `builtAt 2026-12-25T06:03:32.449Z` ; HTML en ligne référence `assets/index-CBOnADec.css`.
+- **Commits code** : `cf55ae3` (Carrière repliable, pied d'actions, entrées dev masquées hors `?dev=1`, pseudo par onglet), `d6bf22e` (pied d'actions Carrière compact sur une ligne en portrait), `1c4fb03` et `ab57fe6` (retrait des helpers de workflow temporaires). Docs, captures et ce document sont poussés dans le commit suivant sur `main`.
+
+### Ce qui reste cassé ou non fait
+
+- **Menu pause** : le masquage de `pause-p41-tracking` et de « Diagnostic perf » hors `?dev=1` est vérifié par le test unitaire et la lecture de `PauseMenu.tsx`, pas par un clic en ligne sur la version finale.
+- **Carrière** : les objectifs de hauteur sont atteints avec la saison active ouverte et une autre saison ouverte ; si l'utilisateur ouvre plusieurs saisons à la fois, le corps défile en interne (pas de régression fonctionnelle).
+- **Casino War** : l'égalité reste uniquement provoquable par URL de mise au point (`?war=tie*`), aucune interface publique ajoutée ; les captures paysage utilisent `Vue 2D` pour montrer les cartes et le résultat.
+- **Entre amis** : testé sur deux onglets du même navigateur en 390×844 uniquement ; pas de test sur deux appareils physiques ni en paysage dans ce lot.
+- **Hors périmètre** : GD et The Last Call non touchés ; budget de performance inchangé ; anciennes captures `lot30-friends-*` conservées telles quelles.
