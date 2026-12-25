@@ -1,0 +1,25 @@
+name: apply-lot27d
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Telecharger l'archive
+        run: |
+          curl -fsSL -o /tmp/x.tar.xz 'https://tmpfiles.org/dl/1798161721.2e7abad03e2729cd/wvAoPmb5OSbO/lot27d.tar.xz'
+          echo '543f0361412eab0dee2c75cad144690c868ef0103a1823534f3412dd653d35f7  /tmp/x.tar.xz' | sha256sum -c
+          tar xJf /tmp/x.tar.xz -C .
+      - name: Commit
+        run: |
+          git config user.name 'lot27-bot'
+          git config user.email 'lot27@users.noreply.github.com'
+          git add docs/PHASE47.md
+          git commit -m 'docs: lot 27 finitions telephone (section 28 de PHASE47)'
+          git rm .github/workflows/apply-lot27d.yml
+          git commit -m 'chore: retire le helper lot27d'
+          git push origin HEAD:main
