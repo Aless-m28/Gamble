@@ -1,0 +1,24 @@
+name: lot39-docs
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/lot39-docs.tar.xz https://filebin.net/pfmkigu1ojddypj9/lot39-docs.tar.xz
+          echo "a17193d8dbec84cbf7b6f0f57631d402abca8141a9e2cb72b13d7a1370c7da1e  /tmp/lot39-docs.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/lot39-docs.tar.xz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/PHASE47.md README.md shots/lot39-home-reprise.png shots/lot39-classic-slots-paysage.png shots/lot39-hall-844x390.png shots/lot39-baccarat-gain-haptique.png
+          git commit -m "docs: section 40 et ligne lot 39, captures lot39"
+          git rm -f .github/workflows/lot39-docs.yml
+          git commit -m "chore: retirer helper docs lot39"
+          git push origin HEAD:main
