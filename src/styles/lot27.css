@@ -1,0 +1,290 @@
+/* =====================================================================
+   Lot 27 — finitions téléphone : HUD en salle, tables du Stud et du Cercle,
+   panneaux de progression, réglages, sièges du bar et du Lagon.
+   Importé en dernier : surcharge les règles précédentes.
+   ===================================================================== */
+
+/* ---------- 1. HUD en salle (portrait étroit, 390×844) ----------
+   La pièce « Le Stud » passait sous la bascule FR/EN fixe, et le bandeau des
+   Soirées + le bandeau du Grand Soir chevauchaient « Plan / Voyage rapide ». */
+@media (max-width: 560px) {
+  .hud__top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .hud__topleft {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 2px;
+    /* Laisse la place à la bascule FR/EN (2 × 44 px + marges). */
+    max-width: calc(100% - 100px);
+  }
+
+  .hud__room {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .hud__fast-travel {
+    top: calc(9.3rem + var(--safe-top, 0px));
+  }
+
+  .app:has(.demo-banner) .hud__fast-travel {
+    top: calc(11.4rem + var(--safe-top, 0px));
+  }
+
+  .casino-events-banner {
+    top: calc(12.6rem + var(--safe-top, 0px));
+    left: 50%;
+    max-width: calc(100vw - 1.2rem);
+    border-radius: 12px;
+    padding: 5px 9px;
+  }
+
+  /* Le bandeau du Grand Soir passe sous celui des Soirées du Cercle. */
+  body .p29-soir {
+    top: calc(17.2rem + var(--safe-top, 0px)) !important;
+    bottom: auto !important;
+    max-width: calc(100vw - 1.2rem);
+  }
+}
+
+/* ---------- 2. Tables du Stud et du Cercle en fenêtre 2D (téléphone) ---------- */
+@media (max-width: 700px) {
+  .p34-overlay.p35-overlay {
+    align-items: flex-start;
+    justify-content: center;
+    padding: calc(60px + var(--safe-top)) calc(6px + var(--safe-right)) calc(8px + var(--safe-bottom))
+      calc(6px + var(--safe-left));
+    overflow: hidden;
+  }
+
+  .p35-overlay .p35-card {
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 12px 16px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .p35-card .p34-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .p35-card .p34-head > div:first-child {
+    min-width: 0;
+  }
+
+  .p35-card .p34-eyebrow {
+    margin-bottom: 2px;
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .p35-card .p34-title {
+    font-size: 20px;
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+  }
+
+  .p35-card .t40-2d-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .p35-card .t40-2d-actions .p34-btn {
+    flex: 1 1 calc(50% - 3px);
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  /* Les règles longues restent dans « ? Aide » : libère la hauteur pour les cartes. */
+  .p35-card .p34-sub {
+    display: none;
+  }
+
+  .p35-card .p34-quiz-meta {
+    gap: 6px;
+    margin: 8px 0;
+  }
+
+  .p35-card .p34-pill {
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+
+  .p35-card .p19-actions {
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .p35-card .p19-actions .p34-btn {
+    flex: 1 1 100%;
+    min-height: 46px;
+  }
+
+  .p35-card .p34-switch-table {
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .p35-card .p34-hand {
+    min-height: 0;
+    padding: 9px 10px;
+  }
+
+  .p35-card .p34-hand-head {
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+
+  .p35-card .p34-playing-card {
+    min-width: 40px;
+    height: 54px;
+    font-size: 15px;
+  }
+
+  .p35-card .p34-cards-row {
+    gap: 5px;
+  }
+
+  .p35-card .p40-result-inner,
+  .p35-card .p35-royal-outcome {
+    font-size: 13px;
+  }
+
+  /* L'action principale reste toujours visible en bas de la carte qui défile. */
+  .p35-card > .p19-actions:last-of-type {
+    position: sticky;
+    bottom: -16px;
+    z-index: 4;
+    margin: 8px -12px -16px;
+    padding: 8px 12px calc(10px + var(--safe-bottom));
+    background: linear-gradient(180deg, rgba(16, 10, 8, 0) 0%, rgba(16, 10, 8, 0.96) 30%);
+  }
+}
+
+/* Paysage très bas : la carte garde toute la hauteur sous la bascule FR/EN. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 950px) {
+  .p34-overlay.p35-overlay {
+    padding: calc(50px + var(--safe-top)) calc(8px + var(--safe-right)) calc(6px + var(--safe-bottom))
+      calc(8px + var(--safe-left));
+  }
+
+  .p35-overlay .p35-card {
+    max-height: calc(100dvh - 56px - var(--safe-bottom));
+  }
+
+  .p35-card .p34-switch-table {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* ---------- 3. Panneaux de progression (profil, missions, classements…) ----------
+   Le padding du haut saute à cause de `padding: 0 !important` de progression.css :
+   l'en-tête passait sous la bascule FR/EN et le nom du joueur pouvait être masqué. */
+@media (max-width: 700px) {
+  .prog-card {
+    padding-top: calc(60px + var(--safe-top)) !important;
+  }
+
+  .prog-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 12px 10px;
+  }
+
+  .prog-head > div:first-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .prog-head__title {
+    max-width: 100%;
+    font-size: 1.05rem !important;
+    overflow-wrap: anywhere;
+  }
+
+  .prog-head__right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .prog-close {
+    margin-left: auto;
+    width: 44px;
+    height: 44px;
+    font-size: 1rem;
+  }
+}
+
+/* ---------- 4. Réglages & aide : le pied collant ne masque plus le contenu ---------- */
+@media (max-width: 700px) {
+  .modal--polish .modal__card,
+  .modal--polish .polish-card {
+    padding-top: calc(56px + var(--safe-top));
+    padding-bottom: 0;
+  }
+
+  .modal--polish .polish-panel {
+    padding-bottom: 84px;
+  }
+
+  .modal--polish .polish-card > .modal__actions {
+    margin-top: -72px;
+  }
+}
+
+/* ---------- 5. Sièges du bar et du Lagon (téléphone) ---------- */
+@media (max-width: 700px) {
+  .seat-overlay {
+    bottom: calc(0.6rem + var(--safe-bottom));
+    width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1.2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 0.7rem 0.75rem 0.8rem;
+  }
+
+  .seat-drinks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .seat-drink {
+    min-height: 48px;
+    padding: 0.45rem 0.55rem;
+  }
+
+  .seat-btn {
+    min-height: 46px;
+  }
+}
+
+/* ---------- 6. Tables entre amis : chat lisible sans pousser la mise hors écran ---------- */
+@media (max-width: 700px) {
+  .online-table .online-chat__list {
+    height: 132px;
+  }
+
+  .online-table .online-chat__emotes {
+    gap: 4px;
+  }
+
+  .online-table .online-chat__row .online-input {
+    min-height: 44px;
+  }
+}

@@ -567,7 +567,8 @@ export default function CercleTableOverlay() {
 
         {resultBlock}
 
-        {notice && <p className="p34-notice" role="status">{notice}</p>}
+        {/* Le résultat est déjà dans le bandeau ci-dessus : pas de doublon. */}
+        {notice && stage !== 'result' && <p className="p34-notice" role="status">{notice}</p>}
 
         <div className="p19-actions">
           {stage === 'betting' && (
