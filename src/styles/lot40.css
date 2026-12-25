@@ -793,3 +793,7 @@ body:has(.t40-hud) .fs-fab,
 body:has(.t40-hud) .pause-fab {
   display: none !important;
 }
+
+/* Lot 44 — plein écran dans la barre du haut de SpecialHud (44 px) ; le bouton pause flottant reste disponible. */
+.t40-hud .t40-actions .t40-fs-btn { width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; padding: 0 !important; flex: 0 0 auto; pointer-events: auto; border-color: rgba(212, 165, 58, 0.7); background: rgba(8, 10, 16, 0.58); color: #ffe9a8; backdrop-filter: blur(6px); }
+@media (max-width: 950px) { .t40-hud .t40-actions { max-width: 100%; gap: 0.3rem; } .casino-events-banner { max-width: calc(100vw - 1rem) !important; box-sizing: border-box !important; } .casino-events-banner__go { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 44px !important; min-height: 44px !important; padding: 6px 10px !important; flex: 0 0 auto; } }

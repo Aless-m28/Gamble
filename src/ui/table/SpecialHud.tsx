@@ -6,6 +6,7 @@ import { isTopCameraKind, tableScreenPoint, type TableCameraKind, type TableCame
 import { useTableStore } from '../../games/tableStore';
 import { L } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
+import FullscreenButton from '../FullscreenButton';
 import { backToHall } from './backToHall';
 import ShortcutBar from './ShortcutBar';
 import TableQuickHelp, { QuickHelpButton } from './TableQuickHelp';
@@ -129,6 +130,7 @@ export default function SpecialHud({
             {L(lang, 'Vue 2D', '2D view')}
           </button>
           <QuickHelpButton onClick={() => setHelpOpen(true)} />
+          <FullscreenButton variant="menu" className="t40-fs-btn" />
           <button
             type="button"
             className="slot-icon-btn t40-hall-btn"
