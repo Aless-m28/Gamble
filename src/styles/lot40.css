@@ -360,3 +360,56 @@
     font-size: 0.55rem !important;
   }
 }
+
+/* ---------- 7. Lot 40 ter : craps, classic-slots, baccara (portrait) ---------- */
+@media (max-width: 900px) and (orientation: portrait) {
+  /* Craps : le dock flotte juste au-dessus de la barre ⛶/⏸ ; le tapis défile derrière. */
+  .app--table .table--craps .cr__dock {
+    position: fixed !important;
+    left: calc(0.45rem + var(--safe-left)) !important;
+    right: calc(0.45rem + var(--safe-right)) !important;
+    bottom: calc(62px + var(--safe-bottom)) !important;
+    z-index: 70 !important;
+    margin: 0 !important;
+    max-height: 46dvh !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    border-radius: 16px !important;
+  }
+  .app--table .table--craps .table-stage {
+    padding-bottom: 15rem !important;
+  }
+
+  /* Baccara : la carte de règles tient dans le tapis et défile seule, bord bas visible. */
+  .app--table .table--baccarat .ba__felt:has(.ba__welcome) {
+    overflow-y: hidden !important;
+    justify-content: flex-start !important;
+    min-height: 0 !important;
+  }
+  .app--table .table--baccarat .ba__welcome {
+    flex: 0 1 auto !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-right: 0.45rem !important;
+    padding-bottom: 0.55rem !important;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Classic-slots : « TOURNER » tient entièrement dans le bouton rond. */
+  .app--machine .slot .spin-btn__label {
+    font-size: 0.66rem !important;
+    line-height: 1.05 !important;
+    letter-spacing: 0.02em !important;
+    max-width: 82% !important;
+    text-align: center !important;
+  }
+  .app--machine .slot .spin-btn__cost {
+    font-size: 0.62rem !important;
+    line-height: 1.05 !important;
+  }
+}
