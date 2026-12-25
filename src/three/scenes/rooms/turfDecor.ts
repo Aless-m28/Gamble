@@ -765,7 +765,8 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
     turfSaveTimer += dt;
     if (changed || turfSaveTimer >= 0.8) {
       turfSaveTimer = 0;
-      saveTurfSession();
+      const gs = useGameStore.getState();
+      if (gs.screen === 'playing' && gs.room === 'turf') saveTurfSession();
     }
     horses.update(cycle, elapsed);
   });
