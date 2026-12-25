@@ -23,6 +23,8 @@ describe('Lot 27 — HUD en salle sur téléphone', () => {
   it('la pièce ne passe plus sous la bascule FR/EN', () => {
     expect(lot27).toMatch(/\.hud__topleft\s*\{[^}]*max-width:\s*calc\(100% - 100px\)/s);
     expect(lot27).toMatch(/\.hud__topleft\s*\{[^}]*flex-wrap:\s*wrap/s);
+    expect(lot27).toMatch(/\.hud__topleft \.brand--small\s*\{\s*display:\s*none;/);
+    expect(lot27).toMatch(/\.hud__room\s*\{[^}]*margin-top:\s*0/s);
   });
 
   it('Voyage rapide, bandeau des Soirées et Grand Soir ne se chevauchent plus', () => {

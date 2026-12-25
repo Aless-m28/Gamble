@@ -21,8 +21,15 @@
     max-width: calc(100% - 100px);
   }
 
+  /* Le nom du casino et la pièce se disputaient la même ligne : sur téléphone
+     on garde la pastille de pièce (plus utile), le nom est déjà sur le blason. */
+  .hud__topleft .brand--small {
+    display: none;
+  }
+
   .hud__room {
     max-width: 100%;
+    margin-top: 0;
     white-space: normal;
   }
 
