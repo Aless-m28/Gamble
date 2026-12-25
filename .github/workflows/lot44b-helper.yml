@@ -1,0 +1,41 @@
+name: lot44b-helper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Add pause button and 44px dock
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          h = Path('src/ui/table/SpecialHud.tsx')
+          s = h.read_text()
+          if 't40-pause-btn' not in s:
+              s = s.replace("import FullscreenButton from '../FullscreenButton';", "import FullscreenButton from '../FullscreenButton';\nimport { useGameStore } from '../../game/store';")
+              old = '''          <FullscreenButton variant="menu" className="t40-fs-btn" />'''
+              new = old + '''\n          <button\n            type="button"\n            className="slot-icon-btn t40-pause-btn"\n            data-testid="p40-pause-btn"\n            aria-label={L(lang, 'Budget et pauses', 'Budget & breaks')}\n            title={L(lang, 'Budget et pauses', 'Budget & breaks')}\n            onClick={() => {\n              audio.unlock();\n              audio.click();\n              useGameStore.getState().setPaused(true);\n            }}\n          >\n            <span aria-hidden="true">⏸</span>\n          </button>'''
+              if old not in s:
+                  raise SystemExit('FullscreenButton line not found')
+              s = s.replace(old, new)
+              h.write_text(s)
+          c = Path('src/styles/lot40.css')
+          css = c.read_text()
+          if 't40-pause-btn' not in css:
+              css += '''\n/* Lot 44 bis — bouton Budget et pauses dans SpecialHud et dock 44 px. */\n.t40-hud .t40-actions .t40-pause-btn { width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; padding: 0 !important; flex: 0 0 auto; pointer-events: auto; border-color: rgba(212, 165, 58, 0.7); background: rgba(8, 10, 16, 0.58); color: #ffe9a8; backdrop-filter: blur(6px); }\n.t40-hud .t40-dock button, .t40-hud .t40-actions .t40-fs-btn, .t40-hud .t40-actions .t40-pause-btn { min-width: 44px !important; min-height: 44px !important; }\n'''
+              c.write_text(css)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/ui/table/SpecialHud.tsx src/styles/lot40.css
+          git commit -m "Lot 44 : pause Budget et pauses dans SpecialHud et dock 44 px"
+          git rm .github/workflows/lot44b-helper.yml
+          git commit -m "chore: retirer le helper 2 Lot 44"
+          git push origin main
