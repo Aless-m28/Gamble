@@ -1,0 +1,40 @@
+name: lot42b-helper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Enlarge slot reels and compact title
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/styles/lot40.css')
+          s = p.read_text()
+          repls = [
+            ('.app--machine .slot .slot__top .slot__title {', '.app--machine .slot .slot__title {'),
+            ('repeat(var(--slot-columns, 3), 60px)', 'repeat(var(--slot-columns, 3), 72px)'),
+            ('grid-auto-rows: 54px !important;', 'grid-auto-rows: 64px !important;'),
+            ('    width: 60px !important;\n    height: 54px !important;', '    width: 72px !important;\n    height: 64px !important;'),
+            ('    width: 38px !important;\n    height: 38px !important;', '    width: 44px !important;\n    height: 44px !important;'),
+          ]
+          for old, new in repls:
+              if old not in s:
+                  raise SystemExit('missing: ' + old)
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/styles/lot40.css
+          git commit -m "Lot 42 : rouleaux paysage agrandis et en-tete compact"
+          git rm .github/workflows/lot42b-helper.yml
+          git commit -m "chore: retirer le helper 2 Lot 42"
+          git push origin main
