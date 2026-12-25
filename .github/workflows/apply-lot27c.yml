@@ -1,0 +1,25 @@
+name: apply-lot27c
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Telecharger l'archive
+        run: |
+          curl -fsSL -o /tmp/x.tar.xz 'https://tmpfiles.org/dl/1798161419.deb56f4c06baea97/wNADPobuaGeP/lot27c.tar.xz'
+          echo '17aa66c4d481f0e982c434c367fa3f654cdf1088d6030c6899a5bd6f876351e7  /tmp/x.tar.xz' | sha256sum -c
+          tar xJf /tmp/x.tar.xz -C .
+      - name: Commit
+        run: |
+          git config user.name 'lot27-bot'
+          git config user.email 'lot27@users.noreply.github.com'
+          git add src
+          git commit -m 'fix(mobile): lot 27 HUD en salle sans chevauchement marque/piece'
+          git rm .github/workflows/apply-lot27c.yml
+          git commit -m 'chore: retire le helper lot27c'
+          git push origin HEAD:main
