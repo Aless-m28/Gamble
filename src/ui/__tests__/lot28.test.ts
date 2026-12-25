@@ -46,6 +46,25 @@ describe('Lot 28 — tables entre amis jouables au doigt sur téléphone', () =>
     expect(lot28).not.toMatch(/\.online-table--poker \.online-table__side[^{]*\{[^}]*display:\s*none/s);
   });
 
+  it('en portrait, la table défile au lieu d’écraser la scène 3D sous le chat', () => {
+    expect(lot28).toMatch(/@media \(max-width:\s*900px\) and \(min-height:\s*521px\)/);
+    expect(lot28).toMatch(
+      /\.online-table--poker,\s*\n\s*\.online-table--blackjack\s*\{[^}]*overflow-y:\s*auto/s,
+    );
+    expect(lot28).toMatch(
+      /\.online-table--poker \.online-table__card,\s*\n\s*\.online-table--blackjack \.online-table__card\s*\{[^}]*height:\s*auto[^}]*max-height:\s*none[^}]*overflow:\s*visible/s,
+    );
+    expect(lot28).toMatch(
+      /\.online-table--poker \.online-table__game,\s*\n\s*\.online-table--blackjack \.online-table__game\s*\{[^}]*flex:\s*none/s,
+    );
+    expect(lot28).toMatch(
+      /\.online-table--poker \.p3d__stage\s*\{[^}]*height:\s*min\(44vh, 275px\) !important/s,
+    );
+    expect(lot28).toMatch(
+      /\.online-table--poker \.online-table__side,\s*\n\s*\.online-table--blackjack \.online-table__side\s*\{[^}]*display:\s*block[^}]*overflow:\s*visible/s,
+    );
+  });
+
   it('le champ de chat est tactile (46 px, 16 px) et la zone de messages reste compacte', () => {
     expect(lot28).toMatch(
       /\.online-table--poker \.online-table__side \.online-chat__row \.online-input[^{]*\{[^}]*min-height:\s*46px !important/s,

@@ -24,19 +24,82 @@
     text-align: center;
     overflow-wrap: anywhere;
   }
+}
 
-  /* 2. Le panneau latéral (chat + joueurs) reste visible sous la table. */
+/* 2. Portrait téléphone : la table défile (jeu puis chat), sans hauteur figée
+   qui écrasait la scène 3D ni ne superposait le dock sur le chat. */
+@media (max-width: 900px) and (min-height: 521px) {
+  .online-table--poker,
+  .online-table--blackjack {
+    overflow-x: hidden;
+    overflow-y: auto;
+    align-items: flex-start;
+  }
+
+  .online-table--poker .online-table__card,
+  .online-table--blackjack .online-table__card {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow: visible;
+    padding-bottom: 28px;
+  }
+
   .online-table--poker .online-table__body,
   .online-table--blackjack .online-table__body {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
+    flex: none;
+    min-height: 0;
     gap: 8px;
   }
 
+  .online-table--poker .online-table__game,
+  .online-table--blackjack .online-table__game {
+    flex: none;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .online-table--poker .p3d,
+  .online-table--blackjack .p3d {
+    flex: none;
+    min-height: 0;
+    height: auto;
+    gap: 5px;
+  }
+
+  .online-table--poker .p3d__stage {
+    flex: none;
+    height: min(44vh, 275px) !important;
+    min-height: 160px !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+
+  .online-table--blackjack .p3d__stage {
+    flex: none;
+    height: min(46vh, 290px) !important;
+    min-height: 160px !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+  }
+
+  .online-table--poker .p3d__dock,
+  .online-table--blackjack .p3d__dock {
+    flex: none;
+  }
+
+  /* Le panneau latéral (chat + joueurs) reste visible sous la table. */
   .online-table--poker .online-table__side,
   .online-table--blackjack .online-table__side {
     display: block;
     width: 100%;
+    min-height: 0;
+    overflow: visible;
     margin-top: 6px;
   }
 
@@ -47,10 +110,31 @@
     gap: 6px;
   }
 
+  .online-table--poker .online-table__side .online-chat__head,
+  .online-table--blackjack .online-table__side .online-chat__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .online-table--poker .online-table__side .online-chat__head .online-link,
+  .online-table--blackjack .online-table__side .online-chat__head .online-link {
+    min-height: 40px;
+    padding: 4px 8px;
+  }
+
   .online-table--poker .online-table__side .online-chat__list,
   .online-table--blackjack .online-table__side .online-chat__list {
     height: 132px;
     overflow-y: auto;
+  }
+
+  .online-table--poker .online-table__side .online-chat__quick,
+  .online-table--blackjack .online-table__side .online-chat__quick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
   }
 
   .online-table--poker .online-table__side .online-chat__emotes,
@@ -81,11 +165,5 @@
     min-height: 46px;
     min-width: 46px;
     padding: 0 10px;
-  }
-
-  /* 3. Marge basse pour que le champ de chat ne soit jamais collé au bord. */
-  .online-table--poker .online-table__card,
-  .online-table--blackjack .online-table__card {
-    padding-bottom: 28px;
   }
 }
