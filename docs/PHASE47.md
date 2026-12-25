@@ -864,3 +864,72 @@ Légende : carte = rectangle `[gauche, haut, droite, bas]` de la carte de la mod
 - **Casino War** : l'égalité reste uniquement provoquable par URL de mise au point (`?war=tie*`), aucune interface publique ajoutée ; les captures paysage utilisent `Vue 2D` pour montrer les cartes et le résultat.
 - **Entre amis** : testé sur deux onglets du même navigateur en 390×844 uniquement ; pas de test sur deux appareils physiques ni en paysage dans ce lot.
 - **Hors périmètre** : GD et The Last Call non touchés ; budget de performance inchangé ; anciennes captures `lot30-friends-*` conservées telles quelles.
+
+## Section 33 — Lot 32 : vérifications en ligne, table entre amis à deux navigateurs, Casino War semé, durcissement téléphone
+
+### Version en ligne et commits
+
+- **Version finale vérifiée** : `version.json` = **`my2q507v-cwyi9j`**, `builtAt 2026-12-25T08:24:05.888Z` ; HTML en ligne : `assets/index-C39r4xiE.js`, CSS **`assets/index-nHTOnYZG.css`**, sha256 local et en ligne **`6702a327e1272564e62cf5853e6725cc400f992cdb65d8f2436a9df16ed9b9bd`**.
+- **Commits sur `main`** : `4d2a009` (code lot 32 : durcissement téléphone, wake lock, retour Android/Échap, haptique, tests War semé), `1e181e5` et `2bbe122` (retrait des helpers), `2ca6a01` (zones sûres via `var(--safe-*)` dans tous les styles), `d8110a9` (onglets Social en paysage qui passent à la ligne), `cbc0830` (retrait du helper CSS2), puis commit docs/captures de cette section.
+
+### 1. Pause, hub P41 et Social sur le déployé, sans puis avec `?dev=1`
+
+Captures 390×844 et 844×390 (12 fichiers) : `shots/lot32-pause-{nodev,dev}-{390x844,844x390}.png`, `shots/lot32-p41-{nodev,dev}-{390x844,844x390}.png`, `shots/lot32-social-{nodev,dev}-{390x844,844x390}.png`.
+
+- **Pause sans `?dev=1`** : `[data-testid="pause-p41-tracking"]` **absent** (isVisible false) en portrait et paysage ; avec `?dev=1`, présent et visible. Aucune autre entrée de test (pas de « Diagnostic perf ») sans drapeau.
+- **Hub P41 sans `?dev=1`** : onglets visibles = `🏆 Tournoi en direct`, `🎆 Événements` (2). Avec `?dev=1` : 3 onglets avec `🎯 Suivi`. Aucun « Phase 41 » hors dev.
+- **Social sans `?dev=1`** : boutons visibles `✕, Amis, Invitations, Chat & émotes, Spectateurs, Classements, Replay, Objets 3D, Ajouter` ; **« Simuler une demande (démo solo) » absent**. Avec `?dev=1`, il est présent. Aucune entrée de test résiduelle sans drapeau : rien à corriger.
+- Note : captures fonctionnelles prises sur `my2p9bb8` (même code lot 32) ; les captures `lot32-safe-*` ci-dessous sont prises sur la version finale après le correctif CSS des zones sûres.
+
+### 2. Table entre amis en paysage 844×390, deux navigateurs distincts du même poste
+
+- **Méthode** : deux `browser.newContext()` Playwright isolés (deux profils navigateur séparés, pas deux onglets), viewport 844×390, `isMobile`, `hasTouch`, `locale fr-FR`, sur `?touch=1` ; table « Table lot 21 » (code à 6 caractères), poker, 3 joueurs avec le bot `Comtesse Vera`.
+- **Pseudos** : `Alice` (hôte, contexte A) et `Bob` (invité, contexte B). Les deux écrans affichent la même liste : `Alice 500 JT`, `Bob 475 JT`, `Comtesse Vera 450 JT`.
+- **Tapis** : même tapis par défaut (vert classique) et même table 3D des deux côtés ; captures `shots/lot32-amis-tapis-hote-844x390.png` et `shots/lot32-amis-tapis-invite-844x390.png`.
+- **Chat et émotes** : Alice envoie « Salut Bob ! » puis l'émote 🦊. Côté Bob : message reçu dans le chat (`Alice Salut Bob !`), bulle d'émote `Salut Bob !` sur son siège ; côté Alice : message dans son chat et émote envoyée. Captures `shots/lot32-amis-chat-hote-844x390.png` et `shots/lot32-amis-chat-invite-844x390.png`.
+- **Côte à côte dans la doc** : `shots/lot32-amis-deux-ecrans-844x390.png` (hôte à gauche, invité à droite ; ligne 1 tapis, ligne 2 chat/émotes).
+- **Abattage** : main jouée par clics réels `check`/`call` ; la capture hôte finale `shots/lot32-amis-abattage-hote-844x390.png` montre `Abattage · Pot 200 JT | 🏆 Comtesse Vera +200 JT | Alice : J♦ 7♠ — Carte haute (as haut) | Comtesse Vera : Q♦ K♥ — Paire de rois`. Une main précédente (contexte invité encore ouvert) avait aussi montré l'abattage des deux côtés (`Alice : Q♦ K♠ — Full aux rois par les dames`, `Bob : J♠ Q♣ — Double paire`, `Comtesse Vera : J♣ A♣ — Suite`).
+- **Limite** : la capture d'abattage de l'écran invité n'a pas été refaite après la fermeture de son contexte ; l'abattage final est donc capturé côté hôte uniquement, tandis que tapis, pseudos, chat et émotes sont capturés des deux côtés.
+
+### 3. Casino War : tirage semé 500 mains et égalités naturelles en jeu normal
+
+- **Tirage semé (mode test, sans `?war=`)** : `measureCasinoWarRtp(createRng(20261225), 500, { ante: 100, tieBet: 0, decision: () => 'war' })` :
+  - 500 mains, **36 égalités initiales** (7,2 %), **36 batailles** jouées, **17 gagnées**, **19 perdues**, 0 abandon ;
+  - misé 53 600 RC, rendu 51 100 RC, net −2 500 RC, RTP 95,34 % ; résultat identique deux fois (déterminisme) ; test ajouté dans `src/ui/__tests__/lot32.test.ts`.
+  - Sur les 500 mains, la décision `surrender` donne 36 abandons et 0 bataille ; l'écart de net avec la décision `war` vérifie la comptabilité −50 RC par abandon (ante 100 → moitié rendue 50).
+- **Égalité trouvée naturellement, sans `?war=`** : profil existant, Casino War via le voyage rapide, `Vue 2D`, clic réel sur « Distribuer ». **Main n° 5** : `2♥` contre `2♦`, mise principale 25 RC ; les boutons `Abandon (moitié : 12 RC)` et `Bataille (mise +25 RC)` sont apparus.
+  - **Abandon** : clic réel, résultat `Abandon : 12 RC rendus (moitié de la mise). · Retour : 12 RC` ; solde après **12 004 RC** (net −13 RC sur la main : −25 + 12) ; capture `shots/lot32-war-egalite-abandon-844x390.png` (844×390).
+  - **Bataille perdue** : égalité naturelle suivante, clic sur Bataille ; cartes `O♠ 10♠` contre `O♦ J♠` ; résultat `Manche perdue : −50 RC nets sur la mise principale. · Retour : 0 RC` ; solde affiché **12 224 RC** ; capture `shots/lot32-war-bataille-perdue-844x390.png` (432×659, panneau).
+  - **Bataille gagnée** : égalité naturelle suivante, clic sur Bataille ; cartes `6♣ Q♣` contre `6♦ J♦` ; résultat `Manche gagnée : +25 RC nets sur la mise principale. · Retour : 75 RC` ; solde au moment de l'égalité **12 224 RC**, solde final **12 274 RC** (l'Ante de 25 était déjà débitée avant l'égalité ; +25 nets sur la main) ; capture `shots/lot32-war-bataille-gagnee-844x390.png` (432×659).
+- **Conclusion** : l'égalité est atteignable naturellement en jeu normal (36/500 au tirage semé, main n° 5 en session réelle sans paramètre). Le joueur a bien le choix Abandon / Bataille et les soldes correspondent aux règles (−13, −50, +25 RC nets pour une mise de 25).
+
+### 4. Durcissement téléphone
+
+- **Zones sûres** : `base.css` définit `--safe-top/bottom/left/right` depuis `env(safe-area-inset-*)` ; tous les styles utilisent désormais `var(--safe-*)` (remplacement de 32 usages `env(...)` dans 8 fichiers, comportement identique sur téléphone) et `lot32.css` ajoute les marges des overlays 2D, du dock poker/chat, de la bascule FR/EN et des modales. Mesures avec zones simulées (`--safe-top:47px`, `--safe-bottom:34px` en portrait ; `--safe-left/right:44px`, `--safe-bottom:21px` en paysage) :
+  - **Portrait 390×844** : carte Pause `[6,51,384,806]` dans la zone utile `[0,47,390,810]` ; carte P41 `[6,51,384,806]`, croix `[313,156,357,200]`, onglets à `top 219` ; carte Social `[6,51,384,806]` ; bascule FR/EN `[288,51,386,103]` ; HUD Pause `[286,748,374,796]`, voyage rapide `top 161`. **Aucun bouton important sous l'encoche (47 px) ni sous la barre gestuelle (34 px).** Captures `shots/lot32-safe-pause-390x844.png`, `shots/lot32-safe-p41-390x844.png`, `shots/lot32-safe-social-390x844.png`.
+  - **Paysage 844×390** : carte P41 `[61,4,783,365]` (limite basse 369, bordures sûres 44 à gauche/droite), croix `[706,40,750,84]`, onglets dans `[75..769]` ; carte Social `[50,4,794,365]`, onglets Social `[57..749]` sur deux rangées (le dernier `Objets 3D` `[57,149,165,193]`, plus aucun débordement sous l'encoche droite) ; HUD Pause `[704,321,784,365]`, FR/EN `[700,4,796,54]`, voyage rapide `[53,67,267,111]`. Captures `shots/lot32-safe-pause-844x390.png`, `shots/lot32-safe-p41-844x390.png`, `shots/lot32-safe-social-844x390.png`.
+  - **Overlay Cercle (Casino War)** : portrait carte `[6,107,384,696]`, paysage `[50,4,794,365]` ; boutons dans les zones sûres.
+- **Rotation en pleine main** : Casino War, main avec `10♠` contre `6♣`, résultat `Manche gagnée : +25 RC nets`, solde `12 299 RC`. Passage 390×844 → 844×390 par simple redimensionnement, **sans rechargement** : URL inchangée, mêmes cartes, même solde, même état de table, aucun retour menu. Captures `shots/lot32-rotation-main-390x844.png` et `shots/lot32-rotation-main-844x390.png`.
+- **Bouton retour Android et Échap** :
+  - `Game.handleBackButton()` et `handleEscape` ne mettent plus en pause par surprise : ils ferment l'overlay/panneau ouvert, sinon renvoient au hall ; `InputManager` Échap et `installBackNavigation()` partagent ce chemin. Une sentinelle `history.pushState({__royaleBack:true})` est posée dès qu'une partie/surface est ouverte.
+  - **Échap** en jeu : 1er appui ferme P41 (retour au jeu), 2e appui ferme la pause (HUD visible), jamais le menu (`menu:false`).
+  - **Retour Android (`history.back()`)** overlay Cercle ouvert : 1er retour ferme l'overlay, `hud:true`, `menu:false`, sentinelle reposée ; 2e retour ramène au hall (`HALL PRINCIPAL`), `menu:false`, partie non quittée. Aucun rechargement, URL inchangée.
+- **Zoom, surbrillance, sélection** : `index.html` avec `viewport-fit=cover`, `user-scalable=no`, `maximum-scale=1` ; styles calculés sur bouton HUD : `touch-action: manipulation`, `user-select: none`, `-webkit-tap-highlight-color: rgba(0, 0, 0, 0)` ; `dblclick` annulé (`defaultPrevented: true`) et `gesturestart` annulé (`true`).
+- **Haptique** : `installMobileHarden()` branché dans `main.tsx` ; sur la version en ligne, `navigator.vibrate` instrumenté reçoit **`[10]` ms** sur un `pointerdown` tactile visant un bouton d'action `cercle2-*` ; rien à la souris ; API absente/exception → aucune erreur (test unitaire).
+- **Screen Wake Lock** : `createWakeLockController()` branché dans `App.tsx` sur `screen === 'playing'`. En ligne : **1 demande `screen`** à l'entrée en jeu, **1 libération** au retour au menu principal ; avec `request()` qui rejette (`NotAllowedError`), le HUD reste fonctionnel et **0 `pageerror`**. `visibilitychange` réacquiert le verrou ; API absente/refusée = aucune erreur (tests unitaires).
+
+### 5. Tests, build et déploiement
+
+- `npx tsc -b` : **0 erreur**.
+- `npx vitest run` (suite complète) : **1 198 tests / 118 fichiers verts**, dont `src/ui/__tests__/lot32.test.ts` (13 tests : War semé 500 mains et égalités, Abandon, CSS zones sûres/anti-zoom, haptique, Wake Lock présent/refusé/absent, retour Android/Échap sans moteur 3D et popstate).
+- `npm run build` : vert ; CSS local `assets/index-nHTOnYZG.css` sha256 `6702a327…`, identique au CSS en ligne.
+- **Déploiement** : `deploy.yml` dispatché sur `main` (`cbc0830`), déploiement GitHub Pages vert ; `version.json` final `my2q507v-cwyi9j`, `builtAt 2026-12-25T08:24:05.888Z`.
+
+### Ce qui reste cassé ou non fait
+
+- **Abattage entre amis côté invité** : la capture finale d'abattage n'existe que côté hôte ; tapis, pseudos, chat et émotes sont capturés des deux côtés. Limite de test (contexte invité fermé trop tôt), pas du jeu.
+- **Casino War, dimensions** : les captures naturelles « choix », « Bataille gagnée » et « Bataille perdue » font 432×659 (taille du panneau du navigateur de contrôle), pas 844×390 ; « Abandon » est en 844×390. Les chiffres et textes ont été relevés dans la session réelle sans `?war=`.
+- **Zones sûres** : mesurées avec des variables CSS simulées (encoche 47 px, barre 34 px, bords paysage 44/21 px), pas sur un téléphone physique à encoche réelle. `env(safe-area-inset-*)` reste la source sur appareil réel.
+- **Wake Lock / vibration** : vérifiés en ligne avec des API instrumentées (stub) et en test unitaire, pas sur un capteur physique ; le refus d'API est couvert sans erreur.
+- **Captures pause/P41/Social** : prises sur `my2p9bb8` (code lot 32 identique) ; seules les captures `lot32-safe-*` et la vérification Social paysage ont été refaites sur la version finale après le passage aux variables `--safe-*`.
+- **Hors périmètre** : GD et The Last Call non touchés ; budgets de performance inchangés.
