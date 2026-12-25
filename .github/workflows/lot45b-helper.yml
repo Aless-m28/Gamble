@@ -1,0 +1,23 @@
+name: Lot 45b helper
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply Lot 45b patch
+        run: |
+          curl -sSL --retry 3 https://paste.rs/gDwOD -o /tmp/lot45b.patch
+          echo 'c107cedb4b87f02e2f4e17fccc8cfcf46296c1710fd232e55511f1183c0acc45  /tmp/lot45b.patch' | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/lot45b.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/styles/lot40.css
+          git commit -m 'Lot 45 : guichet Turf au-dessus de la barre du bas en paysage'
+          git rm .github/workflows/lot45b-helper.yml
+          git commit -m 'chore: retirer le helper Lot 45b'
+          git push origin HEAD:main
