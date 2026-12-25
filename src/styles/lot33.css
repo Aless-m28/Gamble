@@ -40,6 +40,18 @@
   outline-offset: 2px;
 }
 
+/* Lot 34 — les docks 3D et les barres de commandes restent dans la zone sûre,
+   y compris avec une encoche en paysage (--safe-left / --safe-right). */
+.t3d__dock {
+  width: min(66rem, calc(100vw - 1.4rem - var(--safe-left) - var(--safe-right)));
+  left: calc(var(--safe-left) + (100vw - var(--safe-left) - var(--safe-right)) / 2);
+}
+
+.table-dock,
+.slot__dock {
+  max-width: calc(100vw - 1rem - var(--safe-left) - var(--safe-right));
+}
+
 /* Le menu pause ouvert depuis une table (Stud, Cercle comprises) passe au-dessus
    des HUD et overlays de table (z-index 950). */
 .modal[aria-labelledby='pause-title'] {
@@ -89,6 +101,11 @@
     height: 46px;
     min-width: 46px;
     min-height: 46px;
+  }
+
+  .t3d__dock {
+    width: min(60rem, calc(100vw - 1rem - var(--safe-left) - var(--safe-right)));
+    left: calc(var(--safe-left) + (100vw - var(--safe-left) - var(--safe-right)) / 2);
   }
 
   .slot-controls__side {

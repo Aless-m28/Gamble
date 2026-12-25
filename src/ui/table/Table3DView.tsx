@@ -13,6 +13,7 @@ import {
   BLACKJACK_CHIPS,
   CRAPS_CHIPS,
   ROULETTE_CHIPS,
+  tableLimitsFor,
   useTableStore,
   type TableGameKind,
 } from '../../games/tableStore';
@@ -168,6 +169,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   const notice = useTableStore((s) => s.notice);
   const chip = useTableStore((s) => s.chip);
   const cameraView = useTableStore((s) => s.cameraView);
+  const tableId = useTableStore((s) => s.tableId);
   const balance = useBankBalance();
 
   // --- Roulette ---
@@ -177,6 +179,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   const ruResult = useTableStore((s) => s.rouletteResult);
   // --- Blackjack ---
   const bjBet = useTableStore((s) => s.bjBet);
+  const bjLastBet = useTableStore((s) => s.bjLastBet);
   const bjRound = useTableStore((s) => s.bjRound);
   const roundToken = useTableStore((s) => s.roundToken);
   // --- Baccara ---
@@ -191,6 +194,7 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   const crPhase = useTableStore((s) => s.crapsPhase);
   const crPoint = useTableStore((s) => s.crapsPoint);
   const crBets = useTableStore((s) => s.crapsBets);
+  const crLast = useTableStore((s) => s.crapsLastBets);
   const crRoll = useTableStore((s) => s.crapsRoll);
 
   // Blackjack : laisse la donne 3D se poser avant d'ouvrir les actions.
@@ -325,6 +329,69 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
   // --- Craps ---
   const crRolling = crPhase === 'rolling';
   const crRisk = crapsAtRisk(crBets);
+
+  // --- Lot 33 bis / 34 : répétition exacte de la dernière mise, aussi en vue 3D ---
+  const ruLastTotal = totalRouletteBet(ruLast);
+  const ruLimits = tableLimitsFor('roulette', Date.now(), tableId);
+  const ruRepeatDisabled =
+    ruSpinning || ruLast.length === 0 || ruLastTotal < ruLimits.min || ruLastTotal > ruLimits.max || ruLastTotal > balance;
+  const ruRepeatTitle =
+    ruLast.length === 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : ruLastTotal > balance
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : ruLastTotal < ruLimits.min || ruLastTotal > ruLimits.max
+          ? L(lang, `Mise précédente hors limites de la table (${ruLimits.min} à ${ruLimits.max} RC)`, `Previous bet outside table limits (${ruLimits.min} to ${ruLimits.max} RC)`)
+          : L(lang, `Répéter exactement la mise précédente · ${formatChips(ruLastTotal)} RC`, `Repeat the exact previous bet · ${formatChips(ruLastTotal)} RC`);
+
+  const bjLimits = tableLimitsFor('blackjack', Date.now(), tableId);
+  const bjRepeatDisabled =
+    bjLastBet <= 0 ||
+    bjLastBet > balance ||
+    bjLastBet < bjLimits.min ||
+    bjLastBet > bjLimits.max ||
+    (bjRound !== null && bjPhase !== 'settled');
+  const bjRepeatTitle =
+    bjLastBet <= 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : bjLastBet > balance
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : bjLastBet < bjLimits.min || bjLastBet > bjLimits.max
+          ? L(lang, `Mise précédente hors limites de la table (${bjLimits.min} à ${bjLimits.max} RC)`, `Previous bet outside table limits (${bjLimits.min} to ${bjLimits.max} RC)`)
+          : L(lang, `Répéter exactement la mise précédente · ${formatChips(bjLastBet)} RC`, `Repeat the exact previous bet · ${formatChips(bjLastBet)} RC`);
+  const bjReplay = () => {
+    audio.unlock();
+    const store = useTableStore.getState();
+    store.bjRepeatBet();
+    if (useTableStore.getState().notice) return;
+    useTableStore.getState().bjClearRound();
+    useTableStore.getState().dealBlackjack();
+  };
+
+  const baLimits = tableLimitsFor('baccarat', Date.now(), tableId);
+  const baRepeatDisabled =
+    baDealing || baLastTotal === 0 || baLastTotal > balance || baLastTotal < baLimits.min || baLastTotal > baLimits.max;
+  const baRepeatTitle =
+    baLastTotal === 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : baLastTotal > balance
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : baLastTotal < baLimits.min || baLastTotal > baLimits.max
+          ? L(lang, `Mise précédente hors limites de la table (${baLimits.min} à ${baLimits.max} RC)`, `Previous bet outside table limits (${baLimits.min} to ${baLimits.max} RC)`)
+          : L(lang, `Répéter exactement la mise précédente · ${formatChips(baLastTotal)} RC`, `Repeat the exact previous bet · ${formatChips(baLastTotal)} RC`);
+
+  const crLastTotal = crapsAtRisk(crLast);
+  const crLimits = tableLimitsFor('craps', Date.now(), tableId);
+  const crRepeatDisabled =
+    crRolling || crLastTotal <= 0 || crLastTotal > balance + crRisk || crLastTotal < crLimits.min || crLastTotal > crLimits.max;
+  const crRepeatTitle =
+    crLastTotal <= 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : crLastTotal > balance + crRisk
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : crLastTotal < crLimits.min || crLastTotal > crLimits.max
+          ? L(lang, `Mise précédente hors limites de la table (${crLimits.min} à ${crLimits.max} RC)`, `Previous bet outside table limits (${crLimits.min} to ${crLimits.max} RC)`)
+          : L(lang, `Rejouer exactement la mise précédente · ${formatChips(crLastTotal)} RC`, `Replay the exact previous bet · ${formatChips(crLastTotal)} RC`);
 
   // --- Raccourcis clavier ---
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -561,11 +628,15 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
             </button>
             <button
               type="button"
-              className="table-btn"
-              disabled={ruSpinning || ruLast.length === 0 || ruBets.length > 0}
+              className="table-btn lot33-repeat"
+              data-testid="repeat-roulette-3d"
+              disabled={ruRepeatDisabled}
+              title={ruRepeatTitle}
               onClick={() => useTableStore.getState().repeatRouletteBets()}
             >
-              {L(lang, 'Répéter', 'Repeat')}
+              {ruLastTotal > 0
+                ? L(lang, `Répéter · ${formatChips(ruLastTotal)} RC`, `Repeat · ${formatChips(ruLastTotal)} RC`)
+                : L(lang, 'Répéter', 'Repeat')}
             </button>
             <button
               type="button"
@@ -722,16 +793,15 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                   <>
                     <button
                       type="button"
-                      className="table-btn table-btn--primary"
-                      disabled={balance < bjBet}
-                      title={L(lang, 'Espace', 'Space')}
-                      onClick={() => {
-                        const s = useTableStore.getState();
-                        s.bjClearRound();
-                        s.dealBlackjack();
-                      }}
+                      className="table-btn table-btn--primary lot33-repeat"
+                      data-testid="repeat-blackjack-3d"
+                      disabled={bjRepeatDisabled}
+                      title={bjRepeatTitle}
+                      onClick={bjReplay}
                     >
-                      {L(lang, `Rejouer · ${formatChips(bjBet)} RC`, `Play again · ${formatChips(bjBet)} RC`)}
+                      {bjLastBet > 0
+                        ? L(lang, `Répéter · ${formatChips(bjLastBet)} RC`, `Repeat · ${formatChips(bjLastBet)} RC`)
+                        : L(lang, 'Répéter', 'Repeat')}
                     </button>
                     <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjClearRound()}>
                       {L(lang, 'Changer la mise', 'Change bet')}
@@ -739,8 +809,17 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
                   </>
                 ) : (
                   <>
-                    <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjRepeatBet()}>
-                      {L(lang, 'Répéter', 'Repeat')}
+                    <button
+                      type="button"
+                      className="table-btn lot33-repeat"
+                      data-testid="repeat-blackjack-3d"
+                      disabled={bjRepeatDisabled}
+                      title={bjRepeatTitle}
+                      onClick={() => useTableStore.getState().bjRepeatBet()}
+                    >
+                      {bjLastBet > 0
+                        ? L(lang, `Répéter · ${formatChips(bjLastBet)} RC`, `Repeat · ${formatChips(bjLastBet)} RC`)
+                        : L(lang, 'Répéter', 'Repeat')}
                     </button>
                     <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjMaxBet()}>
                       {L(lang, 'Mise max', 'Max bet')}
@@ -837,11 +916,15 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
             </button>
             <button
               type="button"
-              className="table-btn"
-              disabled={baDealing || baLastTotal === 0 || baTotal > 0}
+              className="table-btn lot33-repeat"
+              data-testid="repeat-baccarat-3d"
+              disabled={baRepeatDisabled}
+              title={baRepeatTitle}
               onClick={() => useTableStore.getState().repeatBaccaratBets()}
             >
-              {L(lang, 'Répéter', 'Repeat')}
+              {baLastTotal > 0
+                ? L(lang, `Répéter · ${formatChips(baLastTotal)} RC`, `Repeat · ${formatChips(baLastTotal)} RC`)
+                : L(lang, 'Répéter', 'Repeat')}
             </button>
             <button
               type="button"
@@ -926,6 +1009,18 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
             </p>
           </div>
           <div className="t3d__actions">
+            <button
+              type="button"
+              className="table-btn lot33-repeat"
+              data-testid="repeat-craps-3d"
+              disabled={crRepeatDisabled}
+              title={crRepeatTitle}
+              onClick={() => useTableStore.getState().repeatCrapsBets()}
+            >
+              {crLastTotal > 0
+                ? L(lang, `Répéter · ${formatChips(crLastTotal)} RC`, `Repeat · ${formatChips(crLastTotal)} RC`)
+                : L(lang, 'Répéter', 'Repeat')}
+            </button>
             <button type="button" className="table-btn" disabled={crRolling || crRisk === 0} onClick={() => useTableStore.getState().clearCrapsBets()}>
               {L(lang, 'Effacer', 'Clear')}
             </button>
