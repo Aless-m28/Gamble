@@ -1,0 +1,24 @@
+name: apply-lot32css
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply archive
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --max-time 180 -o /tmp/lot32css.tar.xz 'https://filebin.net/lot32x36845/lot32css.tar.xz'
+          echo "3b0db2b1f5b9dd58ef9ca9ba126448be07dfeaba7e8c1fb2a8ca2a6f07c40a2e  /tmp/lot32css.tar.xz" | sha256sum -c
+          tar xJf /tmp/lot32css.tar.xz -C .
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add src/styles
+          git commit -m "Lot 32 : zones sures via variables --safe-* dans tous les styles (memes valeurs env sur telephone)"
+          git rm .github/workflows/apply-lot32css.yml
+          git commit -m "chore(lot32): retrait du helper apply css lot 32"
+          git push origin HEAD:main
