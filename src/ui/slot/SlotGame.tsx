@@ -61,6 +61,19 @@ export default function SlotGame() {
   // Phase 40 : vue 3D par défaut sur écran large (HUD transparent devant la machine), panneau 2D en option.
   const [viewMode, toggleView] = useSpecialView();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [phoneLandscape, setPhoneLandscape] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 900px) and (max-height: 520px) and (orientation: landscape)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 900px) and (max-height: 520px) and (orientation: landscape)');
+    const onChange = () => setPhoneLandscape(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const config = getSlotConfig(machineId);
   const settledOutcome = phase === 'result' && outcome ? outcome : null;
@@ -69,7 +82,7 @@ export default function SlotGame() {
   const shownLines = settledOutcome?.activeLines ?? activeLines;
   // Grille lisible des 3 rangées : résultat du tour, ou aperçu au repos en vue 2D.
   const previewGrid = !settledOutcome && config ? buildGrid(config, config.strips.map(() => 0)) : undefined;
-  const showGrid = Boolean(settledOutcome) || viewMode === '2d';
+  const showGrid = Boolean(settledOutcome) || viewMode === '2d' || phoneLandscape;
   const rowLabel = (row: number) => (row === 0 ? L(lang, 'Haut', 'Top') : row === 1 ? L(lang, 'Milieu', 'Middle') : L(lang, 'Bas', 'Bottom'));
 
   // Raccourci clavier : Espace ou Entrée lance un tour (hors modale et hors bouton focalisé).

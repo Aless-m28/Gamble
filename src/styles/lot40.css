@@ -413,3 +413,240 @@
     line-height: 1.05 !important;
   }
 }
+
+/* ---------- 8. Lot 41 : Banque, FR/EN, roulette paysage, machines paysage ---------- */
+@media (max-width: 900px) {
+  /* FR/EN : cible tactile 44x44, même position fixe en haut à droite. */
+  .lang-toggle__btn {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  /* Banque : les actions suivent le contenu, sans jamais recouvrir les champs. */
+  .bank-modal .bank-actions {
+    position: static !important;
+    margin: 0.35rem 0 0.7rem !important;
+    padding: 0 !important;
+    background: none !important;
+  }
+  .bank-modal .bank-card {
+    padding-bottom: calc(0.8rem + var(--safe-bottom)) !important;
+  }
+}
+
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+  /* Roulette 3D paysage : en-tête compact, grille 12 colonnes x 3 rangées de 40 px,
+     lignes extérieures sur une seule rangée, dock compact au-dessus de la barre. */
+  .app--table .table--roulette .table__top {
+    gap: 2px !important;
+    padding: 0 0 2px !important;
+  }
+  .app--table .table--roulette .table__top .slot__title {
+    min-height: 20px !important;
+    padding: 0 102px 0 0 !important;
+  }
+  .app--table .table--roulette .table__top .slot__name {
+    font-size: 0.9rem !important;
+    line-height: 1.05 !important;
+  }
+  .app--table .table--roulette .table__top .slot__actions {
+    gap: 3px !important;
+  }
+  .app--table .table--roulette .table__top .slot__actions .wallet-pill--slot,
+  .app--table .table--roulette .table__top .slot__actions .slot-icon-btn,
+  .app--table .table--roulette .table__top .slot__actions .quick-help-btn,
+  .app--table .table--roulette .table__top .slot__actions .t40-qhelp-btn {
+    min-height: 44px !important;
+    height: 44px !important;
+    padding: 0 6px !important;
+    font-size: 0.62rem !important;
+    line-height: 1.05 !important;
+  }
+  .app--table .table--roulette .t3d__mat {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: calc(100vw - 0.9rem - var(--safe-left) - var(--safe-right)) !important;
+    max-width: none !important;
+    bottom: calc(102px + var(--safe-bottom)) !important;
+    padding: 2px !important;
+    gap: 2px !important;
+    display: grid !important;
+    grid-template-columns: 2fr 1fr !important;
+    grid-template-areas: 'zero zero' 'numbers numbers' 'simple cols' !important;
+    align-items: stretch !important;
+  }
+  .app--table .table--roulette .t3d__mat .t3d__zero-row {
+    grid-area: zero !important;
+    display: grid !important;
+    grid-template-columns: 2.6rem repeat(3, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  .app--table .table--roulette .t3d__mat .t3d__zero-row > .t3d__num {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .app--table .table--roulette .t3d__mat .t3d__zero-row .t3d__dozens {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  .app--table .table--roulette .t3d__mat .t3d__numbers {
+    grid-area: numbers !important;
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(3, 40px) !important;
+    grid-auto-flow: column !important;
+    gap: 2px !important;
+  }
+  .app--table .table--roulette .t3d__mat .t3d__simple {
+    grid-area: simple !important;
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  .app--table .table--roulette .t3d__mat > .t3d__dozens {
+    grid-area: cols !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 2px !important;
+  }
+  .app--table .table--roulette .t3d__mat .t3d__num,
+  .app--table .table--roulette .t3d__mat .t3d__outside {
+    min-height: 40px !important;
+    height: 40px !important;
+    padding: 0 2px !important;
+    font-size: 0.66rem !important;
+    line-height: 1.05 !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+  }
+  .app--table .table--roulette .t3d__mat .t3d__simple .t3d__outside {
+    font-size: 0.58rem !important;
+  }
+  .app--table .table--roulette .t3d__dock {
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    bottom: calc(6px + var(--safe-bottom)) !important;
+    width: calc(100vw - 0.9rem - var(--safe-left) - var(--safe-right)) !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 2px 6px !important;
+    gap: 2px !important;
+    border-radius: 12px !important;
+  }
+  .app--table .table--roulette .t3d__dock .t40-shortcuts {
+    display: none !important;
+  }
+  .app--table .table--roulette .t3d__dock .t3d__row {
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    justify-content: center !important;
+  }
+  .app--table .table--roulette .t3d__dock .t3d__total {
+    margin: 0 !important;
+    font-size: 0.68rem !important;
+    white-space: nowrap !important;
+  }
+  .app--table .table--roulette .t3d__dock .t3d__actions {
+    flex-wrap: nowrap !important;
+    gap: 3px !important;
+    justify-content: center !important;
+  }
+  .app--table .table--roulette .t3d__dock .t3d__actions .table-btn {
+    min-height: 44px !important;
+    height: 44px !important;
+    padding: 0 7px !important;
+    font-size: 0.66rem !important;
+    white-space: nowrap !important;
+  }
+  .app--table .table--roulette .t3d__dock .t3d__actions kbd {
+    display: none !important;
+  }
+
+  /* Classic-slots paysage : rouleaux visibles dans le flux, pupitre compact sur une rangée, pas 44x44. */
+  .app--machine .slot .slot__grid-wrap,
+  .app--machine .slot.slot--2d .slot__grid-wrap {
+    position: static !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    transform: none !important;
+    order: 2 !important;
+    align-self: center !important;
+    margin: 0 auto !important;
+    max-width: calc(100vw - 1rem) !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0.2rem 0.5rem !important;
+    gap: 0.15rem !important;
+  }
+  .app--machine .slot .slot__dock {
+    order: 3 !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 auto !important;
+    padding: 0.2rem 0.5rem !important;
+  }
+  .app--machine .slot .slot__dock .t40-shortcuts {
+    display: none !important;
+  }
+  .app--machine .slot .slot__dock .slot-controls {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+    grid-template-areas: none !important;
+    gap: 4px 6px !important;
+    align-items: center !important;
+  }
+  .app--machine .slot .slot__dock .slot-controls > * {
+    grid-area: auto !important;
+  }
+  .app--machine .slot .slot__dock .slot-controls__spin {
+    flex-direction: row !important;
+    justify-content: center !important;
+    gap: 4px !important;
+  }
+  .app--machine .slot .slot__dock .slot-controls__bets {
+    flex-wrap: nowrap !important;
+    gap: 4px 10px !important;
+  }
+  .app--machine .slot .slot__dock .slot-controls__side {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+  }
+  .app--machine .slot .slot__dock .slot-controls__diagram,
+  .app--machine .slot .slot__dock .slot-controls__total {
+    display: none !important;
+  }
+  .app--machine .slot .slot__dock .spin-btn {
+    width: 60px !important;
+    height: 60px !important;
+    min-width: 60px !important;
+    min-height: 60px !important;
+  }
+  .app--machine .slot .slot__dock .spin-btn__label {
+    font-size: 0.58rem !important;
+  }
+  .app--machine .slot .slot__dock .stepper__btn {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}
