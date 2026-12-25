@@ -8,6 +8,7 @@ import BoutiquePanel from './phase39/BoutiquePanel';
 import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import { isDevMode } from '../config/devMode';
+import { readSlotSession, readTableSession, writeSlotSession, writeTableSession } from '../games/sessionPersist';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
@@ -22,10 +23,15 @@ export default function PauseMenu() {
   const resume = () => getCurrentGame()?.resume();
 
   const quitToMenu = () => {
+    // Lot 37 : quitter vers l'accueil garde la sauvegarde pour proposer « Reprendre ta partie ».
+    const tableSnap = readTableSession();
+    const slotSnap = readSlotSession();
     useGameStore.getState().goToMenu();
     const game = getCurrentGame();
     game?.resetPlayer();
     game?.exitPointerLock();
+    if (tableSnap) writeTableSession(tableSnap);
+    else if (slotSnap) writeSlotSession(slotSnap);
   };
 
   return (

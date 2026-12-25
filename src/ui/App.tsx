@@ -3,7 +3,7 @@ import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { getTable, isArcadeTableKind } from '../data/tables';
 import { parseFocusSlot, parseFocusTable } from '../config/focusUrl';
-import { readPersistedSession } from '../games/sessionPersist';
+import { resumeSavedSession } from '../games/resumeSession';
 import { applyBaccaratPayoutForce, applyBlackjackPayoutForce, applyCrapsForce, applyRouletteWinForce, parseForce } from '../config/forceOutcome';
 import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
@@ -13,6 +13,7 @@ import { createWakeLockController } from './mobile/wakeLock';
 import { installBackNavigation } from './mobile/backNavigation';
 import { useTurfRoomStore } from '../games/turf/turfRoomStore';
 import Hud from './Hud';
+import FullscreenButton from './FullscreenButton';
 import MainMenu from './MainMenu';
 import ProgressToasts from './progression/ProgressToasts';
 import VfxLayer from './VfxLayer';
@@ -136,6 +137,14 @@ export default function App() {
   // Lot 33 bis — bouton pause tactile unique, visible sur les tables et machines.
   const showPauseFab =
     !error && screen === 'playing' && panel === null && !bankOpen && !p41Open && (inMachine || inTable || studOpen || cercleOpen);
+  // Lot 37 — bouton plein écran dans le HUD des tables, machines et du hall.
+  const showFullscreenFab =
+    !error &&
+    screen === 'playing' &&
+    panel === null &&
+    !bankOpen &&
+    !p41Open &&
+    (inMachine || inTable || studOpen || cercleOpen || (room === 'hall' && !hudHidden));
   const [onlineTable, setOnlineTable] = useState(false);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
@@ -341,31 +350,13 @@ export default function App() {
     }
   }, [gameReady]);
 
-  // Lot 36 : au chargement sans ?table=/?slot=, on reprend la table (blackjack, roulette)
+  // Lot 36/37 : au chargement sans ?table=/?slot=, on reprend la table (blackjack, roulette)
   // ou la machine (classic-slots) sauvegardée localement, sans toucher au solde.
   useEffect(() => {
     if (!gameReady) return;
     if (parseFocusTable(window.location.search) || parseFocusSlot(window.location.search)) return;
     if (useGameStore.getState().screen !== 'menu') return;
-    const saved = readPersistedSession();
-    if (!saved) return;
-    if ('tableId' in saved) {
-      const tableId = saved.tableId;
-      const def = getTable(tableId);
-      if (!def || (def.kind !== 'blackjack' && def.kind !== 'roulette')) return;
-      useGameStore.getState().enterGame();
-      getCurrentGame()?.teleportToRoom(def.room);
-      void import('../games/tableStore').then(({ useTableStore }) => {
-        useTableStore.getState().enterTable(tableId);
-      });
-      return;
-    }
-    const machineId = saved.machineId;
-    useGameStore.getState().enterGame();
-    getCurrentGame()?.teleportToRoom('slots');
-    void import('../slots/slotStore').then(({ useSlotStore }) => {
-      useSlotStore.getState().enterMachine(machineId);
-    });
+    void resumeSavedSession();
   }, [gameReady]);
 
   // Phase 37 : la touche T ouvre (ou referme) le voyage rapide depuis n'importe où en jeu.
@@ -598,6 +589,7 @@ export default function App() {
             {studOpen && <StudTableOverlay />}
             {cercleOpen && <CercleTableOverlay />}
           </Suspense>
+          {showFullscreenFab && <FullscreenButton />}
           {showPauseFab && (
             <button
               type="button"

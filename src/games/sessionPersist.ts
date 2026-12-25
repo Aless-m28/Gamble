@@ -53,6 +53,16 @@ function storage(): Storage | null {
   }
 }
 
+function notifySessionChange(): void {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new Event('royale-session-change'));
+    }
+  } catch {
+    /* ignoré */
+  }
+}
+
 function readJson<T>(key: string): T | null {
   const s = storage();
   if (!s) return null;
@@ -79,11 +89,13 @@ export function writeTableSession(session: PersistedTableSession | null): void {
   try {
     if (!session) {
       s.removeItem(TABLE_SESSION_KEY);
+      notifySessionChange();
       return;
     }
     s.setItem(TABLE_SESSION_KEY, JSON.stringify(session));
     // Une seule session active : une table remplace la machine sauvegardée.
     s.removeItem(SLOT_SESSION_KEY);
+    notifySessionChange();
   } catch {
     /* quota / navigation privée : la sauvegarde est simplement ignorée */
   }
@@ -102,11 +114,13 @@ export function writeSlotSession(session: PersistedSlotSession | null): void {
   try {
     if (!session) {
       s.removeItem(SLOT_SESSION_KEY);
+      notifySessionChange();
       return;
     }
     s.setItem(SLOT_SESSION_KEY, JSON.stringify(session));
     // Une seule session active : une machine remplace la table sauvegardée.
     s.removeItem(TABLE_SESSION_KEY);
+    notifySessionChange();
   } catch {
     /* quota / navigation privée : la sauvegarde est simplement ignorée */
   }
@@ -128,6 +142,7 @@ export function clearPersistedSessions(): void {
   try {
     s.removeItem(TABLE_SESSION_KEY);
     s.removeItem(SLOT_SESSION_KEY);
+    notifySessionChange();
   } catch {
     /* ignoré */
   }

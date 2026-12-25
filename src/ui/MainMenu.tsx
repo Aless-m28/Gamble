@@ -11,6 +11,10 @@ import RoyalCrest from './RoyalCrest';
 import { useMeta } from '../games/meta/metaStore';
 import { ROOM_LIST } from '../data/rooms';
 import { isDevMode } from '../config/devMode';
+import { readPersistedSession } from '../games/sessionPersist';
+import { resumeSavedSession } from '../games/resumeSession';
+import { audio } from '../audio';
+import FullscreenButton from './FullscreenButton';
 
 // Phase 27 — hubs secondaires chargés à la demande (bundle initial plus léger).
 const BonusHub = lazy(() => import('./bonus/BonusHub'));
@@ -55,6 +59,8 @@ export default function MainMenu({ ready }: MainMenuProps) {
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
   const tutorialOpened = useRef(false);
+  // Lot 37 — bouton « Reprendre ta partie » : visible seulement si une sauvegarde existe.
+  const [hasSession, setHasSession] = useState(() => readPersistedSession() !== null);
   const tr = (key: string, vars?: Record<string, string | number>) => t(lang, key, vars);
   // Étape 6 : le nombre de salles affiché vient de la liste réelle des salles (jamais codé en dur).
   const roomCount = ROOM_LIST.length;
@@ -71,6 +77,16 @@ export default function MainMenu({ ready }: MainMenuProps) {
     const id = window.setTimeout(() => syncMeta(), 0);
     return () => window.clearTimeout(id);
   }, [syncMeta]);
+  useEffect(() => {
+    const sync = () => setHasSession(readPersistedSession() !== null);
+    sync();
+    window.addEventListener('storage', sync);
+    window.addEventListener('royale-session-change', sync);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('royale-session-change', sync);
+    };
+  }, [ready]);
   // Tutoriel guidé au premier lancement (relançable depuis le menu).
   useEffect(() => {
     if (ready && !tutorialDone && !tutorialOpened.current) {
@@ -85,6 +101,14 @@ export default function MainMenu({ ready }: MainMenuProps) {
     if (!ready) return;
     useGameStore.getState().enterGame();
     if (!isCoarsePointer()) getCurrentGame()?.requestPointerLock();
+  };
+  const resume = async () => {
+    if (!ready) return;
+    audio.unlock();
+    audio.click();
+    const resumed = await resumeSavedSession();
+    if (!resumed) setHasSession(false);
+    else setHasSession(readPersistedSession() !== null);
   };
 
   return (
@@ -102,6 +126,7 @@ export default function MainMenu({ ready }: MainMenuProps) {
         </div>
         <div className="menu__top-right">
           <RankBadge />
+          <FullscreenButton variant="menu" />
           <div className="wallet-pill" title={lang === 'en' ? 'Virtual balance' : 'Solde virtuel'}>
             <span className="wallet-pill__chip" aria-hidden="true" />
             <span className="wallet-pill__value">{formatChips(balance)}</span>
@@ -145,6 +170,17 @@ export default function MainMenu({ ready }: MainMenuProps) {
               <span className="p32-play__ico" aria-hidden="true">♠</span>
               {ready ? tr('menu.play') : tr('menu.loading')}
             </button>
+            {hasSession && (
+              <button
+                type="button"
+                className="btn btn--gold p32-resume"
+                data-testid="resume-session"
+                onClick={() => void resume()}
+                disabled={!ready}
+              >
+                <span aria-hidden="true">▶</span> {L(lang, 'Reprendre ta partie', 'Resume your game')}
+              </button>
+            )}
             <div className="p32-hero__row p46-hero__row">
               <button
                 type="button"

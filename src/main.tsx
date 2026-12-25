@@ -44,6 +44,7 @@ import './styles/lot30.css';
 import './styles/lot31.css';
 import './styles/lot32.css';
 import './styles/lot33.css';
+import './styles/lot37.css';
 import { registerSW } from './pwa/registerSW';
 import { installMapHotkey } from './ui/mapHotkey';
 import { installMobileHarden } from './ui/mobile/mobileHarden';

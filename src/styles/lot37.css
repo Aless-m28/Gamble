@@ -1,0 +1,82 @@
+/* Lot 37 — bouton « Plein écran » (HUD tables/machines/hall et accueil)
+   et bouton « Reprendre ta partie » sur l'accueil. */
+
+.fs-fab,
+.fs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line, rgba(212, 175, 55, 0.55));
+  background: rgba(8, 7, 12, 0.76);
+  color: #ffe9a8;
+  font-size: 1.15rem;
+  line-height: 1;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  touch-action: manipulation;
+  flex: 0 0 auto;
+}
+
+.fs-fab {
+  position: fixed;
+  top: 50%;
+  left: calc(8px + var(--safe-left));
+  transform: translateY(-50%);
+  z-index: 981;
+  pointer-events: auto;
+}
+
+.fs-fab:active {
+  transform: translateY(-50%) scale(0.96);
+}
+
+.fs-btn:active {
+  transform: scale(0.96);
+}
+
+.fs-fab.is-active,
+.fs-btn.is-active {
+  background: rgba(212, 175, 55, 0.24);
+  border-color: var(--gold-bright, #ffe9a8);
+}
+
+.fs-fab:focus-visible,
+.fs-btn:focus-visible {
+  outline: 2px solid var(--gold-bright, #ffe9a8);
+  outline-offset: 2px;
+}
+
+.p32-resume {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  width: 100%;
+  touch-action: manipulation;
+}
+
+/* Repli iOS (Safari n'expose pas l'API Fullscreen pour une page) : mode
+   plein écran simulé sans sortir de l'application ni recharger la table. */
+html.is-pseudo-fullscreen,
+html.is-pseudo-fullscreen body {
+  overscroll-behavior: none;
+}
+
+html.is-pseudo-fullscreen .app {
+  min-height: 100dvh;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .fs-fab {
+    left: calc(6px + var(--safe-left));
+  }
+}
