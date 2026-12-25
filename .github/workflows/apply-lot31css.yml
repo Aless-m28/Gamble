@@ -1,0 +1,24 @@
+name: apply-lot31css
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply archive
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --max-time 120 -o /tmp/lot31css.tar.xz 'https://filebin.net/lot31x36845/lot31css.tar.xz'
+          echo "1870738843471c1bde8d97a42182116c76558e234ddf83a65cfbfb81d1be1cb5  /tmp/lot31css.tar.xz" | sha256sum -c
+          tar xJf /tmp/lot31css.tar.xz -C .
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add src/styles/lot31.css
+          git commit -m "Lot 31 : pied d'actions Carrière compact sur une ligne en portrait"
+          git rm .github/workflows/apply-lot31css.yml
+          git commit -m "chore(lot31): retrait du helper apply css lot 31"
+          git push origin HEAD:main
