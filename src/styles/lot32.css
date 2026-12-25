@@ -92,3 +92,18 @@ input[type='submit'],
 .online-bar {
   bottom: calc(18px + var(--safe-bottom));
 }
+
+/* 6. Social en paysage téléphone : les onglets passent à la ligne au lieu
+   de déborder sous l'encoche droite. */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 950px) {
+  .social-modal .bonus-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+
+  .social-modal .bonus-tab {
+    flex: 0 0 auto;
+  }
+}
