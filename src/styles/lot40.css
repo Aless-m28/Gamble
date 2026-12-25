@@ -796,6 +796,12 @@ body:has(.t40-hud) .fs-fab {
   display: none !important;
 }
 
+/* Lot 48 — l'en-tête SpecialHud reste au-dessus des panneaux 3D (bouton plein écran cliquable en paysage court). */
+.t40-hud .t40-top {
+  position: relative;
+  z-index: 30;
+}
+
 .t40-hud .t40-actions .t40-fs-btn {
   width: 44px !important;
   height: 44px !important;
@@ -1017,10 +1023,36 @@ body:has(.t40-hud) .fs-fab {
     display: none !important;
   }
 }
-/* Lot 46 - emotes Social 44 px et onglets Pass/Bonus non ecrases en paysage 844x390. */
-.social-emote{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
-.bonus-card>.bonus-tabs,.bonus-modal .bonus-tabs,.meta-modal .bonus-tabs,.social-modal .bonus-tabs{flex:0 0 auto!important;min-height:44px!important;overflow-y:hidden!important}
-@media (max-height:500px) and (orientation:landscape){
-.bonus-modal .bonus-tabs,.meta-modal .bonus-tabs{padding-top:.35rem!important;padding-bottom:.35rem!important}
-.bonus-modal .bonus-tab,.meta-modal .bonus-tab{min-height:44px!important}
+
+/* ============================================================
+   Lot 46 — hubs : émotes Social 44 px et onglets Pass/Bonus
+   qui ne s'écrasent plus en paysage 844x390.
+   ============================================================ */
+.social-emote {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+
+.bonus-card > .bonus-tabs,
+.bonus-modal .bonus-tabs,
+.meta-modal .bonus-tabs,
+.social-modal .bonus-tabs {
+  flex: 0 0 auto !important;
+  min-height: 44px !important;
+  overflow-y: hidden !important;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .bonus-modal .bonus-tabs,
+  .meta-modal .bonus-tabs {
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
+
+  .bonus-modal .bonus-tab,
+  .meta-modal .bonus-tab {
+    min-height: 44px !important;
+  }
 }
