@@ -32,7 +32,7 @@ describe('Lot 29 — téléphone : paysage, chat en paysage, panneaux, trajet, i
   });
 
   it('panneaux : Banque et Son défilent en interne avec actions visibles, Carrière sans pied collant', () => {
-    expect(lot29).toMatch(/\.bank-modal \.bank-card\s*\{[^}]*max-height:\s*calc\(100dvh - 12px[^}]*overflow-y:\s*auto/s);
+    expect(lot29).toMatch(/\.bank-modal \.bank-card\s*\{[^}]*max-height:\s*calc\(100dvh - 26px[^}]*overflow-y:\s*auto/s);
     expect(lot29).toMatch(/\.bank-modal \.bank-actions\s*\{[^}]*position:\s*sticky/s);
     expect(lot29).toMatch(/\.modal > \.slot-modal\s*\{[^}]*overflow-y:\s*auto/s);
     expect(lot29).toMatch(/\.p20-modal \.p20-body\s*\{[^}]*overflow-y:\s*auto/s);
