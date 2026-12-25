@@ -9,6 +9,8 @@ import { L, msg } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
 import { isDevMode } from '../config/devMode';
 import { readSlotSession, readTableSession, writeSlotSession, writeTableSession } from '../games/sessionPersist';
+import { useTableStore } from '../games/tableStore';
+import { useSlotStore } from '../slots/slotStore';
 
 export default function PauseMenu() {
   const quality = useGameStore((s) => s.quality);
@@ -28,8 +30,17 @@ export default function PauseMenu() {
     const slotSnap = readSlotSession();
     useGameStore.getState().goToMenu();
     const game = getCurrentGame();
-    game?.resetPlayer();
-    game?.exitPointerLock();
+    if (game) {
+      // Lot 38 : quitter en cours de main ne règle pas la main en abandon et ne
+      // crédite aucune récompense ; l'instantané reste intact pour la reprise.
+      game.resetPlayer(true);
+      game.exitPointerLock();
+    } else {
+      const table = useTableStore.getState();
+      if (table.tableId) table.leaveTable({ preserve: true });
+      const slot = useSlotStore.getState();
+      if (slot.machineId) slot.leaveMachine();
+    }
     if (tableSnap) writeTableSession(tableSnap);
     else if (slotSnap) writeSlotSession(slotSnap);
   };

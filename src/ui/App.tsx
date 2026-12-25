@@ -3,7 +3,6 @@ import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { getTable, isArcadeTableKind } from '../data/tables';
 import { parseFocusSlot, parseFocusTable } from '../config/focusUrl';
-import { resumeSavedSession } from '../games/resumeSession';
 import { applyBaccaratPayoutForce, applyBlackjackPayoutForce, applyCrapsForce, applyRouletteWinForce, parseForce } from '../config/forceOutcome';
 import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
@@ -137,14 +136,15 @@ export default function App() {
   // Lot 33 bis — bouton pause tactile unique, visible sur les tables et machines.
   const showPauseFab =
     !error && screen === 'playing' && panel === null && !bankOpen && !p41Open && (inMachine || inTable || studOpen || cercleOpen);
-  // Lot 37 — bouton plein écran dans le HUD des tables, machines et du hall.
+  // Lot 37/38 — bouton plein écran dans le HUD des tables, machines et tables spéciales.
+  // Le hall et les salles le rendent directement dans <Hud /> (lot 38).
   const showFullscreenFab =
     !error &&
     screen === 'playing' &&
     panel === null &&
     !bankOpen &&
     !p41Open &&
-    (inMachine || inTable || studOpen || cercleOpen || (room === 'hall' && !hudHidden));
+    (inMachine || inTable || studOpen || cercleOpen);
   const [onlineTable, setOnlineTable] = useState(false);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
@@ -348,15 +348,6 @@ export default function App() {
       getCurrentGame()?.teleportToRoom('slots');
       void import('../slots/slotStore').then(({ useSlotStore }) => useSlotStore.getState().enterMachine(slotFocus));
     }
-  }, [gameReady]);
-
-  // Lot 36/37 : au chargement sans ?table=/?slot=, on reprend la table (blackjack, roulette)
-  // ou la machine (classic-slots) sauvegardée localement, sans toucher au solde.
-  useEffect(() => {
-    if (!gameReady) return;
-    if (parseFocusTable(window.location.search) || parseFocusSlot(window.location.search)) return;
-    if (useGameStore.getState().screen !== 'menu') return;
-    void resumeSavedSession();
   }, [gameReady]);
 
   // Phase 37 : la touche T ouvre (ou referme) le voyage rapide depuis n'importe où en jeu.

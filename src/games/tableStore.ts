@@ -6,6 +6,8 @@ import { getTable } from '../data/tables';
 import { bank, type TableRoundInput } from '../economy/bank';
 import { useCareerStore } from './phase20/careerStore';
 import { readTableSession, writeTableSession, type PersistedTableSession } from './sessionPersist';
+import { hapticFeedback } from '../haptics';
+import { noteSettledRound } from './mobileTracking';
 import { createRng, randomSeed, type Rng } from '../slots/rng';
 import {
   baccaratDealSteps,
@@ -143,6 +145,8 @@ function settleAndTrack(round: TableRoundInput, tags?: { bankerBetWon?: boolean;
     bankerBetWon: tags?.bankerBetWon,
     naturalWin: tags?.naturalWin,
   });
+  // Lot 38 — gain (2 impulsions) + compteurs mobile (mains, paysage, haptique).
+  noteSettledRound(round.returned - round.staked > 0);
 }
 
 export type RouletteMatMode = 'straight' | 'split' | 'corner' | 'street';
@@ -250,7 +254,7 @@ interface TableSessionState {
   roundToken: number;
 
   enterTable: (tableId: string) => boolean;
-  leaveTable: () => boolean;
+  leaveTable: (options?: { preserve?: boolean }) => boolean;
   setChip: (chip: number) => void;
   toggleCameraView: () => void;
   clearNotice: () => void;
@@ -544,52 +548,57 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
 
   toggleCameraView: () => set((s) => ({ cameraView: s.cameraView === 'top' ? 'seat' : 'top' })),
 
-  leaveTable: () => {
+  leaveTable: (options) => {
     const s = get();
-    if (s.kind === 'roulette') useCareerStore.getState().resetRouletteSession();
-    // Phase 18 — on peut quitter une table à tout moment. Les mises déjà
-    // engagées sont réglées proprement (tour en cours mené à son terme, ou
-    // abandonné pour le poker / les mises encore en jeu au craps).
-    if (s.kind === 'roulette' && s.roulettePhase === 'spinning') get().finishRoulette();
-    if (s.kind === 'baccarat' && s.baPhase === 'dealing') get().finishBaccarat();
-    if (s.kind === 'craps') {
-      if (s.crapsPhase === 'rolling') get().finishCrapsRoll();
-      const cr = get();
-      const remaining = crapsAtRisk(cr.crapsBets);
-      if (remaining > 0) bank().refundChips(remaining);
-    }
-    if (s.kind === 'blackjack' && s.bjRound && s.bjRound.phase !== 'settled') {
-      // Main en cours abandonnée : la mise engagée est perdue, comme un joueur qui se lève.
-      const r = s.bjRound;
-      settleAndTrack({
-        game: 'blackjack',
-        tableId: s.tableId ?? '',
-        tableName: s.tableName,
-        detail: 'Main abandonnée en quittant la table',
-        staked: r.totalStaked,
-        returned: 0,
-      });
-    }
-    if (s.kind === 'poker' && s.pokerBuyInPaid) {
-      settleAndTrack({
-        game: 'poker',
-        tableId: s.tableId ?? '',
-        tableName: s.tableName,
-        detail: 'Sit & Go abandonné en cours de partie',
-        staked: POKER_SNG_BUY_IN,
-        returned: 0,
-      });
-    } else if (s.kind === 'poker' && s.pokerMode === 'cash' && s.pokerHand && s.pokerHand.phase === 'betting') {
-      const human = s.pokerHand.players[0];
-      if (human && human.totalBet > 0) {
+    // Lot 38 : quitter en cours de main conserve la session sauvegardée pour
+    // « Reprendre ta partie » ; aucun règlement, aucun abandon, aucun crédit.
+    const preserve = options?.preserve === true;
+    if (!preserve) {
+      if (s.kind === 'roulette') useCareerStore.getState().resetRouletteSession();
+      // Phase 18 — on peut quitter une table à tout moment. Les mises déjà
+      // engagées sont réglées proprement (tour en cours mené à son terme, ou
+      // abandonné pour le poker / les mises encore en jeu au craps).
+      if (s.kind === 'roulette' && s.roulettePhase === 'spinning') get().finishRoulette();
+      if (s.kind === 'baccarat' && s.baPhase === 'dealing') get().finishBaccarat();
+      if (s.kind === 'craps') {
+        if (s.crapsPhase === 'rolling') get().finishCrapsRoll();
+        const cr = get();
+        const remaining = crapsAtRisk(cr.crapsBets);
+        if (remaining > 0) bank().refundChips(remaining);
+      }
+      if (s.kind === 'blackjack' && s.bjRound && s.bjRound.phase !== 'settled') {
+        // Main en cours abandonnée : la mise engagée est perdue, comme un joueur qui se lève.
+        const r = s.bjRound;
+        settleAndTrack({
+          game: 'blackjack',
+          tableId: s.tableId ?? '',
+          tableName: s.tableName,
+          detail: 'Main abandonnée en quittant la table',
+          staked: r.totalStaked,
+          returned: 0,
+        });
+      }
+      if (s.kind === 'poker' && s.pokerBuyInPaid) {
         settleAndTrack({
           game: 'poker',
           tableId: s.tableId ?? '',
           tableName: s.tableName,
-          detail: `Main #${s.pokerHand.handNumber} abandonnée en quittant la table`,
-          staked: human.totalBet,
+          detail: 'Sit & Go abandonné en cours de partie',
+          staked: POKER_SNG_BUY_IN,
           returned: 0,
         });
+      } else if (s.kind === 'poker' && s.pokerMode === 'cash' && s.pokerHand && s.pokerHand.phase === 'betting') {
+        const human = s.pokerHand.players[0];
+        if (human && human.totalBet > 0) {
+          settleAndTrack({
+            game: 'poker',
+            tableId: s.tableId ?? '',
+            tableName: s.tableName,
+            detail: `Main #${s.pokerHand.handNumber} abandonnée en quittant la table`,
+            staked: human.totalBet,
+            returned: 0,
+          });
+        }
       }
     }
     set({
@@ -650,6 +659,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const bets = addRouletteBet(s.rouletteBets, type, numbers, s.chip);
     set({ rouletteBets: bets, notice: null, banner: null, roulettePhase: 'betting' });
     audio.chip();
+    hapticFeedback('bet');
   },
 
   placeRouletteAnnounced: (kind, chosen = 0) => {
@@ -674,6 +684,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     for (const part of parts) bets = addRouletteBet(bets, part.type, part.numbers, part.amount);
     set({ rouletteBets: bets, notice: null, banner: null, roulettePhase: 'betting' });
     audio.chip();
+    hapticFeedback('bet');
   },
 
   undoRouletteBet: () => {
@@ -740,6 +751,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       roulettePhase: 'betting',
     });
     audio.chip();
+    hapticFeedback('bet');
   },
 
   spinRoulette: (forcedResult) => {
@@ -829,6 +841,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const rounded = Math.min(Math.round(amount), Math.max(10, wallet.balance));
     set({ bjBet: Math.max(10, rounded), notice: null });
     audio.click();
+    hapticFeedback('bet');
   },
 
   bjMaxBet: () => {
@@ -901,6 +914,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     });
     audio.cardDeal();
     audio.cardDeal();
+    hapticFeedback('deal');
     return true;
   },
 
@@ -1031,6 +1045,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       banner: null,
     });
     audio.chip();
+    hapticFeedback('bet');
   },
 
   undoBaccaratBet: (side) => {
@@ -1140,6 +1155,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     audio.cardDeal();
     audio.cardDeal();
     audio.cardDeal();
+    hapticFeedback('deal');
     return true;
   },
 
@@ -1475,6 +1491,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     }
     set({ crapsBets: bets, notice: null, banner: null });
     audio.chip();
+    hapticFeedback('bet');
   },
 
   clearCrapsBets: () => {

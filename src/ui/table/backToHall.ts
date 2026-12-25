@@ -3,6 +3,7 @@ import { useGameStore } from '../../game/store';
 import { useTableStore } from '../../games/tableStore';
 import { useSlotStore } from '../../slots/slotStore';
 import { useQuizStore } from '../../games/studio/quizStore';
+import { readSlotSession, readTableSession, writeSlotSession, writeTableSession } from '../../games/sessionPersist';
 
 /**
  * Phase 40 — ferme proprement toutes les surfaces de jeu (table classique,
@@ -18,7 +19,7 @@ export function closeTableSurfaces(): void {
   const table = useTableStore.getState();
   if (table.tableId) {
     if (table.overlay) table.closeOverlay();
-    table.leaveTable();
+    table.leaveTable({ preserve: true });
   }
   const slot = useSlotStore.getState();
   if (slot.machineId) slot.leaveMachine();
@@ -42,10 +43,15 @@ export function closeTableSurfaces(): void {
 
 /** Retour clair vers le hall depuis n'importe quelle table, machine ou overlay. */
 export function backToHall(): void {
+  // Lot 38 : le retour au hall garde la main en cours sauvegardée pour la reprise.
+  const tableSnap = readTableSession();
+  const slotSnap = readSlotSession();
   closeTableSurfaces();
   const game = getCurrentGame();
   if (game) {
     game.returnToHall();
+    if (tableSnap) writeTableSession(tableSnap);
+    else if (slotSnap) writeSlotSession(slotSnap);
     return;
   }
   // Repli sans moteur 3D (tests, menu) : on remet l'état de jeu dans le hall.

@@ -6,6 +6,7 @@
 import './studAchievements';
 import './turfAchievements';
 import './cercleAchievements';
+import './mobileAchievements';
 import '../events/soireesAchievements';
 import {
   ACHIEVEMENTS,
@@ -46,6 +47,8 @@ export interface GameStats { played: number; wins: number; losses: number; stake
 export interface ProfileStats extends GameStats {
   lost: number; jackpots: number; streak: number; bestStreak: number; onlineWins: number; sngWins: number;
   missionsClaimed: number; purchases: number;
+  /** Lot 38 — compteurs mobile persistés (succès liés au téléphone). */
+  mobileHands: number; landscapeHands: number; fullscreenOpens: number; hapticWins: number; sessionResumes: number;
   games: Record<string, GameStats>;
 }
 export interface HistoryEntry {
@@ -105,7 +108,7 @@ export interface GameResult {
 const HISTORY_MAX = 100;
 
 function emptyStats(): ProfileStats {
-  return { played: 0, wins: 0, losses: 0, staked: 0, won: 0, lost: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, onlineWins: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, games: {} };
+  return { played: 0, wins: 0, losses: 0, staked: 0, won: 0, lost: 0, bestWin: 0, jackpots: 0, streak: 0, bestStreak: 0, onlineWins: 0, sngWins: 0, missionsClaimed: 0, purchases: 0, mobileHands: 0, landscapeHands: 0, fullscreenOpens: 0, hapticWins: 0, sessionResumes: 0, games: {} };
 }
 
 export function defaultProfile(name = 'Joueur', now: number = Date.now()): ProfileData {
@@ -160,6 +163,9 @@ export function sanitizeProfile(raw: unknown, now: number = Date.now()): Profile
   stats.streak = r0(statsRaw.streak); stats.bestStreak = r0(statsRaw.bestStreak);
   stats.onlineWins = r0(statsRaw.onlineWins); stats.sngWins = r0(statsRaw.sngWins);
   stats.missionsClaimed = r0(statsRaw.missionsClaimed); stats.purchases = r0(statsRaw.purchases);
+  stats.mobileHands = r0(statsRaw.mobileHands); stats.landscapeHands = r0(statsRaw.landscapeHands);
+  stats.fullscreenOpens = r0(statsRaw.fullscreenOpens); stats.hapticWins = r0(statsRaw.hapticWins);
+  stats.sessionResumes = r0(statsRaw.sessionResumes);
   if (statsRaw.games && typeof statsRaw.games === 'object') {
     for (const [g, v] of Object.entries(statsRaw.games as Record<string, unknown>)) {
       if (!v || typeof v !== 'object') continue;

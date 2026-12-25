@@ -290,6 +290,8 @@ export interface AchievementStats {
   played: number; wins: number; losses: number; staked: number; won: number; bestWin: number;
   jackpots: number; streak: number; bestStreak: number; onlineWins: number; sngWins: number;
   missionsClaimed: number; purchases: number;
+  /** Lot 38 — compteurs mobile (succès liés au téléphone). */
+  mobileHands?: number; landscapeHands?: number; fullscreenOpens?: number; hapticWins?: number; sessionResumes?: number;
   games: Record<string, { played: number; wins: number; won: number; bestWin: number }>;
   gamesSeen: string[];
 }

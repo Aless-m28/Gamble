@@ -4,6 +4,7 @@
  * et des gestes de zoom iOS. Toutes les API sont optionnelles : aucune erreur
  * si le téléphone ou le navigateur ne les autorise pas.
  */
+import { isHapticsEnabled } from '../../haptics';
 
 /** Sélecteurs des actions de jeu qui déclenchent une vibration courte. */
 export const HAPTIC_ACTION_SELECTOR = [
@@ -20,6 +21,8 @@ export const HAPTIC_ACTION_SELECTOR = [
 /** Vibration courte (10 ms par défaut) si l'appareil le permet ; jamais d'exception. */
 export function haptic(durationMs = 10): boolean {
   try {
+    // Lot 38 — l'interrupteur « Retour haptique » des réglages coupe aussi ces vibrations.
+    if (!isHapticsEnabled()) return false;
     if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false;
     return navigator.vibrate(durationMs);
   } catch {

@@ -1,0 +1,42 @@
+/* Lot 38 — interrupteur « Retour haptique » dans les réglages (menu pause, Son/Jeu). */
+
+.audio-panel__haptics {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 10px 0 4px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line, rgba(212, 175, 55, 0.45));
+  background: rgba(15, 13, 22, 0.72);
+  color: #f4e6c1;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.audio-panel__haptics.is-on {
+  border-color: var(--gold-bright, #ffe9a8);
+  background: rgba(212, 175, 55, 0.18);
+  color: #ffe9a8;
+}
+
+.audio-panel__haptics:active {
+  transform: scale(0.985);
+}
+
+.audio-panel__haptics:focus-visible {
+  outline: 2px solid var(--gold-bright, #ffe9a8);
+  outline-offset: 2px;
+}
+
+.audio-panel__haptics-hint {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  opacity: 0.78;
+  text-align: center;
+}

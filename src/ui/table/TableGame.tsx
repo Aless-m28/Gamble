@@ -27,6 +27,7 @@ import { tableHelpId } from '../help/helpContent';
 import TableQuickHelp, { QuickHelpButton } from './TableQuickHelp';
 import ShortcutBar from './ShortcutBar';
 import { backToHall } from './backToHall';
+import { readTableSession, writeTableSession } from '../../games/sessionPersist';
 
 /** Règles complètes affichées dans la modale « Règles » (FR). */
 function rulesText(kind: TableGameKind): string {
@@ -290,8 +291,15 @@ export default function TableGame() {
     return () => window.clearTimeout(id);
   }, [kind, crapsRollToken]);
 
+  // Lot 38 : quitter la table en cours de main conserve l'instantané (main, mise)
+  // sans abandon ni règlement, pour « Reprendre ta partie ».
+  const leavePreserving = () => {
+    const snap = readTableSession();
+    useTableStore.getState().leaveTable({ preserve: true });
+    if (snap) writeTableSession(snap);
+  };
   useEffect(() => {
-    const onLeave = () => useTableStore.getState().leaveTable();
+    const onLeave = () => leavePreserving();
     window.addEventListener('royale-leave-table', onLeave);
     return () => window.removeEventListener('royale-leave-table', onLeave);
   }, []);
@@ -313,9 +321,8 @@ export default function TableGame() {
 
   const quit = () => {
     audio.unlock();
-    // Phase 18 : on peut quitter la table à tout moment ; le magasin règle
-    // proprement le tour en cours (gain crédité) ou abandonne la main engagée.
-    useTableStore.getState().leaveTable();
+    // Lot 38 : quitter la table garde la sauvegarde de la main en cours.
+    leavePreserving();
   };
 
 

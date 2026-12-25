@@ -5,6 +5,7 @@ import { DEFAULT_AUDIO_SETTINGS, type AudioChannel, type AudioSettings } from '.
 import { useWallet } from '../economy/walletStore';
 import { L, type Lang } from '../polish/polish';
 import { usePolish } from '../polish/polishStore';
+import { hapticsSupported, useHapticsStore } from '../haptics';
 
 type AudioRow = {
   key: keyof AudioSettings;
@@ -42,6 +43,8 @@ export default function AudioPanel() {
   const settings = useAudioStore((s) => s.settings);
   const muted = useWallet((s) => s.muted);
   const lang = usePolish((s) => s.lang);
+  const hapticsOn = useHapticsStore((s) => s.enabled);
+  const hapticsAvailable = hapticsSupported();
   const rows = audioPanelRows(lang);
   const [testStatus, setTestStatus] = useState<{ channel: Exclude<AudioChannel, 'master'>; result: 'played' | 'blocked' | 'muted' } | null>(null);
 
@@ -128,6 +131,22 @@ export default function AudioPanel() {
           )}
         </div>
       ))}
+      <button
+        type="button"
+        className={`btn audio-panel__haptics${hapticsOn ? ' is-on' : ''}`}
+        data-testid="haptics-toggle"
+        aria-pressed={hapticsOn}
+        onClick={() => useHapticsStore.getState().toggle()}
+      >
+        {hapticsOn
+          ? L(lang, '📳 Retour haptique : activé', '📳 Haptic feedback: on')
+          : L(lang, '📳 Retour haptique : désactivé', '📳 Haptic feedback: off')}
+      </button>
+      <p className="audio-panel__haptics-hint">
+        {hapticsAvailable
+          ? L(lang, 'Vibrations courtes du téléphone : mise (20 ms), cartes (30 ms), gain (2 impulsions), jackpot (motif long).', 'Short phone vibrations: bet (20 ms), cards (30 ms), win (2 pulses), jackpot (long pattern).')
+          : L(lang, 'Cet appareil ne propose pas de retour haptique (navigator.vibrate absent).', 'This device has no haptic feedback (navigator.vibrate missing).')}
+      </p>
       <p className="audio-panel__status" role="status" data-testid="audio-test-status">
         {statusText()}
       </p>

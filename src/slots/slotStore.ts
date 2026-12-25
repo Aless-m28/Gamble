@@ -18,6 +18,8 @@ import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import type { SlotMachineConfig } from './types';
 import { readSlotSession, writeSlotSession, type PersistedSlotSession } from '../games/sessionPersist';
+import { hapticFeedback } from '../haptics';
+import { noteSettledRound } from '../games/mobileTracking';
 
 export type SlotPhase = 'idle' | 'spinning' | 'result';
 export type SlotOverlay = 'paytable' | 'history' | null;
@@ -155,6 +157,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     }
     const { outcome } = resolution;
     wallet.applySpinStart(config.id, outcome.bet, outcome.jackpotContribution);
+    hapticFeedback('bet');
     useCasinoLifeStore.getState().playerBet(outcome.bet);
     set({
       phase: 'spinning',
@@ -207,6 +210,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     // Phase 34 — chaque mise alimente le jackpot personnel ; il tombe au hasard (1/300).
     usePersonalJackpot.getState().registerSpin(outcome.bet);
     set({ stoppedReels: stopped, phase: 'result', jackpotBonus });
+    noteSettledRound(outcome.totalWin > 0, { jackpot: outcome.jackpotHit });
 
     if (outcome.jackpotHit) {
       audio.jackpot();

@@ -23,7 +23,8 @@ import {
   type ProfileData,
 } from './engine';
 import type { MissionMetric } from './catalog';
-import { levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catalog';
+import { ACHIEVEMENTS, levelFromXp, missionDef, SHOP_ITEMS, titleLabel, dayKey } from './catalog';
+import { MOBILE_ACHIEVEMENT_IDS } from './mobileAchievements';
 import { useLeagueStore } from '../games/phase21/leagueStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
 import { applyEventXpMultiplier, eventXpMultiplier } from '../games/phase41/events41';
@@ -67,6 +68,8 @@ export interface ServerProgress {
   receivedAt: number;
 }
 
+export type MobileStatKey = 'mobileHands' | 'landscapeHands' | 'fullscreenOpens' | 'hapticWins';
+
 export interface ProfileState {
   profile: ProfileData;
   /** Profil de démonstration, jamais fusionné avec le profil réel. */
@@ -74,6 +77,10 @@ export interface ProfileState {
   server: ServerProgress | null;
   toasts: Toast[];
   recordGame: (input: GameInput) => void;
+  /** Lot 38 — incrémente un compteur mobile réel puis vérifie les succès (sans RC pour les succès mobile). */
+  recordMobileStat: (key: MobileStatKey, amount?: number) => void;
+  /** Lot 38 — première reprise depuis l'accueil : succès et XP seulement, jamais de RC. */
+  recordSessionResume: () => void;
   /** Phase 41 — alimente les compteurs de missions (tournoi en direct, événements). */
   recordMissionMetrics: (bumps: Partial<Record<MissionMetric, number>>, now?: number) => void;
   /** Étape 2 — crédite de l'XP de carrière (récompense du Défi éclair), sur le profil actif. */
@@ -165,6 +172,21 @@ export function totalLevel(profile: ProfileData, server: ServerProgress | null):
 const initialProfile = loadProfile(browserStorage());
 const initialDemoProfile = loadProfile(browserStorage(), Date.now(), DEMO_PROFILE_STORAGE_KEY);
 
+// Lot 38 — pendant une reprise de partie, aucune récompense de succès en attente
+// ne doit créditer le solde : les vérifications automatiques sont suspendues.
+let resumeGuard = 0;
+export async function withResumeGuard<T>(fn: () => Promise<T> | T): Promise<T> {
+  resumeGuard += 1;
+  try {
+    return await fn();
+  } finally {
+    resumeGuard -= 1;
+  }
+}
+export function isResumeGuarded(): boolean {
+  return resumeGuard > 0;
+}
+
 export const useProfile = create<ProfileState>((set, get) => ({
   profile: initialProfile,
   demoProfile: initialDemoProfile,
@@ -172,6 +194,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
   toasts: [],
 
   recordGame: (input) => {
+    if (resumeGuard > 0) return;
     // En mode démo : la progression est enregistrée dans le profil démo séparé.
     // Le profil réel et le portefeuille réel ne sont jamais touchés.
     const state = get();
@@ -233,6 +256,40 @@ export const useProfile = create<ProfileState>((set, get) => ({
     }
   },
 
+  recordMobileStat: (key, amount = 1) => {
+    if (resumeGuard > 0) return;
+    const state = get();
+    const demo = isDemoActive();
+    const base = demo ? state.demoProfile : state.profile;
+    const inc = Math.max(0, Math.round(Number(amount) || 0));
+    if (inc <= 0) return;
+    const stats = { ...base.stats, [key]: Math.max(0, Math.round((Number(base.stats[key]) || 0) + inc)) };
+    const next = { ...base, stats };
+    set(profilePatch(next));
+    persist(next, demo);
+    get().refreshAchievements();
+  },
+
+  recordSessionResume: () => {
+    // Pas de vérification globale ici : une récompense de succès en attente ne doit
+    // pas être créditée au moment de la reprise. Seul le succès de reprise est débloqué (XP, 0 RC).
+    const state = get();
+    const demo = isDemoActive();
+    const base = demo ? state.demoProfile : state.profile;
+    const stats = { ...base.stats, sessionResumes: Math.max(0, Math.round((Number(base.stats.sessionResumes) || 0) + 1)) };
+    let next = { ...base, stats };
+    const id = MOBILE_ACHIEVEMENT_IDS.resume;
+    if (!next.achievements[id]) {
+      const def = ACHIEVEMENTS.find((a) => a.id === id);
+      if (def) {
+        next = { ...next, achievements: { ...next.achievements, [id]: Date.now() }, xp: next.xp + def.xp };
+        get().pushToast({ kind: 'achievement', icon: def.icon, text: `Succès débloqué : ${def.name} (+${def.xp} XP)` });
+      }
+    }
+    set(profilePatch(next));
+    persist(next, demo);
+  },
+
   grantCareerXp: (amount) => {
     const gain = Number.isFinite(amount) ? Math.floor(amount) : 0;
     if (gain <= 0) return;
@@ -260,6 +317,7 @@ export const useProfile = create<ProfileState>((set, get) => ({
   },
 
   refreshAchievements: () => {
+    if (resumeGuard > 0) return;
     const state = get();
     const demo = isDemoActive();
     const base = demo ? state.demoProfile : state.profile;

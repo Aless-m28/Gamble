@@ -805,10 +805,10 @@ export class Game extends GameBase {
   }
 
   /** Remet le joueur au point d'apparition (retour au menu puis nouvelle partie). */
-  resetPlayer(): void {
+  resetPlayer(preserveSession = false): void {
     useGameStore.getState().leaveSeat();
     useSlotStore.getState().leaveMachine();
-    useTableStore.getState().leaveTable();
+    useTableStore.getState().leaveTable(preserveSession ? { preserve: true } : undefined);
     this.tableCamera.reset();
     this.player.reset();
     this.lastZone = null;

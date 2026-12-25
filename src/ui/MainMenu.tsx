@@ -11,7 +11,7 @@ import RoyalCrest from './RoyalCrest';
 import { useMeta } from '../games/meta/metaStore';
 import { ROOM_LIST } from '../data/rooms';
 import { isDevMode } from '../config/devMode';
-import { readPersistedSession } from '../games/sessionPersist';
+import { clearPersistedSessions, readPersistedSession } from '../games/sessionPersist';
 import { resumeSavedSession } from '../games/resumeSession';
 import { audio } from '../audio';
 import FullscreenButton from './FullscreenButton';
@@ -99,6 +99,9 @@ export default function MainMenu({ ready }: MainMenuProps) {
 
   const play = () => {
     if (!ready) return;
+    // Lot 38 — « Jouer » repart à zéro : la sauvegarde précédente est effacée proprement.
+    clearPersistedSessions();
+    setHasSession(false);
     useGameStore.getState().enterGame();
     if (!isCoarsePointer()) getCurrentGame()?.requestPointerLock();
   };

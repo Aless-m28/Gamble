@@ -146,8 +146,11 @@ describe('Lot 37 — bouton « Plein écran »', () => {
     expect(src).toContain("aria-pressed={active}");
     const app = read('src/ui/App.tsx');
     expect(app).toContain("import FullscreenButton from './FullscreenButton'");
-    expect(app).toMatch(/showFullscreenFab =[\s\S]*inMachine \|\| inTable \|\| studOpen \|\| cercleOpen \|\| \(room === 'hall' && !hudHidden\)/);
+    expect(app).toMatch(/showFullscreenFab =[\s\S]*inMachine \|\| inTable \|\| studOpen \|\| cercleOpen\)/);
     expect(app).toContain('{showFullscreenFab && <FullscreenButton />}');
+    const hud = read('src/ui/Hud.tsx');
+    expect(hud).toContain("import FullscreenButton from './FullscreenButton'");
+    expect(hud).toContain('<FullscreenButton />');
     const menu = read('src/ui/MainMenu.tsx');
     expect(menu).toContain('<FullscreenButton variant="menu" />');
     // Aucun rechargement de table sur rotation / changement plein écran.
@@ -173,7 +176,7 @@ describe('Lot 37 — « Reprendre ta partie » sur l’accueil', () => {
     expect(resume).toMatch(/teleportToRoom\(def\.room\)[\s\S]*writeTableSession\(snapshot\)[\s\S]*enterTable\(tableId\)/);
     expect(read('src/games/sessionPersist.ts')).toContain("'royale-session-change'");
     const pause = read('src/ui/PauseMenu.tsx');
-    expect(pause).toMatch(/const tableSnap = readTableSession\(\)[\s\S]*game\?\.resetPlayer\(\)[\s\S]*if \(tableSnap\) writeTableSession\(tableSnap\)/);
+    expect(pause).toMatch(/const tableSnap = readTableSession\(\)[\s\S]*resetPlayer\(true\)[\s\S]*if \(tableSnap\) writeTableSession\(tableSnap\)/);
   });
 
   it('sans sauvegarde : rien à reprendre, écran et solde inchangés', async () => {

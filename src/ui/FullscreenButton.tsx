@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { audio } from '../audio';
 import { usePolish } from '../polish/polishStore';
 import { L } from '../polish/polish';
+import { noteFullscreenUsed } from '../games/mobileTracking';
 
 /**
  * Lot 37 — bouton « Plein écran » compact (44 px).
@@ -133,6 +134,7 @@ export default function FullscreenButton({ variant = 'fab', className }: Fullscr
         root.classList.toggle('is-pseudo-fullscreen', next);
         setActive(next);
         window.dispatchEvent(new Event('royale-fullscreen-change'));
+        if (next) noteFullscreenUsed();
       } catch {
         /* ignoré */
       }
@@ -154,6 +156,7 @@ export default function FullscreenButton({ variant = 'fab', className }: Fullscr
       if (typeof el.requestFullscreen === 'function') await el.requestFullscreen();
       else if (typeof el.webkitRequestFullscreen === 'function') await el.webkitRequestFullscreen();
       else if (typeof el.msRequestFullscreen === 'function') await el.msRequestFullscreen();
+      noteFullscreenUsed();
     } catch {
       /* refus du navigateur : l'état reste inchangé */
     }

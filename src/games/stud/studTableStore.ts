@@ -3,6 +3,8 @@ import { bankBalance, bankCredit, bankRefund, bankStake } from '../../economy/ba
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
 import { evaluateFive, type Card } from '../poker';
 import { recordStudHand } from './studCareer';
+import { hapticFeedback } from '../../haptics';
+import { noteSettledRound } from '../mobileTracking';
 import {
   dealThreeCard,
   evaluateThreeCards,
@@ -171,10 +173,12 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       } else {
         set({ ante: roundLimit(s.ante + s.chip, 0, STUD_LIMITS.threecard.max), notice: '' });
       }
+      hapticFeedback('bet');
       return;
     }
     // Let It Ride : les trois mises sont égales, un clic ajoute le jeton à la mise de base.
     set({ ante: roundLimit(s.ante + s.chip, 0, STUD_LIMITS.letitride.max), notice: '' });
+    hapticFeedback('bet');
   },
 
   clearBets: () => {
@@ -199,6 +203,7 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       return;
     }
     set({ ante: lastAnte, pairPlus: lastPairPlus, notice: '' });
+    hapticFeedback('bet');
   },
 
   deal: () => {
@@ -229,6 +234,7 @@ export const useStudTableStore = create<StudState>((set, get) => ({
         lastPairPlus: s.pairPlus,
         notice: '',
       }));
+      hapticFeedback('deal');
       return;
     }
     const { playerCards, dealerCards } = dealLetItRide(rng);
@@ -245,6 +251,7 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       lastPairPlus: 0,
       notice: '',
     }));
+    hapticFeedback('deal');
   },
 
   playThreeCard: () => {
@@ -265,6 +272,7 @@ export const useStudTableStore = create<StudState>((set, get) => ({
     // Phase 48 — succès « paire de 10 ou moins gagnante » : main gagnée avec une paire de 2 à 10.
     const playerValue = evaluateThreeCards(s.playerCards);
     const lowPairWin = settled.result === 'win' && playerValue.category === 1 && (playerValue.tiebreak[0] ?? 99) <= 10;
+    noteSettledRound(settled.net > 0);
     recordStudHand({ game: 'threecard', won: settled.result === 'win', staked: settled.wagered, net: settled.net, lowPairWin });
   },
 
@@ -279,6 +287,7 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       dealerRevealed: 3,
       notice: resultNotice('threecard', settled, s.ante),
     });
+    noteSettledRound(settled.net > 0);
     recordStudHand({ game: 'threecard', won: false, staked: settled.wagered, net: settled.net });
   },
 
@@ -314,6 +323,7 @@ export const useStudTableStore = create<StudState>((set, get) => ({
     });
     // Phase 48 — succès « quinte flush royale » au Let It Ride (catégorie 9 de l'évaluateur 5 cartes).
     const royalFlush = settled.multiplier > 0 && evaluateFive([...s.playerCards, ...s.dealerCards]).category === 9;
+    noteSettledRound(settled.net > 0);
     recordStudHand({ game: 'letitride', won: settled.net > 0, staked: settled.wagered, net: settled.net, royalFlush });
   },
 

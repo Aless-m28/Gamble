@@ -12,6 +12,7 @@ import RankBadge from './phase26/RankBadge';
 import RoyalCrest from './RoyalCrest';
 import HelpButton from './help/HelpButton';
 import { roomHelpId } from './help/roomHelp';
+import FullscreenButton from './FullscreenButton';
 
 export default function Hud() {
   const lang = usePolish((s) => s.lang);
@@ -78,6 +79,8 @@ export default function Hud() {
           </div>
         </div>
       </div>
+
+      <FullscreenButton />
 
       <button
         type="button"

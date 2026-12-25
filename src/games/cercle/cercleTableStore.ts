@@ -21,6 +21,8 @@ import {
   type CasinoWarState,
 } from '../casinoWar';
 import { recordCercleHand } from './cercleCareer';
+import { hapticFeedback } from '../../haptics';
+import { noteSettledRound } from '../mobileTracking';
 
 /**
  * Étape 2 — Le Cercle : état des deux tables jouables en 3D (Caribbean Stud
@@ -218,9 +220,11 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
     if (spot === 'tieBet') {
       if (s.game !== 'casinowar') return;
       set({ tieBet: roundLimit(s.tieBet + s.chip, 0, CERCLE_LIMITS.casinowar.tieMax), notice: '' });
+      hapticFeedback('bet');
       return;
     }
     set({ ante: roundLimit(s.ante + s.chip, 0, CERCLE_LIMITS[s.game].max), notice: '' });
+    hapticFeedback('bet');
   },
 
   clearBets: () => {
@@ -244,6 +248,7 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       return;
     }
     set({ ante: lastAnte, tieBet: lastTieBet, notice: '' });
+    hapticFeedback('bet');
   },
 
   deal: () => {
@@ -279,6 +284,7 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
         lastTieBet: 0,
         notice: '',
       }));
+      hapticFeedback('deal');
       return;
     }
     const rig = warDebugRig(typeof window === 'undefined' ? '' : window.location.search);
@@ -319,7 +325,11 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
             : '',
     }));
     if (st.stage !== 'tie' && settlement) {
+      hapticFeedback('deal');
+      noteSettledRound(settlement.result === 'win');
       recordCercleHand({ game: 'casinowar', warWin: settlement.result === 'win' });
+    } else {
+      hapticFeedback('deal');
     }
   },
 
@@ -349,6 +359,7 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       stage: 'result',
       notice: csNotice(settled, st.playerCards, st.dealerCards),
     });
+    noteSettledRound(settled.result === 'win');
     recordCercleHand({
       game: 'caribbeanstud',
       royalFlush: evaluateFive(st.playerCards).category === 9,
@@ -370,6 +381,7 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       stage: 'result',
       notice: csNotice(settled, st.playerCards, st.dealerCards),
     });
+    noteSettledRound(false);
     recordCercleHand({ game: 'caribbeanstud', royalFlush: evaluateFive(st.playerCards).category === 9 });
   },
 
@@ -388,6 +400,7 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       stage: 'result',
       notice: warNotice(settled, st.playerCards, st.dealerCards),
     });
+    noteSettledRound(false);
     recordCercleHand({ game: 'casinowar', warWin: false });
   },
 
@@ -418,6 +431,7 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       stage: 'result',
       notice: warNotice(settled, st.playerCards, st.dealerCards),
     });
+    noteSettledRound(settled.result === 'win');
     recordCercleHand({ game: 'casinowar', warWin: settled.result === 'win' });
   },
 
