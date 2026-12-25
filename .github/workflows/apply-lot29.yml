@@ -1,0 +1,25 @@
+name: apply-lot29
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Telecharger l'archive lot29
+        run: |
+          curl -fsSL -o /tmp/lot29.tar.xz 'https://tmpfiles.org/dl/1798167458.a52764a2df8d4895/wYAxPh3HIFFS/lot29.tar.xz'
+          echo "f87eedbb6da47ab2df4aee82ad17525948d63cf67b603f48d927fb71480819ad  /tmp/lot29.tar.xz" | sha256sum -c
+          tar xJf /tmp/lot29.tar.xz -C .
+      - name: Commit lot29
+        run: |
+          git config user.name 'Freebuff'
+          git config user.email 'freebuff@users.noreply.github.com'
+          git add src/game/Game.ts src/main.tsx src/net/p2p/hostEngine.ts src/net/p2p/types.ts src/ui/Hud.tsx src/ui/online/OnlineTable.tsx src/ui/online/Poker3DTable.tsx src/styles/lot29.css src/ui/__tests__/lot29.test.ts
+          git commit -m 'feat(lot29): telephone paysage, chat en paysage, panneaux, trajet table, invite en cours de main'
+          git rm .github/workflows/apply-lot29.yml
+          git commit -m 'chore: retirer le helper temporaire apply-lot29'
+          git push origin HEAD:main
