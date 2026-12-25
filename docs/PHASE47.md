@@ -933,3 +933,31 @@ Captures 390×844 et 844×390 (12 fichiers) : `shots/lot32-pause-{nodev,dev}-{39
 - **Wake Lock / vibration** : vérifiés en ligne avec des API instrumentées (stub) et en test unitaire, pas sur un capteur physique ; le refus d'API est couvert sans erreur.
 - **Captures pause/P41/Social** : prises sur `my2p9bb8` (code lot 32 identique) ; seules les captures `lot32-safe-*` et la vérification Social paysage ont été refaites sur la version finale après le passage aux variables `--safe-*`.
 - **Hors périmètre** : GD et The Last Call non touchés ; budgets de performance inchangés.
+
+## Section 34 — Lot 33 bis : pause tactile en jeu et bouton « Répéter la dernière mise »
+
+### Ce qui est fait
+
+- **Pause tactile en jeu** : bouton flottant unique `pause-fab` rendu dans `src/ui/App.tsx`, visible quand `screen === 'playing'`, hors panneau (`panel === null`), hors Banque Royale et hors P41, sur les tables (`inTable`, y compris les overlays `studOpen` et `cercleOpen` : Caribbean Stud, Three Card Poker, Casino War) et les machines à sous (`inMachine`). Il appelle `setPaused(true)` comme Échap et ouvre donc le même panneau Pause ; `closePanel()`/Reprendre referme sans modifier les stores de table ou de machine (siège, mises, jetons, main, tour en cours conservés). Aucun autre écran de table ou machine n'ajoute de bouton pause (pas de doublon avec les boutons HUD existants, hors tables/machines).
+- **Style et zones sûres** : `src/styles/lot33.css`, importé après `lot32.css` dans `main.tsx`. `.pause-fab` mesure 48×48 px (46×46 en paysage très bas), utilise `var(--safe-right)`, reste dans la zone sûre au milieu de la hauteur et passe au-dessus des overlays de table (`z-index: 980`) ; le panneau Pause est remonté à `z-index: 1000` pour s'afficher au-dessus de Stud/Cercle. `.lot33-repeat` et `.slot-repeat-btn` font au moins 44×44 px, avec état `:disabled` grisé et curseur interdit ; la colonne des commandes machine passe à la ligne sur petit écran/paysage.
+- **Répéter la dernière mise** :
+  - **Roulette** (`repeatRouletteBets`) : remplace les mises en préparation par la mise exacte du dernier tour, contrôle les limites de table et le solde, ne débite rien avant `spinRoulette` ; bouton `repeat-roulette`, libellé `Répéter · X RC`.
+  - **Blackjack** (`bjLastBet`, `bjRepeatBet`) : `bjLastBet` vaut `0` sans main précédente ; en phase `settled`, le bouton `repeat-blackjack` restaure la mise exacte puis relance (`bjClearRound` + `dealBlackjack`), en `idle` il prépare seulement `bjBet` ; aucun débit lors de la préparation, débit unique à la donne.
+  - **Baccara** (`repeatBaccaratBets`) : remplace les mises Joueur/Banque/Égalité par celles de la dernière donne, contrôle limites/solde, pas de débit avant `dealBaccarat` ; bouton `repeat-baccarat`.
+  - **Craps** (`crapsLastBets`, `repeatCrapsBets`) : instantané pris au lancer ; si les mises en cours sont déjà identiques, aucun mouvement d'argent ; sinon rembourse une fois les mises en cours (`refundChips`) puis engage une seule fois la mise précédente après précontrôle limites/solde ; bouton `repeat-craps`.
+  - **Machines à sous** (`lastSpinBet`, `repeatLastSpin`) : mémorise `{ betPerLine, activeLines }` au tour, remis à `null` en entrant/quittant la machine ; `repeatLastSpin` remet la mise exacte dans le portefeuille via `setBetting` sans débiter, contrôle le solde ; bouton `repeat-slot`.
+  - Tous les boutons sont désactivés proprement sans mise précédente (`disabled`, `title="Aucune mise précédente à répéter"`), affichent le montant avant validation et ne touchent ni au mode entre amis P2P ni au solde d'entraînement JT (aucun import `net/`, uniquement `bank()` / portefeuille solo et démo).
+- **Tests** : `src/ui/__tests__/lot33.test.ts` (12 tests) couvre le bouton pause unique et ses conditions, l'ouverture/fermeture de la pause sans perte d'une main de blackjack ni d'un tour de machine, les libellés/désactivations/44 px, la répétition roulette/blackjack/baccara/craps/machine avec mise précédente, le désactivé sans mise précédente, l'absence de double débit, le refus hors limites et l'absence d'impact P2P.
+
+### Version en ligne, tests et build
+
+- `npx tsc -b` : **0 erreur**.
+- `npx vitest run` (suite complète) : **1 210 tests / 119 fichiers verts**.
+- `npm run build` : vert (CSS local `assets/index-BXFMu-qv.css`, JS local `assets/index-CvFeneKF.js`).
+- **Déploiement** : `deploy.yml` dispatché sur `main` (commit code `e715b67`, retrait du helper `1788331`) ; `version.json` vérifié en ligne : **`my2uc3ni-0n07uw`**, `builtAt 2026-12-25T10:21:35.552Z` ; HTML en ligne : CSS **`assets/index-BXFMu-qv.css`**, JS **`assets/index-szyf6A5x.js`** (HTTP 200) ; le CSS contient `.pause-fab`, `.lot33-repeat` et `.modal[aria-labelledby='pause-title']`, le JS contient `pause-fab` ; chargement de page vérifié sur le déployé : titre « Royale Casino », `version.json` `my2uc3ni-0n07uw`, canvas et accueil affichés (12 299 RC).
+
+### Ce qui reste non vérifié (lot suivant)
+
+- **Captures et mesures téléphone** : non faites dans ce lot ; le rendu réel du bouton pause et des boutons « Répéter » en portrait 390×844 et paysage 844×390 (positions, chevauchements éventuels avec les en-têtes/overlays, zones sûres simulées) reste à contrôler visuellement.
+- **Clics réels sur le déployé** : la pause n'a pas été ouverte puis refermée au doigt sur chaque table/machine, et les boutons « Répéter » n'ont pas été cliqués en direct (couverture par les tests unitaires uniquement) ; téléphone physique à encoche non testé.
+- **Hors périmètre** : GD et The Last Call non touchés ; budgets de performance inchangés.
