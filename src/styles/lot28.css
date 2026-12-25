@@ -1,0 +1,91 @@
+/* Lot 28 — téléphone : tables entre amis réellement jouables au doigt.
+   Corrige deux régressions mobiles constatées sur le déployé (390x844) :
+   - l'en-tête de table empilait 5 boutons sur une seule ligne (chevauchements, « Quitter la table » coupé) ;
+   - le chat et les émotes étaient masqués en dessous de 900 px (aucun message possible au téléphone). */
+
+@media (max-width: 900px) {
+  /* 1. En-tête : actions sur deux colonnes, texte lisible, cibles tactiles. */
+  .online-table--poker .online-table__head .online-actions,
+  .online-table--blackjack .online-table__head .online-actions {
+    flex-wrap: wrap;
+    gap: 5px;
+    width: 100%;
+  }
+
+  .online-table--poker .online-table__head .online-actions .btn,
+  .online-table--blackjack .online-table__head .online-actions .btn {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 0;
+    min-height: 40px;
+    padding: 4px 6px;
+    font-size: 0.68rem;
+    line-height: 1.1;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* 2. Le panneau latéral (chat + joueurs) reste visible sous la table. */
+  .online-table--poker .online-table__body,
+  .online-table--blackjack .online-table__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .online-table--poker .online-table__side,
+  .online-table--blackjack .online-table__side {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .online-table--poker .online-table__side .online-chat,
+  .online-table--blackjack .online-table__side .online-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .online-table--poker .online-table__side .online-chat__list,
+  .online-table--blackjack .online-table__side .online-chat__list {
+    height: 132px;
+    overflow-y: auto;
+  }
+
+  .online-table--poker .online-table__side .online-chat__emotes,
+  .online-table--blackjack .online-table__side .online-chat__emotes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .online-table--poker .online-table__side .online-chat__row,
+  .online-table--blackjack .online-table__side .online-chat__row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .online-table--poker .online-table__side .online-chat__row .online-input,
+  .online-table--blackjack .online-table__side .online-chat__row .online-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 46px !important;
+    font-size: 16px !important;
+  }
+
+  .online-table--poker .online-table__side .online-chat__row .btn,
+  .online-table--blackjack .online-table__side .online-chat__row .btn {
+    flex: 0 0 auto;
+    min-height: 46px;
+    min-width: 46px;
+    padding: 0 10px;
+  }
+
+  /* 3. Marge basse pour que le champ de chat ne soit jamais collé au bord. */
+  .online-table--poker .online-table__card,
+  .online-table--blackjack .online-table__card {
+    padding-bottom: 28px;
+  }
+}
