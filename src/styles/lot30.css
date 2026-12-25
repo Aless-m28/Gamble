@@ -101,6 +101,13 @@
     min-height: 44px !important;
     min-width: 44px;
   }
+
+  /* Chat entre amis : « Messages rapides » et liens d'en-tête à 44 px. */
+  .online-table__side .p2p-quick-toggle,
+  .online-table__side .online-chat__head .online-link,
+  .online-table__side .online-chat__head button {
+    min-height: 44px;
+  }
 }
 
 /* 4. Paysage très bas : overlay 2D Stud/Cercle dans l'écran, contenu défilant,
