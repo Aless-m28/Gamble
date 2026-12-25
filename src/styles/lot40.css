@@ -368,7 +368,7 @@
     position: fixed !important;
     left: calc(0.45rem + var(--safe-left)) !important;
     right: calc(0.45rem + var(--safe-right)) !important;
-    bottom: calc(62px + var(--safe-bottom)) !important;
+    bottom: calc(74px + var(--safe-bottom)) !important;
     z-index: 70 !important;
     margin: 0 !important;
     max-height: 46dvh !important;
