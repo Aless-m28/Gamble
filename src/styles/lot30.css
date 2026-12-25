@@ -58,12 +58,20 @@
   .p12-card,
   .polish-card,
   .slot-modal {
-    max-height: 100% !important;
+    max-height: calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
     margin: 0 !important;
     box-sizing: border-box !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+  }
+
+  /* Bouton d'édition du titre dans Profil : cible tactile 44 px. */
+  .prog-name-edit {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 10px;
   }
 
   .p20-modal .p20-card {
