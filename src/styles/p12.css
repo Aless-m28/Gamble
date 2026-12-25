@@ -55,3 +55,14 @@
   .p12-rooms { grid-template-columns: 1fr; }
   .astral-cell { min-height: 38px; font-size: 1.2rem; }
 }
+/* Lot 48 — paysage court (844x390) : en-tête compact pour afficher une carte entière */
+@media (max-height: 480px) {
+  .modal--p12 .p12-card { padding-top: 8px; padding-bottom: 6px; }
+  .modal--p12 .p12-card > .modal__eyebrow,
+  .modal--p12 .p12-card > .modal__rule { display: none; }
+  .modal--p12 .p12-card > .modal__title { font-size: 1.2rem; line-height: 1.25; padding-right: 56px; }
+  .modal--p12 .p12-head__actions { position: absolute; top: 6px; right: 10px; height: 44px; z-index: 2; }
+  .modal--p12 .p12-card > .p12-tabs { margin: 4px 0; }
+  .modal--p12 .p12-card > .modal__actions { margin-top: 6px; }
+  .modal--p12 .p12-card > .p12-panel { min-height: 150px; }
+}
