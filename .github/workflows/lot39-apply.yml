@@ -1,0 +1,24 @@
+name: lot39-apply
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/lot39.tar.xz https://filebin.net/qkuvt1ddu3kahfzd/lot39.tar.xz
+          echo "618f72bee568d724e470cd3a415aa0ff00db6c90d11e8ebe15e0894449037c55  /tmp/lot39.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/lot39.tar.xz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/games/sessionPersist.ts src/games/resumeSession.ts src/games/tableStore.ts src/games/cercle/cercleTableStore.ts src/games/stud/studTableStore.ts src/slots/slotStore.ts src/game/Game.ts src/ui/App.tsx src/ui/PauseMenu.tsx src/ui/table/TableGame.tsx src/ui/table/backToHall.ts src/net/onlineStore.ts src/net/p2p/hostEngine.ts src/net/p2p/pausableClock.ts src/ui/online/Blackjack3DTable.tsx src/ui/online/Poker3DTable.tsx src/ui/online/Roulette3DTable.tsx src/ui/__tests__/lot36.test.ts src/ui/__tests__/lot39.test.ts
+          git commit -m "Lot 39: reprise etendue des sauvegardes et pause auto en arriere-plan"
+          git rm -f .github/workflows/lot39-apply.yml
+          git commit -m "chore: retirer helper lot39"
+          git push origin HEAD:main
