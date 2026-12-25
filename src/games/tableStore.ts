@@ -5,6 +5,7 @@ import { getRoom } from '../data/rooms';
 import { getTable } from '../data/tables';
 import { bank, type TableRoundInput } from '../economy/bank';
 import { useCareerStore } from './phase20/careerStore';
+import { readTableSession, writeTableSession, type PersistedTableSession } from './sessionPersist';
 import { createRng, randomSeed, type Rng } from '../slots/rng';
 import {
   baccaratDealSteps,
@@ -412,7 +413,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
 
   bjBet: 50,
   bjLastBet: 0,
-  bjShoe: [],
+  bjShoe: [] as Card[],
   bjRound: null,
   bjBusy: false,
 
@@ -462,6 +463,33 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (kind === 'roulette') chip = 10;
     if (chip > wallet.balance) chip = largestChipAtMost(chips, wallet.balance) ?? chips[0] ?? 1;
     const bet = kind === 'blackjack' ? Math.min(50, Math.max(10, wallet.balance)) : 50;
+    // Lot 36 : reprise de la session locale pour le blackjack et la roulette.
+    // Aucun débit ni crédit ici : on restaure seulement l'état sauvegardé.
+    const saved = kind === 'blackjack' || kind === 'roulette' ? readTableSession() : null;
+    const hydrate = saved && saved.tableId === tableId && saved.kind === kind ? saved : null;
+    const savedBj = hydrate?.kind === 'blackjack' ? hydrate : null;
+    const savedRound =
+      savedBj && savedBj.bjRound && savedBj.bjRound.phase !== 'settled' ? savedBj.bjRound : null;
+    const savedBjLast = savedBj ? Math.max(0, Math.round(Number(savedBj.bjLastBet) || 0)) : 0;
+    const savedBjBet = savedRound
+      ? savedRound.initialBet
+      : savedBjLast > 0
+        ? savedBjLast
+        : savedBj && Number(savedBj.bjBet) > 0
+          ? Math.round(Number(savedBj.bjBet))
+          : bet;
+    const savedRu = hydrate?.kind === 'roulette' ? hydrate : null;
+    const savedRuPhase = savedRu?.roulettePhase === 'spinning' ? 'spinning' : 'betting';
+    const savedRuBets = savedRu
+      ? savedRu.roulettePhase === 'result'
+        ? savedRu.rouletteLastBets ?? []
+        : savedRu.rouletteBets ?? []
+      : [];
+    const savedRuLast = savedRu?.rouletteLastBets ?? [];
+    const savedRuResult = savedRuPhase === 'spinning' ? savedRu?.rouletteResult ?? null : null;
+    const savedRuPending = savedRuPhase === 'spinning' ? Math.max(0, Number(savedRu?.roulettePendingStake) || 0) : 0;
+    const savedRuToken = savedRuPhase === 'spinning' ? Math.max(1, Math.round(Number(savedRu?.rouletteSpinToken) || 1)) : 0;
+    const savedRuMode = (savedRu?.rouletteMode as RouletteMatMode | undefined) ?? 'straight';
     set({
       tableId,
       kind,
@@ -470,16 +498,18 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       chip,
       notice: null,
       overlay: null,
-      roulettePhase: 'betting',
-      rouletteBets: [],
-      rouletteLastBets: [],
-      rouletteResult: null,
+      roulettePhase: savedRuPhase,
+      rouletteBets: savedRuBets,
+      rouletteLastBets: savedRuLast,
+      rouletteResult: savedRuResult,
       rouletteHistory: [],
-      rouletteMode: 'straight',
-      roulettePendingStake: 0,
-      bjBet: bet,
-      bjLastBet: 0,
-      bjRound: null,
+      rouletteMode: savedRuMode,
+      roulettePendingStake: savedRuPending,
+      rouletteSpinToken: savedRuToken,
+      bjBet: savedBjBet,
+      bjLastBet: savedBjLast,
+      bjRound: savedRound,
+      bjShoe: savedRound ? savedBj?.bjShoe ?? savedRound.shoe ?? [] : [],
       bjBusy: false,
       baBetting: baccaratEmptyBets(),
       baLastBets: baccaratEmptyBets(),
@@ -1769,3 +1799,41 @@ export function activeTableKind(): TableGameKind | null {
 }
 
 export { bankerDraws, rouletteBetLabel };
+
+// Lot 36 — sauvegarde locale automatique de la table en cours (blackjack, roulette).
+let lastTableSnapshot = 'undefined';
+function currentTableSnapshot(state: ReturnType<typeof useTableStore.getState>): PersistedTableSession | null {
+  if (state.tableId && state.kind === 'blackjack') {
+    return {
+      v: 1,
+      kind: 'blackjack',
+      tableId: state.tableId,
+      bjBet: state.bjBet,
+      bjLastBet: state.bjLastBet,
+      bjRound: state.bjRound && state.bjRound.phase !== 'settled' ? state.bjRound : null,
+      bjShoe: state.bjShoe,
+    };
+  }
+  if (state.tableId && state.kind === 'roulette') {
+    return {
+      v: 1,
+      kind: 'roulette',
+      tableId: state.tableId,
+      roulettePhase: state.roulettePhase,
+      rouletteBets: state.rouletteBets,
+      rouletteLastBets: state.rouletteLastBets,
+      rouletteResult: state.rouletteResult,
+      roulettePendingStake: state.roulettePendingStake,
+      rouletteSpinToken: state.rouletteSpinToken,
+      rouletteMode: state.rouletteMode,
+    };
+  }
+  return null;
+}
+useTableStore.subscribe((state) => {
+  const snap = currentTableSnapshot(state);
+  const json = JSON.stringify(snap);
+  if (json === lastTableSnapshot) return;
+  lastTableSnapshot = json;
+  writeTableSession(snap);
+});

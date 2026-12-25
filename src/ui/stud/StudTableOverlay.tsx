@@ -97,6 +97,8 @@ export default function StudTableOverlay() {
   const dealerRevealed = useStudTableStore((s) => s.dealerRevealed);
   const settled = useStudTableStore((s) => s.settled);
   const notice = useStudTableStore((s) => s.notice);
+  const lastAnte = useStudTableStore((s) => s.lastAnte);
+  const lastPairPlus = useStudTableStore((s) => s.lastPairPlus);
 
   const close = () => {
     useStudTableStore.getState().leave();
@@ -154,6 +156,17 @@ export default function StudTableOverlay() {
   };
 
   const total = game === 'threecard' ? ante + pairPlus : ante * 3;
+  const lastTotal = game === 'threecard' ? lastAnte + lastPairPlus : lastAnte * 3;
+  const repeatDisabled = stage !== 'betting' || lastTotal <= 0 || lastTotal > balance;
+  const repeatLabel = lastTotal > 0
+    ? L(lang, `Répéter · ${formatChips(lastTotal)} RC`, `Repeat · ${formatChips(lastTotal)} RC`)
+    : L(lang, 'Répéter', 'Repeat');
+  const repeat = () => {
+    audio.unlock();
+    useStudTableStore.getState().repeatLastBets();
+    const st = useStudTableStore.getState();
+    if (st.ante > 0 || st.pairPlus > 0) audio.chip();
+  };
   const advice = studAdvice({ game, stage, playerCards, dealerCards });
 
   // Action principale (Espace) selon l'étape.
@@ -342,6 +355,16 @@ export default function StudTableOverlay() {
               data-testid="stud-clear"
             >
               {L(lang, 'Effacer les mises', 'Clear bets')}
+            </button>
+            <button
+              type="button"
+              className="p34-btn lot33-repeat"
+              disabled={repeatDisabled}
+              title={lastTotal <= 0 ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat') : undefined}
+              onClick={repeat}
+              data-testid={`repeat-${game}-3d`}
+            >
+              {repeatLabel}
             </button>
             <button type="button" className="p34-btn p34-btn--gold p34-btn--big" onClick={deal} data-testid="stud-deal">
               🃏 {L(lang, 'Distribuer la main', 'Deal the hand')} <kbd className="t3d__kbd">Espace</kbd>
@@ -567,9 +590,21 @@ export default function StudTableOverlay() {
 
         <div className="p19-actions">
           {stage === 'betting' && (
-            <button type="button" className="p34-btn p34-btn--gold p34-btn--big" onClick={deal} data-testid="stud2-deal">
-              🃏 {L(lang, 'Distribuer la main', 'Deal the hand')}
-            </button>
+            <>
+              <button
+                type="button"
+                className="p34-btn lot33-repeat"
+                disabled={repeatDisabled}
+                title={lastTotal <= 0 ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat') : undefined}
+                onClick={repeat}
+                data-testid={`repeat-${game}`}
+              >
+                {repeatLabel}
+              </button>
+              <button type="button" className="p34-btn p34-btn--gold p34-btn--big" onClick={deal} data-testid="stud2-deal">
+                🃏 {L(lang, 'Distribuer la main', 'Deal the hand')}
+              </button>
+            </>
           )}
           {stage === 'decision' && game === 'threecard' && (
             <>

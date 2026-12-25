@@ -75,6 +75,8 @@ export default function CercleTableOverlay() {
   const dealerRevealed = useCercleTableStore((s) => s.dealerRevealed);
   const settled = useCercleTableStore((s) => s.settled);
   const notice = useCercleTableStore((s) => s.notice);
+  const lastAnte = useCercleTableStore((s) => s.lastAnte);
+  const lastTieBet = useCercleTableStore((s) => s.lastTieBet);
 
   const close = () => {
     useCercleTableStore.getState().leave();
@@ -142,6 +144,17 @@ export default function CercleTableOverlay() {
   };
 
   const total = game === 'caribbeanstud' ? ante : ante + tieBet;
+  const lastTotal = lastAnte + (game === 'casinowar' ? lastTieBet : 0);
+  const repeatDisabled = stage !== 'betting' || lastTotal <= 0 || lastTotal > balance;
+  const repeatLabel = lastTotal > 0
+    ? L(lang, `Répéter · ${formatChips(lastTotal)} RC`, `Repeat · ${formatChips(lastTotal)} RC`)
+    : L(lang, 'Répéter', 'Repeat');
+  const repeat = () => {
+    audio.unlock();
+    useCercleTableStore.getState().repeatLastBets();
+    const st = useCercleTableStore.getState();
+    if (st.ante > 0 || st.tieBet > 0) audio.chip();
+  };
   const raiseCost = ante * CARIBBEAN_STUD_RAISE_FACTOR;
   const advice = cercleAdvice({ game, stage, playerCards, dealerCards });
 
@@ -367,6 +380,16 @@ export default function CercleTableOverlay() {
           <>
             <button
               type="button"
+              className="p34-btn lot33-repeat"
+              disabled={repeatDisabled}
+              title={lastTotal <= 0 ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat') : undefined}
+              onClick={repeat}
+              data-testid={`repeat-${game}-3d`}
+            >
+              {repeatLabel}
+            </button>
+            <button
+              type="button"
               className="p34-btn"
               disabled={ante <= 0 && tieBet <= 0}
               onClick={() => { audio.unlock(); useCercleTableStore.getState().clearBets(); }}
@@ -572,9 +595,21 @@ export default function CercleTableOverlay() {
 
         <div className="p19-actions">
           {stage === 'betting' && (
-            <button type="button" className="p34-btn p34-btn--gold p34-btn--big" onClick={deal} data-testid="cercle2-deal">
-              🃏 {L(lang, 'Distribuer', 'Deal')}
-            </button>
+            <>
+              <button
+                type="button"
+                className="p34-btn lot33-repeat"
+                disabled={repeatDisabled}
+                title={lastTotal <= 0 ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat') : undefined}
+                onClick={repeat}
+                data-testid={`repeat-${game}`}
+              >
+                {repeatLabel}
+              </button>
+              <button type="button" className="p34-btn p34-btn--gold p34-btn--big" onClick={deal} data-testid="cercle2-deal">
+                🃏 {L(lang, 'Distribuer', 'Deal')}
+              </button>
+            </>
           )}
           {stage === 'decision' && game === 'caribbeanstud' && (
             <>

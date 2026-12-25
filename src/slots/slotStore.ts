@@ -17,6 +17,7 @@ import { useProfile } from '../progression/profileStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import type { SlotMachineConfig } from './types';
+import { readSlotSession, writeSlotSession, type PersistedSlotSession } from '../games/sessionPersist';
 
 export type SlotPhase = 'idle' | 'spinning' | 'result';
 export type SlotOverlay = 'paytable' | 'history' | null;
@@ -85,11 +86,21 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const config = getSlotConfig(id);
     if (!config) return false;
     const wallet = bank();
-    const betPerLine = clampBetToConfig(config, wallet.betPerLine);
-    const activeLines = clampLines(config, wallet.activeLines);
+    // Lot 36 : reprise locale de classic-slots uniquement. Aucun crédit/débit ici.
+    const saved = id === 'classic-slots' ? readSlotSession() : null;
+    const hydrate = saved && saved.machineId === id ? saved : null;
+    const betPerLine = clampBetToConfig(config, hydrate ? Number(hydrate.betPerLine) || wallet.betPerLine : wallet.betPerLine);
+    const activeLines = clampLines(config, hydrate ? Number(hydrate.activeLines) || wallet.activeLines : wallet.activeLines);
     if (betPerLine !== wallet.betPerLine || activeLines !== wallet.activeLines) {
       wallet.setBetting(betPerLine, activeLines);
     }
+    const lastSpinBet =
+      hydrate && hydrate.lastSpinBet && Number(hydrate.lastSpinBet.betPerLine) > 0
+        ? {
+            betPerLine: clampBetToConfig(config, Number(hydrate.lastSpinBet.betPerLine)),
+            activeLines: clampLines(config, Number(hydrate.lastSpinBet.activeLines) || activeLines),
+          }
+        : null;
     set({
       machineId: id,
       phase: 'idle',
@@ -98,7 +109,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       overlay: null,
       notice: null,
       jackpotBonus: 0,
-      lastSpinBet: null,
+      lastSpinBet,
     });
     audio.startMusic(config.music);
     return true;
@@ -219,6 +230,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     if (!config || !config.betSteps.includes(value)) return;
     const wallet = bank();
     wallet.setBetting(value, clampLines(config, wallet.activeLines));
+    set({});
     audio.click();
   },
 
@@ -229,6 +241,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const lines = clampLines(config, value);
     const wallet = bank();
     wallet.setBetting(clampBetToConfig(config, wallet.betPerLine), lines);
+    set({});
     audio.click();
   },
 
@@ -262,6 +275,29 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
   closeOverlay: () => set({ overlay: null }),
   clearNotice: () => set({ notice: null }),
 }));
+
+// Lot 36 — sauvegarde locale automatique de la machine classic-slots en cours.
+let lastSlotSnapshot = 'undefined';
+function currentSlotSnapshot(state: ReturnType<typeof useSlotStore.getState>): PersistedSlotSession | null {
+  if (state.machineId !== 'classic-slots') return null;
+  const wallet = bank();
+  return {
+    v: 1,
+    kind: 'classic-slots',
+    machineId: 'classic-slots',
+    betPerLine: wallet.betPerLine,
+    activeLines: wallet.activeLines,
+    lastSpinBet: state.lastSpinBet,
+    phase: state.phase,
+  };
+}
+useSlotStore.subscribe((state) => {
+  const snap = currentSlotSnapshot(state);
+  const json = JSON.stringify(snap);
+  if (json === lastSlotSnapshot) return;
+  lastSlotSnapshot = json;
+  writeSlotSession(snap);
+});
 
 /** Configuration active (ou null). */
 export function activeSlotConfig(): SlotMachineConfig | null {

@@ -3,6 +3,7 @@ import { audio } from '../audio';
 import type { RoomId } from '../data/rooms';
 import { getTable, isArcadeTableKind } from '../data/tables';
 import { parseFocusSlot, parseFocusTable } from '../config/focusUrl';
+import { readPersistedSession } from '../games/sessionPersist';
 import { applyBaccaratPayoutForce, applyBlackjackPayoutForce, applyCrapsForce, applyRouletteWinForce, parseForce } from '../config/forceOutcome';
 import type { Game } from '../game/Game';
 import { getCurrentGame } from '../game/engineBridge';
@@ -338,6 +339,33 @@ export default function App() {
       getCurrentGame()?.teleportToRoom('slots');
       void import('../slots/slotStore').then(({ useSlotStore }) => useSlotStore.getState().enterMachine(slotFocus));
     }
+  }, [gameReady]);
+
+  // Lot 36 : au chargement sans ?table=/?slot=, on reprend la table (blackjack, roulette)
+  // ou la machine (classic-slots) sauvegardée localement, sans toucher au solde.
+  useEffect(() => {
+    if (!gameReady) return;
+    if (parseFocusTable(window.location.search) || parseFocusSlot(window.location.search)) return;
+    if (useGameStore.getState().screen !== 'menu') return;
+    const saved = readPersistedSession();
+    if (!saved) return;
+    if ('tableId' in saved) {
+      const tableId = saved.tableId;
+      const def = getTable(tableId);
+      if (!def || (def.kind !== 'blackjack' && def.kind !== 'roulette')) return;
+      useGameStore.getState().enterGame();
+      getCurrentGame()?.teleportToRoom(def.room);
+      void import('../games/tableStore').then(({ useTableStore }) => {
+        useTableStore.getState().enterTable(tableId);
+      });
+      return;
+    }
+    const machineId = saved.machineId;
+    useGameStore.getState().enterGame();
+    getCurrentGame()?.teleportToRoom('slots');
+    void import('../slots/slotStore').then(({ useSlotStore }) => {
+      useSlotStore.getState().enterMachine(machineId);
+    });
   }, [gameReady]);
 
   // Phase 37 : la touche T ouvre (ou referme) le voyage rapide depuis n'importe où en jeu.

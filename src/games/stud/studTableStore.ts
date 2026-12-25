@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { bankCredit, bankRefund, bankStake } from '../../economy/bank';
+import { bankBalance, bankCredit, bankRefund, bankStake } from '../../economy/bank';
 import { createRng, randomSeed, type Rng } from '../../slots/rng';
 import { evaluateFive, type Card } from '../poker';
 import { recordStudHand } from './studCareer';
@@ -67,12 +67,16 @@ export interface StudState {
   /** Incrémenté à chaque nouvelle distribution (déclenche le ramassage et le mélange). */
   roundKey: number;
   notice: string;
+  /** Lot 36 : dernières mises de la manche précédente (pour « Répéter »). */
+  lastAnte: number;
+  lastPairPlus: number;
 
   enter: (game: StudGame, tableId: string) => void;
   leave: () => void;
   setChip: (value: number) => void;
   addBet: (spot: 'ante' | 'pairPlus') => void;
   clearBets: () => void;
+  repeatLastBets: () => void;
   deal: () => void;
   playThreeCard: () => void;
   foldThreeCard: () => void;
@@ -124,18 +128,25 @@ export const useStudTableStore = create<StudState>((set, get) => ({
   keepThird: null,
   roundKey: 0,
   notice: '',
+  lastAnte: 0,
+  lastPairPlus: 0,
 
   enter: (game, tableId) =>
-    set((s) => ({
-      game,
-      tableId,
-      stage: 'betting',
-      // Mise de départ proposée : un jeton de 25 RC sur l'Ante / la mise de base.
-      ante: s.game === game && s.ante > 0 ? s.ante : STUD_LIMITS[game].min * 5,
-      pairPlus: 0,
-      ...freshRound(),
-      notice: '',
-    })),
+    set((s) => {
+      const same = s.game === game && s.tableId === tableId;
+      return {
+        game,
+        tableId,
+        stage: 'betting',
+        // Mise de départ proposée : un jeton de 25 RC sur l'Ante / la mise de base.
+        ante: s.game === game && s.ante > 0 ? s.ante : STUD_LIMITS[game].min * 5,
+        pairPlus: 0,
+        lastAnte: same ? s.lastAnte : 0,
+        lastPairPlus: same ? s.lastPairPlus : 0,
+        ...freshRound(),
+        notice: '',
+      };
+    }),
 
   leave: () =>
     set({
@@ -144,6 +155,8 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       stage: 'betting',
       ante: 0,
       pairPlus: 0,
+      lastAnte: 0,
+      lastPairPlus: 0,
       ...freshRound(),
     }),
 
@@ -170,6 +183,24 @@ export const useStudTableStore = create<StudState>((set, get) => ({
     set({ ante: 0, pairPlus: 0, notice: '' });
   },
 
+  // Lot 36 : replique la mise totale de la manche précédente sans aucun débit.
+  repeatLastBets: () => {
+    const s = get();
+    if (!s.game || s.stage !== 'betting') return;
+    const lastAnte = Math.max(0, Math.round(s.lastAnte));
+    const lastPairPlus = s.game === 'threecard' ? Math.max(0, Math.round(s.lastPairPlus)) : 0;
+    const total = s.game === 'threecard' ? lastAnte + lastPairPlus : lastAnte * 3;
+    if (total <= 0) {
+      set({ notice: 'Aucune mise précédente à répéter.' });
+      return;
+    }
+    if (total > bankBalance()) {
+      set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
+      return;
+    }
+    set({ ante: lastAnte, pairPlus: lastPairPlus, notice: '' });
+  },
+
   deal: () => {
     const s = get();
     if (!s.game || s.stage !== 'betting') return;
@@ -194,6 +225,8 @@ export const useStudTableStore = create<StudState>((set, get) => ({
         keepSecond: null,
         keepThird: null,
         roundKey: st.roundKey + 1,
+        lastAnte: s.ante,
+        lastPairPlus: s.pairPlus,
         notice: '',
       }));
       return;
@@ -208,6 +241,8 @@ export const useStudTableStore = create<StudState>((set, get) => ({
       keepSecond: null,
       keepThird: null,
       roundKey: st.roundKey + 1,
+      lastAnte: s.ante,
+      lastPairPlus: 0,
       notice: '',
     }));
   },

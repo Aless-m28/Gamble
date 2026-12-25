@@ -95,12 +95,16 @@ export interface CercleState {
   /** Incrémenté à chaque nouvelle distribution (déclenche ramassage et mélange). */
   roundKey: number;
   notice: string;
+  /** Lot 36 : dernières mises de la manche précédente (pour « Répéter »). */
+  lastAnte: number;
+  lastTieBet: number;
 
   enter: (game: CercleGame, tableId: string) => void;
   leave: () => void;
   setChip: (value: number) => void;
   addBet: (spot: 'ante' | 'tieBet') => void;
   clearBets: () => void;
+  repeatLastBets: () => void;
   deal: () => void;
   raise: () => void;
   fold: () => void;
@@ -175,17 +179,24 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
   settled: null,
   roundKey: 0,
   notice: '',
+  lastAnte: 0,
+  lastTieBet: 0,
 
   enter: (game, tableId) =>
-    set((s) => ({
-      game,
-      tableId,
-      stage: 'betting',
-      // Mise de départ proposée : un jeton de 25 RC.
-      ante: s.game === game && s.ante > 0 ? s.ante : CERCLE_LIMITS[game].min * 5,
-      tieBet: 0,
-      ...freshRound(),
-    })),
+    set((s) => {
+      const same = s.game === game && s.tableId === tableId;
+      return {
+        game,
+        tableId,
+        stage: 'betting',
+        // Mise de départ proposée : un jeton de 25 RC.
+        ante: s.game === game && s.ante > 0 ? s.ante : CERCLE_LIMITS[game].min * 5,
+        tieBet: 0,
+        lastAnte: same ? s.lastAnte : 0,
+        lastTieBet: same ? s.lastTieBet : 0,
+        ...freshRound(),
+      };
+    }),
 
   leave: () =>
     set({
@@ -194,6 +205,8 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       stage: 'betting',
       ante: 0,
       tieBet: 0,
+      lastAnte: 0,
+      lastTieBet: 0,
       ...freshRound(),
     }),
 
@@ -214,6 +227,23 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
     const s = get();
     if (!s.game || s.stage !== 'betting') return;
     set({ ante: 0, tieBet: 0, notice: '' });
+  },
+
+  // Lot 36 : replique la mise totale de la manche précédente sans aucun débit.
+  repeatLastBets: () => {
+    const s = get();
+    if (!s.game || s.stage !== 'betting') return;
+    const lastAnte = Math.max(0, Math.round(s.lastAnte));
+    const lastTieBet = s.game === 'casinowar' ? Math.max(0, Math.round(s.lastTieBet)) : 0;
+    if (lastAnte <= 0 && lastTieBet <= 0) {
+      set({ notice: 'Aucune mise précédente à répéter.' });
+      return;
+    }
+    if (lastAnte + lastTieBet > bankBalance()) {
+      set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
+      return;
+    }
+    set({ ante: lastAnte, tieBet: lastTieBet, notice: '' });
   },
 
   deal: () => {
@@ -245,6 +275,8 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
         settled: null,
         stage: 'decision',
         roundKey: cur.roundKey + 1,
+        lastAnte: s.ante,
+        lastTieBet: 0,
         notice: '',
       }));
       return;
@@ -275,6 +307,8 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       settled: settlement,
       stage: st.stage === 'tie' ? 'tie' : 'result',
       roundKey: cur.roundKey + 1,
+      lastAnte: s.ante,
+      lastTieBet: s.tieBet,
       notice:
         st.stage === 'tie'
           ? `Égalité (${st.playerCards[0] ? cardLabel(st.playerCards[0]) : ''}) : choisissez Abandon (moitié rendue) ou Bataille.${
