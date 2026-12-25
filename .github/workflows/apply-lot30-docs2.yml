@@ -1,0 +1,31 @@
+name: apply-lot30-docs2
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply archive
+        run: |
+          set -e
+          curl -fsSL -o /tmp/p1.bin 'https://tmpfiles.org/dl/1798176472.ec53998e2d9dd972/wMAYPyiM1tjI/lot30docs-p1.bin'
+          curl -fsSL -o /tmp/p2.bin 'https://tmpfiles.org/dl/1798176473.612618d2aa084cb6/whAyPdif1vve/lot30docs-p2.bin'
+          curl -fsSL -o /tmp/p3.bin 'https://tmpfiles.org/dl/1798176474.e3545733e4331cfb/wYAnPGiC101P/lot30docs-p3.bin'
+          curl -fsSL -o /tmp/p4.bin 'https://tmpfiles.org/dl/1798176475.b4c9d2376bd0d543/wWA2Psiv1bQq/lot30docs-p4.bin'
+          curl -fsSL -o /tmp/p5.bin 'https://tmpfiles.org/dl/1798176476.1a52d6bc825c9347/wTAEP6iy1tia/lot30docs-p5.bin'
+          curl -fsSL -o /tmp/p6.bin 'https://tmpfiles.org/dl/1798176477.49babf62b457a98c/wmAjPnih1jIN/lot30docs-p6.bin'
+          curl -fsSL -o /tmp/p7.bin 'https://tmpfiles.org/dl/1798176478.ea096d3b5f71159c/wVAkPpiv14D9/lot30docs-p7.bin'
+          cat /tmp/p1.bin /tmp/p2.bin /tmp/p3.bin /tmp/p4.bin /tmp/p5.bin /tmp/p6.bin /tmp/p7.bin > /tmp/lot30docs.tar.xz
+          echo "1496f73198cf7e085aa0346bbc598cbc9d9307c77e4fa90f1b2704823fa82213  /tmp/lot30docs.tar.xz" | sha256sum -c
+          tar xJf /tmp/lot30docs.tar.xz -C .
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add docs/PHASE47.md shots/lot30-*.png
+          git commit -m "Lot 30 : section 31 (mesures, soldes Casino War, restes) et captures shots/lot30-*"
+          git rm .github/workflows/apply-lot30-docs.yml .github/workflows/apply-lot30-docs2.yml
+          git commit -m "chore(lot30): retrait des helpers apply docs"
+          git push origin HEAD:main
