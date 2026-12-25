@@ -2,7 +2,7 @@ import { useBankBalance } from '../../economy/bank';
 import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { CRAPS_RTP_INFO, crapsAtRisk, type CrapsBetKind } from '../../games/craps';
-import { CRAPS_CHIPS, useTableStore } from '../../games/tableStore';
+import { CRAPS_CHIPS, tableLimitsFor, useTableStore } from '../../games/tableStore';
 import { L, msg } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 
@@ -76,6 +76,8 @@ export default function CrapsGame() {
   const phase = useTableStore((s) => s.crapsPhase);
   const point = useTableStore((s) => s.crapsPoint);
   const bets = useTableStore((s) => s.crapsBets);
+  const lastBets = useTableStore((s) => s.crapsLastBets);
+  const tableId = useTableStore((s) => s.tableId);
   const roll = useTableStore((s) => s.crapsRoll);
   const history = useTableStore((s) => s.crapsHistory);
   const notice = useTableStore((s) => s.notice);
@@ -83,6 +85,26 @@ export default function CrapsGame() {
 
   const rolling = phase === 'rolling';
   const atRisk = crapsAtRisk(bets);
+  const lastTotal = crapsAtRisk(lastBets);
+  const limits = tableLimitsFor('craps', Date.now(), tableId);
+  const repeatDisabled =
+    rolling || lastTotal <= 0 || lastTotal > balance + atRisk || lastTotal < limits.min || lastTotal > limits.max;
+  const repeatTitle =
+    lastTotal <= 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : lastTotal > balance + atRisk
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : lastTotal < limits.min || lastTotal > limits.max
+          ? L(
+              lang,
+              `Mise précédente hors limites de la table (${limits.min} à ${limits.max} RC)`,
+              `Previous bet outside table limits (${limits.min} to ${limits.max} RC)`,
+            )
+          : L(
+              lang,
+              `Rejouer exactement la mise précédente · ${formatChips(lastTotal)} RC`,
+              `Replay the exact previous bet · ${formatChips(lastTotal)} RC`,
+            );
   const showDice = roll && !rolling;
   const pointLabel = point === null ? 'Come-out' : L(lang, `Point : ${point}`, `Point: ${point}`);
   const oddsPassAllowed = point !== null && bets.pass > 0 && !rolling;
@@ -103,6 +125,10 @@ export default function CrapsGame() {
   const doRoll = () => {
     audio.unlock();
     useTableStore.getState().rollCraps();
+  };
+  const repeat = () => {
+    audio.unlock();
+    useTableStore.getState().repeatCrapsBets();
   };
 
   const lastLines = showDice ? roll.lines : [];
@@ -234,6 +260,18 @@ export default function CrapsGame() {
             <span className="cr__balance">· {L(lang, 'Solde', 'Balance')} {formatChips(balance)} RC</span>
           </p>
           <div className="table-dock__actions">
+            <button
+              type="button"
+              className="table-btn lot33-repeat"
+              data-testid="repeat-craps"
+              disabled={repeatDisabled}
+              title={repeatTitle}
+              onClick={repeat}
+            >
+              {lastTotal > 0
+                ? L(lang, `Répéter · ${formatChips(lastTotal)} RC`, `Repeat · ${formatChips(lastTotal)} RC`)
+                : L(lang, 'Répéter', 'Repeat')}
+            </button>
             <button type="button" className="table-btn" onClick={clear} disabled={rolling || atRisk === 0}>
               {L(lang, 'Effacer', 'Clear')}
             </button>

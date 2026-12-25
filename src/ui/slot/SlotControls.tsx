@@ -21,7 +21,9 @@ export default function SlotControls({ config }: SlotControlsProps) {
   const betPerLine = useWallet((s) => s.betPerLine);
   const activeLines = useWallet((s) => s.activeLines);
   const phase = useSlotStore((s) => s.phase);
+  const lastSpinBet = useSlotStore((s) => s.lastSpinBet);
   const spin = useSlotStore((s) => s.spin);
+  const repeatLastSpin = useSlotStore((s) => s.repeatLastSpin);
   const setBetPerLine = useSlotStore((s) => s.setBetPerLine);
   const setActiveLines = useSlotStore((s) => s.setActiveLines);
   const openOverlay = useSlotStore((s) => s.openOverlay);
@@ -38,6 +40,17 @@ export default function SlotControls({ config }: SlotControlsProps) {
   const cost = currentBet * activeLines;
   const canAfford = balance >= cost;
   const betLabel = L(lang, 'Mise par ligne', 'Bet per line');
+  const lastCost = lastSpinBet ? lastSpinBet.betPerLine * lastSpinBet.activeLines : 0;
+  const repeatDisabled = spinning || !lastSpinBet || lastCost > balance;
+  const repeatTitle = !lastSpinBet
+    ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+    : lastCost > balance
+      ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+      : L(
+          lang,
+          `Répéter exactement la mise précédente · ${formatChips(lastCost)} RC (${formatChips(lastSpinBet.betPerLine)} RC × ${lastSpinBet.activeLines} ligne${lastSpinBet.activeLines > 1 ? 's' : ''})`,
+          `Repeat the exact previous bet · ${formatChips(lastCost)} RC (${formatChips(lastSpinBet.betPerLine)} RC × ${lastSpinBet.activeLines} line${lastSpinBet.activeLines > 1 ? 's' : ''})`,
+        );
 
   return (
     <div className="slot-controls">
@@ -95,6 +108,18 @@ export default function SlotControls({ config }: SlotControlsProps) {
       </div>
 
       <div className="slot-controls__side">
+        <button
+          type="button"
+          className="slot-chip-btn slot-repeat-btn lot33-repeat"
+          data-testid="repeat-slot"
+          disabled={repeatDisabled}
+          title={repeatTitle}
+          onClick={() => repeatLastSpin()}
+        >
+          {lastCost > 0
+            ? L(lang, `Répéter · ${formatChips(lastCost)} RC`, `Repeat · ${formatChips(lastCost)} RC`)
+            : L(lang, 'Répéter', 'Repeat')}
+        </button>
         <button type="button" className="slot-chip-btn" onClick={() => openOverlay('paytable')}>
           {L(lang, 'Table de paiement', 'Paytable')}
         </button>

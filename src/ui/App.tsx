@@ -132,6 +132,9 @@ export default function App() {
   // Phase 35 — les stores de jeu (machines, tables, multijoueur) sont chargés après le premier écran.
   const [inMachine, setInMachine] = useState(false);
   const [inTable, setInTable] = useState(false);
+  // Lot 33 bis — bouton pause tactile unique, visible sur les tables et machines.
+  const showPauseFab =
+    !error && screen === 'playing' && panel === null && !bankOpen && !p41Open && (inMachine || inTable || studOpen || cercleOpen);
   const [onlineTable, setOnlineTable] = useState(false);
   const demoActive = usePolish((s) => s.demo.active);
   const demoBalance = usePolish((s) => s.demo.balance);
@@ -567,6 +570,21 @@ export default function App() {
             {studOpen && <StudTableOverlay />}
             {cercleOpen && <CercleTableOverlay />}
           </Suspense>
+          {showPauseFab && (
+            <button
+              type="button"
+              className="pause-fab"
+              data-testid="pause-fab"
+              aria-label={L(lang, 'Ouvrir le menu pause', 'Open the pause menu')}
+              title={L(lang, 'Pause', 'Pause')}
+              onClick={() => {
+                audio.unlock();
+                useGameStore.getState().setPaused(true);
+              }}
+            >
+              <span aria-hidden="true">⏸</span>
+            </button>
+          )}
           {perfVisible && <PerfOverlay />}
           <Suspense fallback={null}><NoticeToast /></Suspense>
         </>

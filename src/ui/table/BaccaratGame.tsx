@@ -10,7 +10,7 @@ import {
   baccaratReveal,
   type BaccaratBets,
 } from '../../games/baccarat';
-import { BACCARAT_CHIPS, useTableStore, type BaccaratHandRecord } from '../../games/tableStore';
+import { BACCARAT_CHIPS, tableLimitsFor, useTableStore, type BaccaratHandRecord } from '../../games/tableStore';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 import { PlayingCard } from './BlackjackGame';
@@ -117,6 +117,7 @@ export default function BaccaratGame() {
   const chip = useTableStore((s) => s.chip);
   const betting = useTableStore((s) => s.baBetting);
   const lastBets = useTableStore((s) => s.baLastBets);
+  const tableId = useTableStore((s) => s.tableId);
   const phase = useTableStore((s) => s.baPhase);
   const round = useTableStore((s) => s.baRound);
   const payouts = useTableStore((s) => s.baPayouts);
@@ -131,6 +132,25 @@ export default function BaccaratGame() {
   const totalBet = betting.player + betting.banker + betting.tie;
   const lastTotal = lastBets.player + lastBets.banker + lastBets.tie;
   const canDeal = !dealing && totalBet > 0 && totalBet <= balance;
+  const limits = tableLimitsFor('baccarat', Date.now(), tableId);
+  const repeatDisabled =
+    dealing || lastTotal === 0 || lastTotal > balance || lastTotal < limits.min || lastTotal > limits.max;
+  const repeatTitle =
+    lastTotal === 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : lastTotal > balance
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : lastTotal < limits.min || lastTotal > limits.max
+          ? L(
+              lang,
+              `Mise précédente hors limites de la table (${limits.min} à ${limits.max} RC)`,
+              `Previous bet outside table limits (${limits.min} to ${limits.max} RC)`,
+            )
+          : L(
+              lang,
+              `Rejouer exactement la mise précédente · ${formatChips(lastTotal)} RC`,
+              `Replay the exact previous bet · ${formatChips(lastTotal)} RC`,
+            );
   const showRound = round !== null && phase !== 'betting';
   const totalCards = BACCARAT_DECKS * 52;
   const shownLeft = shoeLeft === 0 ? totalCards : shoeLeft;
@@ -357,19 +377,18 @@ export default function BaccaratGame() {
           </button>
           <button
             type="button"
-            className="table-btn"
-            disabled={dealing || lastTotal === 0 || totalBet > 0}
-            title={
-              totalBet > 0
-                ? L(lang, 'Effacez les mises pour répéter la mise précédente', 'Clear your bets to repeat the previous bet')
-                : L(lang, 'Reprendre les mises du dernier tour', 'Repeat the last round’s bets')
-            }
+            className="table-btn lot33-repeat"
+            data-testid="repeat-baccarat"
+            disabled={repeatDisabled}
+            title={repeatTitle}
             onClick={() => {
               audio.unlock();
               useTableStore.getState().repeatBaccaratBets();
             }}
           >
-            {L(lang, 'Répéter', 'Repeat')}
+            {lastTotal > 0
+              ? L(lang, `Répéter · ${formatChips(lastTotal)} RC`, `Repeat · ${formatChips(lastTotal)} RC`)
+              : L(lang, 'Répéter', 'Repeat')}
           </button>
           <button
             type="button"

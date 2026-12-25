@@ -237,6 +237,7 @@ interface TableSessionState {
   crapsPhase: 'betting' | 'rolling' | 'result';
   crapsPoint: number | null;
   crapsBets: CrapsBets;
+  crapsLastBets: CrapsBets;
   crapsRoll: CrapsRollOutcome | null;
   crapsRollToken: number;
   crapsHistory: CrapsRollRecord[];
@@ -301,6 +302,7 @@ interface TableSessionState {
   // Craps
   placeCrapsBet: (kind: CrapsBetKind) => void;
   clearCrapsBets: () => void;
+  repeatCrapsBets: () => void;
   rollCraps: (forcedDice?: [number, number]) => boolean;
   finishCrapsRoll: () => void;
 }
@@ -343,6 +345,24 @@ function baccaratEmptyBets(): BaccaratBets {
 
 function baccaratTotalBets(bets: BaccaratBets): number {
   return bets.player + bets.banker + bets.tie;
+}
+
+/** Compare deux jeux de mises Craps (mêmes montants et mêmes points Come). */
+function sameCrapsBets(a: CrapsBets, b: CrapsBets): boolean {
+  return (
+    a.pass === b.pass &&
+    a.dontPass === b.dontPass &&
+    a.come === b.come &&
+    a.dontCome === b.dontCome &&
+    a.oddsPass === b.oddsPass &&
+    a.oddsDont === b.oddsDont &&
+    a.place6 === b.place6 &&
+    a.place8 === b.place8 &&
+    a.comePoints.length === b.comePoints.length &&
+    a.comePoints.every((p, i) => p.point === b.comePoints[i]?.point && p.amount === b.comePoints[i]?.amount) &&
+    a.dontComePoints.length === b.dontComePoints.length &&
+    a.dontComePoints.every((p, i) => p.point === b.dontComePoints[i]?.point && p.amount === b.dontComePoints[i]?.amount)
+  );
 }
 
 function cardText(card: Card): string {
@@ -391,7 +411,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   roulettePendingStake: 0,
 
   bjBet: 50,
-  bjLastBet: 50,
+  bjLastBet: 0,
   bjShoe: [],
   bjRound: null,
   bjBusy: false,
@@ -421,6 +441,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   crapsPhase: 'betting',
   crapsPoint: null,
   crapsBets: emptyCrapsBets(),
+  crapsLastBets: emptyCrapsBets(),
   crapsRoll: null,
   crapsRollToken: 0,
   crapsHistory: [],
@@ -457,7 +478,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       rouletteMode: 'straight',
       roulettePendingStake: 0,
       bjBet: bet,
-      bjLastBet: bet,
+      bjLastBet: 0,
       bjRound: null,
       bjBusy: false,
       baBetting: baccaratEmptyBets(),
@@ -482,6 +503,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       crapsPhase: 'betting',
       crapsPoint: null,
       crapsBets: emptyCrapsBets(),
+      crapsLastBets: emptyCrapsBets(),
       crapsRoll: null,
       crapsHistory: [],
       banner: null,
@@ -553,6 +575,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
       pokerSngDone: false,
       pokerSngResult: null,
       crapsBets: emptyCrapsBets(),
+      crapsLastBets: emptyCrapsBets(),
       crapsPoint: null,
       crapsRoll: null,
     });
@@ -662,20 +685,30 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   repeatRouletteBets: () => {
     const s = get();
     if (s.kind !== 'roulette' || s.roulettePhase === 'spinning') return;
-    if (s.rouletteLastBets.length === 0) return;
+    if (s.rouletteLastBets.length === 0) {
+      set({ notice: 'Aucune mise précédente à répéter.' });
+      return;
+    }
     const wallet = bank();
     const total = totalRouletteBet(s.rouletteLastBets);
+    const limits = tableLimitsFor('roulette', Date.now(), s.tableId);
+    if (total < limits.min || total > limits.max) {
+      set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
+      audio.error();
+      return;
+    }
     if (total > wallet.balance) {
       set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
       audio.error();
       return;
     }
-    if (totalRouletteBet(s.rouletteBets) > 0) {
-      set({ notice: 'Effacez le tapis avant de répéter la mise précédente.' });
-      audio.error();
-      return;
-    }
-    set({ rouletteBets: s.rouletteLastBets.map((b) => ({ ...b, numbers: [...b.numbers] })), banner: null, roulettePhase: 'betting' });
+    // Remplace simplement la mise en préparation : aucun débit avant « Lancer la bille ».
+    set({
+      rouletteBets: s.rouletteLastBets.map((b) => ({ ...b, numbers: [...b.numbers] })),
+      banner: null,
+      notice: null,
+      roulettePhase: 'betting',
+    });
     audio.chip();
   },
 
@@ -787,14 +820,24 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     if (s.kind !== 'blackjack') return;
     if (s.bjRound && s.bjRound.phase !== 'settled') return;
-    const wallet = bank();
-    const target = Math.min(s.bjLastBet, wallet.balance);
-    if (target < 10) {
-      set({ notice: 'Solde insuffisant pour répéter la mise.' });
+    if (s.bjLastBet <= 0) {
+      set({ notice: 'Aucune mise précédente à répéter.' });
+      return;
+    }
+    const limits = tableLimitsFor('blackjack', Date.now(), s.tableId);
+    if (s.bjLastBet < limits.min || s.bjLastBet > limits.max) {
+      set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
       audio.error();
       return;
     }
-    set({ bjBet: target, notice: null });
+    const wallet = bank();
+    if (s.bjLastBet > wallet.balance) {
+      set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
+      audio.error();
+      return;
+    }
+    // Mise exacte de la dernière main, sans débit : « Distribuer » engage une seule fois.
+    set({ bjBet: s.bjLastBet, notice: null });
     audio.click();
   },
 
@@ -998,18 +1041,24 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
   repeatBaccaratBets: () => {
     const s = get();
     if (s.kind !== 'baccarat' || s.baPhase === 'dealing') return;
-    if (baccaratTotalBets(s.baLastBets) === 0) return;
+    const total = baccaratTotalBets(s.baLastBets);
+    if (total === 0) {
+      set({ notice: 'Aucune mise précédente à répéter.' });
+      return;
+    }
+    const limits = tableLimitsFor('baccarat', Date.now(), s.tableId);
+    if (total < limits.min || total > limits.max) {
+      set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
+      audio.error();
+      return;
+    }
     const wallet = bank();
-    if (baccaratTotalBets(s.baLastBets) > wallet.balance) {
+    if (total > wallet.balance) {
       set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
       audio.error();
       return;
     }
-    if (baccaratTotalBets(s.baBetting) > 0) {
-      set({ notice: 'Effacez les mises avant de répéter la mise précédente.' });
-      audio.error();
-      return;
-    }
+    // Remplace la mise en préparation : aucun débit avant « Distribuer ».
     set({ baBetting: { ...s.baLastBets }, banner: null, baPhase: 'betting', notice: null });
     audio.chip();
   },
@@ -1407,6 +1456,45 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     audio.click();
   },
 
+  repeatCrapsBets: () => {
+    const s = get();
+    if (s.kind !== 'craps' || s.crapsPhase === 'rolling') return;
+    const total = crapsAtRisk(s.crapsLastBets);
+    if (total <= 0) {
+      set({ notice: 'Aucune mise précédente à répéter.' });
+      return;
+    }
+    const limits = tableLimitsFor('craps', Date.now(), s.tableId);
+    if (total < limits.min || total > limits.max) {
+      set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
+      audio.error();
+      return;
+    }
+    // Déjà exactement en place : ne touche à rien (aucun second débit).
+    if (sameCrapsBets(s.crapsBets, s.crapsLastBets)) {
+      set({ notice: null, banner: null });
+      return;
+    }
+    const wallet = bank();
+    const current = crapsAtRisk(s.crapsBets);
+    if (total > wallet.balance + current) {
+      set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
+      audio.error();
+      return;
+    }
+    // Remplace les mises encore en jeu : on rend les mises remplacées puis on
+    // engage exactement la mise précédente, une seule fois.
+    if (current > 0) wallet.refundChips(current);
+    if (!wallet.stakeChips(total)) {
+      if (current > 0) wallet.stakeChips(current);
+      set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
+      audio.error();
+      return;
+    }
+    set({ crapsBets: cloneCrapsBets(s.crapsLastBets), notice: null, banner: null });
+    audio.chip();
+  },
+
   rollCraps: (forcedDice) => {
     const s = get();
     if (s.kind !== 'craps' || s.crapsPhase === 'rolling') return false;
@@ -1420,6 +1508,7 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const outcome = resolveCrapsRoll(phase, s.crapsPoint, s.crapsBets, dice);
     set({
       crapsRoll: outcome,
+      crapsLastBets: cloneCrapsBets(s.crapsBets),
       crapsPhase: 'rolling',
       crapsRollToken: s.crapsRollToken + 1,
       notice: null,

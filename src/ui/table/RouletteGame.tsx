@@ -13,7 +13,7 @@ import {
 import { rouletteStats } from '../../games/rouletteStats';
 import { rtpLine } from '../../games/rtp';
 import { ANNOUNCED_DEFS, announcedMaxReturn, announcedNumbers, realTableRows, type AnnouncedKind } from '../../games/phase19/announcedBets';
-import { ROULETTE_CHIPS, useTableStore, type RouletteMatMode } from '../../games/tableStore';
+import { ROULETTE_CHIPS, tableLimitsFor, useTableStore, type RouletteMatMode } from '../../games/tableStore';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 
@@ -76,6 +76,7 @@ export default function RouletteGame() {
   const chip = useTableStore((s) => s.chip);
   const bets = useTableStore((s) => s.rouletteBets);
   const lastBets = useTableStore((s) => s.rouletteLastBets);
+  const tableId = useTableStore((s) => s.tableId);
   const mode = useTableStore((s) => s.rouletteMode);
   const phase = useTableStore((s) => s.roulettePhase);
   const result = useTableStore((s) => s.rouletteResult);
@@ -88,6 +89,26 @@ export default function RouletteGame() {
   const spinning = phase === 'spinning';
   const totalBet = totalRouletteBet(bets);
   const canSpin = !spinning && totalBet > 0 && totalBet <= balance;
+  const lastTotal = totalRouletteBet(lastBets);
+  const limits = tableLimitsFor('roulette', Date.now(), tableId);
+  const repeatDisabled =
+    spinning || lastBets.length === 0 || lastTotal > balance || lastTotal < limits.min || lastTotal > limits.max;
+  const repeatTitle =
+    lastBets.length === 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : lastTotal > balance
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : lastTotal < limits.min || lastTotal > limits.max
+          ? L(
+              lang,
+              `Mise précédente hors limites de la table (${limits.min} à ${limits.max} RC)`,
+              `Previous bet outside table limits (${limits.min} to ${limits.max} RC)`,
+            )
+          : L(
+              lang,
+              `Rejouer exactement la mise précédente · ${formatChips(lastTotal)} RC`,
+              `Replay the exact previous bet · ${formatChips(lastTotal)} RC`,
+            );
 
   const place = (type: RouletteBetType, numbers: number[]) => {
     audio.unlock();
@@ -429,16 +450,18 @@ export default function RouletteGame() {
           </button>
           <button
             type="button"
-            className="table-btn"
-            disabled={spinning || lastBets.length === 0 || bets.length > 0}
-            title={
-              bets.length > 0
-                ? L(lang, 'Effacez le tapis pour répéter la mise précédente', 'Clear the layout to repeat the previous bet')
-                : L(lang, 'Reprendre les mises du dernier tour', 'Repeat the last round’s bets')
-            }
-            onClick={() => useTableStore.getState().repeatRouletteBets()}
+            className="table-btn lot33-repeat"
+            data-testid="repeat-roulette"
+            disabled={repeatDisabled}
+            title={repeatTitle}
+            onClick={() => {
+              audio.unlock();
+              useTableStore.getState().repeatRouletteBets();
+            }}
           >
-            {L(lang, 'Répéter', 'Repeat')}
+            {lastTotal > 0
+              ? L(lang, `Répéter · ${formatChips(lastTotal)} RC`, `Repeat · ${formatChips(lastTotal)} RC`)
+              : L(lang, 'Répéter', 'Repeat')}
           </button>
           <button type="button" className="table-btn table-btn--primary" disabled={!canSpin} onClick={onSpin}>
             {spinning

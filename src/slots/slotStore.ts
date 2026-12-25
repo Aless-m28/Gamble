@@ -36,10 +36,13 @@ export interface SlotStoreState {
   notice: string | null;
   /** Étape 2 — bonus en RC versé par l'Heure du Jackpot sur le dernier tour (0 sinon). */
   jackpotBonus: number;
+  /** Lot 33 bis — mise exacte du dernier tour joué sur cette machine (pour « Répéter »). */
+  lastSpinBet: { betPerLine: number; activeLines: number } | null;
 
   enterMachine: (id: string) => boolean;
   leaveMachine: () => boolean;
   spin: () => boolean;
+  repeatLastSpin: () => boolean;
   notifyReelStopped: (reel: number) => void;
   setBetPerLine: (value: number) => void;
   setActiveLines: (value: number) => void;
@@ -76,6 +79,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
   overlay: null,
   notice: null,
   jackpotBonus: 0,
+  lastSpinBet: null,
 
   enterMachine: (id) => {
     const config = getSlotConfig(id);
@@ -94,6 +98,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       overlay: null,
       notice: null,
       jackpotBonus: 0,
+      lastSpinBet: null,
     });
     audio.startMusic(config.music);
     return true;
@@ -102,7 +107,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
   leaveMachine: () => {
     if (get().phase === 'spinning') return false;
     get().closeOverlay();
-    set({ machineId: null, phase: 'idle', outcome: null, stoppedReels: 0, notice: null });
+    set({ machineId: null, phase: 'idle', outcome: null, stoppedReels: 0, notice: null, lastSpinBet: null });
     audio.stopMusic();
     return true;
   },
@@ -146,6 +151,7 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
       stoppedReels: 0,
       notice: null,
       jackpotBonus: 0,
+      lastSpinBet: { betPerLine: outcome.betPerLine, activeLines: outcome.activeLines },
       spinToken: state.spinToken + 1,
     });
     audio.spinStart(config.reels);
@@ -224,6 +230,32 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const wallet = bank();
     wallet.setBetting(clampBetToConfig(config, wallet.betPerLine), lines);
     audio.click();
+  },
+
+  repeatLastSpin: () => {
+    const state = get();
+    if (!state.machineId || state.phase === 'spinning') return false;
+    const last = state.lastSpinBet;
+    if (!last) {
+      set({ notice: 'Aucune mise précédente à répéter.' });
+      return false;
+    }
+    const config = getSlotConfig(state.machineId);
+    if (!config) return false;
+    const betPerLine = clampBetToConfig(config, last.betPerLine);
+    const activeLines = clampLines(config, last.activeLines);
+    const cost = betPerLine * activeLines;
+    const wallet = bank();
+    if (cost > wallet.balance) {
+      set({ notice: 'Solde insuffisant pour répéter la mise précédente.' });
+      audio.error();
+      return false;
+    }
+    // Prépare exactement la mise précédente sans débiter : « Tourner » engage une seule fois.
+    wallet.setBetting(betPerLine, activeLines);
+    set({ notice: null });
+    audio.click();
+    return true;
   },
 
   openOverlay: (overlay) => set({ overlay }),

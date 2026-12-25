@@ -1,0 +1,97 @@
+/* Lot 33 bis — pause tactile en jeu et répétition de la dernière mise.
+   Le bouton pause est unique et global aux tables (y compris Stud/Cercle) et
+   aux machines. Les boutons « Répéter » font au moins 44 px dans les deux
+   orientations et affichent leur état désactivé. */
+
+.pause-fab {
+  position: fixed;
+  top: 50%;
+  right: calc(8px + var(--safe-right));
+  transform: translateY(-50%);
+  z-index: 980;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line, rgba(212, 175, 55, 0.55));
+  background: rgba(8, 7, 12, 0.76);
+  color: #ffe9a8;
+  font-size: 1.05rem;
+  line-height: 1;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pause-fab:active {
+  transform: translateY(-50%) scale(0.96);
+}
+
+.pause-fab:focus-visible {
+  outline: 2px solid var(--gold-bright, #ffe9a8);
+  outline-offset: 2px;
+}
+
+/* Le menu pause ouvert depuis une table (Stud, Cercle comprises) passe au-dessus
+   des HUD et overlays de table (z-index 950). */
+.modal[aria-labelledby='pause-title'] {
+  z-index: 1000;
+}
+
+.lot33-repeat {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.lot33-repeat:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.slot-repeat-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.slot-repeat-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .slot-controls__side {
+    flex-wrap: wrap;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .pause-fab {
+    right: calc(6px + var(--safe-right));
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    min-height: 46px;
+  }
+
+  .slot-controls__side {
+    flex-wrap: wrap;
+  }
+}

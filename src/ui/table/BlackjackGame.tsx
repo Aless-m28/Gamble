@@ -10,7 +10,7 @@ import {
   type BlackjackHand,
   type Card,
 } from '../../games/blackjack';
-import { BLACKJACK_CHIPS, useTableStore } from '../../games/tableStore';
+import { BLACKJACK_CHIPS, tableLimitsFor, useTableStore } from '../../games/tableStore';
 import { L, msg, type Lang } from '../../polish/polish';
 import { usePolish } from '../../polish/polishStore';
 
@@ -77,6 +77,8 @@ function dealtCount(round: { hands: { cards: unknown[] }[] } | null, revealed: n
 export default function BlackjackGame() {
   const lang = usePolish((s) => s.lang);
   const bet = useTableStore((s) => s.bjBet);
+  const lastBet = useTableStore((s) => s.bjLastBet);
+  const tableId = useTableStore((s) => s.tableId);
   const round = useTableStore((s) => s.bjRound);
   const notice = useTableStore((s) => s.notice);
   const chip = useTableStore((s) => s.chip);
@@ -88,6 +90,29 @@ export default function BlackjackGame() {
   const dealerTotal = round ? handValue(round.dealer) : null;
   const roundToken = useTableStore((s) => s.roundToken);
   const busy = phase === 'dealer';
+  const limits = tableLimitsFor('blackjack', Date.now(), tableId);
+  const repeatDisabled =
+    lastBet <= 0 ||
+    lastBet > balance ||
+    lastBet < limits.min ||
+    lastBet > limits.max ||
+    (round !== null && phase !== 'settled');
+  const repeatTitle =
+    lastBet <= 0
+      ? L(lang, 'Aucune mise précédente à répéter', 'No previous bet to repeat')
+      : lastBet > balance
+        ? L(lang, 'Solde insuffisant pour répéter la mise précédente', 'Not enough balance to repeat the previous bet')
+        : lastBet < limits.min || lastBet > limits.max
+          ? L(
+              lang,
+              `Mise précédente hors limites de la table (${limits.min} à ${limits.max} RC)`,
+              `Previous bet outside table limits (${limits.min} to ${limits.max} RC)`,
+            )
+          : L(
+              lang,
+              `Répéter exactement la mise précédente · ${formatChips(lastBet)} RC`,
+              `Repeat the exact previous bet · ${formatChips(lastBet)} RC`,
+            );
 
   // Phase 18 — distribution carte par carte : les 4 cartes initiales sont
   // révélées une à une (environ 420 ms d'intervalle) avec le son du sabot.
@@ -117,9 +142,18 @@ export default function BlackjackGame() {
     useTableStore.getState().dealBlackjack();
   };
 
+  const repeatIdle = () => {
+    audio.unlock();
+    useTableStore.getState().bjRepeatBet();
+  };
+
   const replay = () => {
     audio.unlock();
-    useTableStore.getState().bjClearRound();
+    const store = useTableStore.getState();
+    store.bjRepeatBet();
+    const after = useTableStore.getState();
+    if (after.notice) return;
+    after.bjClearRound();
     useTableStore.getState().dealBlackjack();
   };
 
@@ -362,8 +396,17 @@ export default function BlackjackGame() {
             <div className="table-dock__actions">
               {phase === 'settled' ? (
                 <>
-                  <button type="button" className="table-btn table-btn--primary" disabled={balance < bet} onClick={replay}>
-                    {L(lang, `Rejouer · ${formatChips(bet)} RC`, `Play again · ${formatChips(bet)} RC`)}
+                  <button
+                    type="button"
+                    className="table-btn table-btn--primary lot33-repeat"
+                    data-testid="repeat-blackjack"
+                    disabled={repeatDisabled}
+                    title={repeatTitle}
+                    onClick={replay}
+                  >
+                    {lastBet > 0
+                      ? L(lang, `Répéter · ${formatChips(lastBet)} RC`, `Repeat · ${formatChips(lastBet)} RC`)
+                      : L(lang, 'Répéter', 'Repeat')}
                   </button>
                   <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjClearRound()}>
                     {L(lang, 'Changer la mise', 'Change bet')}
@@ -371,8 +414,17 @@ export default function BlackjackGame() {
                 </>
               ) : (
                 <>
-                  <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjRepeatBet()}>
-                    {L(lang, 'Répéter', 'Repeat')}
+                  <button
+                    type="button"
+                    className="table-btn lot33-repeat"
+                    data-testid="repeat-blackjack"
+                    disabled={repeatDisabled}
+                    title={repeatTitle}
+                    onClick={repeatIdle}
+                  >
+                    {lastBet > 0
+                      ? L(lang, `Répéter · ${formatChips(lastBet)} RC`, `Repeat · ${formatChips(lastBet)} RC`)
+                      : L(lang, 'Répéter', 'Repeat')}
                   </button>
                   <button type="button" className="table-btn" onClick={() => useTableStore.getState().bjMaxBet()}>
                     {L(lang, 'Mise max', 'Max bet')}
