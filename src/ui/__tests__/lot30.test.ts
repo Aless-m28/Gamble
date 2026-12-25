@@ -95,7 +95,7 @@ describe('Lot 30 — CSS des panneaux et cibles tactiles', () => {
     expect(css).toMatch(/transform:\s*none\s*!important/);
     expect(css).toMatch(/\.modal,\s*\n\s*\.p20-modal,\s*\n\s*\.prog-modal\s*\{[\s\S]*inset:\s*0\s*!important/);
     expect(css).toMatch(/max-height:\s*calc\(100dvh - 8px/);
-    expect(css).toMatch(/\.prog-name-edit[\s\S]*min-height:\s*44px/);
+    expect(css).toMatch(/\.prog-link[\s\S]*min-height:\s*44px/);
   });
 
   it('en-tête Audio et overlay 2D à 44 px, sous-titre masqué en paysage', () => {

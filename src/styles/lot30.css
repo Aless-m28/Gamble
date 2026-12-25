@@ -67,11 +67,11 @@
   }
 
   /* Bouton d'édition du titre dans Profil : cible tactile 44 px. */
-  .prog-name-edit {
+  .prog-link {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    padding: 4px 10px;
+    min-height: 44px !important;
+    padding: 4px 6px;
   }
 
   .p20-modal .p20-card {
