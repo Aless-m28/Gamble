@@ -36,8 +36,8 @@
     height: 100dvh !important;
     max-height: 100dvh !important;
     margin: 0 !important;
-    padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right))
-      calc(4px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)) !important;
+    padding: calc(4px + var(--safe-top)) calc(6px + var(--safe-right))
+      calc(4px + var(--safe-bottom)) calc(6px + var(--safe-left)) !important;
     box-sizing: border-box !important;
     align-items: center !important;
     justify-content: center !important;
@@ -58,7 +58,7 @@
   .p12-card,
   .polish-card,
   .slot-modal {
-    max-height: calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 8px - var(--safe-top) - var(--safe-bottom)) !important;
     margin: 0 !important;
     box-sizing: border-box !important;
     overflow-y: auto !important;
@@ -122,7 +122,7 @@
   .p35-overlay .p35-card,
   .p35-overlay .p34-card {
     width: 100%;
-    max-height: calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 8px - var(--safe-top) - var(--safe-bottom)) !important;
     padding: 8px 10px 6px !important;
     overflow-y: auto !important;
     overscroll-behavior: contain;
@@ -216,7 +216,7 @@
     bottom: -6px;
     z-index: 4;
     margin: 4px -10px -6px !important;
-    padding: 6px 10px calc(8px + env(safe-area-inset-bottom)) !important;
+    padding: 6px 10px calc(8px + var(--safe-bottom)) !important;
     background: linear-gradient(180deg, rgba(16, 10, 8, 0) 0%, rgba(16, 10, 8, 0.96) 30%);
   }
 }

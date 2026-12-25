@@ -3,7 +3,7 @@
 .seat-overlay {
   position: fixed;
   left: 50%;
-  bottom: max(4.2rem, env(safe-area-inset-bottom, 0px) + 3.9rem);
+  bottom: max(4.2rem, var(--safe-bottom) + 3.9rem);
   transform: translateX(-50%);
   z-index: 28;
   width: min(560px, calc(100vw - 1.6rem));

@@ -579,7 +579,7 @@ table tr.is-me td {
 .app--table .table,
 .app--machine .slot,
 .arcade {
-  padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(5.2rem + var(--safe-bottom));
 }
 
 /* ---------- HUD de session, menu principal, hubs ---------- */
@@ -759,8 +759,8 @@ table tr.is-me td {
   .p26-card,
   .prog-card {
     max-height: 92dvh;
-    padding-left: max(14px, env(safe-area-inset-left));
-    padding-right: max(14px, env(safe-area-inset-right));
+    padding-left: max(14px, var(--safe-left));
+    padding-right: max(14px, var(--safe-right));
     border-radius: 16px 16px 0 0;
   }
 
@@ -773,7 +773,7 @@ table tr.is-me td {
   .fw__head {
     gap: 8px;
     flex-wrap: wrap;
-    padding-top: max(10px, env(safe-area-inset-top));
+    padding-top: max(10px, var(--safe-top));
   }
 
   .slot__actions,
@@ -795,7 +795,7 @@ table tr.is-me td {
   }
 
   .table-dock {
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-bottom: max(10px, var(--safe-bottom));
   }
 
   .table-dock__row {
@@ -834,7 +834,7 @@ table tr.is-me td {
   }
 
   .hud__top {
-    padding-top: max(8px, env(safe-area-inset-top));
+    padding-top: max(8px, var(--safe-top));
   }
 
   .hud__compass {

@@ -300,30 +300,30 @@
 
 /* ------------------------------------------------------------- Responsive & safe areas */
 .menu__top {
-  padding-top: max(14px, env(safe-area-inset-top)) !important;
-  padding-left: max(16px, env(safe-area-inset-left)) !important;
-  padding-right: max(16px, env(safe-area-inset-right)) !important;
+  padding-top: max(14px, var(--safe-top)) !important;
+  padding-left: max(16px, var(--safe-left)) !important;
+  padding-right: max(16px, var(--safe-right)) !important;
 }
 
 .menu__footer {
-  padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  padding-bottom: max(12px, var(--safe-bottom)) !important;
 }
 
 .touch__joystick {
-  bottom: max(22px, env(safe-area-inset-bottom)) !important;
-  left: max(22px, env(safe-area-inset-left)) !important;
+  bottom: max(22px, var(--safe-bottom)) !important;
+  left: max(22px, var(--safe-left)) !important;
 }
 
 .touch__pause {
-  top: max(12px, env(safe-area-inset-top)) !important;
-  right: max(12px, env(safe-area-inset-right)) !important;
+  top: max(12px, var(--safe-top)) !important;
+  right: max(12px, var(--safe-right)) !important;
   min-width: 44px;
   min-height: 44px;
 }
 
 .touch__interact {
-  bottom: max(30px, env(safe-area-inset-bottom)) !important;
-  right: max(20px, env(safe-area-inset-right)) !important;
+  bottom: max(30px, var(--safe-bottom)) !important;
+  right: max(20px, var(--safe-right)) !important;
   min-height: 52px;
 }
 
@@ -434,14 +434,14 @@
 /* iPhone / Android : indicateur en ligne décalé pour ne pas masquer le pied de page. */
 @media (max-width: 720px) {
   .prog-toasts {
-    bottom: max(64px, calc(14px + env(safe-area-inset-bottom))) !important;
+    bottom: max(64px, calc(14px + var(--safe-bottom))) !important;
   }
 }
 
 /* Téléphone en portrait : la barre en ligne se place en haut au centre, entre le titre et le bouton pause, sans jamais recouvrir le joystick. */
 @media (max-width: 520px) and (orientation: portrait) {
   .online-bar {
-    top: max(12px, env(safe-area-inset-top));
+    top: max(12px, var(--safe-top));
     bottom: auto;
     max-width: calc(100vw - 150px);
     white-space: nowrap;
@@ -461,7 +461,7 @@
 /* Téléphone en paysage : HUD tactile compact et barre en ligne au centre bas. */
 @media (orientation: landscape) and (max-height: 480px) {
   .online-bar {
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(10px, var(--safe-bottom));
     font-size: 0.74rem;
     padding: 5px 11px;
   }
