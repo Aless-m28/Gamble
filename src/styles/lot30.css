@@ -103,10 +103,10 @@
   }
 
   /* Chat entre amis : « Messages rapides » et liens d'en-tête à 44 px. */
-  .online-table__side .p2p-quick-toggle,
+  .online-table__side [data-testid="p2p-quick-toggle"],
   .online-table__side .online-chat__head .online-link,
   .online-table__side .online-chat__head button {
-    min-height: 44px;
+    min-height: 44px !important;
   }
 }
 
