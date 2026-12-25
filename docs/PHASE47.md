@@ -961,3 +961,36 @@ Captures 390×844 et 844×390 (12 fichiers) : `shots/lot32-pause-{nodev,dev}-{39
 - **Captures et mesures téléphone** : non faites dans ce lot ; le rendu réel du bouton pause et des boutons « Répéter » en portrait 390×844 et paysage 844×390 (positions, chevauchements éventuels avec les en-têtes/overlays, zones sûres simulées) reste à contrôler visuellement.
 - **Clics réels sur le déployé** : la pause n'a pas été ouverte puis refermée au doigt sur chaque table/machine, et les boutons « Répéter » n'ont pas été cliqués en direct (couverture par les tests unitaires uniquement) ; téléphone physique à encoche non testé.
 - **Hors périmètre** : GD et The Last Call non touchés ; budgets de performance inchangés.
+
+## Section 35 — Lot 34 : « Répéter » en vue 3D, zones sûres des docks, vérifications et captures
+
+### Ce qui a été fait et corrigé
+
+- **« Répéter la dernière mise » en vue 3D (`src/ui/table/Table3DView.tsx`)** : la vue 3D ne proposait pas les boutons du lot 33 bis. Elle utilise désormais `tableLimitsFor` et les mêmes sélecteurs que la vue 2D (`bjLastBet`, `crLast`, etc.) et rend quatre boutons `lot33-repeat` avec `data-testid` : `repeat-roulette-3d`, `repeat-blackjack-3d` (en `settled` : relance la mise exacte ; en `idle` : prépare la mise), `repeat-baccarat-3d`, `repeat-craps-3d`. Libellés `Répéter · X RC`, `disabled` et `title="Aucune mise précédente à répéter"` identiques à la 2D. Blackjack : `bjReplay` efface puis relance avec la mise précédente ; aucun débit lors de la préparation.
+- **Zones sûres des docks (`src/styles/lot33.css`)** : `.t3d__dock` est borné par `calc(100vw - … - var(--safe-left) - var(--safe-right))` et recentré ; `.table-dock` et `.slot__dock` sont limités à `calc(100vw - 1rem - var(--safe-left) - var(--safe-right))`. Les commandes de mise, pause et « Répéter » restent hors encoche et hors barre gestuelle.
+- **Tests (`src/ui/__tests__/lot34.test.ts`, 3 tests)** : présence des quatre boutons 3D et de leurs libellés/testids, bornes `--safe-left`/`--safe-right` des docks 3D, table et machines, et pause unique sur Stud/Cercle/machines.
+- **Rappel du lot 33 bis** : pause `pause-fab` sur blackjack, baccara, craps, machines, Caribbean Stud, Three Card Poker, Casino War ; « Répéter » sur roulette, blackjack, baccara, craps et machines (rejoue la mise du dernier tour sans double débit : préparation sans débit, débit unique à la validation).
+
+### Mesures des boutons (variables `--safe-*` simulées, serveur local, aucune page en débordement, `scrollWidth == innerWidth`)
+
+- **360×800** — zone utile `[0,47,360,766]` : pause 48×48 `[304,376,352,424]` ; Répéter 3D 118×44 `[121,653,239,697]` ; dock roulette `[11,446,349,757]` ; Répéter machine 86×44 `[56,654,142,698]`, dock machine `[8,380,352,758]`.
+- **390×844** — zone utile `[0,47,390,810]` : pause 48×48 `[334,398,382,446]` ; Répéter 3D 118×44 `[24,748,142,792]` ; dock roulette `[11,563,379,801]` ; Répéter machine 86×44 `[71,698,157,742]`, dock machine `[8,424,382,802]`.
+- **412×915** — zone utile `[0,47,412,881]` : pause 48×48 `[356,434,404,482]` ; Répéter 3D 118×44 `[273,768,390,812]` ; dock roulette `[11,634,401,872]` ; Répéter machine 86×44 `[35,820,122,864]`, dock machine `[8,547,404,873]`.
+- **844×390** — zone utile `[44,0,800,369]` : pause 46×46 `[748,172,794,218]` ; Répéter 3D 138×44 `[394,310,531,354]` ; dock `[52,255,792,360]` ; Répéter machine 155×44 `[606,244,762,288]`, dock machine `[58,149,786,286]`.
+
+Toutes ces mesures sont dans la zone utile (aucun chevauchement encoche/barre gestuelle).
+
+### Version en ligne, tests et build
+
+- `npx tsc -b` : **0 erreur**.
+- `npx vitest run` (suite complète) : **1 213 tests / 120 fichiers verts** (dont `lot34.test.ts`, 3 tests).
+- `npm run build` : vert (build local `dist/assets/index-BCxsgtm8.js`, CSS `assets/index-BXFMu-qv.css`).
+- **Déploiement** : helper `lot34-push.yml` exécuté avec succès (run `51773111460`), commits `ada35aa` (code lot 34) et `6bd02f9` (retrait du helper) ; `deploy.yml` dispatché sur `main`, run vert ; `version.json` vérifié en ligne : **`my2vgnst-75efuc`**, `builtAt 2026-12-25T10:53:07.880Z` ; HTML en ligne : CSS **`assets/index-DT1dYP6x.css`** et JS **`assets/index-BAWAg10L.js`** (HTTP 200) ; le chunk `assets/TableGame-p0mw_fIK.js` (HTTP 200) contient `repeat-roulette-3d`, `repeat-blackjack-3d`, `repeat-baccara-3d`, `repeat-craps-3d`, `lot33-repeat` et `t3d__dock`.
+
+### Vérifications navigateur et captures : limites de ce lot
+
+- **Plafond de 8 appels navigateur atteint** : les appels de mesure des zones sûres (point 2) ont été faits sur le serveur local avec les variables `--safe-*` injectées (1 chargement de page, mesures ci-dessus). Les appels suivants sur le déployé (War, pause Stud/Cercle, jeux, P2P) ont échoué sur des attentes de sélecteurs/chargement (bouton `.p32-play` non prêt dans le délai, transition de salle incomplète) avant d'atteindre les écrans ; le plafond de 8 appels a alors été atteint et les appels navigateur ont été arrêtés comme demandé.
+- **Captures `shots/lot34-*`** : **aucune capture finale n'a pu être produite** sur ce lot. Ne sont pas capturés : Casino War « choix », « Bataille gagnée », « Bataille perdue », « Abandon » ; abattage entre amis avec deux contextes isolés (hôte et invité, cartes, pot, gagnant). Le dossier `shots/` ne contient aucun fichier `lot34-*`.
+- **Vérification fonctionnelle sur le déployé** : la couverture navigateur complète de pause et « Répéter » sur blackjack, baccara, craps, deux machines, Caribbean Stud et Three Card Poker sur `my2vgnst-75efuc` **n'a pas été terminée** dans le plafond d'appels. Elle est couverte par les tests unitaires (`lot33.test.ts`, `lot34.test.ts`) et les mesures de layout locales ; la vérification directe sur le déployé et les captures restent à refaire dans un prochain lot (prévoir un délai de chargement plus large et des clics réels plutôt que `element.click()` après chargement des chunks).
+- **Zones sûres** : encoche et barre simulées par variables CSS, pas sur téléphone physique ; `env(safe-area-inset-*)` reste la source sur appareil réel.
+- **Hors périmètre** : GD et The Last Call non touchés ; budgets de performance inchangés.
