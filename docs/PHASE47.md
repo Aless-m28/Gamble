@@ -1075,3 +1075,48 @@ Toutes ces mesures sont dans la zone utile (aucun chevauchement encoche/barre ge
 - **Version en ligne finale** : `version.json` **`my2ym4mg-sogv87`**, `builtAt 2026-12-25T12:21:21.720Z` ; assets en ligne `assets/index-DxMB0_p4.js` et `assets/index-a_gQ_I3K.css`.
 - **Vérifié sur le déployé public avec `?v=lot36-deploy-1`** : `?table=blackjack` ouvre la table, la mise par défaut et « Répéter » désactivé (84×44) sont présents, `Distribuer · 50 RC` débite 50 RC et enregistre la session (`bjBet=50, bjLastBet=50, phase=player, 2 cartes`). Après rechargement sans paramètre, la table était rouverte et le solde inchangé, mais le bug de téléportation ci-dessus a été constaté puis corrigé ; le comportement final corrigé est couvert par les tests unitaires et le build déployé `my2ym4mg-sogv87`, sans nouveau test navigateur (plafond atteint).
 - **Limites** : mesures et captures réalisées sur serveur local avec zones sûres simulées (pas de téléphone physique) ; vérification navigateur de la reprise après refresh sur le déployé final non refaite après le correctif ; reprise roulette et `classic-slots` validée par tests unitaires seulement en navigateur ; GD, The Last Call et budgets de performance non touchés.
+
+## Section 38 — Lot 37 : reprise roulette vérifiée, bouton « Reprendre ta partie » sur l'accueil et plein écran téléphone
+
+### 1. Reprise de la roulette après F5 (vérifiée sur le déployé public)
+
+- **Scénario sur `https://aless-m28.github.io/Gamble/?table=roulette&v=lot37a2`** (version `my2ze4gi-g3p1tt`, viewport 390×844, stockage vidé puis `?v=lot37a1`) : mises de 10 RC sur Rouge, 10 RC sur Noir et 10 RC sur le Plein 0 (total 30 RC), puis clic sur « Lancer la bille · 30 RC ».
+- **Avant F5** : le portefeuille passe de 10 000 à **9 970 RC** (−30, un seul débit) ; la session `royale-casino:v2:session-table` est en `roulettePhase: "spinning"`, `rouletteBets` = les 3 mises (total 30), `roulettePendingStake: 30`, `rouletteSpinToken: 1`, `rouletteResult.result: 32` (retour précalculé 20 RC), libellé « La bille tourne… ».
+- **Après F5** (rechargement de la même URL avec `?table=roulette`) : la table se rouvre directement, la session est toujours `spinning` avec les mêmes 3 mises, `roulettePendingStake: 30`, `rouletteSpinToken: 1` et le résultat 32 ; le solde reste **9 970 RC** (aucun débit supplémentaire, mise non perdue) et « La bille tourne… » est toujours affiché.
+- **Règlement** : après 8 s, la session passe à `roulettePhase: "result"`, `rouletteBets` est vidé, `rouletteLastBets` garde les 3 mises et le solde est **9 990 RC** (9 970 + 20 de retour du Rouge, le Noir et le 0 sont perdants, soit un net de −10 sur le tour). Une récompense de succès de +200 RC (« Récompenses de succès ») est créditée séparément au même moment, soit **10 190 RC**. À 12 s le solde est toujours **10 190 RC** (aucun second crédit), `tableHistory` contient **une seule** entrée roulette (`staked: 30`, `returned: 20`, `net: -10`, `balanceAfter: 9990`). Le tour est donc réglé **une seule fois** après F5.
+- Capture : `shots/lot37-roulette-reprise-390x844.png`.
+
+### 2. Bouton « Reprendre ta partie » sur l'accueil
+
+- **Implémentation** : `src/games/resumeSession.ts` (`resumeSavedSession()`) lit `readPersistedSession()`, entre en jeu si besoin, téléporte vers la salle de la table, réécrit l'instantané après la téléportation (qui appelle `leaveTable`/`leaveMachine`) puis appelle `enterTable()`/`enterMachine()` — même mécanique que la restauration du lot 36, sans aucun appel bancaire (`bankStake`, `bankCredit`, `settleTableRound` absents du module). `sessionPersist.ts` émet l'événement `royale-session-change` à chaque écriture/effacement ; `MainMenu.tsx` lit `readPersistedSession()` et écoute cet événement ainsi que `storage`. Le bouton `data-testid="resume-session"` (« ▶ Reprendre ta partie ») n'est rendu que si `hasSession` est vrai. `PauseMenu.tsx` (`quitToMenu`) conserve l'instantané de table/machine avant `resetPlayer()` puis le réécrit, pour que l'accueil puisse proposer la reprise.
+- **Preuve sur le déployé `my2ze4gi-g3p1tt`** :
+  - Accueil sans sauvegarde (`?v=lot37c1`, stockage vidé puis `?v=lot37c2`) : `resume-session` **absent**, aucune session.
+  - `?table=blackjack&v=lot37c3` : clic « Distribuer · 50 RC » → solde 10 000 → **9 950 RC**, session `kind: "blackjack"`, `tableId: "bj-1"`, `bjBet: 50`, `bjRound.phase: "player"`.
+  - Pause (`pause-fab`) puis « Retour au menu principal » : l'accueil s'affiche avec le bouton **« ▶ Reprendre ta partie »**, la session est conservée (`bjBet: 50`, `phase: "player"`) et le solde passe à **10 150 RC** (récompense de succès de +200 RC créditée au retour à l'accueil, sans rapport avec la reprise).
+  - Clic sur « Reprendre ta partie » : la table blackjack revient directement, `bjBet: 50`, `bjRound.phase: "player"` et le solde reste **10 150 RC** (delta 0 : la reprise ne débite rien).
+  - Test unitaire avec succès/carrière neutralisés : solde 9 900 avant sauvegarde → 9 900 après reprise. Sans sauvegarde, `resumeSavedSession()` renvoie `null` et ne change ni écran ni solde.
+- Capture : `shots/lot37-accueil-reprendre-390x844.png`.
+
+### 3. Bouton « Plein écran » (HUD tables, machines, hall et accueil)
+
+- **Implémentation** : `src/ui/FullscreenButton.tsx` détecte l'API Fullscreen native (`requestFullscreen`, `webkitRequestFullscreen`, `msRequestFullscreen`), sinon le repli iOS `is-pseudo-fullscreen` (classe CSS + touche Échap), sinon renvoie `null` (bouton masqué). Le bouton `data-testid="fullscreen-btn"` fait 44×44 px, `aria-label` « Plein écran » / « Quitter le plein écran », bascule par second appui, et **Échap** est intercepté en phase de capture : il quitte le plein écran et bloque le raccourci de table qui fermerait la table. Aucun écouteur de rotation ne recharge la table. Rendu : `FullscreenButton` dans `MainMenu` (variante `.fs-btn` dans `.menu__top-right`) et dans `App` en jeu (`.fs-fab` fixe, au-dessus du HUD, quand `inMachine || inTable || studOpen || cercleOpen || (room === 'hall' && !hudHidden)`). CSS `src/styles/lot37.css` : `.fs-fab` `left: calc(8px + var(--safe-left))` en portrait et `calc(6px + var(--safe-left))` en paysage ≤ 520 px de haut, `top: 50%`, 44×44 px.
+- **Mesures sur le déployé `my2ze4gi-g3p1tt`** (rectangles `[x, y, right, bottom]`, tous dans l'écran) :
+
+| Contexte | 390×844 | 844×390 |
+|---|---|---|
+| Table blackjack (`.fs-fab`) | 44×44 `[8, 400, 52, 444]` | 44×44 `[6, 173, 50, 217]` |
+| Accueil (`.fs-btn`) | 44×44 `[126, 76, 170, 120]` | 44×44 `[479, 20, 523, 64]` |
+| Machine classic-slots (`.fs-fab`) | non mesuré séparément (même règle `.fs-fab`) | 44×44 `[6, 173, 50, 217]` |
+| Hall (`.fs-fab`) | non mesuré séparément (même règle `.fs-fab`) | non mesuré séparément (même règle `.fs-fab`) |
+
+- **Plein écran et rotation (table blackjack, déployé `my2ze4gi-g3p1tt`)** : clic sur le bouton → `document.fullscreenElement` vrai, libellé « Quitter le plein écran », classe `fs-fab is-active`, même nœud DOM `.bj` (table non rechargée), solde 10 150 et session `bjBet: 50`, `phase: "player"` inchangés. Passage en 844×390 → toujours plein écran, même nœud DOM, session et solde inchangés. Second clic → `fullscreenElement` faux, libellé « Plein écran », même nœud DOM. Un nouveau clic puis Échap a révélé que le raccourci Échap de la table fermait la table au lieu de quitter le plein écran ; corrigé par le listener capture décrit ci-dessus (test `lot37.test.ts`), **non re-vérifié en navigateur après ce correctif** (plafond de 8 appels navigateur atteint).
+- Captures : `shots/lot37-plein-ecran-table-390x844.png`, `shots/lot37-plein-ecran-table-844x390.png`.
+
+### 4. Tests, build, commits et versions
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : **1 236 tests / 123 fichiers verts** (dont `src/ui/__tests__/lot37.test.ts`, 7 tests : détection native/iOS/non supporté, CSS 44 px + zone sûre, API Fullscreen + Échap capture, bouton accueil conditionnel et sans opération bancaire, reprise blackjack sans changement de solde, reprise roulette gagnante réglée une seule fois, reprise classic-slots sans crédit/débit).
+- `npm run build` : vert (JS local `assets/index-CfItVgmQ.js`, CSS local `assets/index-BRb5DUL9.css`).
+- **Commits code** : `75aa7297784dd6a31e6d566336aa7c99608bd1e8` (lot 37 reprise accueil et plein écran) puis `53dae4365f8056d220ab9b9ae26e06b2126a86b1` (Échap quitte le plein écran sans fermer la table) ; `deploy.yml` verts.
+- **Versions déployées** : code `my2ze4gi-g3p1tt` (`builtAt 2026-12-25T12:43:08.023Z`), correctif Échap `my2zz8u0-bq1j1i` (`builtAt 2026-12-25T12:59:33.261Z`). Le commit de documentation déclenche un dernier redéploiement à code identique : la version finale est indiquée dans la réponse du lot.
+- **Limites** : vérifications navigateur faites en émulation mobile Chromium sur le déployé public, pas sur téléphone physique ; repli iOS non testé sur un vrai iPhone (seulement test unitaire de détection) ; hall et classic-slots non mesurés séparément en 390×844, hall non mesuré en 844×390 (même composant/règle `.fs-fab` que la table) ; Échap natif corrigé après le dernier appel navigateur, non re-vérifié en navigateur ; GD, The Last Call et budgets de performance non touchés.
