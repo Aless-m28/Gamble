@@ -1,0 +1,26 @@
+name: lot33bis push
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply archive and push
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/lot33bis.tar.xz "https://filebin.net/lot33bis-1798193887-24139/lot33bis.tar.xz"
+          echo "5f9f771a2c7fee89f39e598afe035f91d5a17fb0f9a942aa8eb154b169b803ee  /tmp/lot33bis.tar.xz" | sha256sum -c -
+          tar xJf /tmp/lot33bis.tar.xz
+          git config user.name "Aless-m28"
+          git config user.email "Aless-m28@users.noreply.github.com"
+          git add src/games/tableStore.ts src/ui/table/RouletteGame.tsx src/ui/table/BlackjackGame.tsx src/ui/table/BaccaratGame.tsx src/ui/table/CrapsGame.tsx src/slots/slotStore.ts src/ui/slot/SlotControls.tsx src/ui/App.tsx src/main.tsx src/styles/lot33.css src/ui/__tests__/lot33.test.ts
+          git commit -m "Lot 33 bis : pause tactile et repetition de la derniere mise"
+          git rm .github/workflows/lot33bis-push.yml
+          git commit -m "chore: retire le helper lot33bis"
+          git push origin HEAD:main
