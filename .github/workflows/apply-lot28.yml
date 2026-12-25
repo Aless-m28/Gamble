@@ -1,0 +1,23 @@
+name: apply-lot28
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Appliquer le lot 28
+        run: |
+          curl -fsSL -o /tmp/l28-code.tar.xz "https://tmpfiles.org/dl/1798165195.04935fdc1b5b60eb/w8AUPCvSAhk6/l28-code.tar.xz"
+          echo "73a1abad09f721ad4ae5f638f5a108d6c6a230d60618dee76006d95f71747cda  /tmp/l28-code.tar.xz" | sha256sum -c
+          tar xJf /tmp/l28-code.tar.xz -C .
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add src/styles/lot28.css src/main.tsx src/ui/__tests__/lot28.test.ts
+          git commit -m "Lot 28: tables entre amis jouables au doigt sur telephone"
+          git rm .github/workflows/apply-lot28.yml
+          git commit -m "chore: retirer le workflow temporaire apply-lot28"
+          git push origin HEAD:main
