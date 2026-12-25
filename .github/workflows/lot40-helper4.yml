@@ -1,0 +1,34 @@
+name: lot40 ter helper 4
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Patch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/styles/lot40.css')
+          s = p.read_text()
+          old = "    bottom: calc(62px + var(--safe-bottom)) !important;\n    z-index: 70 !important;"
+          new = "    bottom: calc(74px + var(--safe-bottom)) !important;\n    z-index: 70 !important;"
+          assert old in s
+          p.write_text(s.replace(old, new))
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/styles/lot40.css
+          git commit -m "fix: lot 40 ter dock craps au-dessus de la barre"
+          git push origin HEAD:main
+      - name: Remove helper
+        run: |
+          git rm .github/workflows/lot40-helper4.yml
+          git commit -m "chore: retire le helper lot40 ter 4"
+          git push origin HEAD:main
