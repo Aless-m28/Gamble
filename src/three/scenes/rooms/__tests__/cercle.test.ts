@@ -121,7 +121,7 @@ describe('Étape 2 — Le Cercle, 24e salle (club privé années 20)', () => {
     expect(room.map).toEqual({ col: 14, row: 0, span: 1 });
     expect(BUILDING.maxX).toBe(144);
     expect(CORRIDOR.maxX).toBe(144);
-    expect(CERCLE_MIN_BALANCE).toBe(500);
+    expect(CERCLE_MIN_BALANCE).toBe(20_000);
     expect(getZoneAt(58, 10)).toBe('cercle');
     expect(ROOM_MAP.cercle).toBe(room);
     expect(ROOM_SIGN.cercle.main).toBe('LE CERCLE');

@@ -88,7 +88,7 @@ export function pushStudioLockedNotice(): void {
   });
 }
 
-/** Étape 2 — accès au Cercle : solde minimum de 500 RC. */
+/** Étape 2 — accès au Cercle : solde minimum de 20 000 RC. */
 export function cercleUnlockedNow(): boolean {
   return bankBalance() >= CERCLE_MIN_BALANCE;
 }

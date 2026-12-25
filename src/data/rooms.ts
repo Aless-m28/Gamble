@@ -389,7 +389,7 @@ export const ROOM_LIST: readonly RoomDef[] = [
 ];
 
 /** Soleil minimum d'accès au Cercle (en RC, hors mode démo). */
-export const CERCLE_MIN_BALANCE = 500;
+export const CERCLE_MIN_BALANCE = 20_000;
 
 export const ROOM_MAP: Readonly<Record<RoomId, RoomDef>> = Object.fromEntries(
   ROOM_LIST.map((room) => [room.id, room]),

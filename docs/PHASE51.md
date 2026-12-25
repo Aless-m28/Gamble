@@ -9,11 +9,11 @@ défaut, bascule vue siège) : Caribbean Stud Poker et Casino War.
 
 ## Condition d'accès
 
-**Solde minimum : 500 RC** (`CERCLE_MIN_BALANCE = 500` dans `src/data/rooms.ts`). Le verrou
+**Solde minimum : 20 000 RC** (`CERCLE_MIN_BALANCE = 20_000` dans `src/data/rooms.ts`) : le solde de départ de 10 000 RC ne suffit pas, il faut gagner au moins 10 000 RC. Le verrou
 est vérifié à trois endroits : au plan (`MapModal`), au voyage rapide (`teleportToRoom`) et
 à la marche par la porte (`updateRoomIndicator`, session `cercleSession`). Message affiché :
-« Le Cercle est réservé aux membres : solde minimum 500 RC (votre solde : X RC). ». Une fois
-dans la salle, on peut redescendre sous 500 RC sans être expulsé jusqu'à la sortie. Les
+« Le Cercle est réservé aux membres : solde minimum 20 000 RC (votre solde : X RC). ». Une fois
+dans la salle, on peut redescendre sous 20 000 RC sans être expulsé jusqu'à la sortie. Les
 autres salles et leurs conditions d'accès n'ont pas changé.
 
 ## Les deux jeux

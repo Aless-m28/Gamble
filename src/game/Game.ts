@@ -494,7 +494,7 @@ export class Game extends GameBase {
         pushEncheresLockedNotice();
       }
     }
-    // Étape 2 — Le Cercle : solde minimum de 500 RC à l'entrée ; la session reste ouverte tant qu'on y est.
+    // Étape 2 — Le Cercle : solde minimum de 20 000 RC à l'entrée ; la session reste ouverte tant qu'on y est.
     if (zone === 'cercle') {
       if (!this.cercleSession && !cercleUnlockedNow()) {
         const gate = getRoom('cercle').door;
