@@ -414,6 +414,10 @@ export default function App() {
     if (game) game.closeP12();
     else useGameStore.getState().closeP12();
   };
+  const enterRoomFromP12 = (roomId: RoomId) => {
+    closeP12();
+    pickRoomFromMenu(roomId);
+  };
 
   const closeAstral = () => {
     const game = getCurrentGame();
@@ -579,7 +583,7 @@ export default function App() {
               />
             )}
             {phase4 && (isArcadeTableKind(phase4.kind) ? <ArcadeOverlay info={phase4} /> : <Phase4Modal />)}
-            {p12 && !astral && <P12Hub onClose={closeP12} initialGame={p12.game} onOpenAstral={(g) => useGameStore.getState().openAstral(g)} />}
+            {p12 && !astral && <P12Hub onClose={closeP12} initialGame={p12.game} onOpenAstral={(g) => useGameStore.getState().openAstral(g)} onEnterRoom={enterRoomFromP12} />}
             {astral === 'astral-cascade' && <AstralCascadeGame onClose={closeAstral} />}
             {astral === 'astral-bonus' && <AstralBonusWheel onClose={closeAstral} />}
             {fortuneWheel && <FortuneWheelOverlay onClose={closeFortuneWheel} />}

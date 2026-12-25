@@ -4,14 +4,22 @@ import { audio } from '../../audio';
 import { formatChips } from '../../economy/walletStore';
 import { useActiveProfile } from '../../progression/profileStore';
 import { usePolish } from '../../polish/polishStore';
-import { L } from '../../polish/polish';
+import { L, msg } from '../../polish/polish';
 import { rtpLine } from '../../games/rtp';
+import { CERCLE_MIN_BALANCE, ROOM_LIST, isUpperRoom, type RoomId } from '../../data/rooms';
+import {
+  ENCHERES_CHAPTERS_REQUIRED, PRESTIGE_CHAPTERS_REQUIRED, PRESTIGE_LEVEL_REQUIRED, STUDIO_CHAPTERS_REQUIRED,
+  isEncheresUnlocked, isPrestigeUnlocked, isStudioUnlocked,
+} from '../../games/phase20/career';
+import { useCareerStore } from '../../games/phase20/careerStore';
+import { BELVEDERE_RANK_REQUIRED, isBelvedereUnlocked } from '../../games/phase26/rank';
+import { useRankStore } from '../../games/phase26/rankStore';
+import { useShop39Store } from '../../games/phase39/shop39Store';
 import {
   P12_AMBIENCES, P12_GAME_NAMES, P12_ROOMS, SEASON2_NAME, SEASON2_REWARDS, type P12GameId,
 } from '../../games/p12/games';
 import { p12SeasonState, useP12 } from '../../games/p12/p12Store';
 import type { AstralGameId } from '../../game/store';
-import type { RoomId } from '../../data/rooms';
 import HelpButton from '../help/HelpButton';
 
 type Tab = 'rooms' | 'games' | 'season';
@@ -34,6 +42,38 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
   const demoBalance = usePolish((s) => s.demo.balance);
   const balance = useBankBalance();
   const xp = useActiveProfile().xp;
+  // Lot 48 : état réel des salles (mêmes conditions que le plan du casino).
+  const level = useCareerStore((s) => s.metrics.level);
+  const completedCount = useCareerStore((s) => s.completed.length);
+  const rank = useRankStore((s) => s.rank);
+  const vipArmed = useShop39Store((s) => s.vipArmed);
+  const prestigeUnlocked = isPrestigeUnlocked(level, completedCount);
+  const belvedereUnlocked = isBelvedereUnlocked(rank);
+  const studioUnlocked = isStudioUnlocked(completedCount);
+  const encheresUnlocked = isEncheresUnlocked(completedCount);
+  const cercleUnlocked = balance >= CERCLE_MIN_BALANCE;
+  const roomLock = (roomId: RoomId): string | null => {
+    if (roomId === 'prestige' && !prestigeUnlocked && !vipArmed) {
+      return L(lang, `Niveau ${PRESTIGE_LEVEL_REQUIRED} ou ${PRESTIGE_CHAPTERS_REQUIRED} chapitres de carrière`, `Level ${PRESTIGE_LEVEL_REQUIRED} or ${PRESTIGE_CHAPTERS_REQUIRED} career chapters`);
+    }
+    if (roomId === 'belvedere' && !belvedereUnlocked) {
+      return L(lang, `Rang ${BELVEDERE_RANK_REQUIRED} requis`, `Rank ${BELVEDERE_RANK_REQUIRED} required`);
+    }
+    if (roomId === 'studio' && !studioUnlocked) {
+      return L(lang, `${STUDIO_CHAPTERS_REQUIRED} chapitres terminés requis`, `${STUDIO_CHAPTERS_REQUIRED} completed chapters required`);
+    }
+    if (roomId === 'encheres' && !encheresUnlocked) {
+      return L(lang, `${ENCHERES_CHAPTERS_REQUIRED} chapitres terminés requis`, `${ENCHERES_CHAPTERS_REQUIRED} completed chapters required`);
+    }
+    if (roomId === 'cercle' && !cercleUnlocked) {
+      return L(lang, `Solde minimum ${formatChips(CERCLE_MIN_BALANCE)} RC`, `Minimum balance ${formatChips(CERCLE_MIN_BALANCE)} RC`);
+    }
+    return null;
+  };
+  const floorGroups = [
+    { id: 'ground', title: L(lang, 'Rez-de-chaussée', 'Ground floor'), rooms: ROOM_LIST.filter((room) => !isUpperRoom(room.id)) },
+    { id: 'upper', title: L(lang, 'Étage', 'Upper floor'), rooms: ROOM_LIST.filter((room) => isUpperRoom(room.id)) },
+  ];
   const [tab, setTab] = useState<Tab>(initialGame ? 'games' : initialTab);
   const [game, setGame] = useState<P12GameId>(initialGame ?? 'roulette-fr');
   const [bet, setBet] = useState(50);
@@ -85,6 +125,7 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
 
         <div className="p12-panel" id={`p12-panel-${tab}`} role="tabpanel" aria-labelledby={`p12-tab-${tab}`}>
           {tab === 'rooms' && (
+            <>
             <div className="p12-rooms">
               {P12_ROOMS.map((room) => {
                 const amb = P12_AMBIENCES[room.ambience];
@@ -142,6 +183,35 @@ export default function P12Hub({ onClose, initialTab = 'rooms', initialGame, onO
                 </div>
               </article>
             </div>
+            <div className="p12-all-rooms">
+              <h3 className="p12-section-title">{L(lang, 'Toutes les salles', 'All rooms')} ({ROOM_LIST.length})</h3>
+              {floorGroups.map((group) => (
+                <section key={group.id} className="p12-floor" data-testid={`p12-floor-${group.id}`} aria-label={group.title}>
+                  <h4 className="p12-floor__title">{group.title}</h4>
+                  <div className="p12-rooms p12-rooms--all">
+                    {group.rooms.map((room) => {
+                      const lock = roomLock(room.id);
+                      return (
+                        <article key={room.id} className={`p12-room p12-room--all${lock ? ' is-locked' : ''}`} style={{ borderColor: room.accent }} data-testid={`p12-all-room-${room.id}`}>
+                          <h3>{msg(lang, room.name)}</h3>
+                          <p>{msg(lang, room.tagline)}</p>
+                          {lock ? (
+                            <p className="p12-room__lock" role="note"><span aria-hidden="true">🔒</span> {lock}</p>
+                          ) : (
+                            <div className="p12-room__games">
+                              <button type="button" className="btn btn--gold btn--small p12-room__enter" data-testid={`p12-all-enter-${room.id}`} onClick={() => { audio.click(); onEnterRoom?.(room.id); }}>
+                                {L(lang, 'Entrer', 'Enter')}
+                              </button>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+            </>
           )}
 
           {tab === 'games' && (
