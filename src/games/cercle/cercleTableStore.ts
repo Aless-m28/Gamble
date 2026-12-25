@@ -23,6 +23,7 @@ import {
 import { recordCercleHand } from './cercleCareer';
 import { hapticFeedback } from '../../haptics';
 import { noteSettledRound } from '../mobileTracking';
+import { readCercleSession, writeCercleSession, type PersistedCercleSession } from '../sessionPersist';
 
 /**
  * Étape 2 — Le Cercle : état des deux tables jouables en 3D (Caribbean Stud
@@ -186,6 +187,30 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
 
   enter: (game, tableId) =>
     set((s) => {
+      // Lot 39 — reprise locale de la table du Cercle (mise et main en cours),
+      // sans aucun débit ni crédit : on restaure l'instantané tel quel.
+      const saved = readCercleSession();
+      const hydrate = saved && saved.game === game && saved.tableId === tableId ? saved : null;
+      if (hydrate) {
+        return {
+          game,
+          tableId,
+          chip: hydrate.chip > 0 ? hydrate.chip : s.chip,
+          ante: hydrate.ante,
+          tieBet: hydrate.tieBet,
+          stage: hydrate.stage,
+          playerCards: hydrate.playerCards,
+          dealerCards: hydrate.dealerCards,
+          dealerRevealed: hydrate.dealerRevealed,
+          csState: hydrate.csState,
+          cwState: hydrate.cwState,
+          settled: hydrate.settled,
+          roundKey: hydrate.roundKey,
+          notice: hydrate.notice,
+          lastAnte: hydrate.lastAnte,
+          lastTieBet: hydrate.lastTieBet,
+        };
+      }
       const same = s.game === game && s.tableId === tableId;
       return {
         game,
@@ -441,6 +466,38 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
     set({ stage: 'betting', ...freshRound() });
   },
 }));
+
+// Lot 39 — sauvegarde locale automatique du Cercle (Caribbean Stud et Casino War).
+function currentCercleSnapshot(state: CercleState): PersistedCercleSession | null {
+  if (!state.game || !state.tableId) return null;
+  return {
+    v: 1,
+    kind: 'cercle',
+    game: state.game,
+    tableId: state.tableId,
+    chip: state.chip,
+    ante: state.ante,
+    tieBet: state.tieBet,
+    stage: state.stage,
+    playerCards: state.playerCards,
+    dealerCards: state.dealerCards,
+    dealerRevealed: state.dealerRevealed,
+    csState: state.csState,
+    cwState: state.cwState,
+    settled: state.settled,
+    roundKey: state.roundKey,
+    notice: state.notice,
+    lastAnte: state.lastAnte,
+    lastTieBet: state.lastTieBet,
+  };
+}
+useCercleTableStore.subscribe((state, prev) => {
+  // Quitter en cours de main garde la sauvegarde ; aucun règlement n'est déclenché ici.
+  if (state.game === null && prev.game !== null) return;
+  const snap = currentCercleSnapshot(state);
+  if (snap === null && state.game === prev.game) return;
+  writeCercleSession(snap);
+});
 
 /** Conseil de stratégie simple (moteurs de l'étape 1), sans jamais forcer le joueur. */
 export function cercleAdvice(s: Pick<CercleState, 'game' | 'stage' | 'playerCards' | 'dealerCards'>): string {

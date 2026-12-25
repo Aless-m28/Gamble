@@ -17,7 +17,11 @@ import { useProfile } from '../progression/profileStore';
 import { resolveSpin, type SpinOutcome } from './resolveSpin';
 import { createRng, randomSeed } from './rng';
 import type { SlotMachineConfig } from './types';
-import { readSlotSession, writeSlotSession, type PersistedSlotSession } from '../games/sessionPersist';
+import { PERSISTABLE_SLOT_IDS, readSlotSession, writeSlotSession, type PersistedSlotSession } from '../games/sessionPersist';
+
+function isPersistableSlot(id: string | null): id is 'classic-slots' | 'royal-five' {
+  return id !== null && (PERSISTABLE_SLOT_IDS as readonly string[]).includes(id);
+}
 import { hapticFeedback } from '../haptics';
 import { noteSettledRound } from '../games/mobileTracking';
 
@@ -88,8 +92,8 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
     const config = getSlotConfig(id);
     if (!config) return false;
     const wallet = bank();
-    // Lot 36 : reprise locale de classic-slots uniquement. Aucun crédit/débit ici.
-    const saved = id === 'classic-slots' ? readSlotSession() : null;
+    // Lot 36/39 : reprise locale de classic-slots et royal-five. Aucun crédit/débit ici.
+    const saved = isPersistableSlot(id) ? readSlotSession() : null;
     const hydrate = saved && saved.machineId === id ? saved : null;
     const betPerLine = clampBetToConfig(config, hydrate ? Number(hydrate.betPerLine) || wallet.betPerLine : wallet.betPerLine);
     const activeLines = clampLines(config, hydrate ? Number(hydrate.activeLines) || wallet.activeLines : wallet.activeLines);
@@ -280,15 +284,14 @@ export const useSlotStore = create<SlotStoreState>((set, get) => ({
   clearNotice: () => set({ notice: null }),
 }));
 
-// Lot 36 — sauvegarde locale automatique de la machine classic-slots en cours.
-let lastSlotSnapshot = 'undefined';
+// Lot 36/39 — sauvegarde locale automatique des machines classic-slots et royal-five.
 function currentSlotSnapshot(state: ReturnType<typeof useSlotStore.getState>): PersistedSlotSession | null {
-  if (state.machineId !== 'classic-slots') return null;
+  if (!isPersistableSlot(state.machineId)) return null;
   const wallet = bank();
   return {
     v: 1,
-    kind: 'classic-slots',
-    machineId: 'classic-slots',
+    kind: state.machineId,
+    machineId: state.machineId,
     betPerLine: wallet.betPerLine,
     activeLines: wallet.activeLines,
     lastSpinBet: state.lastSpinBet,
@@ -296,13 +299,13 @@ function currentSlotSnapshot(state: ReturnType<typeof useSlotStore.getState>): P
   };
 }
 useSlotStore.subscribe((state, prev) => {
+  // Lot 39 : quitter une machine en cours de main garde la sauvegarde (mise + dernier tour)
+  // sans aucun règlement ni remboursement ; « Jouer » efface via clearPersistedSessions().
+  if (state.machineId === null && prev.machineId !== null) return;
   const snap = currentSlotSnapshot(state);
   // Lot 36 : un leaveMachine() sans machine ouverte (téléportation au démarrage) ne doit
   // pas effacer la session sauvegardée qu'on s'apprête à restaurer.
   if (snap === null && state.machineId === prev.machineId) return;
-  const json = JSON.stringify(snap);
-  if (json === lastSlotSnapshot) return;
-  lastSlotSnapshot = json;
   writeSlotSession(snap);
 });
 

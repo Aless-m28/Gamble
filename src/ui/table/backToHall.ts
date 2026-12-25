@@ -3,7 +3,7 @@ import { useGameStore } from '../../game/store';
 import { useTableStore } from '../../games/tableStore';
 import { useSlotStore } from '../../slots/slotStore';
 import { useQuizStore } from '../../games/studio/quizStore';
-import { readSlotSession, readTableSession, writeSlotSession, writeTableSession } from '../../games/sessionPersist';
+import { readCercleSession, readSlotSession, readStudSession, readTableSession, writeCercleSession, writeSlotSession, writeStudSession, writeTableSession } from '../../games/sessionPersist';
 
 /**
  * Phase 40 — ferme proprement toutes les surfaces de jeu (table classique,
@@ -11,6 +11,7 @@ import { readSlotSession, readTableSession, writeSlotSession, writeTableSession 
  * puis téléporte le joueur dans le hall.
  */
 export function closeTableSurfaces(): void {
+  // Lot 39 : les stores Cercle et Stud gardent leur instantané quand on les quitte.
   try {
     useQuizStore.getState().close();
   } catch {
@@ -46,12 +47,16 @@ export function backToHall(): void {
   // Lot 38 : le retour au hall garde la main en cours sauvegardée pour la reprise.
   const tableSnap = readTableSession();
   const slotSnap = readSlotSession();
+  const cercleSnap = readCercleSession();
+  const studSnap = readStudSession();
   closeTableSurfaces();
   const game = getCurrentGame();
   if (game) {
     game.returnToHall();
     if (tableSnap) writeTableSession(tableSnap);
     else if (slotSnap) writeSlotSession(slotSnap);
+    else if (cercleSnap) writeCercleSession(cercleSnap);
+    else if (studSnap) writeStudSession(studSnap);
     return;
   }
   // Repli sans moteur 3D (tests, menu) : on remet l'état de jeu dans le hall.

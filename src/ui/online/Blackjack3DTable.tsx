@@ -4,6 +4,7 @@ import { useOnlineStore, type BjHand, type Card, type TableState } from '../../n
 import { jt } from '../../net/onlineLogic';
 import { startTableAmbience, stopTableAmbience, unlockTableAudio } from '../../net/p2p/sfx';
 import { L, type Lang } from '../../polish/polish';
+import { pausableNow } from '../../net/p2p/pausableClock';
 import { usePolish } from '../../polish/polishStore';
 import { OnlineBlackjackScene, type BjAnchor, type BjCameraView } from '../../three/online/OnlineBlackjackScene';
 import { slotForSeat } from '../../three/online/pokerTableLayout';
@@ -43,7 +44,7 @@ function useRemaining(table: TableState): number {
   useEffect(() => {
     if (table.deadline === null) return;
     const id = window.setInterval(() => {
-      const at = Date.now();
+      const at = pausableNow();
       setClock((prev) => (prev.table === table ? { table, at: prev.at, now: at } : { table, at, now: at }));
     }, 250);
     return () => window.clearInterval(id);

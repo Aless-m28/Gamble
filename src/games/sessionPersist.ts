@@ -1,13 +1,22 @@
 import type { BlackjackRound, Card } from './blackjack';
 import type { RouletteBet, RouletteRoundResult } from './roulette';
+import type { CaribbeanStudState, CaribbeanStudSettlement } from './caribbeanStud';
+import type { CasinoWarState, CasinoWarSettlement } from './casinoWar';
+import type { ThreeCardSettlement } from './threeCardPoker';
+import type { LetItRideSettlement } from './letItRide';
 
 /**
- * Lot 36 — sauvegarde locale de la session en cours (blackjack, roulette,
- * classic-slots uniquement). Aucune opération bancaire n'est effectuée ici :
- * on ne fait que lire/écrire un instantané de table dans localStorage.
+ * Lot 36/37/38/39 — sauvegarde locale de la session en cours (tables classiques,
+ * machines classic-slots et royal-five, Cercle et Stud). Aucune opération
+ * bancaire n'est effectuée ici : on ne fait que lire/écrire un instantané.
+ * Une seule partie est sauvegardée à la fois : écrire une session efface les autres.
  */
 export const TABLE_SESSION_KEY = 'royale-casino:v2:session-table';
 export const SLOT_SESSION_KEY = 'royale-casino:v2:session-slot';
+export const CERCLE_SESSION_KEY = 'royale-casino:v2:session-cercle';
+export const STUD_SESSION_KEY = 'royale-casino:v2:session-stud';
+
+const ALL_SESSION_KEYS = [TABLE_SESSION_KEY, SLOT_SESSION_KEY, CERCLE_SESSION_KEY, STUD_SESSION_KEY] as const;
 
 export interface PersistedRouletteSession {
   v: 1;
@@ -34,14 +43,60 @@ export interface PersistedBlackjackSession {
 
 export type PersistedTableSession = PersistedRouletteSession | PersistedBlackjackSession;
 
+/** Machines à sous prises en charge par la reprise (classic-slots et royal-five). */
+export const PERSISTABLE_SLOT_IDS = ['classic-slots', 'royal-five'] as const;
+export type PersistableSlotId = (typeof PERSISTABLE_SLOT_IDS)[number];
+
 export interface PersistedSlotSession {
   v: 1;
-  kind: 'classic-slots';
-  machineId: string;
+  kind: PersistableSlotId;
+  machineId: PersistableSlotId;
   betPerLine: number;
   activeLines: number;
   lastSpinBet: { betPerLine: number; activeLines: number } | null;
   phase: 'idle' | 'spinning' | 'result';
+}
+
+export interface PersistedCercleSession {
+  v: 1;
+  kind: 'cercle';
+  game: 'caribbeanstud' | 'casinowar';
+  tableId: string;
+  chip: number;
+  ante: number;
+  tieBet: number;
+  stage: 'betting' | 'decision' | 'tie' | 'result';
+  playerCards: Card[];
+  dealerCards: Card[];
+  dealerRevealed: number;
+  csState: CaribbeanStudState | null;
+  cwState: CasinoWarState | null;
+  settled: CaribbeanStudSettlement | CasinoWarSettlement | null;
+  roundKey: number;
+  notice: string;
+  lastAnte: number;
+  lastTieBet: number;
+}
+
+export interface PersistedStudSession {
+  v: 1;
+  kind: 'stud';
+  game: 'threecard' | 'letitride';
+  tableId: string;
+  chip: number;
+  ante: number;
+  pairPlus: number;
+  stage: 'betting' | 'decision' | 'decision2' | 'result';
+  playerCards: Card[];
+  dealerCards: Card[];
+  dealerRevealed: number;
+  settled: ThreeCardSettlement | LetItRideSettlement | null;
+  keepSecond: boolean | null;
+  keepThird: boolean | null;
+  roundKey: number;
+  notice: string;
+  lastAnte: number;
+  lastPairPlus: number;
 }
 
 function storage(): Storage | null {
@@ -75,6 +130,12 @@ function readJson<T>(key: string): T | null {
   }
 }
 
+function removeOtherSessions(s: Storage, keep: string): void {
+  for (const key of ALL_SESSION_KEYS) {
+    if (key !== keep) s.removeItem(key);
+  }
+}
+
 export function readTableSession(): PersistedTableSession | null {
   const v = readJson<PersistedTableSession>(TABLE_SESSION_KEY);
   if (!v || typeof v !== 'object' || v.v !== 1) return null;
@@ -92,9 +153,8 @@ export function writeTableSession(session: PersistedTableSession | null): void {
       notifySessionChange();
       return;
     }
+    removeOtherSessions(s, TABLE_SESSION_KEY);
     s.setItem(TABLE_SESSION_KEY, JSON.stringify(session));
-    // Une seule session active : une table remplace la machine sauvegardée.
-    s.removeItem(SLOT_SESSION_KEY);
     notifySessionChange();
   } catch {
     /* quota / navigation privée : la sauvegarde est simplement ignorée */
@@ -104,7 +164,8 @@ export function writeTableSession(session: PersistedTableSession | null): void {
 export function readSlotSession(): PersistedSlotSession | null {
   const v = readJson<PersistedSlotSession>(SLOT_SESSION_KEY);
   if (!v || typeof v !== 'object' || v.v !== 1) return null;
-  if (v.kind !== 'classic-slots' || v.machineId !== 'classic-slots') return null;
+  if (v.kind !== v.machineId) return null;
+  if (v.kind !== 'classic-slots' && v.kind !== 'royal-five') return null;
   return v;
 }
 
@@ -117,31 +178,88 @@ export function writeSlotSession(session: PersistedSlotSession | null): void {
       notifySessionChange();
       return;
     }
+    removeOtherSessions(s, SLOT_SESSION_KEY);
     s.setItem(SLOT_SESSION_KEY, JSON.stringify(session));
-    // Une seule session active : une machine remplace la table sauvegardée.
-    s.removeItem(TABLE_SESSION_KEY);
     notifySessionChange();
   } catch {
     /* quota / navigation privée : la sauvegarde est simplement ignorée */
   }
 }
 
-/** Session à restaurer au chargement (table prioritaire, sinon machine). */
-export function readPersistedSession(): { tableId: string; kind: 'blackjack' | 'roulette' } | { machineId: string } | null {
+export function readCercleSession(): PersistedCercleSession | null {
+  const v = readJson<PersistedCercleSession>(CERCLE_SESSION_KEY);
+  if (!v || typeof v !== 'object' || v.v !== 1) return null;
+  if (typeof v.tableId !== 'string' || !v.tableId) return null;
+  if (v.game !== 'caribbeanstud' && v.game !== 'casinowar') return null;
+  return v;
+}
+
+export function writeCercleSession(session: PersistedCercleSession | null): void {
+  const s = storage();
+  if (!s) return;
+  try {
+    if (!session) {
+      s.removeItem(CERCLE_SESSION_KEY);
+      notifySessionChange();
+      return;
+    }
+    removeOtherSessions(s, CERCLE_SESSION_KEY);
+    s.setItem(CERCLE_SESSION_KEY, JSON.stringify(session));
+    notifySessionChange();
+  } catch {
+    /* quota / navigation privée : la sauvegarde est simplement ignorée */
+  }
+}
+
+export function readStudSession(): PersistedStudSession | null {
+  const v = readJson<PersistedStudSession>(STUD_SESSION_KEY);
+  if (!v || typeof v !== 'object' || v.v !== 1) return null;
+  if (typeof v.tableId !== 'string' || !v.tableId) return null;
+  if (v.game !== 'threecard' && v.game !== 'letitride') return null;
+  return v;
+}
+
+export function writeStudSession(session: PersistedStudSession | null): void {
+  const s = storage();
+  if (!s) return;
+  try {
+    if (!session) {
+      s.removeItem(STUD_SESSION_KEY);
+      notifySessionChange();
+      return;
+    }
+    removeOtherSessions(s, STUD_SESSION_KEY);
+    s.setItem(STUD_SESSION_KEY, JSON.stringify(session));
+    notifySessionChange();
+  } catch {
+    /* quota / navigation privée : la sauvegarde est simplement ignorée */
+  }
+}
+
+/** Session à restaurer au chargement (une seule partie active). */
+export function readPersistedSession():
+  | { tableId: string; kind: 'blackjack' | 'roulette' }
+  | { machineId: string }
+  | { cercleGame: 'caribbeanstud' | 'casinowar'; tableId: string }
+  | { studGame: 'threecard' | 'letitride'; tableId: string }
+  | null {
   const table = readTableSession();
   if (table) return { tableId: table.tableId, kind: table.kind };
   const slot = readSlotSession();
   if (slot) return { machineId: slot.machineId };
+  const cercle = readCercleSession();
+  if (cercle) return { cercleGame: cercle.game, tableId: cercle.tableId };
+  const stud = readStudSession();
+  if (stud) return { studGame: stud.game, tableId: stud.tableId };
   return null;
 }
 
-/** Utilitaire de test : efface les deux sauvegardes sans toucher au reste. */
+/** Utilitaire de test / « Jouer » : efface toutes les sauvegardes sans toucher au reste. */
 export function clearPersistedSessions(): void {
   const s = storage();
   if (!s) return;
   try {
-    s.removeItem(TABLE_SESSION_KEY);
-    s.removeItem(SLOT_SESSION_KEY);
+    for (const key of ALL_SESSION_KEYS) s.removeItem(key);
     notifySessionChange();
   } catch {
     /* ignoré */

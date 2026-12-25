@@ -10,6 +10,7 @@ import { isCoarsePointer } from '../game/input/InputManager';
 import { useGameStore } from '../game/store';
 import { createWakeLockController } from './mobile/wakeLock';
 import { installBackNavigation } from './mobile/backNavigation';
+import { isMobileExperience } from '../games/mobileTracking';
 import { useTurfRoomStore } from '../games/turf/turfRoomStore';
 import Hud from './Hud';
 import FullscreenButton from './FullscreenButton';
@@ -213,6 +214,28 @@ export default function App() {
       alive = false;
       offs.forEach((f) => f());
       timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, []);
+
+  // Lot 39 — sur téléphone, passer l'application en arrière-plan (visibilitychange /
+  // pagehide) ouvre le menu pause et suspend la main ; au retour, la main est intacte.
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const pauseNow = () => {
+      if (!isMobileExperience()) return;
+      const s = useGameStore.getState();
+      if (s.screen !== 'playing' || s.error || s.panel === 'pause') return;
+      s.setPaused(true);
+      getCurrentGame()?.exitPointerLock?.();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') pauseNow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', pauseNow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', pauseNow);
     };
   }, []);
 

@@ -440,7 +440,7 @@ describe('Lot 36 — reprise locale blackjack, roulette et classic-slots', () =>
     useTableStore.getState().enterTable('vip-baccarat');
     expect(localStorage.getItem(TABLE_SESSION_KEY)).toBeNull();
     resetSlotStore();
-    useSlotStore.getState().enterMachine('royal-five');
+    useSlotStore.getState().enterMachine('double-bonus');
     expect(localStorage.getItem(SLOT_SESSION_KEY)).toBeNull();
     expect(useWallet.getState().balance).toBe(10_000);
   });

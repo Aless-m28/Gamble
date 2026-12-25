@@ -208,27 +208,29 @@ export default function TableGame() {
   const overlay = useTableStore((s) => s.overlay);
   const banner = useTableStore((s) => s.banner);
   const roundToken = useTableStore((s) => s.roundToken);
+  // Lot 39 — main suspendue quand le menu pause est ouvert (dont pause auto en arrière-plan).
+  const paused = useGameStore((s) => s.paused);
 
   // Roulette : filet de sécurité si le rendu 3D ne rappelle pas la fin du tour.
   const rouletteSpinToken = useTableStore((s) => s.rouletteSpinToken);
   useEffect(() => {
-    if (kind !== 'roulette' || rouletteSpinToken === 0) return;
+    if (paused || kind !== 'roulette' || rouletteSpinToken === 0) return;
     const id = window.setTimeout(() => {
       useTableStore.getState().finishRoulette();
     }, 5600);
     return () => window.clearTimeout(id);
-  }, [kind, rouletteSpinToken]);
+  }, [paused, kind, rouletteSpinToken]);
 
   // Blackjack : le croupier retourne sa carte cachée puis tire UNE carte à la fois
   // (environ une carte toutes les 950 ms) avant d'annoncer le résultat.
   const bjRound = useTableStore((s) => s.bjRound);
   useEffect(() => {
-    if (kind !== 'blackjack' || !bjRound || bjRound.phase !== 'dealer') return;
+    if (paused || kind !== 'blackjack' || !bjRound || bjRound.phase !== 'dealer') return;
     const id = window.setTimeout(() => {
       useTableStore.getState().bjDealerStep();
     }, 950);
     return () => window.clearTimeout(id);
-  }, [kind, bjRound]);
+  }, [paused, kind, bjRound]);
 
   // Baccarat (Phase 21) : le croupier distribue carte par carte (environ 600 ms par étape),
   // puis règle la main automatiquement après la dernière carte.
@@ -236,24 +238,24 @@ export default function TableGame() {
   const baDealPhase = useTableStore((s) => s.baPhase);
   const baStep = useTableStore((s) => s.baStep);
   useEffect(() => {
-    if (kind !== 'baccarat' || baDealToken === 0 || baDealPhase !== 'dealing') return;
+    if (paused || kind !== 'baccarat' || baDealToken === 0 || baDealPhase !== 'dealing') return;
     const id = window.setTimeout(() => {
       useTableStore.getState().advanceBaccarat();
     }, 600);
     return () => window.clearTimeout(id);
-  }, [kind, baDealToken, baDealPhase, baStep]);
+  }, [paused, kind, baDealToken, baDealPhase, baStep]);
 
   // Poker : les adversaires jouent chacun leur tour avec un court temps de réflexion.
   const pokerHand = useTableStore((s) => s.pokerHand);
   const pokerToAct = pokerHand && pokerHand.phase === 'betting' ? pokerHand.toAct : -1;
   const pokerHandNumber = pokerHand?.handNumber ?? 0;
   useEffect(() => {
-    if (kind !== 'poker' || pokerToAct <= 0) return;
+    if (paused || kind !== 'poker' || pokerToAct <= 0) return;
     const id = window.setTimeout(() => {
       useTableStore.getState().pokerBotAct();
     }, 950);
     return () => window.clearTimeout(id);
-  }, [kind, pokerToAct, pokerHandNumber, pokerHand]);
+  }, [paused, kind, pokerToAct, pokerHandNumber, pokerHand]);
 
   // Défis quotidiens : progression comptée à chaque manche terminée.
   const roulettePhase = useTableStore((s) => s.roulettePhase);
@@ -284,12 +286,12 @@ export default function TableGame() {
   // Craps : filet de sécurité si le rendu 3D ne rappelle pas la fin du lancer.
   const crapsRollToken = useTableStore((s) => s.crapsRollToken);
   useEffect(() => {
-    if (kind !== 'craps' || crapsRollToken === 0) return;
+    if (paused || kind !== 'craps' || crapsRollToken === 0) return;
     const id = window.setTimeout(() => {
       useTableStore.getState().finishCrapsRoll();
     }, 2100);
     return () => window.clearTimeout(id);
-  }, [kind, crapsRollToken]);
+  }, [paused, kind, crapsRollToken]);
 
   // Lot 38 : quitter la table en cours de main conserve l'instantané (main, mise)
   // sans abandon ni règlement, pour « Reprendre ta partie ».

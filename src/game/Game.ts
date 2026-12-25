@@ -5,6 +5,7 @@ import { useSlotStore } from '../slots/slotStore';
 import { useTableStore } from '../games/tableStore';
 import { useStudTableStore } from '../games/stud/studTableStore';
 import { useCercleTableStore } from '../games/cercle/cercleTableStore';
+import { readTableSession, writeTableSession } from '../games/sessionPersist';
 import { getTable, tableWorldPose } from '../data/tables';
 import { dayMomentAt } from '../games/phase28/dayNight';
 import { preloadModels } from '../three/assets/ModelLibrary';
@@ -722,11 +723,11 @@ export class Game extends GameBase {
         table.closeOverlay();
         return;
       }
-      // Pendant une animation (roue, distribution, croupier), on reste à table.
-      if (!table.leaveTable()) {
-        table.clearNotice();
-        return;
-      }
+      // Lot 39 : quitter en cours de main (Échap / retour) garde la sauvegarde
+      // sans règlement, remboursement ni abandon, pour « Reprendre ta partie ».
+      const snap = readTableSession();
+      table.leaveTable({ preserve: true });
+      if (snap) writeTableSession(snap);
       return;
     }
     if (useOnlineStore.getState().table) {

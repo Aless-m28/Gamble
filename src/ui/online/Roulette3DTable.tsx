@@ -15,6 +15,7 @@ import {
 } from '../../games/roulette';
 import { realTableRows } from '../../games/phase19/announcedBets';
 import { L, type Lang } from '../../polish/polish';
+import { pausableNow } from '../../net/p2p/pausableClock';
 import { usePolish } from '../../polish/polishStore';
 import { OnlineRouletteScene, type RouletteBetLabel } from '../../three/online/OnlineRouletteScene';
 import { CopyFeedback, useCopyFeedback } from './parts';
@@ -109,8 +110,8 @@ function useRemaining(table: TableState): number {
       return;
     }
     // L'heure de l'hôte et celle du navigateur peuvent différer : on part de l'écart annoncé.
-    const end = Date.now() + Math.max(0, table.deadline - table.now);
-    const tick = () => setRemaining(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    const end = pausableNow() + Math.max(0, table.deadline - table.now);
+    const tick = () => setRemaining(Math.max(0, Math.ceil((end - pausableNow()) / 1000)));
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);

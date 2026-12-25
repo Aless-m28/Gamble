@@ -13,6 +13,7 @@ import { slotForSeat } from '../../three/online/pokerTableLayout';
 import { joinShareLink } from '../../net/onlineLogic';
 import { CopyFeedback, copyAnchor, copyToClipboard, levelLabel, useCopyFeedback } from './parts';
 import { useSeatLabelPositions } from './seatLabelLayout';
+import { pausableNow } from '../../net/p2p/pausableClock';
 
 function PokerTags({ seat, meId, hostId, lang, compact }: { seat: PokerSeatState; meId: string; hostId?: string | null; lang: Lang; compact?: boolean }) {
   return (
@@ -32,7 +33,7 @@ function useRemaining(table: TableState): number {
   useEffect(() => {
     if (table.deadline === null) return;
     const id = window.setInterval(() => {
-      const at = Date.now();
+      const at = pausableNow();
       setClock((prev) => (prev.table === table ? { table, at: prev.at, now: at } : { table, at, now: at }));
     }, 250);
     return () => window.clearInterval(id);

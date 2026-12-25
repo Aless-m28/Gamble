@@ -5,6 +5,7 @@ import { evaluateFive, type Card } from '../poker';
 import { recordStudHand } from './studCareer';
 import { hapticFeedback } from '../../haptics';
 import { noteSettledRound } from '../mobileTracking';
+import { readStudSession, writeStudSession, type PersistedStudSession } from '../sessionPersist';
 import {
   dealThreeCard,
   evaluateThreeCards,
@@ -135,6 +136,30 @@ export const useStudTableStore = create<StudState>((set, get) => ({
 
   enter: (game, tableId) =>
     set((s) => {
+      // Lot 39 — reprise locale du Stud (Three Card Poker, Let It Ride) : mise,
+      // cartes et étape en cours restaurées sans aucun débit ni crédit.
+      const saved = readStudSession();
+      const hydrate = saved && saved.game === game && saved.tableId === tableId ? saved : null;
+      if (hydrate) {
+        return {
+          game,
+          tableId,
+          chip: hydrate.chip > 0 ? hydrate.chip : s.chip,
+          ante: hydrate.ante,
+          pairPlus: hydrate.pairPlus,
+          stage: hydrate.stage,
+          playerCards: hydrate.playerCards,
+          dealerCards: hydrate.dealerCards,
+          dealerRevealed: hydrate.dealerRevealed,
+          settled: hydrate.settled,
+          keepSecond: hydrate.keepSecond,
+          keepThird: hydrate.keepThird,
+          roundKey: hydrate.roundKey,
+          notice: hydrate.notice,
+          lastAnte: hydrate.lastAnte,
+          lastPairPlus: hydrate.lastPairPlus,
+        };
+      }
       const same = s.game === game && s.tableId === tableId;
       return {
         game,
@@ -333,6 +358,38 @@ export const useStudTableStore = create<StudState>((set, get) => ({
     set({ stage: 'betting', ...freshRound() });
   },
 }));
+
+// Lot 39 — sauvegarde locale automatique du Stud (Three Card Poker et Let It Ride).
+function currentStudSnapshot(state: StudState): PersistedStudSession | null {
+  if (!state.game || !state.tableId) return null;
+  return {
+    v: 1,
+    kind: 'stud',
+    game: state.game,
+    tableId: state.tableId,
+    chip: state.chip,
+    ante: state.ante,
+    pairPlus: state.pairPlus,
+    stage: state.stage,
+    playerCards: state.playerCards,
+    dealerCards: state.dealerCards,
+    dealerRevealed: state.dealerRevealed,
+    settled: state.settled,
+    keepSecond: state.keepSecond,
+    keepThird: state.keepThird,
+    roundKey: state.roundKey,
+    notice: state.notice,
+    lastAnte: state.lastAnte,
+    lastPairPlus: state.lastPairPlus,
+  };
+}
+useStudTableStore.subscribe((state, prev) => {
+  // Quitter en cours de main garde la sauvegarde ; aucun règlement n'est déclenché ici.
+  if (state.game === null && prev.game !== null) return;
+  const snap = currentStudSnapshot(state);
+  if (snap === null && state.game === prev.game) return;
+  writeStudSession(snap);
+});
 
 /** Conseil de stratégie optime (moteurs de l'étape 1) pour guider le dock, sans jamais forcer le joueur. */
 export function studAdvice(s: Pick<StudState, 'game' | 'stage' | 'playerCards' | 'dealerCards'>): string {

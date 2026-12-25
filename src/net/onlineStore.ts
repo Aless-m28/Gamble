@@ -238,6 +238,8 @@ let hostSession: HostSession | null = null;
 let hostTransport: PeerHostHandle | null = null;
 let hostManual: ManualHostHandle | null = null;
 let hostTicker: number | null = null;
+/** Lot 39 — instant où l'hôte est passé en arrière-plan (0 = visible). */
+let hostHiddenAt = 0;
 let guestSession: GuestSession | null = null;
 let guestTransport: PeerHostHandle | null = null;
 let manualGuest: ManualGuestHandle | null = null;
@@ -525,6 +527,17 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
   function hostTick(): void {
     if (!hostEngine || get().mode !== 'host') return;
     const now = Date.now();
+    // Lot 39 — application en arrière-plan : on gèle les délais du moteur (dont la
+    // banque de temps) et on les décale du temps passé masqué au retour.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      if (hostHiddenAt === 0) hostHiddenAt = now;
+      return;
+    }
+    if (hostHiddenAt > 0) {
+      const hiddenMs = now - hostHiddenAt;
+      hostHiddenAt = 0;
+      hostEngine.pauseTimers(hiddenMs);
+    }
     const changed = hostEngine.tick(now);
     const started = maybeAutoStart(now);
     // Lot 21 — heartbeat de registre : les deux côtés convergent même si un message d'état s'est perdu.
@@ -915,6 +928,7 @@ export const useOnlineStore = create<OnlineState>((set, get) => {
         table: hostEngine.stateFor(me.id),
         hostId: hostEngine.hostId,
       });
+      hostHiddenAt = 0;
       hostTicker = window.setInterval(hostTick, 250);
       const engineAtStart = hostEngine;
       hostTransport = startPeerHost(code, {

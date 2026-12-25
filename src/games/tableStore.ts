@@ -1818,7 +1818,6 @@ export function activeTableKind(): TableGameKind | null {
 export { bankerDraws, rouletteBetLabel };
 
 // Lot 36 — sauvegarde locale automatique de la table en cours (blackjack, roulette).
-let lastTableSnapshot = 'undefined';
 function currentTableSnapshot(state: ReturnType<typeof useTableStore.getState>): PersistedTableSession | null {
   if (state.tableId && state.kind === 'blackjack') {
     return {
@@ -1852,8 +1851,5 @@ useTableStore.subscribe((state, prev) => {
   // Lot 36 : un leaveTable() sans table ouverte (téléportation au démarrage) ne doit
   // pas effacer la session sauvegardée qu'on s'apprête à restaurer.
   if (snap === null && state.tableId === prev.tableId && state.kind === prev.kind) return;
-  const json = JSON.stringify(snap);
-  if (json === lastTableSnapshot) return;
-  lastTableSnapshot = json;
   writeTableSession(snap);
 });

@@ -1895,6 +1895,18 @@ export class HostEngine {
     return this.blackjackIntent(token, action, payload, now);
   }
 
+  /**
+   * Lot 39 — gèle les échéances (banque de temps, tours, bots, déconnexions)
+   * pendant que l'application est en arrière-plan. Aucun délai ne s'écoule.
+   */
+  pauseTimers(pausedMs: number): void {
+    if (!Number.isFinite(pausedMs) || pausedMs <= 0) return;
+    if (this.deadline !== null) this.deadline += pausedMs;
+    if (this.actAt > 0) this.actAt += pausedMs;
+    for (const [token, at] of this.disconnectedAt) this.disconnectedAt.set(token, at + pausedMs);
+    this.nowMs += pausedMs;
+  }
+
   /** Avance le temps (bots, délais, déconnexions). Renvoie true si l'état a changé. */
   tick(now = this.clock()): boolean {
     this.nowMs = now;
