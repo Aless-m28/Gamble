@@ -1,0 +1,23 @@
+name: apply-lot28-docs
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Ajouter la section 29 de PHASE47
+        run: |
+          curl -fsSL -o /tmp/l28-docs.tar.xz "https://tmpfiles.org/dl/1798166588.3ca8743da155d9f1/wdAvPY3uf5YW/l28-docs.tar.xz"
+          echo "3b8c2de1475b3f9dfad005dd461e002ed9d4b6cc7b5cb4945821fa90b6bf8828  /tmp/l28-docs.tar.xz" | sha256sum -c
+          tar xJf /tmp/l28-docs.tar.xz -C .
+          git config user.name "Freebuff"
+          git config user.email "freebuff@users.noreply.github.com"
+          git add docs/PHASE47.md
+          git commit -m "docs: lot 28 mobile (section 29 de PHASE47)"
+          git rm .github/workflows/apply-lot28-docs.yml
+          git commit -m "chore: retirer le workflow temporaire apply-lot28-docs"
+          git push origin HEAD:main
