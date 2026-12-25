@@ -247,6 +247,52 @@ export type CasinoWarActionResult =
   | { ok: false; error: CasinoWarError };
 
 /**
+ * Mise au point (lot 30) : cartes forcées pour provoquer une égalité réelle ou
+ * un résultat de bataille précis. Jamais exposé dans l'interface publique ;
+ * uniquement lu depuis le paramètre d'URL `?war=` par le store du Cercle.
+ */
+export interface CasinoWarRig {
+  /** Deux premières cartes forcées : joueur puis croupier. */
+  first?: readonly [Card, Card];
+  /** Secondes cartes forcées de la bataille (après 3 cartes brûlées). */
+  war?: readonly [Card, Card];
+}
+
+/**
+ * Lit le paramètre d'URL `?war=` : `tie` force une égalité (bataille au hasard),
+ * `tie-win` force une égalité puis une bataille gagnée, `tie-lose` une égalité
+ * puis une bataille perdue. Tout autre valeur est ignorée.
+ */
+export function warDebugRig(search: string): CasinoWarRig | null {
+  const mode = (new URLSearchParams(search).get('war') ?? '').toLowerCase();
+  if (!mode.startsWith('tie')) return null;
+  const first: readonly [Card, Card] = [
+    { rank: '8', suit: '♠' },
+    { rank: '8', suit: '♥' },
+  ];
+  if (mode === 'tie-win') {
+    return {
+      first,
+      war: [
+        { rank: 'K', suit: '♣' },
+        { rank: '5', suit: '♦' },
+      ],
+    };
+  }
+  if (mode === 'tie-lose') {
+    return {
+      first,
+      war: [
+        { rank: '5', suit: '♣' },
+        { rank: 'K', suit: '♦' },
+      ],
+    };
+  }
+  if (mode === 'tie') return { first };
+  return null;
+}
+
+/**
  * Démarre une manche : valide l'Ante et le pari d'égalité optionnel sur le solde
  * fourni, tire une carte à chacun depuis un sabot mélangé et rend les ordres de
  * débit. Si les cartes diffèrent, la manche est réglée tout de suite (crédit du
@@ -254,7 +300,7 @@ export type CasinoWarActionResult =
  */
 export function startCasinoWarRound(
   rng: Rng,
-  options: { ante: number; tieBet?: number; balance: number; decks?: number },
+  options: { ante: number; tieBet?: number; balance: number; decks?: number; rig?: CasinoWarRig },
 ): CasinoWarStartResult {
   const { ante, balance } = options;
   const tieBet = options.tieBet ?? 0;
@@ -268,6 +314,16 @@ export function startCasinoWarRound(
   if (balance < ante + tieBet) return { ok: false, error: 'solde-insuffisant' };
 
   const shoe = createCasinoWarShoe(rng, decks);
+  const rig = options.rig;
+  if (rig?.first && shoe.length >= 2) {
+    shoe[0] = { ...rig.first[0] };
+    shoe[1] = { ...rig.first[1] };
+  }
+  if (rig?.war && shoe.length >= 7) {
+    // La bataille brûle shoe[2..4] puis tire shoe[5] (joueur) et shoe[6] (croupier).
+    shoe[5] = { ...rig.war[0] };
+    shoe[6] = { ...rig.war[1] };
+  }
   const playerCard = shoe[0] as Card;
   const dealerCard = shoe[1] as Card;
   const remaining = shoe.slice(2);

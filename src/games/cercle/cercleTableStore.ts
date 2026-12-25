@@ -14,6 +14,7 @@ import {
 import {
   goToWarCasinoWar,
   startCasinoWarRound,
+  warDebugRig,
   surrenderCasinoWar,
   type CasinoWarOrder,
   type CasinoWarSettlement,
@@ -248,7 +249,13 @@ export const useCercleTableStore = create<CercleState>((set, get) => ({
       }));
       return;
     }
-    const started = startCasinoWarRound(rng, { ante: s.ante, tieBet: s.tieBet, balance });
+    const rig = warDebugRig(typeof window === 'undefined' ? '' : window.location.search);
+    const started = startCasinoWarRound(rng, {
+      ante: s.ante,
+      tieBet: s.tieBet,
+      balance,
+      ...(rig ? { rig } : {}),
+    });
     if (!started.ok) {
       set({ notice: started.error === 'solde-insuffisant' ? 'Solde insuffisant pour ces mises.' : 'Mise invalide.' });
       return;

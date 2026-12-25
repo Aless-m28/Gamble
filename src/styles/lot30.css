@@ -1,0 +1,118 @@
+/* Lot 30 — finitions mesurées : panneaux dans l'écran (portrait + paysage),
+   cibles ≥ 44 px réelles (sans transformation d'entrée), en-tête Audio,
+   overlay 2D Stud/Cercle en paysage. Rien d'autre n'est modifié. */
+
+/* 1. Cartes de panneaux : l'animation d'entrée laissait un transform
+   scale(0.985) translateY(14px) (boutons mesurés à 43,3 px et carte qui
+   dépassait le bas de l'écran). On fige la carte sans transformation. */
+.modal__card,
+.prog-card,
+.p20-card,
+.p41-card,
+.p19-card,
+.p21-card,
+.p26-card,
+.bank-card,
+.bonus-card,
+.meta-card,
+.social-card,
+.p12-card,
+.polish-card,
+.slot-modal {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* 2. Mobile / téléphone : modale plein écran, carte centrée, défilement
+   interne uniquement, aucun débordement de page. */
+@media (max-width: 950px) {
+  .modal,
+  .p20-modal,
+  .prog-modal {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right))
+      calc(4px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)) !important;
+    box-sizing: border-box !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+  }
+
+  .modal__card,
+  .prog-card,
+  .p20-card,
+  .p41-card,
+  .p19-card,
+  .p21-card,
+  .p26-card,
+  .bank-card,
+  .bonus-card,
+  .meta-card,
+  .social-card,
+  .p12-card,
+  .polish-card,
+  .slot-modal {
+    max-height: 100% !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .p20-modal .p20-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+  }
+
+  .p20-modal .p20-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 3. Cibles tactiles ≥ 44 px : onglets, boutons audio d'en-tête, overlay 2D. */
+  .audio-panel .audio-panel__head .audio-mute,
+  .audio-panel .audio-panel__head .audio-reset {
+    min-width: 44px;
+    min-height: 44px !important;
+    padding: 0.4rem 0.75rem !important;
+  }
+
+  .p34-overlay .p34-btn,
+  .p35-card .p34-btn {
+    min-height: 44px !important;
+    min-width: 44px;
+  }
+}
+
+/* 4. Paysage très bas : overlay 2D Stud/Cercle dans l'écran, contenu défilant. */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 950px) {
+  .p34-overlay.p35-overlay {
+    padding: 6px !important;
+    align-items: center !important;
+    overflow: hidden !important;
+  }
+
+  .p35-overlay .p35-card,
+  .p35-overlay .p34-card {
+    width: 100%;
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .p35-card .p34-sub {
+    display: none !important;
+  }
+}
