@@ -33,7 +33,7 @@ export default function ResultGrid({ config, outcome, grid, showWins = true }: R
   return (
     <div
       className="result-grid"
-      style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
+      style={{ '--slot-columns': columns } as CSSProperties}
       aria-label={L(lang, 'Dernier résultat des rouleaux', 'Last reel result')}
     >
       {Array.from({ length: rows }).map((_, row) =>
