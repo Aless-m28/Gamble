@@ -895,7 +895,27 @@ export default function Poker3DTable({ table, poker: pokerProp, meId, chat = [] 
           )}
         </div>
       )}
-      {!replaying && !mine && !eliminated && (
+      {!replaying && !mine && !eliminated && myTableSeat && (() => {
+        // Lot 29 — invité arrivé en cours de main : message net + décompte avant la main suivante.
+        const raw = table.nextHandInMs ?? null;
+        const elapsed = Math.max(0, nowTick - table.now);
+        const left = raw != null ? Math.max(0, Math.ceil((raw - elapsed) / 1000)) : null;
+        return (
+          <div className="online-poker-actions p3d__dock p2p-next-hand" data-testid="p2p-next-hand-banner" role="status">
+            <p className="p2p-next-hand__msg">
+              ⏳ {L(lang, `La main est en cours : tu prends ton siège (Siège ${myTableSeat.index + 1}) à la main suivante.`, `The hand is in progress: you take your seat (Seat ${myTableSeat.index + 1}) on the next hand.`)}
+            </p>
+            {left != null && (
+              <strong className="p2p-next-hand__count" data-testid="p2p-next-hand-countdown">
+                {table.phase === 'handover'
+                  ? L(lang, `Prochaine main dans ${left} s`, `Next hand in ${left} s`)
+                  : L(lang, `Main en cours · prochaine étape dans ${left} s`, `Hand in progress · next step in ${left} s`)}
+              </strong>
+            )}
+          </div>
+        );
+      })()}
+      {!replaying && !mine && !eliminated && !myTableSeat && (
         <p className="online-muted" data-testid="p2p-poker-wait">
           {L(lang, 'Tu n’as pas de siège dans cette main : tu regardes la table.', 'You have no seat in this hand: you are watching the table.')}
         </p>

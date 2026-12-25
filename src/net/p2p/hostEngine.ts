@@ -1913,6 +1913,23 @@ export class HostEngine {
     return changed;
   }
 
+  /** Lot 29 — temps restant (ms) avant la prochaine main : échéance réelle en `handover`,
+   *  sinon temps restant du tour en cours (humain : `deadline`, bot : `actAt`). */
+  private nextHandCountdown(): number {
+    if (this.phase === 'handover') {
+      return this.deadline != null ? Math.max(0, this.deadline - this.nowMs) : 0;
+    }
+    if (this.phase === 'hand' && this.pokerHand && this.pokerHand.phase === 'betting') {
+      const actor = this.pokerHand.players[this.pokerHand.toAct];
+      const seat = actor ? this.seatByPublicId(actor.id) : null;
+      if (seat && (seat.isBot || !seat.connected)) {
+        return this.actAt > 0 ? Math.max(0, this.actAt - this.nowMs) : 0;
+      }
+      if (this.deadline != null) return Math.max(0, this.deadline - this.nowMs);
+    }
+    return 0;
+  }
+
   /** État filtré pour un spectateur donné (jeton privé → siège public `you`, cartes fermées masquées). */
   stateFor(viewerToken: string): TableState {
     const viewerSeat = this.seatByToken(viewerToken);
@@ -1970,6 +1987,7 @@ export class HostEngine {
       tableName: this.tableName,
       replay: this.game === 'poker' ? this.lastPokerReplay : null,
       pendingSeat: viewerSeat ? this.pendingSeatChanges.get(viewerToken) ?? null : null,
+      nextHandInMs: this.game === 'poker' ? this.nextHandCountdown() : undefined,
       emotesEnabled: this.emotesEnabled,
       soundVolume: this.soundVolume,
       baseSmallBlind: this.game === 'poker' ? this.smallBlind : undefined,

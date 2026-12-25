@@ -267,6 +267,8 @@ export interface TableState {
   replay?: PokerReplay | null;
   /** Lot 21 — changement de siège du spectateur courant, prévu pour la main suivante. */
   pendingSeat?: number | null;
+  /** Lot 29 — décompte (ms) avant la main suivante pour un invité arrivé en cours de main. */
+  nextHandInMs?: number | null;
   /** Lot 21 — émotes autorisées par l'hôte (réglage modifiable en cours de partie). */
   emotesEnabled?: boolean;
   /** Lot 22 — volume des sons d'action (0 à 100), réglable dans les réglages de table. */

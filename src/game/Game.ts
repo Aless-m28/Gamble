@@ -35,7 +35,7 @@ import { boutiqueHallState, useShop39Store } from '../games/phase39/shop39Store'
 import { isDemoActive } from '../economy/bank';
 import { useProfile } from '../progression/profileStore';
 import { CollisionSystem } from './systems/CollisionSystem';
-import { placedSpawn, placementFor, transformDoor, doorOutwardNormal } from '../data/roomPlacement';
+import { placedSpawn, placementFor, transformDoor, doorOutwardNormal, transformPointAroundCenter } from '../data/roomPlacement';
 import { findInteractable } from './systems/InteractionSystem';
 import { GameBase, belvedereUnlockedNow, pushBelvedereLockedNotice, prestigeUnlockedNow, studioUnlockedNow, encheresUnlockedNow, pushEncheresLockedNotice, pushStudioLockedNotice, pushPrestigeLockedNotice, cercleUnlockedNow, pushCercleLockedNotice, nextFrame, tempFocus } from './GameBase';
 
@@ -823,6 +823,27 @@ export class Game extends GameBase {
     const fadeMs = 380;
     perf.recordRoomSwitch(prepMs, fadeMs);
     useGameStore.getState().notifyRoomSwitch(prepMs);
+  }
+
+  /** Lot 29 — bouton « Aller à la table » : depuis la porte du Stud ou du Cercle,
+   *  place le joueur juste devant la table choisie, regard vers elle (prompt immédiat). */
+  teleportToTable(tableId: string): void {
+    const def = getTable(tableId);
+    if (!def) return;
+    const room = getRoom(def.room);
+    // Côté porte de la salle : sud (z max) ou nord (z min) en repère local.
+    const approach = room.door.side === 'south' ? -1 : 1;
+    const stand = transformPointAroundCenter(
+      room.bounds,
+      def.position[0],
+      def.position[1] + approach * 2.4,
+      placementFor(def.room),
+    );
+    const center = transformPointAroundCenter(room.bounds, def.position[0], def.position[1], placementFor(def.room));
+    const yaw = Math.atan2(-(center.x - stand.x), -(center.z - stand.z));
+    this.player.setPose(stand.x, stand.z, yaw, 0, roomFloorY(def.room));
+    this.lastZone = null;
+    this.updateRoomIndicator();
   }
 
   /** Phase 40 — retour clair vers le hall depuis n'importe quelle table, machine ou overlay. */

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { GAME_INFO } from '../config/settings';
 import { zoneName } from '../data/rooms';
+import { getTable } from '../data/tables';
+import { getCurrentGame } from '../game/engineBridge';
 import { formatChips } from '../economy/walletStore';
 import { useBankBalance } from '../economy/bank';
 import { useGameStore } from '../game/store';
@@ -86,6 +88,30 @@ export default function Hud() {
       >
         <span aria-hidden="true">🧭</span> {L(lang, 'Plan / Voyage rapide', 'Map / Fast travel')} <kbd>M</kbd>
       </button>
+
+      {(room === 'stud' || room === 'cercle') && (
+        <div className="hud__table-travel" role="group" aria-label={L(lang, 'Aller à la table', 'Go to the table')}>
+          {(room === 'stud'
+            ? ['stud-threecard-1', 'stud-letitride-1']
+            : ['cercle-caribbeanstud-1', 'cercle-casinowar-1']
+          ).map((id, i) => {
+            const t = getTable(id);
+            if (!t) return null;
+            const short = t.name.split(' · ')[0];
+            return (
+              <button
+                key={id}
+                type="button"
+                className="btn btn--gold btn--compact hud__table-travel-btn"
+                data-testid={`hud-table-travel-${id}`}
+                onClick={() => getCurrentGame()?.teleportToTable(id)}
+              >
+                {i === 0 ? '🃏' : '🎲'} {L(lang, `Aller à ${short}`, `Go to ${short}`)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {!isTouch && <div className="hud__crosshair" aria-hidden="true" />}
 

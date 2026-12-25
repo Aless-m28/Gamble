@@ -174,6 +174,8 @@ export default function OnlineTable() {
   const [statsOpen, setStatsOpen] = useState(false);
   // Lot 21 — panneau de réglages réservé à l'hôte en cours de partie.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Lot 29 — paysage téléphone : le chat et les émotes s'ouvrent dans un tiroir.
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [settingsName, setSettingsName] = useState('');
   const [settingsSpeed, setSettingsSpeed] = useState('normal');
   const [settingsEmotes, setSettingsEmotes] = useState(true);
@@ -279,6 +281,15 @@ export default function OnlineTable() {
                 {L(lang, 'Réglages de table', 'Table settings')}
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn--gold btn--compact p2p-mobile-chat-open"
+              data-testid="p2p-mobile-chat-open"
+              aria-expanded={mobileChatOpen}
+              onClick={() => setMobileChatOpen(true)}
+            >
+              💬 {L(lang, 'Chat', 'Chat')}
+            </button>
             <button type="button" className="btn btn--ghost btn--compact" data-testid="p2p-leave-table" onClick={() => setSummaryOpen(true)}>
               {L(lang, 'Quitter la table', 'Leave table')}
             </button>
@@ -364,7 +375,15 @@ export default function OnlineTable() {
               <p className="online-muted">{L(lang, 'En attente de la partie…', 'Waiting for the game…')}</p>
             )}
           </div>
-          <aside className="online-table__side">
+          <aside className={`online-table__side${mobileChatOpen ? ' p2p-mobile-open' : ''}`}>
+            <button
+              type="button"
+              className="btn btn--ghost btn--compact p2p-mobile-chat-close"
+              data-testid="p2p-mobile-chat-close"
+              onClick={() => setMobileChatOpen(false)}
+            >
+              ✕ {L(lang, 'Fermer le chat', 'Close chat')}
+            </button>
             <ChatBox
               title={L(lang, 'Chat de la table', 'Table chat')}
               messages={tableChat}

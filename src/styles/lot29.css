@@ -1,0 +1,402 @@
+/* Lot 29 — téléphone au doigt : paysage 844x390, chat entre amis en paysage,
+   panneaux coupés (Banque, Son, Carrière), lisibilité et cibles tactiles. */
+
+/* Le bouton d'ouverture du chat et sa croix n'existent qu'en paysage téléphone. */
+.p2p-mobile-chat-open,
+.p2p-mobile-chat-close {
+  display: none;
+}
+
+/* ---------- 1. Panneaux téléphone : scroll interne fiable et pied visible ---------- */
+@media (max-width: 700px) {
+  /* Banque : la carte occupe la hauteur utile, défile en interne et les actions
+     (Déposer / Retirer) restent collées en bas pour ne plus être coupées. */
+  .bank-modal {
+    padding: calc(6px + var(--safe-top)) calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom))
+      calc(6px + var(--safe-left));
+    align-items: stretch;
+  }
+
+  .bank-modal .bank-card {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(50px + var(--safe-top)) 0.85rem 0;
+  }
+
+  .bank-modal .bank-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin: 0 -0.85rem;
+    padding: 0.55rem 0.85rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(8, 13, 26, 0) 0%, rgba(8, 13, 26, 0.97) 32%);
+  }
+
+  .bank-modal .bank-history {
+    padding-bottom: 0.8rem;
+  }
+
+  /* Son (et fenêtres à largeur libre) : hauteur bornée, scroll dans la carte,
+     bouton « Fermer » collant visible. */
+  .modal > .slot-modal {
+    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: calc(50px + var(--safe-top)) 0.85rem calc(14px + var(--safe-bottom));
+  }
+
+  .modal > .slot-modal > .modal__actions {
+    position: sticky;
+    bottom: calc(-14px - var(--safe-bottom));
+    z-index: 3;
+    margin: 0.4rem -0.85rem calc(-14px - var(--safe-bottom));
+    padding: 0.5rem 0.85rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(8, 13, 26, 0) 0%, rgba(8, 13, 26, 0.97) 30%);
+  }
+
+  /* Carrière : le pied n'est plus collé (il recouvrait les premières stats) ;
+     il reprend sa place dans le flux, avec un fond opaque. */
+  .p20-modal .p20-card {
+    max-height: calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .p20-modal .p20-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(12px + var(--safe-bottom));
+  }
+
+  .p20-modal .p20-actions {
+    position: static;
+    margin-top: 0.6rem;
+    padding: 0.6rem 0 0;
+    background: transparent;
+    border-top: 1px solid rgba(231, 182, 74, 0.16);
+  }
+
+  .p20-modal .p20-actions .btn {
+    min-height: 46px;
+  }
+}
+
+/* ---------- 2. Tables entre amis en paysage 844x390 : chat en tiroir + cibles 44 px ---------- */
+@media (max-width: 900px) and (max-height: 520px) and (orientation: landscape) {
+  .online-table--poker .p2p-mobile-chat-open,
+  .online-table--blackjack .p2p-mobile-chat-open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Les 6 actions de l'en-tête tiennent sur deux rangées de 3, chacune ≥ 44 px. */
+  .online-table--poker .online-table__head .online-actions,
+  .online-table--blackjack .online-table__head .online-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .online-table--poker .online-table__head .online-actions .btn,
+  .online-table--blackjack .online-table__head .online-actions .btn {
+    flex: 1 1 calc(33.333% - 4px);
+    min-width: 0;
+    min-height: 44px;
+    padding: 2px 5px;
+    font-size: 0.66rem;
+    line-height: 1.08;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* Le panneau latéral reste masqué par défaut en paysage ; il s'ouvre en tiroir. */
+  .online-table--poker .online-table__side,
+  .online-table--blackjack .online-table__side {
+    display: none;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open,
+  .online-table--blackjack .online-table__side.p2p-mobile-open {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: fixed;
+    z-index: 95;
+    top: calc(6px + var(--safe-top));
+    right: calc(6px + var(--safe-right));
+    bottom: calc(6px + var(--safe-bottom));
+    width: min(380px, calc(100vw - 12px));
+    max-height: none;
+    margin: 0;
+    padding: 10px 10px calc(12px + var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 16px;
+    border: 1px solid rgba(231, 182, 74, 0.5);
+    background: linear-gradient(170deg, rgba(16, 22, 38, 0.988), rgba(5, 8, 17, 0.997));
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.78);
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__head,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__head .online-link,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__head .online-link {
+    min-height: 44px;
+    padding: 4px 10px;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__list,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__list {
+    height: 104px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__quick,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__quick,
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__emotes,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__emotes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__emotes .online-emote,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__emotes .online-emote,
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__quick .online-chip,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__quick .online-chip {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 2px 6px;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__row,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__row .online-input,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__row .online-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 46px !important;
+    font-size: 16px !important;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .online-chat__row .btn,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .online-chat__row .btn {
+    flex: 0 0 auto;
+    min-height: 46px;
+    min-width: 46px;
+    padding: 0 10px;
+  }
+
+  .online-table--poker .online-table__side.p2p-mobile-open .p2p-mobile-chat-close,
+  .online-table--blackjack .online-table__side.p2p-mobile-open .p2p-mobile-chat-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    align-self: flex-end;
+    padding: 4px 12px;
+  }
+}
+
+/* ---------- 3. Paysage très bas : panneaux dans l'écran, contenu défilant ---------- */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 950px) {
+  .modal,
+  .p20-modal,
+  .prog-modal {
+    padding: calc(4px + var(--safe-top)) calc(6px + var(--safe-right)) calc(4px + var(--safe-bottom))
+      calc(6px + var(--safe-left));
+    align-items: center;
+  }
+
+  .modal__card,
+  .prog-card,
+  .p20-card,
+  .p21-card,
+  .p26-card,
+  .p19-card,
+  .p41-card,
+  .bonus-card,
+  .meta-card,
+  .social-card,
+  .p12-card,
+  .bank-modal .bank-card,
+  .slot-modal {
+    max-height: calc(100dvh - 8px - var(--safe-top) - var(--safe-bottom));
+    padding-top: calc(46px + var(--safe-top));
+    padding-bottom: calc(8px + var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .bank-modal .bank-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: linear-gradient(180deg, rgba(8, 13, 26, 0) 0%, rgba(8, 13, 26, 0.97) 32%);
+  }
+
+  .p20-modal .p20-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
+  .p20-modal .p20-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 0.6rem;
+  }
+
+  .p20-modal .p20-actions {
+    position: static;
+    margin-top: 0.4rem;
+    padding: 0.4rem 0 0.2rem;
+    background: transparent;
+    border-top: 1px solid rgba(231, 182, 74, 0.16);
+  }
+}
+
+@media (max-width: 950px) and (max-height: 520px) and (orientation: landscape) {
+  .p46-menu {
+    overflow-y: hidden;
+    height: 100dvh;
+  }
+
+  .p46-menu .p46-menu__center {
+    min-height: 0;
+    align-items: start;
+  }
+
+  .p46-menu .p46-panel {
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .p46-menu .p46-group__grid.menu__actions .btn,
+  .p46-menu .p46-panel .btn,
+  .p46-menu .p46-panel button {
+    min-height: 44px;
+  }
+}
+
+/* ---------- 4. Accueil / hall en paysage : tenir dans 390 px sans scroll de page ---------- */
+@media (max-width: 950px) and (max-height: 520px) and (orientation: landscape) {
+  .p46-menu {
+    overflow-y: hidden;
+    height: 100dvh;
+  }
+
+  .p46-menu .p46-menu__center {
+    min-height: 0;
+    align-items: start;
+  }
+
+  .p46-menu .p46-panel {
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .p46-menu .p46-group__grid.menu__actions .btn,
+  .p46-menu .p46-panel .btn,
+  .p46-menu .p46-panel button {
+    min-height: 44px;
+  }
+}
+
+/* ---------- 5. Bouton « Aller à la table » (Stud / Cercle) ---------- */
+.hud__table-travel {
+  position: absolute;
+  top: calc(62px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100vw - 16px);
+  pointer-events: auto;
+}
+
+.hud__table-travel-btn {
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 0.74rem;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+/* ---------- 6. Invité en cours de main : bandeau + décompte ---------- */
+.p2p-next-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.p2p-next-hand__msg {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ffe9a8;
+}
+
+.p2p-next-hand__count {
+  font-size: 0.74rem;
+  color: #f1cf7c;
+}
+
+@media (max-width: 900px) and (max-height: 520px) and (orientation: landscape) {
+  .hud__table-travel {
+    top: calc(52px + var(--safe-top));
+  }
+
+  .hud__table-travel-btn {
+    min-height: 44px;
+    font-size: 0.68rem;
+    padding: 3px 8px;
+  }
+}
