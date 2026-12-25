@@ -1,0 +1,25 @@
+name: apply-lot27
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Telecharger l'archive
+        run: |
+          curl -fsSL -o /tmp/x.tar.xz 'https://tmpfiles.org/dl/1798160472.2d57b537e4a008d3/wgAEPwXhGK2X/lot27src.tar.xz'
+          echo '35ff7db6f86b13e36066b18162d6634c0830aafad719758416f1388e52ac4082  /tmp/x.tar.xz' | sha256sum -c
+          tar xJf /tmp/x.tar.xz -C .
+      - name: Commit
+        run: |
+          git config user.name 'lot27-bot'
+          git config user.email 'lot27@users.noreply.github.com'
+          git add src
+          git commit -m 'feat(mobile): lot 27 correctifs telephone (HUD, Stud/Cercle, panneaux, sieges)'
+          git rm .github/workflows/apply-lot27.yml
+          git commit -m 'chore: retire le helper lot27'
+          git push origin HEAD:main
