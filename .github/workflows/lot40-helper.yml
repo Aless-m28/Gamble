@@ -1,0 +1,27 @@
+name: Lot 40 helper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply lot 40
+        run: |
+          set -e
+          curl -fsSL "https://filebin.net/b6es1xb5s89pkpo3/lot40.tar.xz" -o /tmp/lot40.tar.xz
+          echo "a68fff7963a28afcd71c828fd72cc65e15c0113dc7650b6dbc2e98215d029efa  /tmp/lot40.tar.xz" | sha256sum -c -
+          tar xJf /tmp/lot40.tar.xz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md src/main.tsx src/ui/App.tsx src/game/camera/tableCamera.ts src/three/core/Renderer.ts src/ui/slot/SlotGame.tsx src/styles/lot40.css
+          git commit -m "fix: lot 40 corrections telephone"
+          git push origin main
+          git rm .github/workflows/lot40-helper.yml
+          git commit -m "chore: retire le helper lot40"
+          git push origin main
