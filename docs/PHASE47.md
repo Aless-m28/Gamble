@@ -994,3 +994,38 @@ Toutes ces mesures sont dans la zone utile (aucun chevauchement encoche/barre ge
 - **Vérification fonctionnelle sur le déployé** : la couverture navigateur complète de pause et « Répéter » sur blackjack, baccara, craps, deux machines, Caribbean Stud et Three Card Poker sur `my2vgnst-75efuc` **n'a pas été terminée** dans le plafond d'appels. Elle est couverte par les tests unitaires (`lot33.test.ts`, `lot34.test.ts`) et les mesures de layout locales ; la vérification directe sur le déployé et les captures restent à refaire dans un prochain lot (prévoir un délai de chargement plus large et des clics réels plutôt que `element.click()` après chargement des chunks).
 - **Zones sûres** : encoche et barre simulées par variables CSS, pas sur téléphone physique ; `env(safe-area-inset-*)` reste la source sur appareil réel.
 - **Hors périmètre** : GD et The Last Call non touchés ; budgets de performance inchangés.
+
+## Section 36 — Lot 35 : correction du pupitre de machine après rotation, mesures et captures
+
+### Bug corrigé (machine à sous, rotation portrait → paysage)
+
+- **Cause** : en 844×390, la règle mobile `@media (max-width: 860px)` de `slot.css` remettait la grille des rouleaux dans le flux et passait le pupitre en `order: 3` ; avec `flex-direction: column` et `overflow-y: auto` (règle paysage de `phase46b.css`), le pupitre `.slot__dock` se rétractait sous la pression de flexbox. Résultat mesuré par l'utilisateur avant correctif : pupitre de 13 px de haut, « Répéter » à y=440 sous un écran de 390 px.
+- **Correctif (`src/styles/lot33.css`, media `(orientation: landscape) and (max-height: 520px)`)** : `.slot .slot__dock` passe à `flex: 0 0 auto`, `max-height: none`, `overflow: visible`, `margin-top: auto` ; les commandes `.slot-controls` tiennent sur une seule rangée (`grid-template-columns: minmax(0,1fr) auto minmax(0,1fr)`, `grid-area: auto`), avec bouton « Tourner » 60 px, pas de diagramme/total, « Répéter » à 44 px minimum ; la grille `.slot__grid-wrap` repasse en surimpression centrée (`position: absolute`, largeur bornée par `--safe-left`/`--safe-right`, `max-height: 38dvh`). Le pupitre ne peut plus être écrasé et reste dans la zone sûre.
+- **Tests** : `src/ui/__tests__/lot35.test.ts` (3 tests) vérifie `flex: 0 0 auto` + `max-height: none` + `overflow: visible` du pupitre en paysage, la rangée unique des commandes avec « Répéter » ≥ 44 px, et la grille en surimpression bornée par les zones sûres.
+
+### Mesures après correctif (serveur local, variables `--safe-*` injectées ; `scrollWidth == innerWidth`, `scrollHeight == innerHeight`)
+
+- **classic-slots, rotation 390×844 → 844×390** (zones sûres portrait : haut 47, bas 34 ; paysage : gauche/droite 44, bas 21) :
+  - Portrait 390×844 : pause 48×48 `[334,398,382,446]` ; « Répéter » 86×44 `[71,698,157,742]` ; pupitre `[8,424,374,378]` bas 802 ≤ 810 ; pas de défilement de page.
+  - Paysage 844×390 après rotation : pause 46×46 `[748,172,794,218]` ; « Répéter » 65×44 `[550,186,615,230]` ; pupitre `[58,176,727,115]` bas 291 ; commandes sur une rangée, aucun débordement, `sh = ih = 844×390`. Plus de pupitre à 13 px ni de bouton sous l'écran.
+- **royal-five, rotation 390×844 → 844×390** : paysage pause 46×46 `[748,172,794,218]` ; « Répéter » 65×44 `[550,202,615,246]` ; pupitre `[58,192,727,115]` bas 307 ; aucun défilement.
+- **golden-fortune, rotation 390×844 → 844×390** : paysage pause 46×46 `[748,172,794,218]` ; « Répéter » 65×44 `[550,202,615,246]` ; pupitre `[58,192,727,115]` bas 307 ; aucun défilement.
+- **Baccara** (zones sûres complètes, portrait haut 47/bas 34, paysage gauche/droite 44/bas 21) : portrait pause 48×48 `[334,398,382,446]` ; « Répéter » 76×44 `[240,700,316,744]` ; pupitre `[7,616,374,187]` bas 804 ≤ 810. Paysage pause 46×46 `[748,172,794,218]` ; « Répéter » 90×44 `[542,309,632,353]` ; pupitre `[58,254,727,105]` bas 359 ≤ 369 ; `sh = ih`.
+- **Craps** (portrait zones sûres complètes ; paysage premier passage avec bords 44 et barre basse 0, le passage à barre 21 décale le pupitre de 21 px vers le haut comme pour baccara) : portrait pause 48×48 `[334,398,382,446]` ; « Répéter · 10 RC » 118×44 `[97,697,215,741]` actif ; pupitre `[11,590,368,211]` bas 801 ≤ 810. Paysage pause 46×46 `[748,172,794,218]` ; « Répéter · 10 RC » 138×44 `[347,331,485,375]` ; pupitre `[52,276,740,105]` bas 381 ≤ 390 ; `sh = ih`.
+- **Three Card Poker (overlay Stud, vue 2D)** : aucun bouton « Répéter » n'existe sur cette table (pause uniquement, comme Caribbean Stud) ; pause 48×48 `[334,398,382,446]` en portrait et 46×46 `[748,172,794,218]` en paysage ; « Ante » 352×44 / « Distribuer » 352×52 en portrait, « Ante » 141×44 / « Distribuer » 215×52 en paysage ; aucun bouton < 44 px, `sh = ih`.
+- **Caribbean Stud (overlay Cercle, vue 2D)** : pas de bouton « Répéter » sur cette table (pause uniquement) ; pause 48×48 `[334,398,382,446]` en portrait et 46×46 `[748,172,794,218]` en paysage ; « Ante » 352×44 / « Distribuer » 352×52 en portrait, « Ante » 141×44 / « Distribuer » 157×52 en paysage ; aucun bouton < 44 px, `sh = ih`.
+- **Pause sur Cercle** : le bouton `pause-fab` est présent et mesure 48×48 (46×46 en paysage) dans la zone sûre ; le test d'ouverture/fermeture via clic simulé dans le même passage n'a pas confirmé le panneau (« Reprendre » non détecté), la couverture reste celle des tests `lot33.test.ts` ; l'overlay est resté intact.
+
+### Captures (844×390)
+
+- **Casino War — faites** sur le code final en local (`?war=tie`, `?war=tie-win`, `?war=tie-lose`, vues 2D) : `shots/lot34-war-choix-844x390.png`, `shots/lot34-war-abandon-844x390.png`, `shots/lot34-war-bataille-gagnee-844x390.png`, `shots/lot34-war-bataille-perdue-844x390.png` et copies `shots/lot35-war-*.png` (4 fichiers). Les quatre états sont distincts : choix (égalité 8♠/8♥), Abandon, Bataille gagnée (K♣ contre 5♦), Bataille perdue (5♣ contre K♦).
+- **Abattage entre amis — NON capturé** : le plafond de 8 appels navigateur du lot a été atteint avant de pouvoir ouvrir deux contextes isolés sur le déployé ; sur le serveur local, un second contexte isolé reçoit une page 403 (« preview privée ») car seul le contexte signé du panneau navigateur a l'accès. Aucune capture `lot34-p2p-abattage-*` / `lot35-p2p-abattage-*` n'a été produite. Reste à refaire sur le site déployé public avec deux contextes.
+- Capture du bug classic-slots après rotation non enregistrée (le screenshot a échoué dans le délai de l'appel) ; les mesures ci-dessus documentent le résultat.
+
+### Version en ligne, tests et build
+
+- `npx tsc -b` : 0 erreur.
+- `npx vitest run` : **1 216 tests / 121 fichiers verts** (dont `lot35.test.ts`, 3 tests).
+- `npm run build` : vert ; build local CSS `assets/index-a_gQ_I3K.css`, JS `assets/index-DD9bdU4Y.js`.
+- **Commit / push / déploiement** : commit code `7af9c599d4c709fa963e7308e7cbb012cf7ae146` (« Lot 35 : pupitre machine apres rotation, tests et captures War »), `deploy.yml` vert ; `version.json` du déploiement code : **`my2ww1zl-r3eij6`**, `builtAt 2026-12-25T11:33:05.582Z`. Un redéploiement automatique suit la création du helper de documentation (même code) : la version en ligne finale est indiquée dans la réponse du lot.
+- **Limites** : mesures sur serveur local avec zones sûres simulées, pas sur téléphone physique ; `--safe-bottom` valait 0 dans le premier passage paysage de craps/Stud/Cercle (les boutons restent dans l'écran et remontent avec une barre basse comme mesuré sur baccara) ; P2P non capturé ; GD et The Last Call non touchés, budgets de performance inchangés.
