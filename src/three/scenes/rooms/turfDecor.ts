@@ -710,7 +710,6 @@ export function buildTurfDecor(kit: SceneKit, room: RoomDef): void {
   drawLiveBoard(liveBoard, cycle);
   horses.update(cycle, 0);
   publish();
-  saveTurfSession();
 
   kit.animations.push((dt, elapsed) => {
     // Lot 47 — pause automatique (onglet en arrière-plan) ou manuelle : le cycle
