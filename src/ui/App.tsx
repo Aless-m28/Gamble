@@ -434,7 +434,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}${inTable ? ' app--table' : ''}`}>
+    <div className={`app app--${screen}${inMachine ? ' app--machine' : ''}${inTable ? ' app--table' : ''}${error ? ' app--error' : ''}`}>
       <SvgSprite />
       <UpdateBanner />
       <canvas ref={canvasRef} className="viewport" aria-label={L(lang, 'Vue 3D du casino', '3D casino view')} />
@@ -533,7 +533,7 @@ export default function App() {
       {!error && <ProgressToasts />}
       {!error && screen === 'playing' && !onlineTable && <SessionBar />}
       {!error && screen === 'playing' && !hudHidden && <DayNightBadge />}
-      {!error && screen === 'playing' && !hudHidden && <GrandSoirBanner />}
+      {!error && screen === 'playing' && !hudHidden && !inTable && !inMachine && <GrandSoirBanner />}
       {!error && <VfxLayer />}
 
       {!error && screen === 'playing' && (
@@ -567,17 +567,6 @@ export default function App() {
             {panel === 'league' && <LeaguePanel />}
             {panel === 'online' && <OnlineLobby />}
             {panel !== 'online' && onlineTable && !inMachine && !inTable && <OnlineTable />}
-            {inMachine && panel === null && (
-              <button
-                type="button"
-                className="fast-travel-fab"
-                data-help="hud-fast-travel"
-                title={L(lang, 'Voyage rapide : ouvrir le plan des salles (touche T)', 'Fast travel: open the room map (T key)')}
-                onClick={() => useGameStore.getState().toggleFastTravel()}
-              >
-                <span aria-hidden="true">🧭</span> {L(lang, 'Voyage rapide', 'Fast travel')} <kbd>T</kbd>
-              </button>
-            )}
             {panel === 'map' && (
               <MapModal
                 currentRoom={room}

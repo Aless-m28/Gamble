@@ -1,0 +1,339 @@
+/* =====================================================================
+   Lot 40 — corrections ciblées téléphone (390×844 puis 844×390).
+   1) Roulette : tapis de mise entier, lisible, sans case coupée.
+   2) Tables : HUD toujours visible, cartes de texte non coupées.
+   3) Machines : barre du haut sur une ligne, TOURNER au-dessus de la mise.
+   4) Boutons ⛶ / ⏸ dans une barre dédiée en bas, hors du contenu.
+   ===================================================================== */
+
+/* ---------- 1. Boutons flottants : barre dédiée en bas ---------- */
+@media (max-width: 900px) {
+  .fs-fab,
+  .fs-fab:active {
+    top: auto !important;
+    bottom: calc(6px + var(--safe-bottom)) !important;
+    left: calc(8px + var(--safe-left)) !important;
+    transform: none !important;
+  }
+  .pause-fab,
+  .pause-fab:active {
+    top: auto !important;
+    bottom: calc(6px + var(--safe-bottom)) !important;
+    right: calc(8px + var(--safe-right)) !important;
+    transform: none !important;
+  }
+  .fs-fab:active,
+  .pause-fab:active {
+    transform: scale(0.96) !important;
+  }
+  .app--table .table,
+  .app--machine .slot {
+    padding-bottom: calc(62px + var(--safe-bottom)) !important;
+  }
+
+  /* Aucun bandeau d'événement par-dessus les tables ou les machines. */
+  body .p29-soir,
+  body:has(.table) .p29-soir,
+  body:has(.slot) .p29-soir,
+  body:has(.t40-hud) .p29-soir {
+    display: none !important;
+  }
+}
+
+/* ---------- 2. Roulette : tapis de mise complet sur téléphone ---------- */
+@media (max-width: 900px) {
+  .t3d__mat {
+    left: 50% !important;
+    width: calc(100vw - 0.9rem - var(--safe-left) - var(--safe-right)) !important;
+    max-width: 30rem !important;
+    bottom: calc(11.2rem + var(--safe-bottom)) !important;
+    padding: 0.35rem !important;
+    gap: 0.2rem !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+  .t3d__mat .t3d__zero-row {
+    gap: 0.2rem !important;
+  }
+  .t3d__mat .t3d__zero-row > .t3d__num {
+    width: 2.4rem !important;
+    min-width: 2.4rem !important;
+  }
+  .t3d__mat .t3d__dozens,
+  .t3d__mat .t3d__simple {
+    gap: 0.16rem !important;
+  }
+  .t3d__mat .t3d__numbers {
+    gap: 0.12rem !important;
+  }
+  .t3d__mat .t3d__num,
+  .t3d__mat .t3d__outside {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 1.55rem !important;
+    padding: 0.1rem 0.08rem !important;
+    font-size: 0.64rem !important;
+    line-height: 1.05 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+  }
+  .t3d__mat .t3d__simple .t3d__outside {
+    font-size: 0.58rem !important;
+    letter-spacing: -0.01em !important;
+  }
+  .t3d__mat .t3d__num .t3d__amt,
+  .t3d__mat .t3d__outside .t3d__amt {
+    top: -0.3rem !important;
+    right: -0.1rem !important;
+    font-size: 0.5rem !important;
+  }
+}
+
+/* Paysage téléphone : le tapis garde toute sa largeur sans sortir par le haut. */
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
+  .t3d__mat {
+    width: min(25rem, 48vw) !important;
+    bottom: calc(5rem + var(--safe-bottom)) !important;
+    padding: 0.2rem !important;
+    gap: 0.1rem !important;
+  }
+  .t3d__mat .t3d__zero-row > .t3d__num {
+    width: 1.7rem !important;
+    min-width: 1.7rem !important;
+  }
+  .t3d__mat .t3d__num,
+  .t3d__mat .t3d__outside {
+    min-height: 1.02rem !important;
+    padding: 0.04rem 0.06rem !important;
+    font-size: 0.5rem !important;
+  }
+  .t3d__mat .t3d__simple .t3d__outside {
+    font-size: 0.46rem !important;
+  }
+}
+
+/* ---------- 3. Tables : HUD visible et marge haute ---------- */
+@media (max-width: 900px) {
+  .app--table .table > .table__top {
+    display: grid !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: relative !important;
+    z-index: 60 !important;
+    flex: none !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: 'title' 'actions' !important;
+    gap: 4px !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 0 4px !important;
+    overflow: visible !important;
+  }
+  .app--table .table > .table__top .slot__title {
+    grid-area: title !important;
+    min-width: 0 !important;
+    min-height: 44px !important;
+    padding-right: 102px !important;
+    padding-top: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+  .app--table .table > .table__top .slot__name {
+    margin: 0 !important;
+    font-size: 1.05rem !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  .app--table .table > .table__top .slot__actions {
+    grid-area: actions !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Cartes de bienvenue, règles et consignes : aucun texte tronqué. */
+  .app--table .table [class*='__welcome'],
+  .app--table .table [class*='__rules'],
+  .app--table .table [class*='__notice'],
+  .app--table .table [class*='__hint'],
+  .app--table .table [class*='__help'],
+  .app--table .table p,
+  .app--table .table li,
+  .app--table .table small {
+    max-height: none !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    -webkit-line-clamp: unset !important;
+  }
+  .app--table .table p,
+  .app--table .table li {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  /* La carte de texte reste sous la barre du haut, jamais dessous. */
+  .app--table .table .table-stage {
+    min-height: 0 !important;
+  }
+}
+
+/* ---------- 4. Machines : barre du haut sur une ligne + TOURNER séparé ---------- */
+@media (max-width: 900px) {
+  .app--machine .slot .slot__top {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    grid-template-columns: none !important;
+    grid-template-areas: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 0 2px !important;
+    overflow: visible !important;
+  }
+  .app--machine .slot .slot__top .slot__title {
+    grid-area: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 44px !important;
+    padding: 0 102px 0 0 !important;
+    box-sizing: border-box !important;
+  }
+  .app--machine .slot .slot__top .slot__name {
+    margin: 0 !important;
+    font-size: 1.05rem !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  .app--machine .slot .slot__top .slot__eyebrow,
+  .app--machine .slot .slot__top .slot__tagline,
+  .app--machine .slot .slot__top .slot__event,
+  .app--machine .slot .slot__top .slot__jackpot {
+    display: none !important;
+  }
+  .app--machine .slot .slot__top .slot__actions {
+    grid-area: auto !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+  }
+  .app--machine .slot .slot__top .slot__actions .wallet-pill--slot,
+  .app--machine .slot .slot__top .slot__actions .slot-icon-btn,
+  .app--machine .slot .slot__top .slot__actions .quick-help-btn,
+  .app--machine .slot .slot__top .slot__actions .t40-qhelp-btn {
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    min-height: 44px !important;
+    height: 44px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    font-size: 0.68rem !important;
+    line-height: 1.1 !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+  }
+  .app--machine .slot .slot__actions .slot-icon-btn--sound,
+  .app--machine .slot .slot__actions .slot-icon-btn--glb,
+  .app--machine .slot .slot__actions .help-btn {
+    display: none !important;
+  }
+  .fast-travel-fab {
+    display: none !important;
+  }
+
+  /* Le bouton TOURNER est seul au-dessus de la ligne de mise. */
+  .app--machine .slot .slot-controls {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-areas: 'spin' 'bets' 'side' !important;
+    gap: 8px !important;
+    overflow: visible !important;
+  }
+  .app--machine .slot .slot-controls__spin {
+    grid-area: spin !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .app--machine .slot .spin-btn {
+    flex: 0 0 auto !important;
+    width: 88px !important;
+    height: 88px !important;
+    min-width: 88px !important;
+    min-height: 88px !important;
+    margin: 0 auto !important;
+  }
+  .app--machine .slot .slot-controls__total {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    text-align: center !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+  }
+  .app--machine .slot .slot-controls__bets {
+    grid-area: bets !important;
+  }
+  .app--machine .slot .slot-controls__side {
+    grid-area: side !important;
+  }
+}
+
+/* ---------- 5. Repli sans WebGL : écran propre, sans fond vide ---------- */
+.app--error {
+  background:
+    radial-gradient(circle at 50% 18%, rgba(74, 48, 120, 0.75), rgba(8, 7, 12, 0) 58%),
+    linear-gradient(180deg, #171126 0%, #08070c 100%) !important;
+}
+.app--error .viewport {
+  display: none !important;
+}
+.app--error .fatal-error {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 24px !important;
+  box-sizing: border-box !important;
+  background: transparent !important;
+}
+.app--error .fatal-error__card {
+  width: min(100%, 26rem) !important;
+  max-width: 26rem !important;
+  margin: 0 !important;
+  text-align: center !important;
+}

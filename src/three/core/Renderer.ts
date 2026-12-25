@@ -3,14 +3,21 @@ import type { QualityPreset } from '../../config/settings';
 
 /** Crée le moteur de rendu WebGL configuré pour un rendu PBR cinématographique. */
 export function createRenderer(canvas: HTMLCanvasElement, preset: QualityPreset): THREE.WebGLRenderer {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    // Antialiasing matériel toujours actif : la scène n'est construite qu'une fois
-    // et on ne peut plus recréer le contexte selon la qualité.
-    antialias: true,
-    powerPreference: 'high-performance',
-    stencil: false,
-  });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      // Antialiasing matériel toujours actif : la scène n'est construite qu'une fois
+      // et on ne peut plus recréer le contexte selon la qualité.
+      antialias: true,
+      powerPreference: 'high-performance',
+      stencil: false,
+    });
+  } catch {
+    // Lot 40 — sans WebGL, on remonte une erreur claire : l'application affiche
+    // son écran de repli propre au lieu d'un canvas vide.
+    throw new Error('WebGL indisponible');
+  }
   // Les compteurs (draw calls, triangles) sont remis à zéro une fois par image par la boucle de jeu,
   // pour inclure les passes d'ombre, les reflets et le post-traitement.
   renderer.info.autoReset = false;

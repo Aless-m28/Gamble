@@ -124,6 +124,9 @@ const TOP_PROFILES: Partial<Record<Exclude<TableCameraKind, 'anchor'>, { eyeY: n
 /** Demi-largeur minimale (m) à cadrer en vue de dessus du poker (cartes des sièges latéraux). */
 export const POKER_TOP_MIN_HALF_WIDTH = 2.25;
 
+/** Lot 40 — demi-largeur minimale (m) pour cadrer toute la table de roulette en portrait. */
+export const ROULETTE_TOP_MIN_HALF_WIDTH = 2.1;
+
 /** Tables jouables qui disposent de la vue de dessus. */
 export const TOP_CAMERA_KINDS: ReadonlyArray<Exclude<TableCameraKind, 'anchor'>> = [
   'blackjack',
@@ -222,11 +225,18 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
     // des sièges latéraux et du joueur tiennent dans le cadre, sans monter la caméra.
     // La hauteur d'œil reste sous les suspensions de salle (~4,5 m au-dessus du tapis) :
     // au-delà, leur abat-jour masque la moitié basse de la table (cartes latérales et joueur).
-    if (spec.kind === 'poker' && spec.aspect && spec.aspect > 0) {
+    const minHalfWidth =
+      spec.kind === 'poker'
+        ? POKER_TOP_MIN_HALF_WIDTH
+        : spec.kind === 'roulette'
+          ? ROULETTE_TOP_MIN_HALF_WIDTH
+          : 0;
+    if (minHalfWidth > 0 && spec.aspect && spec.aspect > 0) {
       const dist = top.eyeY - top.lookY;
       const baseTan = Math.tan(THREE.MathUtils.degToRad(top.fov) / 2);
-      const neededTan = POKER_TOP_MIN_HALF_WIDTH / (dist * spec.aspect);
-      if (neededTan > baseTan) fov = THREE.MathUtils.radToDeg(2 * Math.atan(neededTan));
+      const neededTan = minHalfWidth / (dist * spec.aspect);
+      // Plafond à 112° : évite une distorsion extrême sur les écrans très étroits.
+      if (neededTan > baseTan) fov = Math.min(112, THREE.MathUtils.radToDeg(2 * Math.atan(neededTan)));
     }
     return {
       eye: toWorld(0, eyeY, tz),

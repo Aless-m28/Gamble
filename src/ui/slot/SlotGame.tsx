@@ -206,7 +206,7 @@ export default function SlotGame() {
           <HelpButton id="machines" />
           <button
             type="button"
-            className="slot-icon-btn"
+            className="slot-icon-btn slot-icon-btn--sound"
             onClick={toggleMute}
             aria-pressed={muted}
             title={muted ? L(lang, 'Activer le son', 'Turn sound on') : L(lang, 'Couper le son', 'Mute sound')}
@@ -215,7 +215,7 @@ export default function SlotGame() {
           </button>
           <button
             type="button"
-            className="slot-icon-btn"
+            className="slot-icon-btn slot-icon-btn--glb"
             onClick={exportGlb}
             disabled={exportState === 'working'}
             title={L(
