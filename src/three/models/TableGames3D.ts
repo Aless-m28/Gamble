@@ -590,8 +590,8 @@ return true;
 syncBlackjack(round: BlackjackRound | null): void {
 syncBlackjack(this as unknown as TableSyncHost, round);
 }
-syncBaccarat(round: BaccaratRoundResult | null): void {
-syncBaccarat(this as unknown as TableSyncHost, round);
+syncBaccarat(round: BaccaratRoundResult | null, fresh = false): void {
+syncBaccarat(this as unknown as TableSyncHost, round, fresh);
 }
 syncPoker(hand: PokerHand | null): void {
 syncPoker(this as unknown as TableSyncHost, hand);
@@ -609,8 +609,12 @@ syncStud(state: StudRenderState | null): void {
     this.studLastSettled = false;
     return;
   }
-  if (this.studRoundKey !== null && this.studRoundKey !== state.roundKey && this.cards.length > 0) {
-    this.collectT = Math.max(this.collectT, 0.85);
+  if (this.studRoundKey !== null && this.studRoundKey !== state.roundKey) {
+    // Lot 50 — nouvelle main : les cartes de la main précédente sont retirées avant
+    // la nouvelle donne (elles ne peuvent plus rester affichées sur le tapis).
+    if (this.cards.length > 0) this.collectT = Math.max(this.collectT, 0.85);
+    this.clearCards();
+    this.clearChips();
   }
   this.studRoundKey = state.roundKey;
   const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();
@@ -684,8 +688,12 @@ syncCercle(state: CercleRenderState | null): void {
     this.cercleLastSettled = false;
     return;
   }
-  if (this.cercleRoundKey !== null && this.cercleRoundKey !== state.roundKey && this.cards.length > 0) {
-    this.collectT = Math.max(this.collectT, 0.85);
+  if (this.cercleRoundKey !== null && this.cercleRoundKey !== state.roundKey) {
+    // Lot 50 — nouvelle main : les cartes de la main précédente sont retirées avant
+    // la nouvelle donne (elles ne peuvent plus rester affichées sur le tapis).
+    if (this.cards.length > 0) this.collectT = Math.max(this.collectT, 0.85);
+    this.clearCards();
+    this.clearChips();
   }
   this.cercleRoundKey = state.roundKey;
   const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();

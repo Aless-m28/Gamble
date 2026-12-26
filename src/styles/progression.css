@@ -1092,6 +1092,11 @@
   flex: 0 0 auto;
 }
 
+/* Lot 50 — jamais plus de deux notifications à l'écran (elles masquaient les boutons des tables). */
+.prog-toast:nth-child(n + 3) {
+  display: none;
+}
+
 .prog-toast--achievement { border-color: rgba(179, 136, 255, 0.55); }
 .prog-toast--level { border-color: rgba(63, 216, 216, 0.5); }
 .prog-toast--mission { border-color: rgba(127, 227, 154, 0.5); }
@@ -1177,6 +1182,17 @@
     left: 12px;
     right: 12px;
     max-width: none;
+    gap: 5px;
+  }
+
+  .prog-toast {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+    border-radius: 10px;
+  }
+
+  .prog-toast > span:first-child {
+    font-size: 1rem;
   }
 
   .menu__hub {

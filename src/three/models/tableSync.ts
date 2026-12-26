@@ -166,12 +166,18 @@ desired.set(`p-${hi}-${i}`, { card, hidden: false, x, z: 0.56 });
 });
 reconcileCards(h, desired);
 }
-export function syncBaccarat(h: TableSyncHost, round: BaccaratRoundResult | null): void {
+export function syncBaccarat(h: TableSyncHost, round: BaccaratRoundResult | null, fresh = false): void {
 if (!h.activeGroup || h.activeKind !== 'baccarat') return;
 if (!round) {
 if (h.cards.length > 0) h.collectT = Math.max(h.collectT, COLLECT_TIME);
 h.clearCards();
 return;
+}
+// Lot 50 — nouvelle donate : on retire toujours les cartes de la main précédente
+// avant de poser celles de la nouvelle main (aucune carte fantôme, animation rejouée).
+if (fresh && h.cards.length > 0) {
+h.collectT = Math.max(h.collectT, COLLECT_TIME);
+h.clearCards();
 }
 if (round.player.length === 0 && round.banker.length === 0 && h.cards.length > 0) h.collectT = Math.max(h.collectT, COLLECT_TIME);
 const desired = new Map<string, { card: Card; hidden: boolean; x: number; z: number }>();

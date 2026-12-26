@@ -102,19 +102,22 @@ export function buildCercleDecor(kit: SceneKit, _room: RoomDef): void {
   for (let i = 0; i < 4; i++) kit.box(0.04, 0.04, 0.7, detailGold, -1.05 + i * 0.7, 0.535, 0, { parent: sofa, cast: false });
   kit.obstacleAt(143.25, -15.2, 0.5, 1.62);
 
-  // Lampes basses de laiton au-dessus de chaque table (lustres bas à abat-jour et ampoule chaude).
+  // Lot 50 — lampes de laiton au-dessus de chaque table, relevées sous le plafond
+  // (au-dessus de la caméra de table à 4,2 m) : leurs abat-jours masquaient le tapis
+  // et les cartes en vue de dessus.
   for (const [px, pz] of [[135.4, -16.6], [140.6, -16.6]] as const) {
-    kit.cylinder(0.012, 0.012, H - 3.55, dark, px, (H + 3.55) / 2, pz, { seg: 6, cast: false });
-    kit.cylinder(0.1, 0.42, 0.32, greenLeather, px, 3.42, pz, { seg: 20, cast: false });
-    kit.torus(0.42, 0.032, gold, px, 3.26, pz, { rotX: Math.PI / 2, seg: 24, cast: false });
-    kit.sphere(0.09, detailWarm, px, 3.2, pz, { seg: 12, cast: false });
+    kit.cylinder(0.012, 0.012, H - 5.1, dark, px, (H + 5.1) / 2, pz, { seg: 6, cast: false });
+    kit.cylinder(0.1, 0.42, 0.32, greenLeather, px, 4.95, pz, { seg: 20, cast: false });
+    kit.torus(0.42, 0.032, gold, px, 4.79, pz, { rotX: Math.PI / 2, seg: 24, cast: false });
+    kit.sphere(0.09, detailWarm, px, 4.73, pz, { seg: 12, cast: false });
   }
 
-  // Lustre bas central en laiton (anneau, second anneau et sphère chaude).
-  kit.cylinder(0.025, 0.025, 1.9, gold, 138, 5.45, -16.6, { seg: 6, cast: false });
-  kit.torus(0.78, 0.04, gold, 138, 4.35, -16.6, { rotX: Math.PI / 2, seg: 28, cast: false });
-  kit.torus(0.46, 0.03, detailGold, 138, 4.14, -16.6, { rotX: Math.PI / 2, seg: 24, cast: false });
-  kit.sphere(0.17, detailWarm, 138, 4.04, -16.6, { seg: 14, cast: false });
+  // Lustre central en laiton (anneau, second anneau et sphère chaude), lui aussi relevé
+  // au-dessus de la caméra de table (4,2 m).
+  kit.cylinder(0.025, 0.025, 0.95, gold, 138, 6.025, -16.6, { seg: 6, cast: false });
+  kit.torus(0.78, 0.04, gold, 138, 5.5, -16.6, { rotX: Math.PI / 2, seg: 28, cast: false });
+  kit.torus(0.46, 0.03, detailGold, 138, 5.3, -16.6, { rotX: Math.PI / 2, seg: 24, cast: false });
+  kit.sphere(0.17, detailWarm, 138, 5.2, -16.6, { seg: 14, cast: false });
 
   // Appliques murales chaudes (laiton et verre) sur les murs latéraux, hors tables.
   for (const sz of [-6.0, -12.2, -20.6, -24.4] as const) {

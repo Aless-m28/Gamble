@@ -325,7 +325,9 @@ export abstract class GameBase {
         this.hall.tableGames.syncBetChips('blackjack', spots);
       }
       if ((state.baRound !== prev.baRound || state.baPhase !== prev.baPhase || state.baBetting !== prev.baBetting) && state.kind === 'baccarat') {
-        this.hall.tableGames.syncBaccarat(state.baRound);
+        // Lot 50 — en phase de mise, la table est vide (pas de cartes de la main précédente) ;
+        // à chaque nouvelle donne, les anciennes cartes sont retirées puis les nouvelles arrivent.
+        this.hall.tableGames.syncBaccarat(state.baPhase === 'betting' ? null : state.baRound, state.baPhase === 'dealing' && prev.baPhase !== 'dealing');
         if (state.baPhase === 'dealing' && prev.baPhase !== 'dealing') this.hall.tableGames.shuffle();
         if (state.baPhase === 'dealing') this.tableCamera.setMood('dealer');
         else if (state.baPhase === 'result') this.tableCamera.setMood('center');
@@ -580,7 +582,7 @@ export abstract class GameBase {
       if (kind === 'poker' && ts.pokerHand?.phase === 'betting') this.hall.tableGames.shuffle();
       if (kind === 'roulette') this.hall.tableGames.syncRouletteChips(ts.rouletteBets);
       if (kind === 'blackjack') this.hall.tableGames.syncBlackjack(ts.bjRound);
-      if (kind === 'baccarat') this.hall.tableGames.syncBaccarat(ts.baRound);
+      if (kind === 'baccarat') this.hall.tableGames.syncBaccarat(ts.baPhase === 'betting' ? null : ts.baRound);
       if (kind === 'poker') this.hall.tableGames.syncPoker(ts.pokerHand);
       if (kind === 'roulette' && ts.roulettePhase === 'spinning' && ts.rouletteResult) this.beginRouletteSpin();
     } else {
