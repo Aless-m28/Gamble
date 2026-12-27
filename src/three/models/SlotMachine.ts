@@ -567,6 +567,20 @@ export class SlotMachine {
     this.group.rotation.y = placement.rotationY;
   }
 
+  /**
+   * Lot 54 — position et orientation de la machine dans le monde (la salle peut
+   * être tournée / décalée par `ROOM_PLACEMENT`) : la caméra doit viser ce repère.
+   */
+  worldPose(): { x: number; z: number; rotationY: number } {
+    this.group.updateWorldMatrix(true, false);
+    const e = this.group.matrixWorld.elements;
+    return {
+      x: e[12] ?? this.group.position.x,
+      z: e[14] ?? this.group.position.z,
+      rotationY: Math.atan2(e[8] ?? 0, e[0] ?? 1),
+    };
+  }
+
   private lowVTop(y: number): number {
     return 1 - y / this.lowCanvasH;
   }

@@ -422,11 +422,13 @@ export abstract class GameBase {
     if (id) {
       const machine = this.currentMachine();
       if (machine) {
+        // Lot 54 — repère monde de la machine (la salle des machines est décalée dans le bâtiment).
+        const pose = machine.worldPose();
         this.tableCamera.focus({
           kind: 'machine',
-          x: machine.group.position.x,
-          z: machine.group.position.z,
-          rotationY: machine.group.rotation.y,
+          x: pose.x,
+          z: pose.z,
+          rotationY: pose.rotationY,
         });
         machine.setPaylines(useWallet.getState().activeLines);
       }
