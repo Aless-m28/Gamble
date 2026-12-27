@@ -17,13 +17,13 @@ jobs:
       - name: Apply patch
         run: |
           set -e
-          for f in .lot53-helper/p*; do tr -d '\r\n' < "$f"; done > /tmp/lot53.b64
+          for f in .lot53-helper/q*; do tr -d '\r\n' < "$f"; done > /tmp/lot53.b64
           base64 -d /tmp/lot53.b64 | gunzip > /tmp/lot53.patch
           git apply --whitespace=nowarn /tmp/lot53.patch
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A src
           git commit -m "fix: corriger les 3 bugs visuels grand écran (Lot 53)"
-          git rm -r .lot53-helper .github/workflows/lot53-helper.yml
+          git rm -r -q .lot53-helper .github/workflows/lot53-helper.yml
           git commit -m "chore: retirer le helper Lot 53"
           git push origin HEAD:main
