@@ -17,10 +17,10 @@ jobs:
           set -e
           rm -f /tmp/p.patch.gz
           for f in .lot52-helper/p0*; do
-            if head -c 4 "$f" | grep -q '^H4sI'; then
-              tr -d '\r\n' < "$f" | base64 -d >> /tmp/p.patch.gz
-            else
+            if LC_ALL=C grep -q '[^A-Za-z0-9+/=\r\n]' "$f"; then
               cat "$f" >> /tmp/p.patch.gz
+            else
+              tr -d '\r\n' < "$f" | base64 -d >> /tmp/p.patch.gz
             fi
           done
           gunzip -c /tmp/p.patch.gz > /tmp/p.patch
