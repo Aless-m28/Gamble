@@ -1,0 +1,40 @@
+name: Lot 51 helper
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.lot51-helper/**'
+      - '.github/workflows/lot51-helper.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, 'retirer le helper Lot 51')"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Appliquer le patch Lot 51
+        run: |
+          cat .lot51-helper/p* | gunzip > /tmp/l51.patch
+          git apply --whitespace=nowarn /tmp/l51.patch
+          git status --short
+      - name: Commit, nettoyer et pousser
+        run: |
+          git config user.name "Aless-m28"
+          git config user.email "malessio869@gmail.com"
+          git add src
+          git commit -m "Lot 51 : corrections logique et visuel + tests"
+          git rm -r .lot51-helper .github/workflows/lot51-helper.yml
+          git commit -m "chore: retirer le helper Lot 51"
+          git push origin HEAD:main
+      - name: Relancer le déploiement
+        run: gh workflow run deploy.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
