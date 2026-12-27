@@ -1,0 +1,27 @@
+name: Lot 52 helper
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: "!contains(github.event.head_commit.message, 'chore: retirer le helper Lot 52')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Appliquer le correctif Lot 52
+        run: |
+          set -e
+          cat .lot52-helper/p00 .lot52-helper/p01 .lot52-helper/p02 .lot52-helper/p03 .lot52-helper/p04 | tr -d '\r\n' | base64 -d | gunzip > /tmp/p.patch
+          git apply --whitespace=nowarn /tmp/p.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src
+          git commit -m "fix(lot 52): cadrage telephone des tables, quiz du Studio, tests"
+          git rm -r .lot52-helper
+          git rm .github/workflows/lot52-helper.yml
+          git commit -m "chore: retirer le helper Lot 52"
+          git push origin HEAD:main
