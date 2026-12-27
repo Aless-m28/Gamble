@@ -98,7 +98,9 @@ function pokerCardRects(revealed = false): { name: string; rect: Rect }[] {
 }
 
 function rawProject(local: { x: number; y: number; z: number }, aspect: number, view: 'top' | 'seat' = 'top'): { x: number; y: number } {
-  const pose = computeTablePose({ kind: 'poker', x: 0, z: 0, rotationY: 0, view, aspect });
+  // Lot 52 — même cadrage compact que l'application sur téléphone (hauteur d'écran).
+  const height = aspect < 0.9 ? 844 : aspect > 1.9 ? 390 : undefined;
+  const pose = computeTablePose({ kind: 'poker', x: 0, z: 0, rotationY: 0, view, aspect, ...(height !== undefined ? { height } : {}) });
   const cam = new THREE.PerspectiveCamera(pose.fov, aspect, 0.1, 80);
   cam.up.copy(pose.up);
   cam.position.copy(pose.eye);
@@ -877,8 +879,8 @@ describe('Phase 44 — interface : grille lisible, clés de main et CSS des cart
     const game = src('src/game/Game.ts') + src('src/game/GameBase.ts');
     const matches = game.match(/aspect: this\.camera\.aspect/g)?.length ?? 0;
     expect(matches).toBeGreaterThanOrEqual(3);
-    expect(game).toContain('this.tableCamera.setAspect(this.camera.aspect)');
-    expect(src('src/game/camera/tableCamera.ts')).toContain('setAspect(aspect: number): void');
+    expect(game).toContain('this.tableCamera.setAspect(this.camera.aspect, height)');
+    expect(src('src/game/camera/tableCamera.ts')).toContain('setAspect(aspect: number, height?: number): void');
     const t3d = src('src/ui/table/Table3DView.tsx');
     expect(t3d).toContain("cameraView === 'top' && aspect < 0.68");
     expect(t3d).toContain('is-${cameraView}');

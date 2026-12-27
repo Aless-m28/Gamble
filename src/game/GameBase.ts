@@ -494,6 +494,7 @@ export abstract class GameBase {
             floorY: pose.floorY,
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
+            height: window.innerHeight,
           });
         }
         this.tableCamera.setMood('none');
@@ -529,6 +530,7 @@ export abstract class GameBase {
             floorY: pose.floorY,
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
+            height: window.innerHeight,
           });
         }
         this.tableCamera.setMood('none');
@@ -566,6 +568,7 @@ export abstract class GameBase {
             floorY: pose.floorY,
             view: isTopCameraKind(camKind) ? useTableStore.getState().cameraView : 'seat',
             aspect: this.camera.aspect,
+            height: window.innerHeight,
           });
         }
         this.hall.tableGames.enter(tableId, kind, pose.x, pose.z, pose.rotationY);
@@ -855,7 +858,7 @@ export abstract class GameBase {
       this.renderer.setSize(width, height, false);
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
-      this.tableCamera.setAspect(this.camera.aspect);
+      this.tableCamera.setAspect(this.camera.aspect, height);
       this.postfx.setSize(width, height);
     });
   };

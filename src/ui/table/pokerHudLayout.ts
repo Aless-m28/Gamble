@@ -25,10 +25,18 @@ export function pokerHudAnchors(view: 'top' | 'seat', aspect: number, mode: Poke
     if (compact) return { compact, panel: { x: 0.72, y: 0.915 }, result: { x: 0.5, y: 0.25 } };
     return { compact: false, panel: { x: 0.86, y: 0.8 }, result: { x: 0.5, y: 0.22 } };
   }
-  const compact = aspect < 0.9;
+  // Lot 52 — téléphone (portrait étroit ou paysage bas) : panneau et résultat restent
+  // au-dessus du dock, sans recouvrir les cartes du joueur (cadrage compact de la caméra).
+  const compact = aspect < 0.9 || aspect > 1.9;
   if (compact) {
+    const landscape = aspect > 1.9;
+    if (landscape) {
+      return view === 'top'
+        ? { compact, panel: { x: 0.84, y: 0.5 }, result: { x: 0.5, y: 0.3 } }
+        : { compact, panel: { x: 0.84, y: 0.5 }, result: { x: 0.5, y: 0.3 } };
+    }
     return view === 'top'
-      ? { compact, panel: { x: 0.5, y: 0.672 }, result: { x: 0.5, y: 0.736 } }
+      ? { compact, panel: { x: 0.5, y: 0.607 }, result: { x: 0.5, y: 0.3 } }
       : { compact, panel: { x: 0.5, y: 0.729 }, result: { x: 0.5, y: 0.795 } };
   }
   return { compact: false, panel: { x: 0.84, y: 0.7 }, result: { x: 0.5, y: 0.77 } };

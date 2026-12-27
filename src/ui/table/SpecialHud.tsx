@@ -38,7 +38,8 @@ export function useTablePoint(kind: TableCameraKind, mood: TableCameraMood = 'no
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  const pt = (x: number, z: number, y = 0.93) => tableScreenPoint(kind, { x, y, z }, aspect, mood, cameraView);
+  const pt = (x: number, z: number, y = 0.93) =>
+    tableScreenPoint(kind, { x, y, z }, aspect, mood, cameraView, window.innerHeight);
   return { pt, cameraView };
 }
 

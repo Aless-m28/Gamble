@@ -211,22 +211,24 @@ export const useQuizStore = create<QuizStoreState>((set, get) => {
       } else {
         audio.error();
       }
-      if (isQuizFinished(nextRound)) {
-        // Dernière question répondue : on règle immédiatement.
-        nextRound = { ...nextRound, index: nextRound.questions.length };
-        set({
-          round: nextRound,
-          hostLine: res.correct ? pickLine(HOST_GOOD) : pickLine(HOST_BAD),
-          audienceLine: res.correct ? pickLine(AUDIENCE_GOOD) : pickLine(AUDIENCE_BAD),
-          reactionToken: get().reactionToken + 1,
-        });
-        // Laisse la dernière réponse visible un court instant avant le verdict.
+      const lastQuestion = nextRound.index >= nextRound.questions.length - 1;
+      set({
+        round: nextRound,
+        hostLine: res.correct ? pickLine(HOST_GOOD) : pickLine(HOST_BAD),
+        audienceLine: res.correct ? pickLine(AUDIENCE_GOOD) : pickLine(AUDIENCE_BAD),
+        reactionToken: get().reactionToken + 1,
+      });
+      if (lastQuestion) {
+        // Lot 52 — dernière question répondue : la réponse reste affichée 1,1 s puis le
+        // résultat complet (cagnotte d'un sans-faute comprise) est calculé une seule fois.
         window.setTimeout(() => {
           const r = get().round;
-          if (r && isQuizFinished(r) && r.selected !== null) settle(r);
+          if (r && r.index === r.questions.length - 1 && r.selected !== null) {
+            settle({ ...r, index: r.questions.length });
+          }
         }, 1100);
-        return;
       }
+      return;
       set({
         round: nextRound,
         hostLine: res.correct ? pickLine(HOST_GOOD) : pickLine(HOST_BAD),
@@ -277,6 +279,13 @@ export const useQuizStore = create<QuizStoreState>((set, get) => {
 
     close: () => {
       const round = get().round;
+      if (round && round.selected !== null && round.index >= round.questions.length - 1) {
+        // Lot 52 — dernière réponse déjà donnée (pendant le délai de 1,1 s) : le résultat
+        // complet est calculé une seule fois, cagnotte comprise, même si on ferme.
+        // Le minuteur en attente ne fera rien : la manche est terminée (round = null).
+        settle({ ...round, index: round.questions.length });
+        return;
+      }
       if (round && round.correct > 0 && round.index > 0) {
         // Sortie en cours de manche : les bonnes réponses déjà trouvées restent payées.
         const partial = { ...round, questions: round.questions.slice(0, round.index), index: round.index };

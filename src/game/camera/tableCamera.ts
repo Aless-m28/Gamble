@@ -46,6 +46,8 @@ export interface TableCameraSpec {
   view?: TableCameraView;
   /** Rapport largeur/hauteur de l'écran : en vue de dessus étroite, la caméra recule pour cadrer tout le tapis. */
   aspect?: number;
+  /** Lot 52 — hauteur de l'écran en pixels CSS : sur téléphone, cadre le tapis au-dessus du dock. */
+  height?: number;
 }
 
 export interface TableCameraPose {
@@ -218,9 +220,10 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
   // vers le bas, « haut » de l'image aligné sur le côté croupier (-Z local).
   const top = spec.view === 'top' ? TOP_PROFILES[spec.kind] : undefined;
   if (top) {
-    const tz = top.lookZ ?? 0;
+    let tz = top.lookZ ?? 0;
     const eyeY = top.eyeY;
     let fov = top.fov;
+    const dist = top.eyeY - top.lookY;
     // Poker sur écran étroit (mobile portrait) : on élargit le champ pour que les cartes
     // des sièges latéraux et du joueur tiennent dans le cadre, sans monter la caméra.
     // La hauteur d'œil reste sous les suspensions de salle (~4,5 m au-dessus du tapis) :
@@ -231,12 +234,32 @@ export function computeTablePose(spec: TableCameraSpec): TableCameraPose {
         : spec.kind === 'roulette'
           ? ROULETTE_TOP_MIN_HALF_WIDTH
           : 0;
-    if (minHalfWidth > 0 && spec.aspect && spec.aspect > 0) {
-      const dist = top.eyeY - top.lookY;
-      const baseTan = Math.tan(THREE.MathUtils.degToRad(top.fov) / 2);
-      const neededTan = minHalfWidth / (dist * spec.aspect);
-      // Plafond à 112° : évite une distorsion extrême sur les écrans très étroits.
-      if (neededTan > baseTan) fov = Math.min(112, THREE.MathUtils.radToDeg(2 * Math.atan(neededTan)));
+    if (spec.aspect && spec.aspect > 0) {
+      const baseTan = Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+      let tanHalf = baseTan;
+      if (minHalfWidth > 0) {
+        const neededTan = minHalfWidth / (dist * spec.aspect);
+        // Plafond à 112° : évite une distorsion extrême sur les écrans très étroits.
+        tanHalf = Math.max(tanHalf, Math.min(Math.tan(THREE.MathUtils.degToRad(112) / 2), neededTan));
+      }
+      // Lot 52 — téléphone (hauteur ≤ 900 px) : l'en-tête et la bannière recouvrent le haut de
+      // l'écran, le dock recouvre le bas. On cadre les cartes (croupier −1,10 m → joueur +1,10 m)
+      // dans une bande verticale sûre, entièrement au-dessus du dock et sous la bannière.
+      const compact = typeof spec.height === 'number' && spec.height > 0 && spec.height <= 900;
+      if (compact) {
+        const landscape = spec.aspect >= 1;
+        const bandTop = landscape ? 0.38 : 0.26;
+        const bandBottom = landscape ? 0.7 : 0.64;
+        const bandHalf = (bandBottom - bandTop) / 2;
+        const neededTan = 1.1 / (bandHalf * dist);
+        // Plafond à 104° (112° pour le poker déjà élargi) : cartes nettes et lisibles.
+        const cap = minHalfWidth > 0 ? 112 : 104;
+        tanHalf = Math.max(tanHalf, Math.min(Math.tan(THREE.MathUtils.degToRad(cap) / 2), neededTan));
+        const h = dist * tanHalf;
+        const bandMid = (bandTop + bandBottom) / 2;
+        tz += (0.5 - bandMid) * 2 * h;
+      }
+      if (tanHalf !== baseTan) fov = THREE.MathUtils.radToDeg(2 * Math.atan(tanHalf));
     }
     return {
       eye: toWorld(0, eyeY, tz),
@@ -348,8 +371,9 @@ export function tableScreenPoint(
   aspect = 16 / 9,
   mood: TableCameraMood = 'none',
   view: TableCameraView = 'seat',
+  height?: number,
 ): { x: number; y: number } {
-  const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0, view, aspect };
+  const spec: TableCameraSpec = { kind, x: 0, z: 0, rotationY: 0, view, aspect, ...(height !== undefined ? { height } : {}) };
   const base = computeTablePose(spec);
   const acc = MOOD_ACCENTS[view === 'top' && mood === 'center' ? 'none' : mood];
   const look = base.look.clone().add(new THREE.Vector3(acc.lookX, 0, acc.lookZ));
@@ -401,11 +425,12 @@ export class TableCameraRig {
     this.director.setSpec(this.spec);
   }
 
-  /** Met à jour le ratio de l'écran (rotation, redimensionnement) sans quitter la table. */
-  setAspect(aspect: number): void {
+  /** Met à jour le ratio (et la hauteur) de l'écran sans quitter la table. */
+  setAspect(aspect: number, height?: number): void {
     if (!this.spec || !Number.isFinite(aspect) || aspect <= 0) return;
-    if (this.spec.aspect === aspect) return;
-    this.spec = { ...this.spec, aspect };
+    const nextHeight = height !== undefined && height > 0 ? height : this.spec.height;
+    if (this.spec.aspect === aspect && this.spec.height === nextHeight) return;
+    this.spec = { ...this.spec, aspect, ...(nextHeight !== undefined ? { height: nextHeight } : {}) };
     this.pose = computeTablePose(this.spec);
     this.director.setSpec(this.spec);
   }

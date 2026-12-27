@@ -263,7 +263,8 @@ export default function Table3DView({ kind }: { kind: TableGameKind }) {
       : winnerDone
         ? 'none'
         : rawMood;
-  const pt = (x: number, z: number, y = 0.93): ScreenPoint => tableScreenPoint(cam, { x, y, z }, aspect, mood, cameraView);
+  const pt = (x: number, z: number, y = 0.93): ScreenPoint =>
+    tableScreenPoint(cam, { x, y, z }, aspect, mood, cameraView, window.innerHeight);
 
   // --- Poker : actions légales ---
   const pkLegal =
