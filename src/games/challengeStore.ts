@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { browserStorage } from '../economy/walletPersistence';
+import { browserStorage, type StorageLike } from '../economy/walletPersistence';
 import {
   CHALLENGE_POOL,
   applyChallengeEvent,
@@ -36,29 +36,38 @@ function persist(state: ChallengeState): void {
   saveChallengeState(browserStorage(), state);
 }
 
-function loadVariant(): number {
-  const storage = browserStorage();
+/** Relance du jour : `{ day, variant }`. La relance ne vaut que pour le jour où elle a été achetée. */
+function loadVariant(at: number, storage: StorageLike | null = browserStorage()): number {
   if (!storage) return 0;
   try {
     const raw = storage.getItem(CHALLENGE_VARIANT_STORAGE_KEY);
-    const n = raw ? Number(raw) : 0;
+    if (!raw) return 0;
+    const today = dateKey(at);
+    if (raw.trim().startsWith('{')) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const v = Number(parsed.variant);
+      if (parsed.day !== today) return 0;
+      return Number.isFinite(v) ? Math.max(0, Math.trunc(v)) : 0;
+    }
+    // Ancien format (nombre seul) : on le garde pour aujourd'hui, il expire au changement de jour.
+    const n = Number(raw);
     return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0;
   } catch {
     return 0;
   }
 }
 
-function persistVariant(variant: number): void {
+function persistVariant(variant: number, at: number = Date.now()): void {
   const storage = browserStorage();
   if (!storage) return;
   try {
-    storage.setItem(CHALLENGE_VARIANT_STORAGE_KEY, String(variant));
+    storage.setItem(CHALLENGE_VARIANT_STORAGE_KEY, JSON.stringify({ day: dateKey(at), variant }));
   } catch {
     // stockage indisponible : la variante reste en mémoire
   }
 }
 
-const initialVariant = loadVariant();
+const initialVariant = loadVariant(start);
 
 export const useChallengesStore = create<ChallengeStoreState>((set, get) => ({
   state: loadChallengeState(browserStorage(), start, initialVariant),
@@ -68,37 +77,40 @@ export const useChallengesStore = create<ChallengeStoreState>((set, get) => ({
   tick: () => {
     const at = Date.now();
     const current = get().state;
-    const variant = get().variant;
     if (current.day !== dateKey(at)) {
       const fresh = defaultChallengeState(at);
       persist(fresh);
-      set({ state: fresh, now: at });
+      // Nouveau jour = défi historique du jour : la relance de la veille ne s'applique pas.
+      persistVariant(0, at);
+      set({ state: fresh, variant: 0, now: at });
     } else {
       set({ now: at });
     }
-    void variant;
   },
 
   record: (key, value = 1) => {
     const at = Date.now();
     const current = get().state;
-    const variant = get().variant;
+    const sameDay = current.day === dateKey(at);
+    const variant = sameDay ? get().variant : 0;
     const next = applyChallengeEvent(current, at, key, value, variant);
     if (next.day === current.day && next.progress === current.progress && next.claimed === current.claimed) return;
     persist(next);
-    set({ state: next, now: at });
+    if (!sameDay) persistVariant(0, at);
+    set({ state: next, variant, now: at });
   },
 
   claim: () => {
     const at = Date.now();
     const current = get().state;
-    const variant = get().variant;
     if (current.day !== dateKey(at)) {
       const fresh = defaultChallengeState(at);
       persist(fresh);
-      set({ state: fresh, now: at });
+      persistVariant(0, at);
+      set({ state: fresh, variant: 0, now: at });
       return 0;
     }
+    const variant = get().variant;
     if (current.claimed || !isChallengeComplete(current, at, variant)) return 0;
     const def = dailyChallenge(at, variant);
     const next: ChallengeState = { ...current, claimed: true };
@@ -111,7 +123,7 @@ export const useChallengesStore = create<ChallengeStoreState>((set, get) => ({
     const at = Date.now();
     const variant = (get().variant + 1) % CHALLENGE_POOL.length;
     const fresh = defaultChallengeState(at);
-    persistVariant(variant);
+    persistVariant(variant, at);
     persist(fresh);
     set({ state: fresh, variant, now: at });
     return true;

@@ -470,7 +470,8 @@ export abstract class GameBase {
     const wallet = useWallet.getState();
     const slot = useSlotStore.getState();
     const win = slot.phase === 'result' && slot.outcome?.machineId === machine.id ? slot.outcome.totalWin : 0;
-    machine.setDisplay({ balance: wallet.balance, bet: wallet.betPerLine * wallet.activeLines, win });
+    // Lot 51 — en démo, l'écran de la machine affiche le solde démo, pas le vrai.
+    machine.setDisplay({ balance: bankBalance(), bet: wallet.betPerLine * wallet.activeLines, win });
   }
 
   // ============================================================ JEUX DE TABLE (Phase 4a)

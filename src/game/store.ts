@@ -5,9 +5,8 @@ import { usePolish } from '../polish/polishStore';
 import type { RoomZone } from '../data/rooms';
 import type { TableInfo } from '../three/scenes/rooms/types';
 import type { P12GameId } from '../games/p12/games';
-import { useWallet } from '../economy/walletStore';
 import { useShop39Store } from '../games/phase39/shop39Store';
-import { isDemoActive } from '../economy/bank';
+import { bankBalance, bankSpend, isDemoActive } from '../economy/bank';
 import { barDrink, DEFAULT_DRINK_ID, type BarDrinkId } from './barDrinks';
 import { SUNBED_SPOTS } from './seatSpots';
 import { careerXpMultiplierAt, drinkPriceAt, isHappyHour } from '../events/casinoEvents';
@@ -360,12 +359,13 @@ export const useGameStore = create<GameUiState>((set, get) => ({
       if (happyHour) recordSoireesEvent('happyDrinks');
       return true;
     }
-    if (useWallet.getState().balance < price) {
+    // Lot 51 — en démo, le verre se paie avec le solde démo (jamais le vrai portefeuille).
+    if (bankBalance() < price) {
       set({ seatMessage: `Solde insuffisant : ${drink.name} coûte ${price} RC.` });
       return false;
     }
     const label = happyHour ? `Verre au bar (Happy Hour) — ${drink.name}` : `Verre au bar — ${drink.name}`;
-    const paid = useWallet.getState().spendChips(price, label, 'purchase');
+    const paid = bankSpend(price, label, 'purchase');
     if (!paid) {
       set({ seatMessage: 'La commande n’a pas pu être réglée.' });
       return false;

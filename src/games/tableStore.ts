@@ -552,7 +552,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     const s = get();
     // Lot 38 : quitter en cours de main conserve la session sauvegardée pour
     // « Reprendre ta partie » ; aucun règlement, aucun abandon, aucun crédit.
-    const preserve = options?.preserve === true;
+    // Lot 51 — seules les tables réellement sauvegardées (blackjack, roulette)
+    // peuvent être reprises : ailleurs, on règle/rembourse au lieu de perdre la mise.
+    const preserve = options?.preserve === true && (s.kind === 'blackjack' || s.kind === 'roulette');
     if (!preserve) {
       if (s.kind === 'roulette') useCareerStore.getState().resetRouletteSession();
       // Phase 18 — on peut quitter une table à tout moment. Les mises déjà
@@ -838,7 +840,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.bjRound && s.bjRound.phase !== 'settled') return;
     const wallet = bank();
     if (!Number.isFinite(amount) || amount <= 0) return;
-    const rounded = Math.min(Math.round(amount), Math.max(10, wallet.balance));
+    const limits = tableLimitsFor('blackjack', Date.now(), s.tableId);
+    // Lot 51 — la mise ne dépasse jamais le maximum de la table ni le solde.
+    const rounded = Math.min(Math.round(amount), limits.max, Math.max(10, wallet.balance));
     set({ bjBet: Math.max(10, rounded), notice: null });
     audio.click();
     hapticFeedback('bet');
@@ -849,7 +853,9 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'blackjack') return;
     if (s.bjRound && s.bjRound.phase !== 'settled') return;
     const wallet = bank();
-    const best = largestChipAtMost(BLACKJACK_CHIPS, wallet.balance);
+    const limits = tableLimitsFor('blackjack', Date.now(), s.tableId);
+    // Lot 51 — « Mise max » respecte le maximum de la table (événements compris).
+    const best = largestChipAtMost(BLACKJACK_CHIPS, Math.min(wallet.balance, limits.max));
     if (best === null) {
       set({ notice: 'Solde insuffisant pour miser.' });
       audio.error();
@@ -889,6 +895,13 @@ export const useTableStore = create<TableSessionState>((set, get) => ({
     if (s.kind !== 'blackjack') return false;
     if (s.bjRound && s.bjRound.phase !== 'settled') return false;
     const wallet = bank();
+    // Lot 51 — minimum et maximum de la table (Prestige, Belvédère, événements).
+    const limits = tableLimitsFor('blackjack', Date.now(), s.tableId);
+    if (s.bjBet < limits.min || s.bjBet > limits.max) {
+      set({ notice: `Mise hors limites de la table (${limits.min} à ${limits.max} RC).` });
+      audio.error();
+      return false;
+    }
     if (s.bjBet > wallet.balance) {
       set({ notice: 'Solde insuffisant pour cette mise.' });
       audio.error();

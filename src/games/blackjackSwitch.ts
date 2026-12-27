@@ -145,8 +145,11 @@ export function switchDouble(round: SwitchRound, rng: Rng): SwitchRound {
 function dealerPlay(round: SwitchRound, rng: Rng): SwitchRound {
   const next = cloneRound(round);
   next.holeHidden = false;
-  while (handValue(next.dealer).total < 17) {
-    next.dealer.push(drawCard(next.shoe, rng));
+  // Règle Switch : le croupier tire jusqu'à 17 inclus, 17 souple compris.
+  for (;;) {
+    const v = handValue(next.dealer);
+    if (v.total < 17 || (v.total === 17 && v.soft)) next.dealer.push(drawCard(next.shoe, rng));
+    else break;
   }
   settleSwitch(next);
   return next;

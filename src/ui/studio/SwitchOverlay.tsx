@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../../audio';
-import { bankCredit, bankStake, useBankBalance } from '../../economy/bank';
+import { bankBalance, bankCredit, bankStake, useBankBalance } from '../../economy/bank';
 import { formatChips } from '../../economy/walletStore';
 import { createRng, randomSeed } from '../../slots/rng';
 import { handValue, type Card } from '../../games/blackjack';
@@ -121,7 +121,16 @@ export default function SwitchOverlay({ onClose }: { onClose: () => void }) {
 
   const apply = (fn: (r: SwitchRound) => SwitchRound) => {
     if (!round || round.phase !== 'player') return;
-    settleIfNeeded(fn(round), round.hands[0].bet);
+    const next = fn(round);
+    // Lot 51 — Doubler : la mise supplémentaire de la main est débitée (avec contrôle du solde).
+    const extraStake = next.totalStaked - round.totalStaked;
+    if (extraStake > 0) {
+      if (bankBalance() < extraStake || !bankStake(extraStake)) {
+        setNotice(L(lang, 'Solde insuffisant pour doubler cette main.', 'Not enough balance to double this hand.'));
+        return;
+      }
+    }
+    settleIfNeeded(next, round.hands[0].bet);
   };
 
   const active = round?.phase === 'player' ? round.active : null;

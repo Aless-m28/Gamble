@@ -137,6 +137,8 @@ export interface BingoState {
   multiplier: number;
   win: number;
   notice: string | null;
+  /** Lot 51 — le serveur a déjà débité la mise et crédité le gain (pas de second règlement local). */
+  serverSettled: boolean;
 }
 
 export type TournamentPhase = 'idle' | 'running' | 'done';
@@ -211,6 +213,7 @@ const emptyBingo = (): BingoState => ({
   multiplier: 0,
   win: 0,
   notice: null,
+  serverSettled: false,
 });
 
 const emptyTournament = (slotId = 'lucky-seven'): TournamentState => ({
@@ -366,6 +369,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
               multiplier: res.multiplier ?? 0,
               win: res.win ?? 0,
               notice: null,
+              serverSettled: true,
             },
           });
           return;
@@ -385,7 +389,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
       const ticket = generateTicket(rng);
       const drawn = drawBalls(rng, 35);
       audio.chip();
-      set({ bingo: { phase: 'drawing', bet, ticket, drawn, revealed: 0, result: null, multiplier: 0, win: 0, notice: null } });
+      set({ bingo: { phase: 'drawing', bet, ticket, drawn, revealed: 0, result: null, multiplier: 0, win: 0, notice: null, serverSettled: false } });
     },
 
     bingoRevealNext: () => {
@@ -399,7 +403,9 @@ export const useBonusStore = create<BonusState>((set, get) => {
       }
       const payout = bingoPayout(b.ticket, b.drawn, b.bet);
       // En ligne, le serveur a déjà crédité le solde et calculé le gain.
-      const onlineResult = isOnline() && !isDemoActive() && b.win > 0;
+      // Lot 51 — on se fie au drapeau posé à la distribution : si la connexion tombe
+      // avant la révélation, le gain déjà crédité par le serveur n'est pas crédité deux fois.
+      const onlineResult = b.serverSettled === true;
       const win = onlineResult ? b.win : payout.win;
       const result = onlineResult && b.result ? b.result : payout.result;
       const multiplier = onlineResult ? b.multiplier : payout.multiplier;
@@ -437,7 +443,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
         audio.lose();
         persist({ bonusPlays: get().bonusPlays + 1 });
       }
-      set({ bingo: { ...b, revealed: b.drawn.length, phase: 'done', result, multiplier, win } });
+      set({ bingo: { ...b, revealed: b.drawn.length, phase: 'done', result, multiplier, win, serverSettled: false } });
     },
 
     bingoClearNotice: () => set((s) => ({ bingo: { ...s.bingo, notice: null } })),
@@ -580,6 +586,8 @@ export const useBonusStore = create<BonusState>((set, get) => {
       let kind: 'rc' | 'key' = 'rc';
       let amount = 0;
       let label = '';
+      // Lot 51 — en ligne, le serveur a déjà crédité le gain via le solde renvoyé.
+      let creditedByServer = false;
       if (isOnline() && !isDemoActive()) {
         const res = await useOnlineStore.getState().emitAck<{
           ok: boolean;
@@ -595,6 +603,7 @@ export const useBonusStore = create<BonusState>((set, get) => {
           amount = res.prize.amount;
           label = res.prize.label ?? (kind === 'key' ? 'Clé de coffre' : `${amount} RC`);
           if (typeof res.balance === 'number') bank().applyServerBalance(res.balance);
+          creditedByServer = true;
           if (res.day) persist({ lastWheelDay: res.day });
         } else if (res && !res.ok) {
           audio.error();
@@ -610,8 +619,9 @@ export const useBonusStore = create<BonusState>((set, get) => {
         label = segment.label;
         persist({ lastWheelDay: dayKey() });
       }
-      if (kind === 'rc') bank().creditChips(amount, 'Roue de la fortune quotidienne', 'reward');
-      else persist({ keys: get().keys + amount });
+      if (kind === 'rc') {
+        if (!creditedByServer) bank().creditChips(amount, 'Roue de la fortune quotidienne', 'reward');
+      } else persist({ keys: get().keys + amount });
       persist({ lastWheelDay: get().lastWheelDay ?? dayKey(), bonusPlays: get().bonusPlays + 1 });
       audio.spinStart(1);
       window.setTimeout(() => {
