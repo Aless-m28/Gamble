@@ -15,7 +15,15 @@ jobs:
       - name: Appliquer le correctif Lot 52
         run: |
           set -e
-          cat .lot52-helper/p00 .lot52-helper/p01 .lot52-helper/p02 .lot52-helper/p03 .lot52-helper/p04 | tr -d '\r\n' | base64 -d | gunzip > /tmp/p.patch
+          rm -f /tmp/p.patch.gz
+          for f in .lot52-helper/p0*; do
+            if head -c 4 "$f" | grep -q '^H4sI'; then
+              tr -d '\r\n' < "$f" | base64 -d >> /tmp/p.patch.gz
+            else
+              cat "$f" >> /tmp/p.patch.gz
+            fi
+          done
+          gunzip -c /tmp/p.patch.gz > /tmp/p.patch
           git apply --whitespace=nowarn /tmp/p.patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
