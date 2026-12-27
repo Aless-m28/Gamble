@@ -215,6 +215,27 @@ export class Game extends GameBase {
       }
     }
 
+    // Lot 53 — garde-fou : aucune vue de table ne doit survivre sans table, machine
+    // ou panneau de jeu ouvert (retour de table, Échap, fermeture d'overlay…).
+    if (this.tableCamera.focused && this.activeTableId === null && this.slotMachineId === null) {
+      const uiOpen =
+        store.phase4 !== null ||
+        store.p12 !== null ||
+        store.astral !== null ||
+        store.fortuneWheel ||
+        store.p29 !== null ||
+        store.stud !== null ||
+        store.cercle !== null ||
+        store.bank ||
+        store.quiz ||
+        store.bjSwitch ||
+        store.auction ||
+        store.cascades ||
+        store.baccaratRoyal ||
+        store.p41 !== null ||
+        useOnlineStore.getState().table !== null;
+      if (!uiOpen) this.tableCamera.release();
+    }
     // Phase 38 — assis au bar ou dans le bassin : caméra posée, le mélange de table est suspendu.
     if (store.seat !== null) this.updateSeatCamera(store.seat, store.seatSpot, store.poolRelax);
     else this.updateCameraBlend(dt);

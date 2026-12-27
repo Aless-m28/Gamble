@@ -84,13 +84,36 @@ input[type='submit'],
   }
 }
 
-/* 5. Bannière démo et barre de session : ne passent pas sous l'encoche. */
+/* 5. Bannière démo et barre de session : ne passent pas sous l'encoche.
+   Lot 53 : la barre de session reste une pastille horizontale en bas de
+   l'écran (un « top » fixe avec « bottom » l'étirait sur toute la hauteur). */
 .session-bar {
-  top: calc(8px + var(--safe-top));
+  top: auto;
+  bottom: calc(0.65rem + var(--safe-bottom));
 }
 
+/* Lot 53 : barre « Entre amis · entraînement / Jouer » ancrée à droite,
+   jamais coupée par le bord de la fenêtre quelle que soit sa largeur. */
 .online-bar {
   bottom: calc(18px + var(--safe-bottom));
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.app--playing .online-bar {
+  right: calc(16px + var(--safe-right));
+  max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
+  overflow: hidden;
+}
+
+.app--playing .online-bar > * {
+  flex-shrink: 0;
+}
+
+.app--playing .online-bar__label,
+.app--playing .online-bar__cta {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 6. Social en paysage téléphone : les onglets passent à la ligne au lieu

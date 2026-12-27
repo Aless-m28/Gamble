@@ -244,7 +244,7 @@ export abstract class GameBase {
     this.unsubscribe = useGameStore.subscribe((state, prev) => {
       if (state.quality !== prev.quality) this.applyQuality(state.quality);
       if (state.qualityMode !== prev.qualityMode) this.autoState = createAutoQualityState();
-      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank || state.quiz !== prev.quiz || state.bjSwitch !== prev.bjSwitch || state.auction !== prev.auction || state.cascades !== prev.cascades || state.baccaratRoyal !== prev.baccaratRoyal || state.stud !== prev.stud || state.cercle !== prev.cercle) this.syncFocusRelease();
+      if (state.phase4 !== prev.phase4 || state.p12 !== prev.p12 || state.astral !== prev.astral || state.fortuneWheel !== prev.fortuneWheel || state.p29 !== prev.p29 || state.bank !== prev.bank || state.quiz !== prev.quiz || state.bjSwitch !== prev.bjSwitch || state.auction !== prev.auction || state.cascades !== prev.cascades || state.baccaratRoyal !== prev.baccaratRoyal || state.stud !== prev.stud || state.cercle !== prev.cercle || state.p41 !== prev.p41) this.syncFocusRelease();
       if (state.seat !== prev.seat || state.seatSpot !== prev.seatSpot) this.handleSeatChange(state.seat, state.seatSpot, prev.seat);
       // Phase 38 — verre commandé : le barman acquiesce et le verre tinte ; détente : accord doux.
       if (state.barDrinks !== prev.barDrinks) {
