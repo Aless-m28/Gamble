@@ -17,10 +17,10 @@ jobs:
           set -e
           rm -f /tmp/p.patch.gz
           for f in .lot52-helper/p0*; do
-            if LC_ALL=C grep -q '[^A-Za-z0-9+/=\r\n]' "$f"; then
-              cat "$f" >> /tmp/p.patch.gz
+            if tr -d '\r\n' < "$f" | base64 -d > /tmp/dec.bin 2>/dev/null; then
+              cat /tmp/dec.bin >> /tmp/p.patch.gz
             else
-              tr -d '\r\n' < "$f" | base64 -d >> /tmp/p.patch.gz
+              cat "$f" >> /tmp/p.patch.gz
             fi
           done
           gunzip -c /tmp/p.patch.gz > /tmp/p.patch
