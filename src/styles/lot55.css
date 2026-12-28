@@ -427,3 +427,33 @@ html.is-pseudo-fullscreen .app {
     max-height: none !important;
   }
 }
+
+/* ---------- 9. Notifications de progression : zone sûre iPhone, cible 44 px ---------- */
+@media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+  .prog-toasts {
+    top: auto !important;
+    left: calc(10px + var(--safe-left)) !important;
+    right: calc(10px + var(--safe-right)) !important;
+    bottom: calc(92px + var(--safe-bottom)) !important;
+    max-width: none !important;
+    gap: 6px !important;
+  }
+
+  .prog-toast {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px !important;
+    font-size: 0.76rem !important;
+    border-radius: 10px !important;
+    animation: prog-toast-in-mobile 0.22s ease-out;
+  }
+
+  .prog-toast > span:first-child {
+    font-size: 1.05rem !important;
+  }
+}
+
+@keyframes prog-toast-in-mobile {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
