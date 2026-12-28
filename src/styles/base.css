@@ -26,6 +26,7 @@ html,
 body,
 #root {
   height: 100%;
+  height: 100dvh;
   margin: 0;
   padding: 0;
   background: var(--ink);
@@ -54,6 +55,8 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
   overflow: hidden;
   /* Contexte d'empilement isolé : le canvas 3D (.viewport, z-index -1) reste
      toujours sous l'interface, quel que soit l'ordre du DOM. */
